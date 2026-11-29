@@ -1,4 +1,23 @@
+import { useEffect, useState } from 'react'
 import { db } from '@/lib/supabase'
+
+const VENDOR_LABEL: Record<string, string> = { wati: 'WATI', interakt: 'Interakt', dovesoft: 'Dovesoft', aisensy: 'AiSensy', meta: 'Meta' }
+/** the name of the workspace's WhatsApp provider (WATI, Interakt…), for the words on the WhatsApp pages */
+export function useWaProvider(tenantId: string) {
+  const [name, setName] = useState('your WhatsApp provider')
+  useEffect(() => {
+    void db()
+      .from('tenants')
+      .select('connections')
+      .eq('id', tenantId)
+      .maybeSingle()
+      .then(({ data }) => {
+        const v = (data?.connections as { whatsapp?: { provider?: string } } | null)?.whatsapp?.provider
+        if (v && VENDOR_LABEL[v]) setName(VENDOR_LABEL[v])
+      })
+  }, [tenantId])
+  return name
+}
 
 /** A template as WATI lists it (GET /api/v2/getMessageTemplates) */
 export type WatiTemplate = {

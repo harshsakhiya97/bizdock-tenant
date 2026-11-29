@@ -5,7 +5,7 @@ import { Hint, Label, Select, TextInput } from '@/components/Field'
 import { cn } from '@/lib/cn'
 import { useTenant } from '@/tenant/useTenant'
 import { WaBubble } from './WaBubble'
-import { createWatiTemplate, listWatiTemplates, uploadWaMedia, type WatiTemplate, type WatiTemplateInput } from './watiApi'
+import { createWatiTemplate, listWatiTemplates, uploadWaMedia, useWaProvider, type WatiTemplate, type WatiTemplateInput } from './watiApi'
 
 const CATEGORIES = [
   { value: 'MARKETING', label: 'Marketing', hint: 'Offers, reminders to book, announcements' },
@@ -71,6 +71,7 @@ function fromTemplate(t: WatiTemplate | null | undefined) {
 /** New WhatsApp template (WATI): same parts as WATI's own form, with a live preview. Opened from Duplicate: prefilled. */
 export function WaTemplateNewPage() {
   const tenant = useTenant()
+  const provider = useWaProvider(tenant.id)
   const navigate = useNavigate()
   const from = (useLocation().state as { from?: WatiTemplate } | null)?.from
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -207,7 +208,7 @@ export function WaTemplateNewPage() {
           .then((all) => all.some((t) => t.elementName === element && (t.language?.value ?? language) === language))
           .catch(() => false)
         if (saved) return navigate('/whatsapp/templates', { replace: true })
-        setError('The connection dropped before WATI answered. Check Your templates in WATI (or reload this list) before submitting again, so it isn’t saved twice.')
+        setError(`The connection dropped before ${provider} answered. Check your templates in ${provider} (or reload this list) before submitting again, so it isn’t saved twice.`)
       } else setError((e as Error).message)
       setBusy(false)
     }
@@ -221,7 +222,7 @@ export function WaTemplateNewPage() {
       <div className="row-between page-top">
         <div className="page-head">
           <h2>{from ? `New template · copy of ${from.elementName}` : 'New template'}</h2>
-          <p>{from ? 'Everything is filled in from that template: give it a new name, change what you need and submit. ' : ''}Submitted to WATI and sent to Meta for approval. Approval usually takes a few minutes to a day.</p>
+          <p>{from ? 'Everything is filled in from that template: give it a new name, change what you need and submit. ' : ''}Submitted to {provider} and sent to Meta for approval. Approval usually takes a few minutes to a day.</p>
         </div>
         <div className="row page-actions">
           {error && <span className="err-text">{error}</span>}

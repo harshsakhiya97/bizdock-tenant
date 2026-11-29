@@ -7,7 +7,7 @@ import { cn } from '@/lib/cn'
 import { useAuth } from '@/auth/useAuth'
 import { useTenant } from '@/tenant/useTenant'
 import { WaBubble } from './WaBubble'
-import { deleteWatiTemplate, listWatiTemplates, type WatiTemplate } from './watiApi'
+import { deleteWatiTemplate, listWatiTemplates, useWaProvider, type WatiTemplate } from './watiApi'
 import { Flash } from '@/components/Flash'
 import { Select } from '@/components/Field'
 
@@ -32,6 +32,7 @@ export const bubbleOf = (t: WatiTemplate) => ({
 /** WhatsApp → Templates: the workspace's templates from its WhatsApp provider (WATI). */
 export function WaTemplatesPage() {
   const tenant = useTenant()
+  const provider = useWaProvider(tenant.id)
   const navigate = useNavigate()
   const { can } = useAuth()
   const manage = can('whatsapp', 'templates')
@@ -78,7 +79,7 @@ export function WaTemplatesPage() {
     <>
       <PageHead
         title="WhatsApp templates"
-        subtitle="Your templates in WATI. New templates go to Meta for approval; only approved ones can be sent."
+        subtitle={`Your templates in ${provider}. New templates go to Meta for approval; only approved ones can be sent.`}
         actions={
           <>
             <button type="button" className="btn btn-outline" onClick={load} disabled={loading}>
@@ -117,7 +118,7 @@ export function WaTemplatesPage() {
           </Select>
         </div>
         {!rows ? (
-          <div className="empty">Loading templates from WATI…</div>
+          <div className="empty">Loading templates from {provider}…</div>
         ) : !shown.length ? (
           <Empty>{rows.length ? 'No templates here.' : 'No templates yet. Create one with “New template”.'}</Empty>
         ) : (
@@ -229,7 +230,7 @@ export function WaTemplatesPage() {
           open
           danger
           title={`Delete ${removing.elementName}?`}
-          message="It is deleted in WATI and Meta too. Messages already sent are not affected."
+          message={`It is deleted in ${provider} and Meta too. Messages already sent are not affected.`}
           confirmLabel="Delete"
           onCancel={() => setRemoving(null)}
           onConfirm={async () => {
