@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { ShoppingBag, Trash2 } from 'lucide-react'
 import { ConfirmModal, Empty, Paged } from '@/components/ui'
 import { money } from '@/leads/labels'
-import { categoryLook, deletePurchase, listRegistrations, listZoomData, type Attendance, type Purchase, type Registration, type ZoomComment } from './api'
+import { categoryLook, deletePurchase, listRegistrations, listZoomData, type Attendance, type Purchase, type Registration, type ZoomComment, pushToTagMango } from './api'
 
 const fmtDay = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })
 const clock = (t: string | null) => (t ? new Date(2000, 0, 1, ...(t.slice(0, 5).split(':').map(Number) as [number, number])).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' }) : '')
@@ -135,6 +135,34 @@ export function PurchasesTab({
                       <td>
                         <b>{p.name}</b>
                         {p.notes && <div className="muted small">{p.notes}</div>}
+                        {p.tm_status && (
+                          <div className="small" onClick={(e) => e.stopPropagation()}>
+                            {p.tm_status === 'sent' ? (
+                              <span className="badge badge-success">On TagMango</span>
+                            ) : p.tm_status === 'sending' ? (
+                              <span className="badge badge-muted">Sending to TagMango…</span>
+                            ) : (
+                              <>
+                                <span className="badge badge-danger" title={p.tm_error ?? undefined}>
+                                  Not on TagMango
+                                </span>{' '}
+                                <button
+                                  type="button"
+                                  className="link-btn"
+                                  onClick={async () => {
+                                    setError(null)
+                                    const r = await pushToTagMango(p.id)
+                                    if (r.ok) onChanged(`${p.name}: ${r.message}`)
+                                    else setError(`${p.name}: ${r.message}`)
+                                  }}
+                                >
+                                  Retry
+                                </button>
+                                {p.tm_error && <div className="muted small">{p.tm_error}</div>}
+                              </>
+                            )}
+                          </div>
+                        )}
                       </td>
                       <td className="nowrap">
                         {fmtDay(p.purchase_date)}

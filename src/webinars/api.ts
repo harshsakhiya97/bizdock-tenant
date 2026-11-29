@@ -263,6 +263,9 @@ export type Purchase = {
   refunded_on: string | null
   /** e.g. 'tagmango:<order id>' for an imported purchase */
   external_ref?: string | null
+  /** ordered on TagMango from the CRM: sending | sent | failed (null: not sent / not a TagMango course) */
+  tm_status?: string | null
+  tm_error?: string | null
   created_at: string
   purchase_payments: PurchasePayment[]
 }
@@ -348,6 +351,18 @@ export async function savePurchase(tenantId: string, memberId: string | undefine
     if (error) throw error
   }
   return id!
+}
+
+/** a course attached in the CRM: order it on TagMango too, so the student sees it in their TagMango panel */
+export async function pushToTagMango(purchaseId: string): Promise<{ ok: boolean; message: string }> {
+  const { data, error } = await db().functions.invoke('tagmango', { body: { action: 'push', purchase_id: purchaseId } })
+  if (data?.error) return { ok: false, message: String(data.error) }
+  if (error) {
+    const ctx = (error as { context?: unknown }).context
+    const body = ctx && typeof (ctx as Response).json === 'function' ? await (ctx as Response).json().catch(() => null) : null
+    return { ok: false, message: body?.error ? String(body.error) : error.message }
+  }
+  return { ok: true, message: data?.note ? String(data.note) : 'Ordered on TagMango.' }
 }
 
 export async function deletePurchase(id: string) {

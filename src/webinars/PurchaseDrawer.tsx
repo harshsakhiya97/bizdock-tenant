@@ -9,7 +9,7 @@ import { Checkbox, FormSection, Hint, Label, Select, TextArea, TextInput } from 
 import { money } from '@/leads/labels'
 import { useTenant } from '@/tenant/useTenant'
 import { useTerm } from '@/tenant/useTerm'
-import { savePurchase, type PartDraft, type Purchase } from './api'
+import { pushToTagMango, savePurchase, type PartDraft, type Purchase } from './api'
 
 const today = () => new Date().toLocaleDateString('en-CA')
 let seq = 0
@@ -86,7 +86,7 @@ export function PurchaseDrawer({
     setBusy(true)
     setError(null)
     try {
-      await savePurchase(tenant.id, membership?.id, purchase, {
+      const savedId = await savePurchase(tenant.id, membership?.id, purchase, {
         business_id: lead.business_id,
         lead_id: lead.id,
         product_id: f.product_id,
@@ -101,7 +101,13 @@ export function PurchaseDrawer({
         refund_reason: f.refund_reason,
         refunded_on: f.refunded_on || today(),
       })
-      onSaved(purchase ? 'Purchase saved.' : `${f.name.trim()} added for ${lead.name}.${paid > 0 ? ' They’re a customer now.' : ''}`)
+      // TagMango workspaces: a new course purchase is ordered on TagMango too (only TagMango courses)
+      let tmNote = ''
+      if (!purchase && tenant.extra_pages?.includes('courses-from-tagmango') && f.product_id) {
+        const r = await pushToTagMango(savedId)
+        if (!/isn’t a TagMango course/.test(r.message)) tmNote = r.ok ? ' Ordered on TagMango too.' : ` Not ordered on TagMango: ${r.message} (Retry from the Purchases tab.)`
+      }
+      onSaved((purchase ? 'Purchase saved.' : `${f.name.trim()} added for ${lead.name}.${paid > 0 ? ' They’re a customer now.' : ''}`) + tmNote)
     } catch (e) {
       setError((e as Error).message)
       setBusy(false)
