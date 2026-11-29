@@ -1,4 +1,4 @@
-import { BarChart3, BadgeIndianRupee, Zap, Blocks, GraduationCap, TrendingUp, Wallet, Building2, CalendarCheck, CalendarClock, Clock3, Contact, CreditCard, Database, FileText, Handshake, LayoutGrid, Megaphone, MessageCircle, MessageSquareText, MessagesSquare, Network, PackageCheck, Phone, PhoneCall, PhoneOutgoing, Plug, ScrollText, ShieldCheck, Sparkles, Sun, User, Users, Users2, Workflow, type LucideIcon } from 'lucide-react'
+import { Award, ClipboardCheck, FileCheck2, Gauge, Target, BarChart3, BadgeIndianRupee, Zap, Blocks, GraduationCap, TrendingUp, Wallet, Building2, CalendarCheck, CalendarClock, Clock3, Contact, CreditCard, Database, FileText, Handshake, LayoutGrid, Megaphone, MessageCircle, MessageSquareText, MessagesSquare, Network, PackageCheck, Phone, PhoneCall, PhoneOutgoing, Plug, ScrollText, ShieldCheck, Sparkles, Sun, User, Users, Users2, Workflow, type LucideIcon } from 'lucide-react'
 import { type SubBusinessType } from '@/auth/auth-context'
 
 /** `module` (+ `action`, default view): only shown to people with that permission */
@@ -102,6 +102,17 @@ export const navSections: { title: string; /** no heading shown in the side menu
     ],
   },
   {
+    title: 'Team',
+    items: [
+      { to: '/team-dashboard', label: 'Team Dashboard', icon: Gauge, optIn: true },
+      { to: '/tasks', label: 'Tasks', icon: ClipboardCheck, optIn: true },
+      { to: '/requests', label: 'Requests', icon: FileCheck2, optIn: true },
+      { to: '/scorecards', label: 'Scorecards', icon: Award, optIn: true },
+      { to: '/kra-setup', label: 'KRA Setup', icon: Target, optIn: true },
+      { to: '/teams', label: 'Teams', icon: Users2, optIn: true },
+    ],
+  },
+  {
     title: 'Company',
     hideTitle: true,
     items: [
@@ -129,6 +140,12 @@ export const navSections: { title: string; /** no heading shown in the side menu
 /** Top bar title + breadcrumb for each page. */
 export const pageMeta: Record<string, { title: string; crumb: string; icon: LucideIcon }> = {
   '/my-day': { title: 'My Day', crumb: 'Today', icon: Sun },
+  '/team-dashboard': { title: 'Team Dashboard', crumb: 'Tasks, KPI scores & escalations', icon: Gauge },
+  '/tasks': { title: 'Tasks', crumb: 'KRA & add-on tasks', icon: ClipboardCheck },
+  '/requests': { title: 'Requests', crumb: 'Purchases, refunds & approvals', icon: FileCheck2 },
+  '/scorecards': { title: 'Scorecards', crumb: 'Monthly KPI scores', icon: Award },
+  '/kra-setup': { title: 'KRA Setup', crumb: 'KRAs, weights & versions', icon: Target },
+  '/teams': { title: 'Teams', crumb: 'Departments & leads', icon: Users2 },
   '/dashboard': { title: 'Dashboards', crumb: 'Overview', icon: LayoutGrid },
   '/follow-ups': { title: 'Follow-ups', crumb: 'Calls & reminders', icon: CalendarClock },
   '/bookings': { title: 'Studio Schedule', crumb: 'Slots & bookings', icon: CalendarCheck },

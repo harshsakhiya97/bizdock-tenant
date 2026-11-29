@@ -16,6 +16,7 @@ import { AiInsights } from '@/ai/AiInsights'
 import { NotificationBell } from './NotificationBell'
 import { navSections, pageMeta, tabNames, type NavItem } from './nav'
 import { useTenant } from '@/tenant/useTenant'
+import { useTerm } from '@/tenant/useTerm'
 
 const STORAGE_KEY = 'bizdock.sidebarCollapsed'
 
@@ -40,6 +41,7 @@ function Shell() {
   const { pathname } = useLocation()
   const { profile, user, can, scope } = useAuth()
   const tenant = useTenant()
+  const term = useTerm()
   const [collapsed, setCollapsed] = useState(readCollapsed)
   const [mobileOpen, setMobileOpen] = useState(false)
   const [logoutOpen, setLogoutOpen] = useState(false)
@@ -144,7 +146,7 @@ function Shell() {
                         onClick={() => setOpenGroups((g) => ({ ...g, [to]: !groupOpen(to) }))}
                       >
                         <I size={17} strokeWidth={1.9} />
-                        <span className="nav-text">{label}</span>
+                        <span className="nav-text">{term(label)}</span>
                         <ChevronDown size={15} className="nav-chevron" />
                       </button>
                       {groupOpen(to) && (
@@ -152,7 +154,7 @@ function Shell() {
                           {children.map((c) => (
                             <NavLink key={c.to} to={c.to} className="nav-item nav-sub" title={c.label} onClick={() => setMobileOpen(false)}>
                               <c.icon size={16} strokeWidth={1.9} />
-                              <span className="nav-text">{c.label}</span>
+                              <span className="nav-text">{term(c.label)}</span>
                             </NavLink>
                           ))}
                         </div>
@@ -161,7 +163,7 @@ function Shell() {
                   ) : (
                     <NavLink key={to} to={to} className="nav-item" title={label} onClick={() => setMobileOpen(false)}>
                       <I size={17} strokeWidth={1.9} />
-                      <span className="nav-text">{label}</span>
+                      <span className="nav-text">{term(label)}</span>
                     </NavLink>
                   ),
                 )}
@@ -208,7 +210,7 @@ function Shell() {
                 <Menu size={18} />
               </button>
               <Icon size={19} />
-              <h1>{meta.title}</h1>
+              <h1>{term(meta.title)}</h1>
               <span className="sep">/</span>
               <small>{meta.crumb}</small>
             </div>

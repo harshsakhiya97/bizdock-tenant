@@ -57,6 +57,12 @@ import { WebinarDateWidgetsPage } from '@/widgets/WebinarDateWidgetsPage'
 import { EmbedPage } from '@/widgets/EmbedPage'
 import { AttendancePage } from '@/attendance/AttendancePage'
 import { ZoomWatchPage } from '@/pages/ZoomWatch'
+import { TeamsPage } from '@/kra/TeamsPage'
+import { KraSetupPage } from '@/kra/KraSetupPage'
+import { TasksPage } from '@/kra/TasksPage'
+import { ScorecardsPage } from '@/kra/ScorecardsPage'
+import { RequestsPage } from '@/kra/RequestsPage'
+import { TeamDashboardPage } from '@/kra/TeamDashboardPage'
 
 export default function App() {
   return (
@@ -117,6 +123,12 @@ export default function App() {
                 <Route path="/booking-list" element={<RequirePermission module="booking_list"><OrdersPage key="bookings" bookings /></RequirePermission>} />
                 <Route path="/enrolled-courses" element={<RequirePermission area="leads"><EnrolledCoursesPage /></RequirePermission>} />
                 <Route path="/upsell" element={<RequirePermission area="leads"><UpsellPage /></RequirePermission>} />
+                <Route path="/team-dashboard" element={<TeamDashboardPage />} />
+                <Route path="/tasks" element={<TasksPage />} />
+                <Route path="/requests" element={<RequestsPage />} />
+                <Route path="/scorecards" element={<ScorecardsPage />} />
+                <Route path="/kra-setup" element={<KraSetupPage />} />
+                <Route path="/teams" element={<TeamsPage />} />
                 <Route path="/expenses" element={<RequirePermission module="expenses"><ExpensesPage /></RequirePermission>} />
                 <Route path="/follow-ups" element={<RequirePermission area="leads"><FollowUpsPage /></RequirePermission>} />
                 <Route
