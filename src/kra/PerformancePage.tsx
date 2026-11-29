@@ -91,7 +91,7 @@ export function MyPerformance() {
       {(error || w.error) && <div className="alert alert-error">{error || w.error}</div>}
       <Flash msg={notice} dep={notice} />
       {!!others.length && (
-        <div className="panel-filters" style={{ marginBottom: 12 }}>
+        <div className="page-filters">
           <span className="muted small">Dashboard of</span>
           <div style={{ width: 280 }}>
             <SearchSelect

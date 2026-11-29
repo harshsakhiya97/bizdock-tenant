@@ -155,7 +155,7 @@ textarea.input { height: auto; padding: 10px 12px; resize: vertical; }
 .pager button.is-active { background: var(--brand); color: #fff; border-color: var(--brand); }
 
 .empty { padding: 48px 16px; text-align: center; color: var(--text-muted); font-size: 13px; }
-.empty svg { color: var(--text-faint); margin-bottom: 8px; }
+.empty svg { color: var(--text-faint); margin: 0 auto 8px; }
 
 /* ── Modal ───────────────────────────────────────────────── */
 .modal-backdrop { position: fixed; inset: 0; background: rgba(20, 20, 20, 0.35); display: grid; place-items: center; z-index: 70; padding: 16px; animation: fade .15s ease-out; }

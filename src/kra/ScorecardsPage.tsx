@@ -42,7 +42,7 @@ export function ScorecardsPage({ embedded }: { embedded?: boolean } = {}) {
   }, [tenant.id, month])
   useEffect(load, [load])
 
-  const people = useMemo(() => w.scope.filter((m) => m.designation && (w.isOwner || w.inHr || m.id !== w.me)), [w.scope, w.isOwner, w.inHr, w.me])
+  const people = useMemo(() => w.scope.filter((m) => m.designation && (w.roleOf(m.id)?.level ?? 3) >= 2 && (w.isOwner || w.inHr || m.id !== w.me)), [w])
   const cardOf = useCallback((id: string) => cards?.find((c) => c.member_id === id), [cards])
   const statusOf = (id: string): ScoreStatus => cardOf(id)?.status ?? 'draft'
   const list = people.filter((p) => !st || statusOf(p.id) === st)
@@ -82,7 +82,7 @@ export function ScorecardsPage({ embedded }: { embedded?: boolean } = {}) {
                     <tr>
                       <th>Employee</th>
                       <th>Team</th>
-                      <th>Designation</th>
+                      <th>Role</th>
                       <th>Rated by</th>
                       <th className="num">Score</th>
                       <th>Status</th>
@@ -105,8 +105,8 @@ export function ScorecardsPage({ embedded }: { embedded?: boolean } = {}) {
                             </div>
                           </td>
                           <td className="small">{team ? w.teamName.get(team) : '—'}</td>
-                          <td className="small">{p.designation}</td>
-                          <td className="small">{lead ? 'Owner / Admin HR' : w.nameOf(w.leadOf(team))}</td>
+                          <td className="small">{w.roleOf(p.id)?.name ?? p.designation}</td>
+                          <td className="small">{w.roleOf(p.id)?.is_admin ? 'Owner' : lead ? 'Owner / Admin HR' : w.leadOf(team) ? w.nameOf(w.leadOf(team)) : 'Admin / HR'}</td>
                           <td className="num">
                             <b>{card?.total != null ? card.total : '—'}</b>
                             {card?.total != null && <span className="muted"> / 100</span>}

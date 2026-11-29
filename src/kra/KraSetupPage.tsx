@@ -111,7 +111,7 @@ export function KraSetupPage({ only }: { only?: string } = {}) {
                   {w.roles.find((r) => r.name === d)?.is_lead && <span className="badge badge-brand" style={{ marginLeft: 6 }}>Lead</span>}
                 </b>
                 <span>
-                  {w.kras.filter((k) => k.kra_set_id === setFor(w.sets, d)?.id).length} KRAs · {(w.members ?? []).filter((m) => { const r = w.roles.find((x) => x.name === d); return r ? m.role_id === r.id : m.designation === d }).length} people
+                  {w.kras.filter((k) => k.kra_set_id === setFor(w.sets, d)?.id).length} KRAs · {((n) => `${n} ${n === 1 ? 'person' : 'people'}`)((w.members ?? []).filter((m) => { const r = w.roles.find((x) => x.name === d); return r ? m.role_id === r.id : m.designation === d }).length)}
                 </span>
               </button>
             ))}
@@ -227,6 +227,7 @@ export function KraSetupPage({ only }: { only?: string } = {}) {
       {(newDes || (roleEdit && role)) && (
         <RoleDrawer
           role={newDes ? null : role}
+          roles={w.roles}
           existing={designations}
           onClose={() => {
             setNewDes(false)
@@ -394,12 +395,29 @@ function HistoryDrawer({ designation, sets, onClose }: { designation: string; se
 /** New role / role settings: name, team lead, admin. A new role starts with its first (empty) KRA list and the
  *  access of a similar role (a lead role: an existing lead role's access; else a member role's). Renaming a role renames
  *  its KRA lists and its people's designation too. */
-export function RoleDrawer({ role, existing, onClose, onSaved }: { role: WorkRole | null; existing: string[]; onClose: () => void; onSaved: (name: string, msg: string) => void }) {
+export function RoleDrawer({
+  role,
+  existing,
+  parent: presetParent,
+  roles = [],
+  onClose,
+  onSaved,
+}: {
+  role: WorkRole | null
+  existing: string[]
+  /** a new role under this one (organisation chart) */
+  parent?: string | null
+  /** the workspace's roles, to pick where this one sits in the organisation chart */
+  roles?: WorkRole[]
+  onClose: () => void
+  onSaved: (name: string, msg: string) => void
+}) {
   const tenant = useTenant()
   const { membership } = useAuth()
   const [name, setName] = useState(role?.name ?? '')
   const [lead, setLead] = useState(role?.is_lead ?? false)
   const [admin, setAdmin] = useState(role?.is_admin ?? false)
+  const [parent, setParent] = useState<string | null>(role ? (role.parent_role_id ?? null) : (presetParent ?? null))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   async function save() {
@@ -410,7 +428,7 @@ export function RoleDrawer({ role, existing, onClose, onSaved }: { role: WorkRol
     setError(null)
     try {
       if (role) {
-        const { error: e } = await db().from('roles').update({ name: d, is_lead: lead && !admin, is_admin: admin }).eq('id', role.id)
+        const { error: e } = await db().from('roles').update({ name: d, is_lead: lead && !admin, is_admin: admin, ...(roles.length ? { parent_role_id: parent } : {}) }).eq('id', role.id)
         if (e) throw e
         if (d !== role.name) {
           await db().from('kra_sets').update({ designation: d }).eq('tenant_id', tenant.id).eq('designation', role.name)
@@ -419,10 +437,12 @@ export function RoleDrawer({ role, existing, onClose, onSaved }: { role: WorkRol
         onSaved(d, `${d} saved.`)
       } else {
         // access like a similar role
-        const { data: like } = await db().from('roles').select('permissions, level').eq('tenant_id', tenant.id).eq(admin ? 'is_admin' : 'is_lead', admin || lead).gte('level', 2).limit(1).maybeSingle()
+        let likeQ = db().from('roles').select('permissions, level').eq('tenant_id', tenant.id).gte('level', 2)
+        likeQ = admin ? likeQ.eq('is_admin', true) : lead ? likeQ.eq('is_lead', true) : likeQ.eq('is_lead', false).eq('is_admin', false)
+        const { data: like } = await likeQ.limit(1).maybeSingle()
         const { data: made, error: e } = await db()
           .from('roles')
-          .insert({ tenant_id: tenant.id, name: d, level: admin || lead ? 2 : 3, is_lead: lead && !admin, is_admin: admin, permissions: like?.permissions ?? {} })
+          .insert({ tenant_id: tenant.id, name: d, level: admin || lead ? 2 : 3, is_lead: lead && !admin, is_admin: admin, permissions: like?.permissions ?? {}, parent_role_id: parent })
           .select('id')
           .single()
         if (e) throw e
@@ -461,6 +481,18 @@ export function RoleDrawer({ role, existing, onClose, onSaved }: { role: WorkRol
           Name
         </Label>
         <TextInput id="nd" value={name} placeholder="e.g. Content Writer" onChange={(e) => setName(e.target.value)} />
+        {!!roles.length && (
+          <>
+            <Label htmlFor="nd-parent">Sits under (organisation chart)</Label>
+            <SearchSelect
+              id="nd-parent"
+              value={parent}
+              onChange={(v) => setParent(v ?? null)}
+              placeholder="Worked out from who its people report to"
+              options={roles.filter((r) => r.id !== role?.id && r.level >= 1).map((r) => ({ value: r.id, label: r.name }))}
+            />
+          </>
+        )}
       </FormSection>
       <FormSection title="What this role can do" description="What it can see in each module is set in Access Control.">
         <Checkbox id="nd-lead" checked={lead && !admin} onChange={(v) => setLead(v)} label="Team lead" description="Leads every team its person is in: sees, verifies and rates them" />

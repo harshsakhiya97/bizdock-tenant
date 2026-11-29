@@ -27,7 +27,7 @@ export function TeamMembersPage() {
   const [q, setQ] = useState('')
   const [edit, setEdit] = useState<{ member: MemberRow | null; role?: string } | null>(null)
   const [kraRole, setKraRole] = useState<string | null>(null)
-  const [roleForm, setRoleForm] = useState<{ role: WorkRole | null } | null>(null)
+  const [roleForm, setRoleForm] = useState<{ role: WorkRole | null; parent?: string } | null>(null)
   const [confirm, setConfirm] = useState<{ kind: 'disable' | 'enable' | 'reset'; m: MemberRow } | null>(null)
   const [notice, setNotice] = useState<string>()
   const [error, setError] = useState<string | null>(null)
@@ -120,6 +120,7 @@ export function TeamMembersPage() {
             onAdd={(roleId) => setEdit({ member: null, role: roleId })}
             onKras={(name) => setKraRole(name)}
             onRole={(r) => setRoleForm({ role: r })}
+            onSubRole={(parent) => setRoleForm({ role: null, parent })}
           />
         ) : (
           <div className="table-wrap">
@@ -187,6 +188,8 @@ export function TeamMembersPage() {
       {roleForm && (
         <RoleDrawer
           role={roleForm.role}
+          parent={roleForm.parent}
+          roles={w.roles}
           existing={w.roles.map((r) => r.name)}
           onClose={() => setRoleForm(null)}
           onSaved={(_n, msg) => {
@@ -343,6 +346,7 @@ function RoleChart({
   onAdd,
   onKras,
   onRole,
+  onSubRole,
 }: {
   w: ReturnType<typeof useWork>
   people: MemberRow[]
@@ -351,12 +355,18 @@ function RoleChart({
   onAdd: (roleId: string) => void
   onKras: (roleName: string) => void
   onRole: (r: WorkRole) => void
+  onSubRole: (parentRoleId: string) => void
 }) {
   const roles = w.roles.filter((r) => r.level >= 1)
   const ofRole = (r: WorkRole) => people.filter((m) => m.role_id === r.id)
-  const used = roles.filter((r) => ofRole(r).length)
+  const used = roles.filter((r) => ofRole(r).length || (r.parent_role_id && roles.some((x) => x.id === r.parent_role_id)))
   const parentOf = new Map<string, string | null>()
   for (const r of used) {
+    // set by hand (role settings / "+ Role" on a card) wins
+    if (r.parent_role_id && used.some((x) => x.id === r.parent_role_id)) {
+      parentOf.set(r.id, r.parent_role_id)
+      continue
+    }
     const votes = new Map<string, number>()
     for (const m of ofRole(r)) {
       const up = m.reports_to ? w.roleOf(m.reports_to) : null
@@ -384,7 +394,7 @@ function RoleChart({
     kids: used.filter((x) => parentOf.get(x.id) === r.id).sort(order).map(build),
   })
   const top = used.filter((r) => !parentOf.get(r.id)).sort(order).map(build)
-  const open = roles.filter((r) => !ofRole(r).length && r.level >= 2).sort(order)
+  const open = roles.filter((r) => !used.includes(r) && r.level >= 2).sort(order)
   const kraCount = (r: WorkRole) => w.kras.filter((k) => k.kra_set_id === setFor(w.sets, r.name)?.id).length
 
   const Card = ({ r, list }: { r: WorkRole; list: MemberRow[] }) => {
@@ -427,6 +437,11 @@ function RoleChart({
               </button>
             )}
           </div>
+        )}
+        {canManage && (
+          <button type="button" className="oc-addrole" onClick={() => onSubRole(r.id)} title={`Add a role under ${r.name}`}>
+            <Plus size={12} /> Role under this
+          </button>
         )}
       </div>
     )

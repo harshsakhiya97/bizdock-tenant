@@ -80,9 +80,9 @@ export function TasksPage() {
   return (
     <>
       <PageHead
-        title={w.isOwner ? 'Tasks' : w.isLead ? 'Team Tasks' : 'My Tasks'}
+        title={w.isOwner || w.inHr ? 'Tasks' : w.isLead ? 'Team Tasks' : 'My Tasks'}
         subtitle={
-          w.isOwner
+          w.isOwner || w.inHr
             ? 'Every task across all teams. KRA tasks are created on their own; add-on tasks are given by people.'
             : w.isLead
               ? 'Tasks of everyone in your team. Review the proof they submit.'

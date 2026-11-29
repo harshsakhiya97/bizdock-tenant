@@ -7,7 +7,7 @@ import { useTenant } from '@/tenant/useTenant'
 import { loadKraSets, loadTeams, type Kra, type KraSet, type TeamLink, type WorkTeam } from './api'
 
 /** a role: its KRAs (by name), whether it leads its people's teams, whether it is Admin / HR */
-export type WorkRole = { id: string; name: string; level: number; is_lead: boolean; is_admin: boolean }
+export type WorkRole = { id: string; name: string; level: number; is_lead: boolean; is_admin: boolean; parent_role_id: string | null }
 
 /**
  * Who's who for the KRA pages: members, their roles, teams, KRA sets.
@@ -34,7 +34,7 @@ export function useWork() {
       listMembers(tenant.id),
       loadTeams(tenant.id),
       loadKraSets(tenant.id),
-      db().from('roles').select('id, name, level, is_lead, is_admin').eq('tenant_id', tenant.id).order('level').order('name'),
+      db().from('roles').select('id, name, level, is_lead, is_admin, parent_role_id').eq('tenant_id', tenant.id).order('level').order('name'),
     ])
       .then(([m, t, k, r]) => {
         if (!live) return

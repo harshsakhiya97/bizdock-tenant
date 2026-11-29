@@ -41,7 +41,7 @@ export function TeamDashboardPage({ embedded }: { embedded?: boolean } = {}) {
   const all = w.isOwner || w.inHr
   const teams = all ? w.teams : w.teams.filter((t) => w.myLed.includes(t.id))
   const people = useMemo(
-    () => w.scope.filter((m) => (!team || w.teamsOf(m.id).includes(team)) && (!who || m.id === who)),
+    () => w.scope.filter((m) => (w.roleOf(m.id)?.level ?? 3) >= 2 && (!team || w.teamsOf(m.id).includes(team)) && (!who || m.id === who)),
     [w, team, who],
   )
   const ids = new Set(people.map((p) => p.id))
@@ -72,7 +72,7 @@ export function TeamDashboardPage({ embedded }: { embedded?: boolean } = {}) {
     <>
       {!embedded && <PageHead title="Team Dashboard" subtitle={all ? 'Every team: tasks, KPI scores, escalations and overdue work.' : `Your team: ${teams.map((t) => t.name).join(', ') || '—'}.`} />}
       {(error || w.error) && <div className="alert alert-error">{error || w.error}</div>}
-      <div className="panel-filters" style={{ marginBottom: 12 }}>
+      <div className="page-filters">
         {teams.length > 1 && (
           <div style={{ width: 220 }}>
             <SearchSelect

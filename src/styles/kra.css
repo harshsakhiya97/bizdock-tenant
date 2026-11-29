@@ -119,3 +119,19 @@ html[data-theme='manifest'] .sidebar .count-pill.is-alert { background: #e8574a;
 .oc-open { margin-top: 28px; border-top: 1px dashed var(--line); padding-top: 14px; }
 .oc-open h4 { margin: 0 0 10px; font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--text-muted); }
 .oc-open-list { display: flex; flex-wrap: wrap; gap: 12px; }
+
+/* Panel heading (title + actions) and a filter bar that sits on the page, not inside a panel */
+.panel-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 14px 18px; border-bottom: 1px solid var(--line); }
+.panel-head > div:first-child { min-width: 0; }
+.panel-head h3 { margin: 0; font-size: 16px; line-height: 1.3; }
+.panel-head p { margin: 3px 0 0; }
+.panel-head .row { flex-wrap: wrap; }
+.page-filters { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 16px; }
+.page-filters > .muted { white-space: nowrap; }
+.perf-tasks { padding-top: 4px; }
+.perf-result .perf-score { padding-top: 14px; }
+.perf-dead, .perf-bars { padding-top: 12px; }
+.kra-split > .panel { min-width: 0; }
+.oc-addrole { align-self: center; margin-top: 2px; border: 1px dashed var(--line-strong, #e0d5ca); background: none; border-radius: 999px; padding: 2px 10px; font-size: 11.5px; color: var(--text-muted); cursor: pointer; display: inline-flex; align-items: center; gap: 4px; font-family: inherit; }
+.oc-addrole:hover { border-color: var(--brand); color: var(--brand); }
+.oc-card.is-top .oc-addrole { color: #e9d6dc; border-color: rgba(255, 255, 255, .3); }
