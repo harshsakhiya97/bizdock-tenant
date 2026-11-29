@@ -140,7 +140,6 @@ export function TmPaymentsPage() {
           label="Collected"
           hint={Number(s.due ?? 0) > 0 ? `${rs(s.due)} due on ${(s.unpaid ?? 0).toLocaleString('en-IN')} invoices` : 'nothing due'}
         />
-        <StatCard icon={ReceiptText} tone="info" value={rs(s.gst)} label="GST in it" hint="18% included in the price" />
         <StatCard icon={RotateCcw} tone="danger" value={rs(s.refunds)} label="Refunds" hint={`${(s.refunded ?? 0).toLocaleString('en-IN')} refunded`} />
         <StatCard icon={Users} tone="success" value={(s.buyers ?? 0).toLocaleString('en-IN')} label="Paying students" hint={`net ${rs(Number(s.collected ?? 0) - Number(s.refunds ?? 0))}`} />
       </div>
