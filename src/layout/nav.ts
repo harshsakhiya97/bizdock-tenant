@@ -192,7 +192,7 @@ export const pageMeta: Record<string, { title: string; crumb: string; icon: Luci
   '/tm-payment-rows': { title: 'Payments', crumb: 'Payments received', icon: Wallet },
   '/teams-roles': { title: 'Teams & Roles', crumb: 'Teams, roles & KRAs', icon: Users2 },
   '/inner-circle': { title: 'Inner Circle', crumb: 'Inner Circle members', icon: Crown },
-  '/tm-payments': { title: 'Invoices', crumb: 'Course purchases from TagMango', icon: FileText },
+  '/tm-payments': { title: 'Invoices', crumb: 'Course purchases, TagMango & CRM', icon: FileText },
   '/team-members': { title: 'Team Members', crumb: 'People, roles & reporting', icon: Contact },
   '/teams': { title: 'Teams', crumb: 'Departments & leads', icon: Users2 },
   '/dashboard': { title: 'Dashboards', crumb: 'Overview', icon: LayoutGrid },

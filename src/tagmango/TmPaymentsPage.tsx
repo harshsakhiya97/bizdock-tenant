@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
-import { BadgeIndianRupee, Download, Printer, ReceiptText, RotateCcw, Users } from 'lucide-react'
+import { BadgeIndianRupee, Download, FileText, Printer, ReceiptText, RotateCcw, Users } from 'lucide-react'
 import { Button } from '@/components/Button'
 import { ALL_DATES, DateRangePicker, type Range } from '@/components/DateRange'
 import { Drawer } from '@/components/Drawer'
@@ -30,7 +30,7 @@ type Row = {
   email: string | null
   city: string | null
 }
-type Page = { total: number; rows: Row[]; stats: { count?: number; gross?: number; gst?: number; refunds?: number; refunded?: number; buyers?: number }; denied?: boolean }
+type Page = { total: number; rows: Row[]; stats: { count?: number; gross?: number; gst?: number; refunds?: number; refunded?: number; buyers?: number; billed?: number; collected?: number; due?: number; unpaid?: number }; denied?: boolean }
 type Biz = { name: string; legal_name: string | null; address: string | null; city: string | null; state: string | null; gst_number: string | null; phone: string | null; email: string | null }
 
 const rs = (n: number | null | undefined, dp = 0) => `₹${Number(n ?? 0).toLocaleString('en-IN', { minimumFractionDigits: dp, maximumFractionDigits: dp })}`
@@ -122,7 +122,7 @@ export function TmPaymentsPage() {
     <>
       <PageHead
         title="Invoices"
-        subtitle="Every course purchase from TagMango is an invoice: amount, GST and refunds. Open one to print it. Updated with the TagMango sync."
+        subtitle="Every course purchase is an invoice: the ones from TagMango (updated with the sync) and the ones added in the CRM. Open one to print it."
         actions={
           <Button variant="outline" disabled={exporting || !data?.total} onClick={() => void exportCsv()}>
             <Download size={15} /> {exporting ? 'Exporting…' : 'Export'}
@@ -132,10 +132,17 @@ export function TmPaymentsPage() {
       {error && <div className="alert alert-error">{error}</div>}
       {data?.denied && <div className="alert alert-error">You don't have access to payments. Ask the Owner or Admin / HR.</div>}
       <div className="stat-grid">
-        <StatCard icon={BadgeIndianRupee} tone="brand" value={rs(s.gross)} label="Collected" hint={`${(s.count ?? 0).toLocaleString('en-IN')} payments`} />
+        <StatCard icon={FileText} tone="brand" value={rs(s.billed ?? s.gross)} label="Billed" hint={`${(s.count ?? 0).toLocaleString('en-IN')} invoices`} />
+        <StatCard
+          icon={BadgeIndianRupee}
+          tone="success"
+          value={rs(s.collected)}
+          label="Collected"
+          hint={Number(s.due ?? 0) > 0 ? `${rs(s.due)} due on ${(s.unpaid ?? 0).toLocaleString('en-IN')} invoices` : 'nothing due'}
+        />
         <StatCard icon={ReceiptText} tone="info" value={rs(s.gst)} label="GST in it" hint="18% included in the price" />
         <StatCard icon={RotateCcw} tone="danger" value={rs(s.refunds)} label="Refunds" hint={`${(s.refunded ?? 0).toLocaleString('en-IN')} refunded`} />
-        <StatCard icon={Users} tone="success" value={(s.buyers ?? 0).toLocaleString('en-IN')} label="Paying students" hint={`net ${rs(Number(s.gross ?? 0) - Number(s.refunds ?? 0))}`} />
+        <StatCard icon={Users} tone="success" value={(s.buyers ?? 0).toLocaleString('en-IN')} label="Paying students" hint={`net ${rs(Number(s.collected ?? 0) - Number(s.refunds ?? 0))}`} />
       </div>
       <section className="panel">
         <div className="panel-filters">
