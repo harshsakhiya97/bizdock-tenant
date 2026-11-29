@@ -57,6 +57,7 @@ import { WebinarDateWidgetsPage } from '@/widgets/WebinarDateWidgetsPage'
 import { EmbedPage } from '@/widgets/EmbedPage'
 import { AttendancePage } from '@/attendance/AttendancePage'
 import { ZoomWatchPage } from '@/pages/ZoomWatch'
+import { ServerListSwitch } from '@/leads/ServerListPage'
 import { TagMangoLogsPage } from './integrations/TagMangoLogsPage'
 import { TeamsPage } from '@/kra/TeamsPage'
 import { KraSetupPage } from '@/kra/KraSetupPage'
@@ -111,9 +112,9 @@ export default function App() {
                     </RequirePermission>
                   }
                 />
-                <Route path="/leads" element={<RequirePermission area="leads"><LeadsPage key="leads" /></RequirePermission>} />
+                <Route path="/leads" element={<RequirePermission area="leads"><ServerListSwitch mode="enquiries" fallback={<LeadsPage key="leads" />} /></RequirePermission>} />
                 <Route path="/leads/:id" element={<RequirePermission area="leads"><LeadPage /></RequirePermission>} />
-                <Route path="/customers" element={<RequirePermission area="leads"><CustomersPage /></RequirePermission>} />
+                <Route path="/customers" element={<RequirePermission area="leads"><ServerListSwitch mode="students" fallback={<CustomersPage />} /></RequirePermission>} />
                 <Route path="/customers/:id" element={<RequirePermission area="leads"><LeadPage /></RequirePermission>} />
                 <Route path="/invoices" element={<RequirePermission module="bookings"><InvoicesPage /></RequirePermission>} />
                 <Route path="/reports/team" element={<RequirePermission module="team_report"><TeamReportPage /></RequirePermission>} />
