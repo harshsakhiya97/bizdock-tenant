@@ -137,6 +137,30 @@ export const navSections: { title: string; /** no heading shown in the side menu
   },
 ]
 
+/** A workspace look with its own menu: the sections and the pages in them, by path (from navSections; a group keeps its sub-pages).
+ *  Pages not listed don't show in that look's menu. */
+export const menuLayouts: Record<string, { title: string; items: string[] }[]> = {
+  manifest: [
+    { title: 'Overview', items: ['/my-day', '/dashboard', '/team-dashboard'] },
+    { title: 'CRM', items: ['/leads', '/customers', '/follow-ups', '/enrolled-courses', '/upsell'] },
+    { title: 'Growth', items: ['/automation', '/whatsapp', '/ai-calling', '/callyzer', '/reports'] },
+    { title: 'Team', items: ['/tasks', '/scorecards', '/kra-setup', '/requests', '/teams', '/meetings', '/attendance'] },
+    { title: 'Settings', items: ['/masters', '/access-control', '/integrations', '/businesses'] },
+  ],
+}
+
+/** The menu for a workspace: its look's own layout when it has one, else the standard sections. */
+export function menuFor(look?: string | null) {
+  const layout = look ? menuLayouts[look] : undefined
+  if (!layout) return navSections
+  const all = navSections.flatMap((s) => s.items)
+  return layout.map((s) => ({
+    title: s.title,
+    hideTitle: false,
+    items: s.items.map((to) => all.find((i) => i.to === to)).filter((i): i is NavItem => Boolean(i)),
+  }))
+}
+
 /** Top bar title + breadcrumb for each page. */
 export const pageMeta: Record<string, { title: string; crumb: string; icon: LucideIcon }> = {
   '/my-day': { title: 'My Day', crumb: 'Today', icon: Sun },

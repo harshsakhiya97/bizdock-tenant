@@ -7,7 +7,7 @@ export type Tenant = {
   logo_url: string | null
   favicon_url: string | null
   primary_color: string
-  /** sidebar look: 'light' (default) or 'dark' */
+  /** sidebar look: 'light' (default), 'dark', or 'manifest' (a whole look: maroon & gold, serif headings, own menu layout) */
   sidebar_style?: string | null
   /** hide the "Version · What's new" link and "Developed by BizDock" */
   hide_bizdock_branding?: boolean | null
