@@ -494,11 +494,11 @@ export function LeadPage() {
                 ))}
               </div>
             )}
-            {tmInvoices ? null : canPay && canInv && (
+            {canPay && canInv && (
               <div className="row-between">
                 <div className="seg seg-sm" role="group" aria-label="Payments">
                   <button type="button" className={paySub === 'invoice' ? 'is-active' : undefined} onClick={() => setPaySub('invoice')}>
-                    <Receipt size={14} /> Invoice <span className="muted small">{invCount ?? 0}</span>
+                    <Receipt size={14} /> Invoice <span className="muted small">{tmInvoices ? (purchases?.length ?? 0) : (invCount ?? 0)}</span>
                   </button>
                   <button type="button" className={paySub === 'direct' ? 'is-active' : undefined} onClick={() => setPaySub('direct')}>
                     <Wallet size={14} /> Direct Payments <span className="muted small">{payments ? directCount : 0}</span>
@@ -506,9 +506,9 @@ export function LeadPage() {
                 </div>
               </div>
             )}
-            {tmInvoices ? (
+            {tmInvoices && paySub === 'invoice' ? (
               <LeadTmInvoices purchases={purchases} lead={lead} />
-            ) : canInv && (!canPay || paySub === 'invoice') ? (
+            ) : !tmInvoices && canInv && (!canPay || paySub === 'invoice') ? (
               <LeadInvoices leadId={lead.id} refs={refs} onChanged={done} />
             ) : (
               <LeadPaymentsTab payments={payments} error={payError} />
