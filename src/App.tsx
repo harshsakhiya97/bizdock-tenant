@@ -61,6 +61,7 @@ import { ServerListSwitch } from '@/leads/ServerListPage'
 import { TagMangoLogsPage } from './integrations/TagMangoLogsPage'
 import { TeamsPage } from '@/kra/TeamsPage'
 import { TeamMembersPage } from '@/kra/TeamMembersPage'
+import { PerformancePage } from '@/kra/PerformancePage'
 import { KraSetupPage } from '@/kra/KraSetupPage'
 import { TasksPage } from '@/kra/TasksPage'
 import { ScorecardsPage } from '@/kra/ScorecardsPage'
@@ -133,6 +134,7 @@ export default function App() {
                 <Route path="/kra-setup" element={<KraSetupPage />} />
                 <Route path="/teams" element={<TeamsPage />} />
                 <Route path="/team-members" element={<TeamMembersPage />} />
+                <Route path="/performance" element={<PerformancePage />} />
                 <Route path="/expenses" element={<RequirePermission module="expenses"><ExpensesPage /></RequirePermission>} />
                 <Route path="/follow-ups" element={<RequirePermission area="leads"><FollowUpsPage /></RequirePermission>} />
                 <Route

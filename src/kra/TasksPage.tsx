@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { CheckCircle2, ClipboardCheck, Clock, Plus, RefreshCw, RotateCcw, Send } from 'lucide-react'
+import { CheckCircle2, ClipboardCheck, Clock, Paperclip, Plus, RefreshCw, RotateCcw, Send } from 'lucide-react'
 import { useAuth } from '@/auth/useAuth'
 import { Avatar } from '@/components/Avatar'
 import { Button } from '@/components/Button'
@@ -10,7 +10,7 @@ import { SearchSelect } from '@/components/SearchSelect'
 import { Empty, PageHead, Paged, SearchInput, StatCard } from '@/components/ui'
 import { db } from '@/lib/supabase'
 import { useTenant } from '@/tenant/useTenant'
-import { ensureKraTasks, fmtDay, loadTasks, TASK_STATUS, today, type TaskStatus, type WorkTask } from './api'
+import { ensureKraTasks, fmtDay, isOverdue, loadTasks, proofUrl, setFor, TASK_STATUS, today, uploadProof, type TaskStatus, type WorkTask } from './api'
 import { useWork } from './useWork'
 
 const daysAgo = (n: number) => {
@@ -68,13 +68,13 @@ export function TasksPage() {
     return visible.filter(
       (t) =>
         (!type || t.kind === type) &&
-        (!status || (status === 'overdue' ? t.status !== 'verified' && t.status !== 'submitted' && t.due_on < today() : t.status === status)) &&
+        (!status || (status === 'overdue' ? isOverdue(t) : t.status === status)) &&
         (!who || t.assigned_to === who) &&
         (!s || `${t.title} ${w.nameOf(t.assigned_to)}`.toLowerCase().includes(s)),
     )
   }, [visible, q, type, status, who, w])
   const count = (s: TaskStatus) => visible.filter((t) => t.status === s).length
-  const overdue = visible.filter((t) => t.status !== 'verified' && t.status !== 'submitted' && t.due_on < today()).length
+  const overdue = visible.filter(isOverdue).length
   const canReview = (t: WorkTask) => t.assigned_to !== w.me && (w.isOwner || (t.team_id ? w.myLed.includes(t.team_id) : w.isLead))
 
   return (
@@ -165,13 +165,13 @@ export function TasksPage() {
                   </thead>
                   <tbody>
                     {paged.map((t) => {
-                      const late = t.status !== 'verified' && t.status !== 'submitted' && t.due_on < today()
+                      const late = isOverdue(t)
                       const mine = t.assigned_to === w.me
                       return (
-                        <tr key={t.id}>
+                        <tr key={t.id} className={late ? 'is-overdue' : undefined}>
                           <td>
                             <b>{t.title}</b>
-                            {t.proof_value && t.status !== 'open' && <div className="muted small">📎 {t.proof_value}</div>}
+                            {(t.proof_value || t.proof_file_name) && t.status !== 'open' && <div className="muted small">📎 {[t.proof_file_name, t.proof_value].filter(Boolean).join(' · ')}</div>}
                             {t.status === 'sent_back' && t.review_note && <div className="danger-text small">↩ {t.review_note}</div>}
                           </td>
                           <td className="nowrap">
@@ -180,7 +180,7 @@ export function TasksPage() {
                                 ↻ {(t.kra_id && kraCode.get(t.kra_id)) || 'KRA'} · {t.frequency}
                               </span>
                             ) : (
-                              <span className="badge badge-warning">+ Add-on</span>
+                              <span className="badge badge-warning">+ Add-on{t.kra_id && kraCode.get(t.kra_id) ? ` · ${kraCode.get(t.kra_id)}` : ''}</span>
                             )}
                           </td>
                           {!mineOnly && (
@@ -195,7 +195,7 @@ export function TasksPage() {
                           <td className="small">{t.team_id ? w.teamName.get(t.team_id) : '—'}</td>
                           <td className={`nowrap small${late ? ' danger-text' : ''}`}>{t.due_on === today() ? 'Today' : fmtDay(t.due_on)}</td>
                           <td>
-                            <span className={`badge ${late && t.status === 'open' ? 'badge-danger' : TASK_STATUS[t.status].badge}`}>{late && t.status === 'open' ? 'Overdue' : TASK_STATUS[t.status].label}</span>
+                            <span className={`badge ${late ? 'badge-danger' : TASK_STATUS[t.status].badge}`}>{late ? (t.status === 'sent_back' ? 'Sent back · overdue' : 'Overdue') : TASK_STATUS[t.status].label}</span>
                           </td>
                           <td className="right nowrap">
                             {t.status === 'submitted' && canReview(t) ? (
@@ -266,11 +266,14 @@ export function AddOnDrawer({ onClose, onSaved }: { onClose: () => void; onSaved
   const tenant = useTenant()
   const { membership } = useAuth()
   const w = useWork()
-  const [f, setF] = useState({ title: '', to: '' as string, due: today(), priority: 'normal', note: '' })
+  const [f, setF] = useState({ title: '', to: '' as string, kra: '' as string, due: today(), priority: 'normal', note: '' })
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((d) => ({ ...d, [k]: v }))
   const myTeams = w.me ? w.teamsOf(w.me) : []
+  // the assignee's KRAs (their role's list in force today): the task counts under the one picked
+  const theirSet = f.to ? setFor(w.sets, w.designationOf(f.to)) : null
+  const theirKras = theirSet ? w.kras.filter((k) => k.kra_set_id === theirSet.id).sort((a, b) => a.sort_order - b.sort_order) : []
   async function save() {
     if (!f.title.trim()) return setError('Write the task.')
     if (!f.to) return setError('Pick who it is for.')
@@ -278,7 +281,7 @@ export function AddOnDrawer({ onClose, onSaved }: { onClose: () => void; onSaved
     const team = w.isOwner ? w.homeTeam(f.to) : (w.teamsOf(f.to).find((t) => myTeams.includes(t)) ?? null)
     const { error: e } = await db()
       .from('work_tasks')
-      .insert({ tenant_id: tenant.id, title: f.title.trim() + (f.note.trim() ? ` — ${f.note.trim()}` : ''), kind: 'addon', team_id: team, assigned_to: f.to, assigned_by: membership?.id ?? null, due_on: f.due || today(), priority: f.priority })
+      .insert({ tenant_id: tenant.id, title: f.title.trim() + (f.note.trim() ? ` — ${f.note.trim()}` : ''), kind: 'addon', kra_id: f.kra || null, team_id: team, assigned_to: f.to, assigned_by: membership?.id ?? null, due_on: f.due || today(), priority: f.priority })
     setBusy(false)
     if (e) return setError(e.message)
     onSaved(`Task given to ${w.nameOf(f.to)}.`)
@@ -320,9 +323,20 @@ export function AddOnDrawer({ onClose, onSaved }: { onClose: () => void; onSaved
             <SearchSelect
               id="ao-to"
               value={f.to || null}
-              onChange={(v) => set('to', v ?? '')}
+              onChange={(v) => setF((d) => ({ ...d, to: v ?? '', kra: '' }))}
               placeholder="Search a team member"
               options={(w.assignable.length ? w.assignable : (w.members ?? []).filter((m) => m.id === w.me)).map((m) => ({ value: m.id, label: m.name }))}
+            />
+          </div>
+          <div className="span-2">
+            <Label htmlFor="ao-k">Counts under KRA</Label>
+            <SearchSelect
+              id="ao-k"
+              value={f.kra || null}
+              onChange={(v) => set('kra', v ?? '')}
+              disabled={!f.to || !theirKras.length}
+              placeholder={!f.to ? 'Pick the person first' : theirKras.length ? 'Optional · pick a KRA' : 'No KRAs for their role yet'}
+              options={theirKras.map((k) => ({ value: k.id, label: `${k.code} · ${k.name}` }))}
             />
           </div>
           <div>
@@ -353,21 +367,39 @@ export function AddOnDrawer({ onClose, onSaved }: { onClose: () => void; onSaved
 }
 
 export function DoneDrawer({ task, kraCode, onClose, onSaved }: { task: WorkTask; kraCode?: string; onClose: () => void; onSaved: (m: string) => void }) {
-  const [kind, setKind] = useState<'link' | 'screenshot' | 'note'>('link')
-  const [value, setValue] = useState('')
+  const tenant = useTenant()
+  const [link, setLink] = useState('')
+  const [file, setFile] = useState<File | null>(null)
   const [note, setNote] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   async function save() {
-    if (!value.trim()) return setError('Add the proof: a link, screenshot link or a short note of what was done.')
+    const url = link.trim()
+    if (url && !/^https?:\/\//i.test(url)) return setError('The link should start with https://')
     setBusy(true)
-    const { error: e } = await db()
-      .from('work_tasks')
-      .update({ status: 'submitted', proof_type: kind, proof_value: value.trim(), proof_note: note.trim() || null, submitted_at: new Date().toISOString(), review_note: null })
-      .eq('id', task.id)
-    setBusy(false)
-    if (e) return setError(e.message)
-    onSaved('Submitted · your team lead will verify it.')
+    setError(null)
+    try {
+      const path = file ? await uploadProof(tenant.id, task.id, file) : null
+      const { error: e } = await db()
+        .from('work_tasks')
+        .update({
+          status: 'submitted',
+          proof_type: path ? 'file' : url ? 'link' : note.trim() ? 'note' : null,
+          proof_value: url || null,
+          proof_file: path,
+          proof_file_name: file?.name ?? null,
+          proof_note: note.trim() || null,
+          submitted_at: new Date().toISOString(),
+          review_note: null,
+        })
+        .eq('id', task.id)
+      if (e) throw e
+      onSaved('Submitted · your team lead will verify it.')
+    } catch (e) {
+      setError((e as Error).message)
+    } finally {
+      setBusy(false)
+    }
   }
   return (
     <Drawer
@@ -391,38 +423,27 @@ export function DoneDrawer({ task, kraCode, onClose, onSaved }: { task: WorkTask
       <div className="kra-taskhead">
         <b>{task.title}</b>
         <span>
-          {kraCode ? `KRA ${kraCode} · ${task.frequency}` : 'Add-on task'} · due {fmtDay(task.due_on)}
+          {task.kind === 'kra' ? `KRA ${kraCode ?? ''} · ${task.frequency}` : `Add-on task${kraCode ? ` · counts under ${kraCode}` : ''}`} · due {fmtDay(task.due_on)}
         </span>
       </div>
       {task.status === 'sent_back' && task.review_note && <div className="alert alert-error">Sent back: {task.review_note}</div>}
-      <FormSection title="Proof" description="Only verified tasks count towards the monthly scorecard.">
+      <FormSection title="Proof" description="Optional, but it helps your team lead verify. Only verified tasks count towards the monthly scorecard.">
         <div className="form-grid">
           <div className="span-2">
-            <Label htmlFor="pf-k">Type</Label>
-            <SearchSelect
-              id="pf-k"
-              value={kind}
-              onChange={(v) => setKind((v ?? 'link') as typeof kind)}
-              options={[
-                { value: 'link', label: 'Link (published post, Drive file, sheet…)' },
-                { value: 'screenshot', label: 'Screenshot link' },
-                { value: 'note', label: 'Note of what was done' },
-              ]}
-            />
+            <Label htmlFor="pf-f">File</Label>
+            <label className="kra-file">
+              <input id="pf-f" type="file" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+              <Paperclip size={15} />
+              <span>{file ? `${file.name} · ${Math.max(1, Math.round(file.size / 1024))} KB` : 'Attach a screenshot, PDF, video… (up to 25 MB)'}</span>
+            </label>
           </div>
           <div className="span-2">
-            <Label htmlFor="pf-v" required>
-              {kind === 'note' ? 'What was done' : 'Link'}
-            </Label>
-            {kind === 'note' ? (
-              <TextArea id="pf-v" rows={3} value={value} onChange={(e) => setValue(e.target.value)} />
-            ) : (
-              <TextInput id="pf-v" value={value} placeholder="https://…" onChange={(e) => setValue(e.target.value)} />
-            )}
+            <Label htmlFor="pf-v">Link</Label>
+            <TextInput id="pf-v" value={link} placeholder="https://… published post, Drive file, sheet" onChange={(e) => setLink(e.target.value)} />
           </div>
           <div className="span-2">
             <Label htmlFor="pf-n">Note for team lead</Label>
-            <TextInput id="pf-n" value={note} placeholder="Optional · e.g. 2 shorts, 4 points" onChange={(e) => setNote(e.target.value)} />
+            <TextArea id="pf-n" rows={2} value={note} placeholder="e.g. 2 shorts posted, 4 groups covered" onChange={(e) => setNote(e.target.value)} />
           </div>
         </div>
       </FormSection>
@@ -444,6 +465,10 @@ function ReviewDrawer({ task, canReview, name, onClose, onSaved }: { task: WorkT
     onSaved(ok ? `Verified · counts for ${name}.` : `Sent back to ${name}.`)
   }
   const link = task.proof_value && /^https?:\/\//.test(task.proof_value)
+  const [fileUrl, setFileUrl] = useState<string | null>(null)
+  useEffect(() => {
+    if (task.proof_file) void proofUrl(task.proof_file).then(setFileUrl, () => setFileUrl(null))
+  }, [task.proof_file])
   return (
     <Drawer
       open
@@ -475,8 +500,22 @@ function ReviewDrawer({ task, canReview, name, onClose, onSaved }: { task: WorkT
           {name} · due {fmtDay(task.due_on)} · <span className={`badge ${TASK_STATUS[task.status].badge}`}>{TASK_STATUS[task.status].label}</span>
         </span>
       </div>
-      <FormSection title={`Proof · ${task.proof_type ?? '—'}`}>
-        <div className="kra-proof">{link ? <a href={task.proof_value!} target="_blank" rel="noreferrer">{task.proof_value}</a> : task.proof_value || <span className="muted">No proof attached</span>}</div>
+      <FormSection title="Proof">
+        {task.proof_file && (
+          <div className="kra-proof">
+            <Paperclip size={14} />{' '}
+            {fileUrl ? (
+              <a href={fileUrl} target="_blank" rel="noreferrer">
+                {task.proof_file_name ?? 'File'}
+              </a>
+            ) : (
+              (task.proof_file_name ?? 'File')
+            )}
+          </div>
+        )}
+        {(task.proof_value || !task.proof_file) && (
+          <div className="kra-proof">{link ? <a href={task.proof_value!} target="_blank" rel="noreferrer">{task.proof_value}</a> : task.proof_value || <span className="muted">No proof attached</span>}</div>
+        )}
         {task.proof_note && <p className="small">{task.proof_note}</p>}
       </FormSection>
       {canReview && (

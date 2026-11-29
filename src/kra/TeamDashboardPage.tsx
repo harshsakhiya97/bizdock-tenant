@@ -4,7 +4,7 @@ import { Avatar } from '@/components/Avatar'
 import { SearchSelect } from '@/components/SearchSelect'
 import { Empty, PageHead, Paged, StatCard } from '@/components/ui'
 import { useTenant } from '@/tenant/useTenant'
-import { fmtMonth, loadScorecards, loadTasks, monthStart, SCORE_STATUS, today, type Scorecard, type WorkTask } from './api'
+import { fmtDay, fmtMonth, isOverdue, loadScorecards, loadTasks, monthStart, SCORE_STATUS, type Scorecard, type WorkTask } from './api'
 import { ScorecardDrawer } from './ScorecardsPage'
 import { useWork } from './useWork'
 
@@ -54,7 +54,18 @@ export function TeamDashboardPage() {
   const score = (id: string) => cards.find((c) => c.member_id === id)
   const scores = people.map((p) => score(p.id)?.total).filter((x): x is number => x != null)
   const avg = scores.length ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : null
-  const overdue = mine.filter((t) => t.status !== 'verified' && t.status !== 'submitted' && t.due_on < today()).length
+  const lateTasks = mine.filter(isOverdue).sort((a, b) => a.due_on.localeCompare(b.due_on))
+  const overdue = lateTasks.length
+  const lateOf = (id: string) => lateTasks.filter((t) => t.assigned_to === id).length
+  // average KPI score by team (Owner / Admin / HR, all teams)
+  const byTeam = all && !team && !who
+    ? w.teams
+        .map((t) => {
+          const v = people.filter((m) => w.homeTeam(m.id) === t.id).map((m) => score(m.id)?.total).filter((x): x is number => x != null)
+          return { id: t.id, name: t.name, avg: v.length ? Math.round(v.reduce((a, b) => a + b, 0) / v.length) : null, n: v.length }
+        })
+        .filter((x) => people.some((m) => w.homeTeam(m.id) === x.id))
+    : []
   const escalations = mine.filter((t) => (t.priority === 'urgent' || t.status === 'sent_back') && t.status !== 'verified').length
 
   return (
@@ -88,6 +99,64 @@ export function TeamDashboardPage() {
         <StatCard icon={AlertTriangle} tone="warning" value={escalations} label="Open escalations" hint="urgent or sent back" />
         <StatCard icon={Clock} tone="danger" value={overdue} label="Overdue tasks" />
       </div>
+      {!!byTeam.length && (
+        <section className="panel">
+          <div className="panel-head">
+            <h3>Average KPI score by team</h3>
+            <span className="muted small">{fmtMonth(month)}</span>
+          </div>
+          <div className="perf-bars">
+            {byTeam.map((b) => (
+              <div key={b.id} className="perf-bar">
+                <span>{b.name}</span>
+                <div className="kra-bar">
+                  <div style={{ width: `${b.avg ?? 0}%` }} />
+                </div>
+                <b>{b.avg != null ? `${b.avg}/100` : <span className="muted">—</span>}</b>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+      {!!lateTasks.length && (
+        <section className="panel perf-alert">
+          <div className="panel-head">
+            <h3>
+              <AlertTriangle size={16} /> Overdue tasks
+            </h3>
+            <span className="muted small">{lateTasks.length} past their due date · chase these</span>
+          </div>
+          <div className="table-wrap">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>Task</th>
+                  <th>Assigned to</th>
+                  <th>Team</th>
+                  <th>Due</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {lateTasks.slice(0, 15).map((t) => (
+                  <tr key={t.id} className="is-overdue">
+                    <td>
+                      <b>{t.title}</b>
+                    </td>
+                    <td>{w.nameOf(t.assigned_to)}</td>
+                    <td className="small">{t.team_id ? w.teamName.get(t.team_id) : '—'}</td>
+                    <td className="small danger-text">{fmtDay(t.due_on)}</td>
+                    <td>
+                      <span className="badge badge-danger">{t.status === 'sent_back' ? 'Sent back · overdue' : 'Overdue'}</span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {lateTasks.length > 15 && <p className="muted small" style={{ padding: '0 16px 12px' }}>+ {lateTasks.length - 15} more on the Tasks page (filter: Overdue)</p>}
+        </section>
+      )}
       <section className="panel">
         <div className="panel-head">
           <h3>Employees</h3>
@@ -106,10 +175,11 @@ export function TeamDashboardPage() {
                     <tr>
                       <th>Employee</th>
                       <th>Team</th>
-                      <th>Designation</th>
+                      <th>Role</th>
                       <th className="num">Assigned</th>
                       <th className="num">Verified</th>
                       <th className="num">Pending</th>
+                      <th className="num">Overdue</th>
                       <th>Completion</th>
                       <th className="num">KPI score</th>
                       <th>Scorecard</th>
@@ -130,10 +200,11 @@ export function TeamDashboardPage() {
                             </div>
                           </td>
                           <td className="small">{t ? w.teamName.get(t) : '—'}</td>
-                          <td className="small">{p.designation || '—'}</td>
+                          <td className="small">{w.roleOf(p.id)?.name ?? p.designation ?? '—'}</td>
                           <td className="num">{s.a}</td>
                           <td className="num">{s.v}</td>
                           <td className="num">{s.p}</td>
+                          <td className={`num${lateOf(p.id) ? ' danger-text' : ''}`}>{lateOf(p.id) ? <b>{lateOf(p.id)}</b> : '0'}</td>
                           <td style={{ width: 130 }}>
                             <div className="kra-bar">
                               <div style={{ width: `${s.r}%` }} />

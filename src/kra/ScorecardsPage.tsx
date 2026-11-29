@@ -9,7 +9,7 @@ import { Flash } from '@/components/Flash'
 import { SearchSelect } from '@/components/SearchSelect'
 import { Empty, PageHead, Paged, StatCard } from '@/components/ui'
 import { useTenant } from '@/tenant/useTenant'
-import { fmtMonth, loadScorecards, monthStart, points, RATED_BY, saveScorecard, SCORE_STATUS, setFor, type Kra, type Scorecard, type ScoreStatus } from './api'
+import { fmtMonth, loadScorecards, loadTasks, monthStart, nextMonthStart, points, RATED_BY, saveScorecard, SCORE_STATUS, setFor, type Kra, type Scorecard, type ScoreStatus, type WorkTask } from './api'
 import { useWork } from './useWork'
 
 const months = () => {
@@ -157,6 +157,18 @@ export function ScorecardDrawer({ memberId, month, card, onClose, onSaved }: { m
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const status: ScoreStatus = card?.status ?? 'draft'
+  // evidence for the rater: this month's tasks under each KRA (KRA tasks + add-on tasks given under it)
+  const [tasks, setTasks] = useState<WorkTask[]>([])
+  useEffect(() => {
+    const end = nextMonthStart(new Date(`${month}T00:00:00`))
+    loadTasks(tenant.id, month)
+      .then((t) => setTasks(t.filter((x) => x.assigned_to === memberId && x.due_on < end)))
+      .catch(() => setTasks([]))
+  }, [tenant.id, month, memberId])
+  const evidence = (kraId: string) => {
+    const t = tasks.filter((x) => x.kra_id === kraId)
+    return { v: t.filter((x) => x.status === 'verified').length, n: t.length, extra: t.filter((x) => x.kind === 'addon').length }
+  }
   const team = w.homeTeam(memberId)
   const isLeadPerson = w.teamsOf(memberId).some((t) => w.leadOf(t) === memberId)
   const myLeadOfHim = !isLeadPerson && w.leadOf(team) === w.me && memberId !== w.me
@@ -256,6 +268,7 @@ export function ScorecardDrawer({ memberId, month, card, onClose, onSaved }: { m
                   <th>KRA</th>
                   <th className="num">Weight</th>
                   <th>Rated by</th>
+                  <th title="Verified tasks this month / all tasks under the KRA">Tasks</th>
                   <th>Rating</th>
                   <th className="num">Points</th>
                 </tr>
@@ -265,7 +278,14 @@ export function ScorecardDrawer({ memberId, month, card, onClose, onSaved }: { m
                   <Fragment key={k.id}>
                     {k.section && k.section !== rows[i - 1]?.section && (
                       <tr key={`s${k.section}`} className="kra-sec">
-                        <td colSpan={5}>{k.section === 'A' ? 'A. Team performance' : 'B. Individual performance'}</td>
+                        <td colSpan={5}>{k.section === 'A' ? 'A. Team / lead performance' : 'B. Individual performance'}</td>
+                        <td className="num">
+                          {(() => {
+                            const part = rows.filter((x) => x.section === k.section)
+                            const got = Math.round(part.reduce((t, x) => t + points(ratings[x.id], Number(x.weight)), 0) * 10) / 10
+                            return `${got} / ${part.reduce((t, x) => t + Number(x.weight), 0)}`
+                          })()}
+                        </td>
                       </tr>
                     )}
                     <tr>
@@ -274,6 +294,18 @@ export function ScorecardDrawer({ memberId, month, card, onClose, onSaved }: { m
                       </td>
                       <td className="num">{Number(k.weight)}%</td>
                       <td className="small">{RATED_BY[k.rated_by]}</td>
+                      <td className="small nowrap">
+                        {(() => {
+                          const e = evidence(k.id)
+                          return e.n ? (
+                            <span title={e.extra ? `${e.extra} add-on` : undefined}>
+                              <b>{e.v}</b>/{e.n} verified{e.extra ? ` · +${e.extra}` : ''}
+                            </span>
+                          ) : (
+                            <span className="muted">—</span>
+                          )
+                        })()}
+                      </td>
                       <td>
                         {canRate(k) ? (
                           <input
@@ -301,7 +333,7 @@ export function ScorecardDrawer({ memberId, month, card, onClose, onSaved }: { m
                   </Fragment>
                 ))}
                 <tr className="kra-total">
-                  <td colSpan={4}>Total monthly KPI score</td>
+                  <td colSpan={5}>Total monthly KPI score</td>
                   <td className="num">
                     <b>{total}</b> / 100
                   </td>

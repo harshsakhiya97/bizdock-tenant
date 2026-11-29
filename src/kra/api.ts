@@ -35,6 +35,8 @@ export type WorkTask = {
   proof_type: 'link' | 'file' | 'screenshot' | 'note' | 'auto' | null
   proof_value: string | null
   proof_note: string | null
+  proof_file: string | null
+  proof_file_name: string | null
   submitted_at: string | null
   reviewed_by: string | null
   review_note: string | null
@@ -155,13 +157,30 @@ export async function saveKraVersion(tenantId: string, set: KraSet, kras: Kra[],
 export async function loadTasks(tenantId: string, from: string) {
   const { data, error } = await db()
     .from('work_tasks')
-    .select('id, title, kind, kra_id, frequency, team_id, assigned_to, assigned_by, due_on, priority, status, proof_type, proof_value, proof_note, submitted_at, reviewed_by, review_note, created_at')
+    .select('id, title, kind, kra_id, frequency, team_id, assigned_to, assigned_by, due_on, priority, status, proof_type, proof_value, proof_note, proof_file, proof_file_name, submitted_at, reviewed_by, review_note, created_at')
     .eq('tenant_id', tenantId)
     .gte('due_on', from)
     .order('due_on', { ascending: false })
     .order('created_at', { ascending: false })
   fail(error)
   return (data ?? []) as WorkTask[]
+}
+
+/** past its due date and not done (submitted or verified) */
+export const isOverdue = (t: Pick<WorkTask, 'status' | 'due_on'>) => (t.status === 'open' || t.status === 'sent_back') && t.due_on < today()
+
+/** proof files: private bucket, path <tenant>/<task>/<time>-<name> */
+export async function uploadProof(tenantId: string, taskId: string, file: File) {
+  if (file.size > 25 * 1024 * 1024) throw new Error('The file is over 25 MB. Share a Drive link instead.')
+  const path = `${tenantId}/${taskId}/${Date.now()}-${file.name.replace(/[^\w.-]+/g, '_')}`
+  const { error } = await db().storage.from('task-proof').upload(path, file, { contentType: file.type || undefined, upsert: false })
+  fail(error)
+  return path
+}
+export async function proofUrl(path: string) {
+  const { data, error } = await db().storage.from('task-proof').createSignedUrl(path, 3600)
+  fail(error)
+  return data?.signedUrl ?? ''
 }
 
 const isMonday = (d: string) => new Date(`${d}T00:00:00`).getDay() === 1

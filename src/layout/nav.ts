@@ -105,6 +105,7 @@ export const navSections: { title: string; /** no heading shown in the side menu
     title: 'Team',
     items: [
       { to: '/team-dashboard', label: 'Team Dashboard', icon: Gauge, optIn: true },
+      { to: '/performance', label: 'My Performance', icon: TrendingUp, optIn: true },
       { to: '/tasks', label: 'Tasks', icon: ClipboardCheck, optIn: true },
       { to: '/requests', label: 'Requests', icon: FileCheck2, optIn: true },
       { to: '/scorecards', label: 'Scorecards', icon: Award, optIn: true },
@@ -142,10 +143,10 @@ export const navSections: { title: string; /** no heading shown in the side menu
  *  Pages not listed don't show in that look's menu. */
 export const menuLayouts: Record<string, { title: string; items: string[] }[]> = {
   manifest: [
-    { title: 'Overview', items: ['/my-day', '/dashboard', '/team-dashboard'] },
+    { title: 'Overview', items: ['/my-day', '/dashboard'] },
     { title: 'CRM', items: ['/leads', '/customers', '/follow-ups', '/enrolled-courses', '/upsell'] },
     { title: 'Growth', items: ['/automation', '/whatsapp', '/ai-calling', '/reports'] },
-    { title: 'Team', items: ['/team-members', '/teams', '/kra-setup', '/tasks', '/scorecards', '/requests', '/meetings', '/attendance'] },
+    { title: 'Team', items: ['/performance', '/team-dashboard', '/team-members', '/teams', '/kra-setup', '/tasks', '/scorecards', '/requests', '/meetings', '/attendance'] },
     { title: 'Settings', items: ['/masters', '/access-control', '/integrations', '/businesses'] },
   ],
 }
@@ -170,6 +171,7 @@ export const pageMeta: Record<string, { title: string; crumb: string; icon: Luci
   '/requests': { title: 'Requests', crumb: 'Purchases, refunds & approvals', icon: FileCheck2 },
   '/scorecards': { title: 'Scorecards', crumb: 'Monthly KPI scores', icon: Award },
   '/kra-setup': { title: 'Roles & KRAs', crumb: 'Roles, KRAs, weights & versions', icon: Target },
+  '/performance': { title: 'My Performance', crumb: 'Tasks, KRAs & scorecard', icon: TrendingUp },
   '/team-members': { title: 'Team Members', crumb: 'People, roles & reporting', icon: Contact },
   '/teams': { title: 'Teams', crumb: 'Departments & leads', icon: Users2 },
   '/dashboard': { title: 'Dashboards', crumb: 'Overview', icon: LayoutGrid },
