@@ -31,6 +31,9 @@ export function FunnelDrawer({
   onSaved: (msg: string) => void
 }) {
   const tenant = useTenant()
+  // one-business workspace: the business is set on its own; no lead owners: no assignment section
+  const oneBiz = !!tenant.extra_pages?.includes('single-business') && businesses.length === 1
+  const noOwner = !!tenant.extra_pages?.includes('no-lead-owner')
   const [input, setInput] = useState<FunnelInput>(() => ({
     business_id: funnel?.business_id ?? defaultBusinessId ?? (businesses.length === 1 ? businesses[0].id : ''),
     sub_business_id: funnel ? (funnel.sub_business_id ?? '') : (defaultSubId ?? ''),
@@ -139,7 +142,7 @@ export function FunnelDrawer({
       <form id="funnel-form" onSubmit={submit} className="stack">
         <FormSection title="Funnel">
           <div className="form-grid">
-            <div>
+            {!oneBiz && <div>
               <Label htmlFor="f-business" required>
                 Business
               </Label>
@@ -155,9 +158,9 @@ export function FunnelDrawer({
                   </option>
                 ))}
               </Select>
-            </div>
+            </div>}
             <SubBusinessSelect id="f-sub" businessId={input.business_id} value={input.sub_business_id} onChange={(v) => setInput((d) => ({ ...d, sub_business_id: v }))} />
-            <div className={cn(hasSubs && 'span-2')}>
+            <div className={cn((hasSubs || oneBiz) && 'span-2')}>
               <Label htmlFor="f-name" required>
                 Funnel name
               </Label>
@@ -203,7 +206,7 @@ export function FunnelDrawer({
           </div>
         </FormSection>
 
-        <FormSection title="Lead owner" description="Who new leads from this funnel (forms, sheets, imports) are assigned to.">
+        {!noOwner && <FormSection title="Lead owner" description="Who new leads from this funnel (forms, sheets, imports) are assigned to.">
           <div>
             <Label htmlFor="f-assign">Assign new leads to</Label>
             <Select id="f-assign" value={input.assign_mode} onChange={(e) => setInput((d) => ({ ...d, assign_mode: e.target.value as FunnelInput['assign_mode'] }))}>
@@ -241,7 +244,7 @@ export function FunnelDrawer({
               <Hint>Each new lead goes to the next ticked person, in this order. Inactive people are skipped.</Hint>
             </div>
           )}
-        </FormSection>
+        </FormSection>}
 
         {linked && (
           <FormSection title="Webinar" description="The webinar from Calendar & Webinars that this funnel registers people for.">
