@@ -77,6 +77,7 @@ export function ServerListPage({ mode, fixed }: { mode: Mode; fixed?: FixedCours
   const students = mode === 'students'
   // no lead owners in this workspace (e.g. Dr. Amiett Kumar): no Owner filter or column
   const noOwner = !!tenant.extra_pages?.includes('no-lead-owner')
+  const tmIds = !!tenant.extra_pages?.includes('courses-from-tagmango')
   const key = `srvlist.${fixed ? fixed.key : mode}.${tenant.id}`
   const kept = useMemo(() => {
     try {
@@ -266,7 +267,7 @@ export function ServerListPage({ mode, fixed }: { mode: Mode; fixed?: FixedCours
 
       <section className="panel">
         <div className="panel-filters row" style={{ flexWrap: 'wrap', gap: 10 }}>
-          <SearchInput placeholder="Name, phone, email or city" value={q} onChange={setQ} width={280} />
+          <SearchInput placeholder={tmIds ? 'Name, phone, email, city or TagMango ID' : 'Name, phone, email or city'} value={q} onChange={setQ} width={300} />
           <div style={{ width: 170 }}>
             <Select value={source} onChange={(e) => setSource(e.target.value)} aria-label="Source">
               <option value="">All sources</option>
