@@ -15,6 +15,7 @@ import { BookingDrawer } from '@/bookings/BookingDrawer'
 import { useBookingRefs } from '@/bookings/useBookingRefs'
 import type { BookingRow } from '@/bookings/types'
 import { useTenant } from '@/tenant/useTenant'
+import { useTerm } from '@/tenant/useTerm'
 import { freshRange, useKept } from '@/lib/useKept'
 import { listLeads, listMemberOptions, listSources } from './api'
 import { empty, listCustomerRevenue, type Revenue } from './customers'
@@ -95,6 +96,7 @@ export function CustomersPage() {
     return l.sub_business_id ? b?.subs.find((x) => x.id === l.sub_business_id)?.type : !b?.subs.length ? b?.type : null
   }
   const w = words(activeType(selected, sub))
+  const term = useTerm()
   const isPod = activeType(selected, sub) === BT.PAID_PODCAST
   const sourceName = (id: string | null) => sources.find((s) => s.id === id)?.name
   const ownerName = (id: string | null) => members.find((m) => m.id === id)?.name
@@ -219,7 +221,7 @@ export function CustomersPage() {
   return (
     <>
       <PageHead
-        title="Customers"
+        title={term('Customers')}
         subtitle={`Showing ${scopeText}${selected ? ` in ${selected.name}${sub ? ` · ${sub.name}` : ''}` : ''}.`}
         actions={
           can('leads', 'export') && (
@@ -233,7 +235,7 @@ export function CustomersPage() {
       <Flash msg={notice} dep={notice} />
 
       <div className="stat-grid">
-        <StatCard icon={Users} tone="brand" value={stats.count} label="Customers" hint={`Booked at least one ${w.one}`} onClick={showCust('Customers', () => true)} />
+        <StatCard icon={Users} tone="brand" value={stats.count} label={term('Customers')} hint={term(`Booked at least one ${w.one}`)} onClick={showCust('Customers', () => true)} />
         <StatCard icon={CalendarCheck} tone="info" value={stats.bookings} label={w.many} hint={stats.hours ? `${hrs(stats.hours)} of studio time` : undefined} onClick={showCust(w.many, (x) => x.r.count > 0)} />
         <StatCard icon={Wallet} tone="success" value={money(stats.paid)} label="Received" hint={`Billed ${money(stats.billed)}`} onClick={showCust('Received', (x) => x.r.paid > 0)} />
         <StatCard icon={AlertTriangle} tone="warning" value={money(stats.due)} label="Balance due" hint={`${stats.owing} customer${stats.owing === 1 ? '' : 's'} with payment pending`} onClick={showCust('Balance due', (x) => x.balance > 0.01)} />
@@ -333,7 +335,7 @@ export function CustomersPage() {
                       <th>Customer</th>
                       <th>Company</th>
                       <th>Source</th>
-                      <th>Customer since</th>
+                      <th>{term('Customer since')}</th>
                       <th className="num">{w.many}</th>
                       <th>Last {w.one}</th>
                       <th>Next {w.one}</th>

@@ -212,7 +212,7 @@ function Shell() {
               <Icon size={19} />
               <h1>{term(meta.title)}</h1>
               <span className="sep">/</span>
-              <small>{meta.crumb}</small>
+              <small>{term(meta.crumb)}</small>
             </div>
             <div className="topbar-right">
               <BusinessSwitcher />
