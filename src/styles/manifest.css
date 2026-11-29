@@ -148,6 +148,36 @@ html[data-theme='manifest'] .drawer { border-radius: 16px 0 0 16px; }
 html[data-theme='manifest'] :is(.modal-backdrop, .drawer-backdrop) { background: rgba(46, 8, 22, 0.38); }
 html[data-theme='manifest'] .drawer-head { background: #fcfaf7; }
 
+/* ── Login: one centred card on maroon (the prototype's login) ── */
+html[data-theme='manifest'] .auth {
+  display: flex; align-items: center; justify-content: center; padding: 32px 20px;
+  background: radial-gradient(circle at 30% 20%, #6b1d3c 0, var(--maroon) 45%, var(--maroon-3) 100%);
+}
+html[data-theme='manifest'] .auth-art { display: none; }
+html[data-theme='manifest'] .auth-form-side { background: transparent; padding: 0; width: 100%; max-width: 460px; }
+html[data-theme='manifest'] .auth-form {
+  max-width: none; gap: 16px; padding: 40px 40px 28px; border-radius: 20px; color: #fff;
+  background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(228, 189, 110, 0.35);
+  backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); box-shadow: 0 30px 80px rgba(0, 0, 0, 0.35);
+}
+html[data-theme='manifest'] .auth-wordmark { display: flex; flex-direction: column; align-items: center; gap: 12px; margin-bottom: 4px; }
+html[data-theme='manifest'] .auth-wordmark img { height: 66px; width: auto; }
+html[data-theme='manifest'] .auth-wordmark small { color: var(--gold-2); font-size: 11px; font-weight: 600; letter-spacing: .22em; text-transform: uppercase; }
+html[data-theme='manifest'] .auth-title h1 { color: #fff; font-size: 26px; }
+html[data-theme='manifest'] .auth-title p { color: #d9c3ca; }
+html[data-theme='manifest'] .auth-form .field-label, html[data-theme='manifest'] .auth-form label { color: #f3e6ea; }
+html[data-theme='manifest'] .auth-form .field-label .req { color: var(--gold-2); }
+html[data-theme='manifest'] .auth-form .input { height: 44px; background: #fff; color: var(--text); border-color: transparent; }
+html[data-theme='manifest'] .auth-form .input:focus { border-color: var(--gold); box-shadow: 0 0 0 3px rgba(228, 189, 110, .35); }
+html[data-theme='manifest'] .auth-forgot { color: var(--gold-2); }
+html[data-theme='manifest'] .auth-forgot:hover { color: #fff; }
+html[data-theme='manifest'] .auth-form .btn-primary { height: 46px; background: var(--gold); color: var(--maroon); font-size: 14px; font-weight: 700; }
+html[data-theme='manifest'] .auth-form .btn-primary:hover:not(:disabled) { background: var(--gold-2); }
+html[data-theme='manifest'] .auth-form .btn-primary:disabled { opacity: .55; }
+html[data-theme='manifest'] .auth-switch button { color: var(--gold-2); }
+html[data-theme='manifest'] .auth-version, html[data-theme='manifest'] .auth-dev { color: #a98892; }
+@media (max-width: 520px) { html[data-theme='manifest'] .auth-form { padding: 28px 22px 20px; } }
+
 /* the AI Insights button in gold */
 html[data-theme='manifest'] .ai-fab { background: var(--maroon); color: #fff; box-shadow: 0 10px 24px rgba(65, 12, 32, .3); }
 
