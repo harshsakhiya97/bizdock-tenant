@@ -1,0 +1,162 @@
+import { useEffect, useMemo, useState } from 'react'
+import { AlertTriangle, Award, ClipboardCheck, Clock, Users } from 'lucide-react'
+import { Avatar } from '@/components/Avatar'
+import { SearchSelect } from '@/components/SearchSelect'
+import { Empty, PageHead, Paged, StatCard } from '@/components/ui'
+import { useTenant } from '@/tenant/useTenant'
+import { fmtMonth, loadScorecards, loadTasks, monthStart, SCORE_STATUS, today, type Scorecard, type WorkTask } from './api'
+import { ScorecardDrawer } from './ScorecardsPage'
+import { useWork } from './useWork'
+
+const lastMonth = () => {
+  const d = new Date()
+  return monthStart(new Date(d.getFullYear(), d.getMonth() - 1, 1))
+}
+
+/** Management view: Owner sees all teams; a team lead sees their team. Tasks, KPI scores, escalations, overdue. */
+export function TeamDashboardPage() {
+  const tenant = useTenant()
+  const w = useWork()
+  const [month, setMonth] = useState(monthStart())
+  const [tasks, setTasks] = useState<WorkTask[] | null>(null)
+  const [cards, setCards] = useState<Scorecard[]>([])
+  const [team, setTeam] = useState<string | null>(null)
+  const [who, setWho] = useState<string | null>(null)
+  const [open, setOpen] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    setTasks(null)
+    Promise.all([loadTasks(tenant.id, month), loadScorecards(tenant.id, month)])
+      .then(([t, c]) => {
+        const end = new Date(`${month}T00:00:00`)
+        end.setMonth(end.getMonth() + 1)
+        const endKey = end.toLocaleDateString('en-CA')
+        setTasks(t.filter((x) => x.due_on < endKey))
+        setCards(c)
+      })
+      .catch((e: Error) => setError(e.message))
+  }, [tenant.id, month])
+
+  const all = w.isOwner || w.inHr
+  const teams = all ? w.teams : w.teams.filter((t) => w.myLed.includes(t.id))
+  const people = useMemo(
+    () => w.scope.filter((m) => (!team || w.teamsOf(m.id).includes(team)) && (!who || m.id === who)),
+    [w, team, who],
+  )
+  const ids = new Set(people.map((p) => p.id))
+  const mine = (tasks ?? []).filter((t) => ids.has(t.assigned_to))
+  const stat = (id: string) => {
+    const t = mine.filter((x) => x.assigned_to === id)
+    const v = t.filter((x) => x.status === 'verified').length
+    return { a: t.length, v, p: t.length - v, r: t.length ? Math.round((v / t.length) * 100) : 0 }
+  }
+  const score = (id: string) => cards.find((c) => c.member_id === id)
+  const scores = people.map((p) => score(p.id)?.total).filter((x): x is number => x != null)
+  const avg = scores.length ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : null
+  const overdue = mine.filter((t) => t.status !== 'verified' && t.status !== 'submitted' && t.due_on < today()).length
+  const escalations = mine.filter((t) => (t.priority === 'urgent' || t.status === 'sent_back') && t.status !== 'verified').length
+
+  return (
+    <>
+      <PageHead title="Team Dashboard" subtitle={all ? 'Every team: tasks, KPI scores, escalations and overdue work.' : `Your team: ${teams.map((t) => t.name).join(', ') || '—'}.`} />
+      {(error || w.error) && <div className="alert alert-error">{error || w.error}</div>}
+      <div className="panel-filters" style={{ marginBottom: 12 }}>
+        {teams.length > 1 && (
+          <div style={{ width: 220 }}>
+            <SearchSelect
+              value={team}
+              onChange={(v) => {
+                setTeam(v)
+                setWho(null)
+              }}
+              placeholder="All teams"
+              options={teams.map((t) => ({ value: t.id, label: t.name }))}
+            />
+          </div>
+        )}
+        <div style={{ width: 220 }}>
+          <SearchSelect value={who} onChange={setWho} placeholder="All employees" options={w.scope.filter((m) => !team || w.teamsOf(m.id).includes(team)).map((m) => ({ value: m.id, label: m.name }))} />
+        </div>
+        <div style={{ width: 200 }}>
+          <SearchSelect value={month} onChange={(v) => setMonth(v ?? monthStart())} options={[monthStart(), lastMonth()].map((m) => ({ value: m, label: fmtMonth(m) }))} />
+        </div>
+      </div>
+      <div className="stat-grid">
+        <StatCard icon={Users} tone="brand" value={people.length} label="Team members" />
+        <StatCard icon={Award} tone="success" value={avg != null ? `${avg}/100` : '—'} label="Average KPI score" hint={fmtMonth(month)} />
+        <StatCard icon={AlertTriangle} tone="warning" value={escalations} label="Open escalations" hint="urgent or sent back" />
+        <StatCard icon={Clock} tone="danger" value={overdue} label="Overdue tasks" />
+      </div>
+      <section className="panel">
+        <div className="panel-head">
+          <h3>Employees</h3>
+          <span className="muted small">Click a row for the scorecard</span>
+        </div>
+        {!tasks ? (
+          <div className="empty">Loading…</div>
+        ) : !people.length ? (
+          <Empty icon={ClipboardCheck}>No one here yet. Add people to teams first.</Empty>
+        ) : (
+          <Paged rows={people} reset={[team, who, month]}>
+            {(paged) => (
+              <div className="table-wrap">
+                <table className="table">
+                  <thead>
+                    <tr>
+                      <th>Employee</th>
+                      <th>Team</th>
+                      <th>Designation</th>
+                      <th className="num">Assigned</th>
+                      <th className="num">Verified</th>
+                      <th className="num">Pending</th>
+                      <th>Completion</th>
+                      <th className="num">KPI score</th>
+                      <th>Scorecard</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {paged.map((p) => {
+                      const s = stat(p.id)
+                      const c = score(p.id)
+                      const t = w.homeTeam(p.id)
+                      return (
+                        <tr key={p.id} className="is-clickable" onClick={() => setOpen(p.id)}>
+                          <td>
+                            <div className="row" style={{ gap: 8 }}>
+                              <Avatar name={p.name} size={26} />
+                              <b>{p.name}</b>
+                              {w.teamsOf(p.id).some((x) => w.leadOf(x) === p.id) && <span className="badge badge-brand">Lead</span>}
+                            </div>
+                          </td>
+                          <td className="small">{t ? w.teamName.get(t) : '—'}</td>
+                          <td className="small">{p.designation || '—'}</td>
+                          <td className="num">{s.a}</td>
+                          <td className="num">{s.v}</td>
+                          <td className="num">{s.p}</td>
+                          <td style={{ width: 130 }}>
+                            <div className="kra-bar">
+                              <div style={{ width: `${s.r}%` }} />
+                            </div>
+                            <span className="muted small">{s.r}%</span>
+                          </td>
+                          <td className="num">
+                            <b>{c?.total ?? '—'}</b>
+                          </td>
+                          <td>
+                            <span className={`badge ${SCORE_STATUS[c?.status ?? 'draft'].badge}`}>{SCORE_STATUS[c?.status ?? 'draft'].label}</span>
+                          </td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </Paged>
+        )}
+      </section>
+      {open && <ScorecardDrawer memberId={open} month={month} card={score(open)} onClose={() => setOpen(null)} onSaved={() => setOpen(null)} />}
+    </>
+  )
+}

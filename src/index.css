@@ -8,6 +8,7 @@
 @import "./styles/app.css" layer(components);
 /* the "Soft Indigo" look on top */
 @import "./styles/soft.css" layer(components);
+@import "./styles/kra.css" layer(components);
 
 /* Tailwind utilities read the same tokens */
 @theme inline {
