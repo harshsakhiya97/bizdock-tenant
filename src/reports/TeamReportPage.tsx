@@ -97,8 +97,10 @@ const COLS: Record<'done' | 'pending' | 'leads', StatCol<Item>[]> = {
 }
 
 /** Reports → Team Report: the follow-up work of a date range (this month by default), a card per team member; click any number for its records */
-export function TeamReportPage() {
+export function TeamReportPage({ embedded }: { embedded?: boolean } = {}) {
   const tenant = useTenant()
+  // a workspace without funnels (e.g. Dr. Amiett Kumar): no funnel picker or Funnels view
+  const noFunnels = !!tenant.extra_pages?.includes('no-funnels')
   const navigate = useNavigate()
   // kept for this tab: back from a lead, the same dates, funnel and view
   const [range, setRange] = useKept<Range>(`team-report.${tenant.id}.range`, () => presetRange('thisMonth'), freshRange)
@@ -138,14 +140,14 @@ export function TeamReportPage() {
   const load = useCallback(() => {
     setError(null)
     db()
-      .rpc('team_report_range2', { p_tenant: tenant.id, p_from: from, p_to: to, p_business: business, p_funnel: funnel })
+      .rpc('team_report_range2', { p_tenant: tenant.id, p_from: from, p_to: to, p_business: business, p_funnel: noFunnels ? null : funnel })
       .then(({ data, error: e }) => {
         if (e) return setError(e.message)
         const d = (data ?? {}) as { members?: Mem[]; funnels?: Fun[] }
         setMembers(d.members ?? [])
         setFuns(d.funnels ?? [])
       })
-  }, [tenant.id, from, to, business, funnel])
+  }, [tenant.id, from, to, business, funnel, noFunnels])
   useEffect(load, [load])
 
   /** a number's records; `m` null = everyone (a funnel's total); `fid`: that funnel (else the one picked above) */
@@ -161,7 +163,7 @@ export function TeamReportPage() {
       p_member: m?.id ?? null,
       p_kind: kind,
       p_business: business,
-      p_funnel: f,
+      p_funnel: noFunnels ? null : f,
     })
     setBusy(false)
     if (e) return setError(e.message)
@@ -177,7 +179,7 @@ export function TeamReportPage() {
   const top = list.reduce((x, m) => Math.max(x, m.done), 0)
   return (
     <>
-      <PageHead title="Team Report" subtitle={`Follow-ups of every team member · ${[funnelName, rangeLabel(range)].filter(Boolean).join(' · ')}`} />
+      {!embedded && <PageHead title="Team Report" subtitle={`Follow-ups of every team member · ${[funnelName, rangeLabel(range)].filter(Boolean).join(' · ')}`} />}
       {error && <div className="alert alert-error">{error}</div>}
 
       <div className="tr-bar">
@@ -186,6 +188,7 @@ export function TeamReportPage() {
           {busy && <span className="muted"> · Loading…</span>}
         </div>
         <div className="tr-date">
+          {!noFunnels && (
           <div className="seg seg-sm" role="group" aria-label="View">
             <button type="button" className={!byFunnel ? 'is-active' : undefined} onClick={() => setByFunnel(false)}>
               Members
@@ -194,6 +197,8 @@ export function TeamReportPage() {
               Funnels
             </button>
           </div>
+          )}
+          {!noFunnels && (
           <SearchSelect
             value={funnel ?? ''}
             onChange={(v) => setFunnel(v || null)}
@@ -203,6 +208,7 @@ export function TeamReportPage() {
             ariaLabel="Funnel"
             searchPlaceholder="Search funnels…"
           />
+          )}
           <DateRangePicker value={range} onChange={setRange} />
         </div>
       </div>
@@ -211,7 +217,7 @@ export function TeamReportPage() {
         <div className="panel">
           <Empty>Loading…</Empty>
         </div>
-      ) : byFunnel ? (
+      ) : byFunnel && !noFunnels ? (
         !funs.length ? (
           <div className="panel">
             <Empty>No follow-ups or open leads for these dates.</Empty>

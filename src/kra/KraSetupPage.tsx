@@ -16,7 +16,8 @@ import { useWork, type WorkRole } from './useWork'
  * KRA Setup: KRAs per designation with weights, daily/weekly tasks, monthly targets and who rates them.
  * Every change saves a new version from next month; months already scored keep their version.
  */
-export function KraSetupPage() {
+/** `only`: just this role's KRAs (no list of roles, no page heading) — used in the role's side panel on Team Members */
+export function KraSetupPage({ only }: { only?: string } = {}) {
   const tenant = useTenant()
   const { membership } = useAuth()
   const w = useWork()
@@ -33,7 +34,7 @@ export function KraSetupPage() {
     const named = w.roles.filter((r) => r.level >= 2).sort((a, b) => Number(b.is_admin) - Number(a.is_admin) || Number(b.is_lead) - Number(a.is_lead) || a.name.localeCompare(b.name)).map((r) => r.name)
     return [...named, ...[...new Set(w.sets.map((s) => s.designation))].filter((d) => !named.includes(d)).sort()]
   }, [w.roles, w.sets])
-  const des = cur ?? designations[0] ?? null
+  const des = only ?? cur ?? designations[0] ?? null
   const role = w.roles.find((r) => r.name === des) ?? null
   const set = setFor(w.sets, des) ?? w.sets.filter((s) => s.designation === des).sort((a, b) => a.version - b.version)[0] ?? null
   const upcoming = w.sets.filter((s) => s.designation === des && s.effective_from > today() && s.status === 'active').sort((a, b) => b.version - a.version)[0]
@@ -77,7 +78,7 @@ export function KraSetupPage() {
 
   return (
     <>
-      <PageHead
+      {!only && <PageHead
         title="Roles & KRAs"
         subtitle="Each role has its KRAs (weight, the daily task it creates, the monthly target, who rates it) and decides access. A team-lead role leads every team its person is in. Score = rating ÷ 10 × weight, out of 100."
         actions={
@@ -87,21 +88,21 @@ export function KraSetupPage() {
             </Button>
           )
         }
-      />
+      />}
       {(error || w.error) && <div className="alert alert-error">{error || w.error}</div>}
       <Flash msg={notice} dep={notice} />
-      <div className="stat-grid">
+      {!only && <div className="stat-grid">
         <StatCard icon={Target} tone="brand" value={designations.length} label="Roles" />
         <StatCard icon={Target} tone="info" value={new Set(w.kras.map((k) => k.code)).size} label="KRAs" />
         <StatCard icon={Users} tone="warning" value={(w.members ?? []).filter((m) => !m.is_support && w.roleOf(m.id)?.level !== 1 && w.roleOf(m.id)).length} label="People with a role" />
-      </div>
+      </div>}
       {!w.members ? (
         <div className="empty">Loading…</div>
       ) : !designations.length ? (
         <Empty icon={Target}>No KRAs yet.</Empty>
       ) : (
-        <div className="kra-split">
-          <section className="panel kra-list">
+        <div className={only ? undefined : 'kra-split'}>
+          {!only && <section className="panel kra-list">
             {designations.map((d) => (
               <button key={d} type="button" className={`kra-list-item${d === des ? ' is-on' : ''}`} onClick={() => setCur(d)}>
                 <b>
@@ -114,7 +115,7 @@ export function KraSetupPage() {
                 </span>
               </button>
             ))}
-          </section>
+          </section>}
           <section className="panel">
             <div className="panel-head">
               <div>
@@ -393,7 +394,7 @@ function HistoryDrawer({ designation, sets, onClose }: { designation: string; se
 /** New role / role settings: name, team lead, admin. A new role starts with its first (empty) KRA list and the
  *  access of a similar role (a lead role: an existing lead role's access; else a member role's). Renaming a role renames
  *  its KRA lists and its people's designation too. */
-function RoleDrawer({ role, existing, onClose, onSaved }: { role: WorkRole | null; existing: string[]; onClose: () => void; onSaved: (name: string, msg: string) => void }) {
+export function RoleDrawer({ role, existing, onClose, onSaved }: { role: WorkRole | null; existing: string[]; onClose: () => void; onSaved: (name: string, msg: string) => void }) {
   const tenant = useTenant()
   const { membership } = useAuth()
   const [name, setName] = useState(role?.name ?? '')

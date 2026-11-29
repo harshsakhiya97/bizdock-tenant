@@ -1,7 +1,7 @@
 /* ─────────────────────────────────────────────────────────────
    "Manifest" look (tenants.sidebar_style = 'manifest', Dr. Amiett Kumar):
    the clickable prototype's design — maroon sidebar with gold accents,
-   cream page, Playfair Display headings, the first stat card in maroon.
+   cream page, Pride's fonts (Inter / Plus Jakarta Sans), the first stat card in maroon.
    Only active on <html data-theme="manifest"> (branding.ts), so other
    workspaces are unchanged.
    ───────────────────────────────────────────────────────────── */
@@ -34,13 +34,14 @@ html[data-theme='manifest'] {
   --radius-sm: 7px; --radius: 9px; --radius-lg: 14px;
   --shadow-card: none;
   --shadow-float: 0 18px 48px rgba(65, 12, 32, 0.18);
-  --font-head: 'Playfair Display', Georgia, serif;
+  /* same fonts as Pride: Inter for text, Plus Jakarta Sans for headings and numbers */
+  --font-head: 'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', var(--font);
   --sidebar-w: 236px;
 }
 
 /* Headings in the serif, maroon */
 html[data-theme='manifest'] :is(.page-head h2, .crumbs h1, .drawer-head h3, .modal-head h3, .modal h3, .db-head h3, .card h3, .panel h3, .auth-title h1) {
-  font-family: var(--font-head); font-weight: 700; color: var(--maroon); letter-spacing: 0;
+  font-family: var(--font-head); font-weight: 800; color: var(--maroon); letter-spacing: -0.01em;
 }
 html[data-theme='manifest'] .page-head h2 { font-size: 26px; }
 html[data-theme='manifest'] .crumbs h1 { font-size: 24px; }
@@ -183,3 +184,14 @@ html[data-theme='manifest'] .ai-fab { background: var(--maroon); color: #fff; bo
 
 /* KRA pages */
 html[data-theme='manifest'] .kra-bar > div { background: var(--gold); }
+
+/* ── Scrollbars in the theme: thin, maroon on cream; gold-tinted in the sidebar ── */
+html[data-theme='manifest'] * { scrollbar-width: thin; scrollbar-color: #cdb6be transparent; }
+html[data-theme='manifest'] ::-webkit-scrollbar { width: 8px; height: 8px; }
+html[data-theme='manifest'] ::-webkit-scrollbar-track { background: transparent; }
+html[data-theme='manifest'] ::-webkit-scrollbar-thumb { background: #d9c7cd; border-radius: 8px; border: 2px solid transparent; background-clip: padding-box; }
+html[data-theme='manifest'] ::-webkit-scrollbar-thumb:hover { background: #b9939f; background-clip: padding-box; }
+html[data-theme='manifest'] .sidebar, html[data-theme='manifest'] .sidebar * { scrollbar-color: rgba(201, 151, 63, 0.45) transparent; }
+html[data-theme='manifest'] .sidebar ::-webkit-scrollbar { width: 6px; }
+html[data-theme='manifest'] .sidebar ::-webkit-scrollbar-thumb { background: rgba(201, 151, 63, 0.35); border: 0; }
+html[data-theme='manifest'] .sidebar ::-webkit-scrollbar-thumb:hover { background: rgba(201, 151, 63, 0.6); }

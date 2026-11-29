@@ -105,7 +105,8 @@ export const navSections: { title: string; /** no heading shown in the side menu
     title: 'Team',
     items: [
       { to: '/team-dashboard', label: 'Team Dashboard', icon: Gauge, optIn: true },
-      { to: '/performance', label: 'My Performance', icon: TrendingUp, optIn: true },
+      { to: '/performance', label: 'Performance', icon: TrendingUp, optIn: true },
+      { to: '/tm-payments', label: 'Invoices & Payments', icon: BadgeIndianRupee, optIn: true },
       { to: '/tasks', label: 'Tasks', icon: ClipboardCheck, optIn: true },
       { to: '/requests', label: 'Requests', icon: FileCheck2, optIn: true },
       { to: '/scorecards', label: 'Scorecards', icon: Award, optIn: true },
@@ -141,25 +142,35 @@ export const navSections: { title: string; /** no heading shown in the side menu
 
 /** A workspace look with its own menu: the sections and the pages in them, by path (from navSections; a group keeps its sub-pages).
  *  Pages not listed don't show in that look's menu. */
-export const menuLayouts: Record<string, { title: string; items: string[] }[]> = {
+export type LayoutItem = string | { to: string; label?: string; icon?: LucideIcon }
+export const menuLayouts: Record<string, { title: string; items: LayoutItem[] }[]> = {
   manifest: [
     { title: 'Overview', items: ['/my-day', '/dashboard'] },
-    { title: 'CRM', items: ['/leads', '/customers', '/follow-ups', '/enrolled-courses', '/upsell'] },
-    { title: 'Growth', items: ['/automation', '/whatsapp', '/ai-calling', '/reports'] },
-    { title: 'Team', items: ['/performance', '/team-dashboard', '/team-members', '/teams', '/kra-setup', '/tasks', '/scorecards', '/requests', '/meetings', '/attendance'] },
+    { title: 'CRM', items: ['/leads', '/customers', '/follow-ups', '/enrolled-courses', '/upsell', '/tm-payments'] },
+    // no funnels here: Automation is the workflows list itself
+    { title: 'Growth', items: [{ to: '/workflows', label: 'Automation', icon: Zap }, '/whatsapp', '/ai-calling'] },
+    { title: 'Team', items: [{ to: '/performance', label: 'Performance' }, '/team-members', '/teams', '/kra-setup', '/tasks', '/requests', '/meetings', '/attendance'] },
     { title: 'Settings', items: ['/masters', '/access-control', '/integrations', '/businesses'] },
   ],
 }
 
-/** The menu for a workspace: its look's own layout when it has one, else the standard sections. */
+/** The menu for a workspace: its look's own layout when it has one, else the standard sections.
+ *  A layout can lift a sub-page to the top level and rename it. */
 export function menuFor(look?: string | null) {
   const layout = look ? menuLayouts[look] : undefined
   if (!layout) return navSections
-  const all = navSections.flatMap((s) => s.items)
+  const top = navSections.flatMap((s) => s.items)
+  const all = [...top, ...top.flatMap((i) => i.children ?? [])]
   return layout.map((s) => ({
     title: s.title,
     hideTitle: false,
-    items: s.items.map((to) => all.find((i) => i.to === to)).filter((i): i is NavItem => Boolean(i)),
+    items: s.items
+      .map((x) => {
+        const o = typeof x === 'string' ? { to: x } : x
+        const it = all.find((i) => i.to === o.to)
+        return it ? { ...it, label: o.label ?? it.label, icon: o.icon ?? it.icon } : undefined
+      })
+      .filter((i): i is NavItem => Boolean(i)),
   }))
 }
 
@@ -171,7 +182,8 @@ export const pageMeta: Record<string, { title: string; crumb: string; icon: Luci
   '/requests': { title: 'Requests', crumb: 'Purchases, refunds & approvals', icon: FileCheck2 },
   '/scorecards': { title: 'Scorecards', crumb: 'Monthly KPI scores', icon: Award },
   '/kra-setup': { title: 'Roles & KRAs', crumb: 'Roles, KRAs, weights & versions', icon: Target },
-  '/performance': { title: 'My Performance', crumb: 'Tasks, KRAs & scorecard', icon: TrendingUp },
+  '/performance': { title: 'Performance', crumb: 'Tasks, KPI scores, scorecards & follow-ups', icon: TrendingUp },
+  '/tm-payments': { title: 'Invoices & Payments', crumb: 'Course purchases from TagMango', icon: BadgeIndianRupee },
   '/team-members': { title: 'Team Members', crumb: 'People, roles & reporting', icon: Contact },
   '/teams': { title: 'Teams', crumb: 'Departments & leads', icon: Users2 },
   '/dashboard': { title: 'Dashboards', crumb: 'Overview', icon: LayoutGrid },

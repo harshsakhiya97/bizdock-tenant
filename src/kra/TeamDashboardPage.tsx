@@ -14,7 +14,7 @@ const lastMonth = () => {
 }
 
 /** Management view: Owner sees all teams; a team lead sees their team. Tasks, KPI scores, escalations, overdue. */
-export function TeamDashboardPage() {
+export function TeamDashboardPage({ embedded }: { embedded?: boolean } = {}) {
   const tenant = useTenant()
   const w = useWork()
   const [month, setMonth] = useState(monthStart())
@@ -70,7 +70,7 @@ export function TeamDashboardPage() {
 
   return (
     <>
-      <PageHead title="Team Dashboard" subtitle={all ? 'Every team: tasks, KPI scores, escalations and overdue work.' : `Your team: ${teams.map((t) => t.name).join(', ') || '—'}.`} />
+      {!embedded && <PageHead title="Team Dashboard" subtitle={all ? 'Every team: tasks, KPI scores, escalations and overdue work.' : `Your team: ${teams.map((t) => t.name).join(', ') || '—'}.`} />}
       {(error || w.error) && <div className="alert alert-error">{error || w.error}</div>}
       <div className="panel-filters" style={{ marginBottom: 12 }}>
         {teams.length > 1 && (

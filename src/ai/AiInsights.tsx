@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
-import { useLocation } from 'react-router'
+import { Link, useLocation } from 'react-router'
 import { RotateCcw, Send, Sparkles, X } from 'lucide-react'
 import { useAuth } from '@/auth/useAuth'
 import { listMemberOptions } from '@/leads/api'
@@ -67,6 +67,8 @@ export function AiInsights({ page }: { page: string }) {
   const { can } = useAuth()
   const { pathname } = useLocation()
   const allowed = can('ai_insights', 'view')
+  // a workspace can keep the button on before AI is connected: it then says where to connect it
+  const always = !!tenant.extra_pages?.includes('ai-insights-button')
   const [status, setStatus] = useState<{ connected: boolean } | null>(null)
   const [open, setOpen] = useState(false)
   const [msgs, setMsgs] = useState<Msg[]>([])
@@ -124,6 +126,7 @@ export function AiInsights({ page }: { page: string }) {
 
   async function start() {
     setOpen(true)
+    if (!status?.connected) return
     setMsgs([])
     setError(null)
     setInput('')
@@ -140,7 +143,7 @@ export function AiInsights({ page }: { page: string }) {
     void send([{ role: 'user', text: SUMMARY, shown: 'Summary of this screen' }])
   }
 
-  if (!allowed || !status?.connected) return null
+  if (!allowed || (!status?.connected && !always)) return null
   const askText = (t: string) => {
     const q = t.trim()
     if (!q || busy || !ctx.current) return
@@ -167,6 +170,12 @@ export function AiInsights({ page }: { page: string }) {
             </button>
           </header>
           <div className="ai-body" ref={listRef}>
+            {!status?.connected && (
+              <div className="ai-note">
+                AI Insights reads this screen and gives a summary, what stands out and next steps. Connect <b>Gemini AI</b> in{' '}
+                <Link to="/integrations">System Connections</Link> to turn it on.
+              </div>
+            )}
             {note && <div className="ai-note">{note}</div>}
             {msgs.map((m, i) =>
               m.role === 'user' ? (

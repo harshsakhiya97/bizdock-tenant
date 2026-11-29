@@ -70,3 +70,52 @@ html[data-theme='manifest'] .sidebar .count-pill.is-alert { background: #e8574a;
 .perf-bar { display: grid; grid-template-columns: 200px 1fr 70px; align-items: center; gap: 12px; font-size: 13px; }
 .perf-bar .kra-bar { height: 10px; }
 .perf-alert .panel-head h3 { display: flex; align-items: center; gap: 6px; color: var(--danger, #c0392b); }
+.perf-tabs { margin-bottom: 18px; } .perf-tabs .seg button { padding: 0 16px; }
+/* Invoices & Payments: invoice preview */
+.tm-inv .inv-top { display: flex; justify-content: space-between; gap: 24px; border-bottom: 2px solid var(--brand); padding-bottom: 14px; }
+.tm-inv .inv-top h2 { margin: 0 0 4px; color: var(--brand); font-size: 20px; }
+.tm-inv .inv-parties { display: flex; justify-content: space-between; gap: 24px; margin-top: 16px; font-size: 13px; }
+.tm-inv table { width: 100%; border-collapse: collapse; margin-top: 18px; }
+.tm-inv th, .tm-inv td { padding: 9px 8px; border-bottom: 1px solid var(--line); text-align: left; font-size: 13px; }
+.tm-inv .num { text-align: right; }
+.tm-inv .tot td { font-weight: 700; border-top: 2px solid var(--brand); }
+/* Team Members: organisation chart of roles (top-down) */
+.oc-wrap { padding: 20px 16px 24px; overflow-x: auto; }
+.oc { display: inline-block; min-width: 100%; }
+.oc ul { display: flex; justify-content: center; padding: 22px 0 0; margin: 0; position: relative; }
+.oc > ul { padding-top: 0; }
+.oc li { list-style: none; position: relative; padding: 22px 8px 0; display: flex; flex-direction: column; align-items: center; }
+.oc > ul > li { padding-top: 0; }
+/* connectors: a line up from each card to its siblings' bar, and down from a parent */
+.oc li::before, .oc li::after { content: ''; position: absolute; top: 0; width: 50%; height: 22px; border-top: 2px solid var(--line-strong, #e0d5ca); }
+.oc li::before { right: 50%; }
+.oc li::after { left: 50%; border-left: 2px solid var(--line-strong, #e0d5ca); }
+.oc li:only-child::before, .oc li:only-child::after { display: none; }
+.oc li:only-child { padding-top: 22px; }
+.oc li:only-child::after { display: block; border-top: 0; width: 0; left: 50%; }
+.oc li:first-child::before, .oc li:last-child::after { border: 0 none; }
+.oc li:last-child::before { border-right: 2px solid var(--line-strong, #e0d5ca); border-radius: 0 8px 0 0; }
+.oc li:first-child::after { border-radius: 8px 0 0 0; }
+.oc > ul > li::before, .oc > ul > li::after { display: none; }
+.oc ul ul::before { content: ''; position: absolute; top: 0; left: 50%; height: 22px; border-left: 2px solid var(--line-strong, #e0d5ca); }
+.oc-card { width: 220px; text-align: left; background: var(--surface); border: 1px solid var(--line); border-top: 3px solid var(--text-faint, #a8999e); border-radius: var(--radius); padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; box-shadow: 0 1px 2px rgba(0, 0, 0, .03); }
+.oc-card.is-top { border-top-color: var(--brand); background: var(--brand); color: #fff; }
+.oc-card.is-top .oc-person { color: #fff; background: rgba(255, 255, 255, .1); }
+.oc-card.is-admin { border-top-color: var(--warning); }
+.oc-card.is-lead { border-top-color: var(--gold, var(--brand)); }
+.oc-card.is-open { border-style: dashed; border-top-style: solid; opacity: .85; }
+.oc-role { display: flex; align-items: center; gap: 6px; }
+.oc-role b { flex: 1; font-size: 13.5px; }
+.oc-icon { border: 0; background: none; color: var(--text-muted); cursor: pointer; padding: 2px; border-radius: 4px; }
+.oc-icon:hover { color: var(--brand); background: var(--surface-muted); }
+.oc-tags { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.oc-tags:empty { display: none; }
+.oc-people { display: flex; flex-wrap: wrap; gap: 4px; }
+.oc-person { display: inline-flex; align-items: center; gap: 5px; border: 0; background: var(--surface-muted); border-radius: 999px; padding: 2px 8px 2px 2px; font-size: 12px; cursor: pointer; color: var(--text); font-family: inherit; }
+.oc-person:hover { background: var(--brand-soft, #f1e6ea); }
+.oc-person.is-off { opacity: .5; text-decoration: line-through; }
+.oc-actions { display: flex; gap: 2px; border-top: 1px solid var(--line); padding-top: 6px; margin-top: 2px; }
+.oc-actions .btn { padding: 0 6px; font-size: 12px; }
+.oc-open { margin-top: 28px; border-top: 1px dashed var(--line); padding-top: 14px; }
+.oc-open h4 { margin: 0 0 10px; font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--text-muted); }
+.oc-open-list { display: flex; flex-wrap: wrap; gap: 12px; }

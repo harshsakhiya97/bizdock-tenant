@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { KeyRound, ListTree, Pencil, Plus, Rows3, UserCheck, UserX, Users } from 'lucide-react'
+import { KeyRound, ListTree, Pencil, Plus, Rows3, Settings2, Target, UserCheck, UserX, Users } from 'lucide-react'
 import { Avatar } from '@/components/Avatar'
 import { Button } from '@/components/Button'
 import { Drawer } from '@/components/Drawer'
@@ -12,6 +12,8 @@ import { addMember, getDefaultPassword, resetMemberPassword, setMemberStatus, up
 import type { MemberRow } from '@/team/types'
 import { ago } from '@/team/time'
 import { useTenant } from '@/tenant/useTenant'
+import { setFor } from './api'
+import { KraSetupPage, RoleDrawer } from './KraSetupPage'
 import { useWork, type WorkRole } from './useWork'
 
 /**
@@ -23,7 +25,9 @@ export function TeamMembersPage() {
   const w = useWork()
   const [view, setView] = useState<'tree' | 'list'>('tree')
   const [q, setQ] = useState('')
-  const [edit, setEdit] = useState<{ member: MemberRow | null } | null>(null)
+  const [edit, setEdit] = useState<{ member: MemberRow | null; role?: string } | null>(null)
+  const [kraRole, setKraRole] = useState<string | null>(null)
+  const [roleForm, setRoleForm] = useState<{ role: WorkRole | null } | null>(null)
   const [confirm, setConfirm] = useState<{ kind: 'disable' | 'enable' | 'reset'; m: MemberRow } | null>(null)
   const [notice, setNotice] = useState<string>()
   const [error, setError] = useState<string | null>(null)
@@ -65,36 +69,6 @@ export function TeamMembersPage() {
       <span className="muted">No role</span>
     )
 
-  // the organisation tree: people under whoever they report to
-  const kids = (id: string | null) => shown.filter((m) => (m.reports_to ?? null) === id && m.id !== id)
-  const roots = shown.filter((m) => !m.reports_to || !shown.some((x) => x.id === m.reports_to))
-  const Node = ({ m, depth }: { m: MemberRow; depth: number }) => {
-    const r = w.roleOf(m.id)
-    const under = kids(m.id)
-    return (
-      <div className="tm-node" style={{ marginLeft: depth ? 22 : 0 }}>
-        <div className={`tm-card${m.status === 'disabled' ? ' is-off' : ''}`} onClick={() => canManage && setEdit({ member: m })} role={canManage ? 'button' : undefined}>
-          <Avatar name={m.name} size={32} />
-          <div className="tm-meta">
-            <b>{m.name}</b>
-            <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-              {roleBadge(r)}
-              {w.teamsOf(m.id).map((t) => (
-                <span key={t} className="small muted">
-                  {w.teamName.get(t)}
-                </span>
-              ))}
-            </div>
-          </div>
-          {!!under.length && <span className="badge badge-muted">{under.length}</span>}
-        </div>
-        {under.map((c) => (
-          <Node key={c.id} m={c} depth={depth + 1} />
-        ))}
-      </div>
-    )
-  }
-
   return (
     <>
       <PageHead
@@ -102,9 +76,14 @@ export function TeamMembersPage() {
         subtitle="Everyone with their role, teams and who they report to. The role decides their KRAs and what they can see; a team-lead role leads all its person's teams."
         actions={
           canManage && (
-            <Button onClick={() => setEdit({ member: null })}>
-              <Plus size={16} /> Add member
-            </Button>
+            <>
+              <Button variant="outline" onClick={() => setRoleForm({ role: null })}>
+                <Plus size={16} /> Add role
+              </Button>
+              <Button onClick={() => setEdit({ member: null })}>
+                <Plus size={16} /> Add member
+              </Button>
+            </>
           )
         }
       />
@@ -121,7 +100,7 @@ export function TeamMembersPage() {
           <SearchInput placeholder="Name, role, team, phone or email" value={q} onChange={setQ} width={300} />
           <div className="seg seg-sm">
             <button type="button" className={view === 'tree' ? 'is-active' : undefined} onClick={() => setView('tree')}>
-              <ListTree size={15} /> Organisation
+              <ListTree size={15} /> Organisation chart
             </button>
             <button type="button" className={view === 'list' ? 'is-active' : undefined} onClick={() => setView('list')}>
               <Rows3 size={15} /> List
@@ -133,11 +112,15 @@ export function TeamMembersPage() {
         ) : !shown.length ? (
           <Empty icon={Users}>{q ? 'Nobody matches.' : 'No team members yet.'}</Empty>
         ) : view === 'tree' ? (
-          <div className="tm-tree">
-            {roots.map((m) => (
-              <Node key={m.id} m={m} depth={0} />
-            ))}
-          </div>
+          <RoleChart
+            w={w}
+            people={shown}
+            canManage={canManage}
+            onPerson={(m) => canManage && setEdit({ member: m })}
+            onAdd={(roleId) => setEdit({ member: null, role: roleId })}
+            onKras={(name) => setKraRole(name)}
+            onRole={(r) => setRoleForm({ role: r })}
+          />
         ) : (
           <div className="table-wrap">
             <table className="table">
@@ -185,11 +168,29 @@ export function TeamMembersPage() {
       {edit && (
         <MemberDrawer
           member={edit.member}
+          presetRole={edit.role}
           w={w}
           password={password}
           onClose={() => setEdit(null)}
           onSaved={(msg) => {
             setEdit(null)
+            setNotice(msg)
+            w.reload()
+          }}
+        />
+      )}
+      {kraRole && (
+        <Drawer open width={1040} onClose={() => setKraRole(null)} title={`${kraRole} · KRAs`}>
+          <KraSetupPage only={kraRole} />
+        </Drawer>
+      )}
+      {roleForm && (
+        <RoleDrawer
+          role={roleForm.role}
+          existing={w.roles.map((r) => r.name)}
+          onClose={() => setRoleForm(null)}
+          onSaved={(_n, msg) => {
+            setRoleForm(null)
             setNotice(msg)
             w.reload()
           }}
@@ -210,12 +211,12 @@ export function TeamMembersPage() {
   )
 }
 
-function MemberDrawer({ member, w, password, onClose, onSaved }: { member: MemberRow | null; w: ReturnType<typeof useWork>; password: string; onClose: () => void; onSaved: (msg: string) => void }) {
+function MemberDrawer({ member, presetRole, w, password, onClose, onSaved }: { member: MemberRow | null; presetRole?: string; w: ReturnType<typeof useWork>; password: string; onClose: () => void; onSaved: (msg: string) => void }) {
   const tenant = useTenant()
   const [name, setName] = useState(member?.name ?? '')
   const [phone, setPhone] = useState(member?.phone ?? '')
   const [email, setEmail] = useState(member?.email ?? '')
-  const [roleId, setRoleId] = useState(member?.role_id ?? '')
+  const [roleId, setRoleId] = useState(member?.role_id ?? presetRole ?? '')
   const [teams, setTeams] = useState<string[]>(member ? w.teamsOf(member.id) : [])
   const [reportsTo, setReportsTo] = useState<string | null>(member?.reports_to ?? null)
   const [joined, setJoined] = useState(member?.joined_on ?? '')
@@ -324,5 +325,151 @@ function MemberDrawer({ member, w, password, onClose, onSaved }: { member: Membe
         <TextInput id="tm-joined" type="date" value={joined} onChange={(e) => setJoined(e.target.value)} />
       </FormSection>
     </Drawer>
+  )
+}
+
+type RoleNode = { role: WorkRole; people: MemberRow[]; kids: RoleNode[] }
+
+/**
+ * The organisation as a chart of roles, top-down like the company org chart: each role card shows its people,
+ * teams and KRAs. A role sits under the role its people report to (most of them); roles with no one yet are listed
+ * below as open roles.
+ */
+function RoleChart({
+  w,
+  people,
+  canManage,
+  onPerson,
+  onAdd,
+  onKras,
+  onRole,
+}: {
+  w: ReturnType<typeof useWork>
+  people: MemberRow[]
+  canManage: boolean
+  onPerson: (m: MemberRow) => void
+  onAdd: (roleId: string) => void
+  onKras: (roleName: string) => void
+  onRole: (r: WorkRole) => void
+}) {
+  const roles = w.roles.filter((r) => r.level >= 1)
+  const ofRole = (r: WorkRole) => people.filter((m) => m.role_id === r.id)
+  const used = roles.filter((r) => ofRole(r).length)
+  const parentOf = new Map<string, string | null>()
+  for (const r of used) {
+    const votes = new Map<string, number>()
+    for (const m of ofRole(r)) {
+      const up = m.reports_to ? w.roleOf(m.reports_to) : null
+      if (up && up.id !== r.id && used.some((x) => x.id === up.id)) votes.set(up.id, (votes.get(up.id) ?? 0) + 1)
+    }
+    parentOf.set(r.id, [...votes.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null)
+  }
+  // break loops: a role whose chain comes back to itself goes to the top
+  for (const r of used) {
+    const seen = new Set<string>([r.id])
+    let p = parentOf.get(r.id) ?? null
+    while (p) {
+      if (seen.has(p)) {
+        parentOf.set(r.id, null)
+        break
+      }
+      seen.add(p)
+      p = parentOf.get(p) ?? null
+    }
+  }
+  const order = (a: WorkRole, b: WorkRole) => a.level - b.level || Number(b.is_admin) - Number(a.is_admin) || Number(b.is_lead) - Number(a.is_lead) || a.name.localeCompare(b.name)
+  const build = (r: WorkRole): RoleNode => ({
+    role: r,
+    people: ofRole(r),
+    kids: used.filter((x) => parentOf.get(x.id) === r.id).sort(order).map(build),
+  })
+  const top = used.filter((r) => !parentOf.get(r.id)).sort(order).map(build)
+  const open = roles.filter((r) => !ofRole(r).length && r.level >= 2).sort(order)
+  const kraCount = (r: WorkRole) => w.kras.filter((k) => k.kra_set_id === setFor(w.sets, r.name)?.id).length
+
+  const Card = ({ r, list }: { r: WorkRole; list: MemberRow[] }) => {
+    const teams = [...new Set(list.flatMap((m) => w.teamsOf(m.id)))].map((t) => w.teamName.get(t)).filter(Boolean)
+    return (
+      <div className={`oc-card${r.level <= 1 ? ' is-top' : r.is_admin ? ' is-admin' : r.is_lead ? ' is-lead' : ''}${list.length ? '' : ' is-open'}`}>
+        <div className="oc-role">
+          <b>{r.name}</b>
+          {canManage && r.level >= 2 && (
+            <button type="button" className="oc-icon" title="Role settings" onClick={() => onRole(r)}>
+              <Settings2 size={13} />
+            </button>
+          )}
+        </div>
+        <div className="oc-tags">
+          {r.is_admin && <span className="badge badge-warning">Admin / HR</span>}
+          {r.is_lead && <span className="badge badge-brand">Team lead</span>}
+          {!!teams.length && <span className="muted small">{teams.join(', ')}</span>}
+        </div>
+        <div className="oc-people">
+          {list.length ? (
+            list.map((m) => (
+              <button key={m.id} type="button" className={`oc-person${m.status === 'disabled' ? ' is-off' : ''}`} onClick={() => onPerson(m)} title={[m.phone, m.email].filter(Boolean).join(' · ')}>
+                <Avatar name={m.name} size={22} />
+                <span>{m.name}</span>
+              </button>
+            ))
+          ) : (
+            <span className="muted small">Vacant</span>
+          )}
+        </div>
+        {r.level >= 2 && (
+          <div className="oc-actions">
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => onKras(r.name)}>
+              <Target size={13} /> View KRAs{kraCount(r) ? ` (${kraCount(r)})` : ''}
+            </button>
+            {canManage && (
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => onAdd(r.id)}>
+                <Plus size={13} /> Person
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+    )
+  }
+  const Branch = ({ n }: { n: RoleNode }) => (
+    <li>
+      <Card r={n.role} list={n.people} />
+      {!!n.kids.length && (
+        <ul>
+          {n.kids.map((k) => (
+            <Branch key={k.role.id} n={k} />
+          ))}
+        </ul>
+      )}
+    </li>
+  )
+  return (
+    <div
+      className="oc-wrap"
+      ref={(el) => {
+        if (el && !el.dataset.centred && el.scrollWidth > el.clientWidth) {
+          el.dataset.centred = '1'
+          el.scrollLeft = (el.scrollWidth - el.clientWidth) / 2
+        }
+      }}
+    >
+      <div className="oc">
+        <ul>
+          {top.map((n) => (
+            <Branch key={n.role.id} n={n} />
+          ))}
+        </ul>
+      </div>
+      {!!open.length && (
+        <div className="oc-open">
+          <h4>Open roles · no one yet</h4>
+          <div className="oc-open-list">
+            {open.map((r) => (
+              <Card key={r.id} r={r} list={[]} />
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
   )
 }

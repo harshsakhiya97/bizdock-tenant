@@ -21,7 +21,7 @@ const months = () => {
  * Monthly KPI scorecards. Each KRA is rated 1–10; points = rating ÷ 10 × weight; total out of 100.
  * Team lead rates → submits to Admin / HR → approved & published → the employee sees it. Leads are rated by Owner / Admin HR.
  */
-export function ScorecardsPage() {
+export function ScorecardsPage({ embedded }: { embedded?: boolean } = {}) {
   const tenant = useTenant()
   const w = useWork()
   const [month, setMonth] = useState(monthStart())
@@ -51,7 +51,7 @@ export function ScorecardsPage() {
 
   return (
     <>
-      <PageHead title="Scorecards" subtitle="Monthly KPI score: each KRA rated 1–10 × its weight, out of 100. Team lead rates → Admin / HR approves → published to the employee." />
+      {!embedded && <PageHead title="Scorecards" subtitle="Monthly KPI score: each KRA rated 1–10 × its weight, out of 100. Team lead rates → Admin / HR approves → published to the employee." />}
       {(error || w.error) && <div className="alert alert-error">{error || w.error}</div>}
       <Flash msg={notice} dep={notice} />
       <div className="stat-grid">

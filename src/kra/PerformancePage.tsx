@@ -1,4 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router'
+import { useAuth } from '@/auth/useAuth'
+import { TeamReportPage } from '@/reports/TeamReportPage'
 import { AlertTriangle, Award, CheckCircle2, ClipboardCheck, Gauge, Plus } from 'lucide-react'
 import { Button } from '@/components/Button'
 import { Flash } from '@/components/Flash'
@@ -6,7 +9,8 @@ import { SearchSelect } from '@/components/SearchSelect'
 import { Empty, PageHead, StatCard } from '@/components/ui'
 import { useTenant } from '@/tenant/useTenant'
 import { fmtDay, fmtMonth, isOverdue, loadScorecards, loadTasks, monthStart, nextMonthStart, points, RATED_BY, SCORE_STATUS, setFor, TASK_STATUS, today, type Scorecard, type WorkTask } from './api'
-import { ScorecardDrawer } from './ScorecardsPage'
+import { ScorecardDrawer, ScorecardsPage } from './ScorecardsPage'
+import { TeamDashboardPage } from './TeamDashboardPage'
 import { AddOnDrawer } from './TasksPage'
 import { useWork } from './useWork'
 
@@ -20,7 +24,7 @@ const prevMonth = () => {
  * the monthly scorecard, upcoming deadlines and their KRAs with points. Everyone sees their own;
  * team leads and Admin / HR can switch to anyone they look after.
  */
-export function PerformancePage() {
+export function MyPerformance() {
   const tenant = useTenant()
   const w = useWork()
   const [who, setWho] = useState<string | null>(null)
@@ -269,6 +273,41 @@ export function PerformancePage() {
           }}
         />
       )}
+    </>
+  )
+}
+
+/**
+ * Performance: one place for a member's performance report — the person's own tracker, the team dashboard,
+ * the monthly scorecards and the follow-ups report (Team Report). Tabs a person can't use are hidden.
+ */
+export function PerformancePage() {
+  const w = useWork()
+  const { can } = useAuth()
+  const [params, setParams] = useSearchParams()
+  const manager = w.isOwner || w.inHr || w.isLead
+  const tabs = [
+    { id: 'me', label: 'My Performance', show: true },
+    { id: 'team', label: 'Team Dashboard', show: manager },
+    { id: 'scorecards', label: 'Scorecards', show: true },
+    { id: 'follow-ups', label: 'Follow-ups', show: manager && can('team_report', 'view') },
+  ].filter((t) => t.show)
+  const tab = tabs.find((t) => t.id === params.get('tab'))?.id ?? 'me'
+  if (!w.members) return <div className="empty">Loading…</div>
+  return (
+    <>
+      {tabs.length > 1 && (
+        <div className="perf-tabs">
+          <div className="seg" role="tablist" aria-label="Performance">
+            {tabs.map((t) => (
+              <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} className={tab === t.id ? 'is-active' : undefined} onClick={() => setParams(t.id === 'me' ? {} : { tab: t.id }, { replace: true })}>
+                {t.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+      {tab === 'team' ? <TeamDashboardPage embedded /> : tab === 'scorecards' ? <ScorecardsPage embedded /> : tab === 'follow-ups' ? <TeamReportPage embedded /> : <MyPerformance />}
     </>
   )
 }
