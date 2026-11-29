@@ -195,3 +195,15 @@ html[data-theme='manifest'] .sidebar, html[data-theme='manifest'] .sidebar * { s
 html[data-theme='manifest'] .sidebar ::-webkit-scrollbar { width: 6px; }
 html[data-theme='manifest'] .sidebar ::-webkit-scrollbar-thumb { background: rgba(201, 151, 63, 0.35); border: 0; }
 html[data-theme='manifest'] .sidebar ::-webkit-scrollbar-thumb:hover { background: rgba(201, 151, 63, 0.6); }
+
+/* ── Stat cards: highlight on hover (lift, gold edge, soft shadow) ── */
+html[data-theme='manifest'] .stat { transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease, background .18s ease; }
+html[data-theme='manifest'] .stat:hover { transform: translateY(-3px); border-color: var(--gold); box-shadow: 0 12px 28px rgba(65, 12, 32, 0.14); }
+html[data-theme='manifest'] .stat:hover .stat-icon { transform: scale(1.08); }
+html[data-theme='manifest'] .stat .stat-icon { transition: transform .18s ease; }
+html[data-theme='manifest'] .stat-grid > .stat:first-child:hover { border-color: var(--gold); box-shadow: 0 14px 32px rgba(65, 12, 32, 0.32); }
+/* a clickable card turning maroon on hover: its text turns light too */
+html[data-theme='manifest'] .stat-grid > .stat.is-clickable:hover .stat-value { color: #fff; }
+html[data-theme='manifest'] .stat-grid > .stat.is-clickable:hover .stat-label { color: #e4c9d1; }
+html[data-theme='manifest'] .stat-grid > .stat.is-clickable:hover .stat-hint { color: var(--gold-2); }
+@media (prefers-reduced-motion: reduce) { html[data-theme='manifest'] .stat, html[data-theme='manifest'] .stat .stat-icon { transition: none; } html[data-theme='manifest'] .stat:hover { transform: none; } }
