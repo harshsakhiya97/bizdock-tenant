@@ -201,7 +201,7 @@ export function TmPaymentsPage() {
   )
 }
 
-function InvoiceDrawer({ row: r, onClose, onStudent }: { row: Row; onClose: () => void; onStudent: (id: string) => void }) {
+export function InvoiceDrawer({ row: r, onClose, onStudent }: { row: Row; onClose: () => void; onStudent: (id: string) => void }) {
   const tenant = useTenant()
   const [biz, setBiz] = useState<Biz | null>(null)
   useEffect(() => {
@@ -313,5 +313,61 @@ function InvoiceDrawer({ row: r, onClose, onStudent }: { row: Row; onClose: () =
         {r.notes && <p className="muted small" style={{ marginTop: 14 }}>{r.notes}</p>}
       </div>
     </Drawer>
+  )
+}
+
+/** A student's Payments tab (TagMango workspaces): each course purchase with its invoice */
+export function LeadTmInvoices({
+  purchases,
+  lead,
+}: {
+  purchases: { id: string; name: string; price: number; gst_amount: number; total_amount: number; paid_amount: number; refund_amount: number; refunded_on: string | null; purchase_date: string; status: string; notes: string | null; external_ref?: string | null; lead_id: string }[] | null
+  lead: { first_name: string; last_name: string | null; phone: string | null; email: string | null; city: string | null }
+}) {
+  const [open, setOpen] = useState<Row | null>(null)
+  const rows: Row[] = (purchases ?? [])
+    .slice()
+    .sort((a, b) => b.purchase_date.localeCompare(a.purchase_date))
+    .map((p) => ({ ...p, external_ref: p.external_ref ?? null, buyer: [lead.first_name, lead.last_name].filter(Boolean).join(' '), phone: lead.phone, email: lead.email, city: lead.city }))
+  if (!purchases) return <div className="empty">Loading…</div>
+  if (!rows.length) return <Empty icon={ReceiptText}>No invoices for this student yet.</Empty>
+  return (
+    <>
+      <div className="table-wrap">
+        <table className="table">
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Invoice no.</th>
+              <th>Course</th>
+              <th className="num">Amount</th>
+              <th className="num">GST</th>
+              <th>Status</th>
+              <th />
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.id} className="is-clickable" onClick={() => setOpen(r)}>
+                <td className="nowrap small">{day(r.purchase_date)}</td>
+                <td className="small mono">{invNo(r)}</td>
+                <td>{r.name}</td>
+                <td className="num">
+                  <b>{rs(r.total_amount, Number(r.total_amount) % 1 ? 2 : 0)}</b>
+                </td>
+                <td className="num small">{rs(r.gst_amount, 2)}</td>
+                <td>{Number(r.refund_amount) > 0 ? <span className="badge badge-danger">Refunded {rs(r.refund_amount)}</span> : <span className="badge badge-success">Paid</span>}</td>
+                <td className="right">
+                  <span className="btn btn-ghost btn-sm">
+                    <Printer size={14} /> Invoice
+                  </span>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {open && <InvoiceDrawer row={open} onClose={() => setOpen(null)} onStudent={() => setOpen(null)} />}
+    </>
   )
 }

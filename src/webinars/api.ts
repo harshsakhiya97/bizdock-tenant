@@ -261,6 +261,8 @@ export type Purchase = {
   refund_amount: number
   refund_reason: string | null
   refunded_on: string | null
+  /** e.g. 'tagmango:<order id>' for an imported purchase */
+  external_ref?: string | null
   created_at: string
   purchase_payments: PurchasePayment[]
 }

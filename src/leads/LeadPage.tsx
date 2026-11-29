@@ -16,6 +16,7 @@ import { ConfirmModal, Empty } from '@/components/ui'
 import { cn } from '@/lib/cn'
 import { ago } from '@/team/time'
 import { useTenant } from '@/tenant/useTenant'
+import { LeadTmInvoices } from '@/tagmango/TmPaymentsPage'
 import { ActivityLog } from './ActivityLog'
 import { CategorySelect } from './CategorySelect'
 import { LeadDescription } from './LeadDescription'
@@ -80,6 +81,8 @@ export function LeadPage() {
   const [payments, setPayments] = useState<LeadPay[] | null>(null)
   const [payError, setPayError] = useState<string | null>(null)
   const [paySub, setPaySub] = useState<'invoice' | 'direct'>('invoice')
+  // TagMango workspaces: invoices are the imported course purchases; no Razorpay direct payments
+  const tmInvoices = !!tenant.extra_pages?.includes('courses-from-tagmango')
   // tab counts: calls (pending + done, as the Calls list) and invoices
   const [fuCount, setFuCount] = useState<number | null>(null)
   const [invCount, setInvCount] = useState<number | null>(null)
@@ -489,7 +492,7 @@ export function LeadPage() {
                 ))}
               </div>
             )}
-            {canPay && canInv && (
+            {tmInvoices ? null : canPay && canInv && (
               <div className="row-between">
                 <div className="seg seg-sm" role="group" aria-label="Payments">
                   <button type="button" className={paySub === 'invoice' ? 'is-active' : undefined} onClick={() => setPaySub('invoice')}>
@@ -501,7 +504,13 @@ export function LeadPage() {
                 </div>
               </div>
             )}
-            {canInv && (!canPay || paySub === 'invoice') ? <LeadInvoices leadId={lead.id} refs={refs} onChanged={done} /> : <LeadPaymentsTab payments={payments} error={payError} />}
+            {tmInvoices ? (
+              <LeadTmInvoices purchases={purchases} lead={lead} />
+            ) : canInv && (!canPay || paySub === 'invoice') ? (
+              <LeadInvoices leadId={lead.id} refs={refs} onChanged={done} />
+            ) : (
+              <LeadPaymentsTab payments={payments} error={payError} />
+            )}
           </div>
         )}
         {tab === 'profile' && isWebinar && <ProfileTab key={lead.updated_at} lead={lead} canEdit={canEdit} onSaved={done} />}
