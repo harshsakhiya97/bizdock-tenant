@@ -74,7 +74,10 @@ export function LoginPage() {
   }
 
   const titles: Record<Mode, [string, string]> = {
-    login: ['Log in to your account', 'Welcome back! Please enter your details.'],
+    login:
+      tenant.sidebar_style === 'manifest'
+        ? ['Welcome back', 'Log in with your email or mobile number.']
+        : ['Log in to your account', 'Welcome back! Please enter your details.'],
     forgot: ['Reset your password', "Enter your email and we'll send a reset link."],
   }
   const shownError = error ?? accessError
@@ -83,10 +86,17 @@ export function LoginPage() {
     <div className="auth">
       <div className="auth-form-side">
         <form className="auth-form" onSubmit={onSubmit}>
-          <div className="auth-logo">
-            <TenantLogo size={84} />
-            <div className="brand-name">{tenant.app_name}</div>
-          </div>
+          {tenant.sidebar_style === 'manifest' ? (
+            <div className="auth-logo auth-wordmark">
+              <img src={`${import.meta.env.BASE_URL}themes/manifest/logo.png`} alt={tenant.app_name} />
+              <small>Business OS · CRM</small>
+            </div>
+          ) : (
+            <div className="auth-logo">
+              <TenantLogo size={84} />
+              <div className="brand-name">{tenant.app_name}</div>
+            </div>
+          )}
           <div className="auth-title">
             <h1>{titles[mode][0]}</h1>
             <p>{titles[mode][1]}</p>
