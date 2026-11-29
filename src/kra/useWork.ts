@@ -1,14 +1,18 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useAuth } from '@/auth/useAuth'
+import { db } from '@/lib/supabase'
 import { listMembers } from '@/team/api'
 import type { MemberRow } from '@/team/types'
 import { useTenant } from '@/tenant/useTenant'
 import { loadKraSets, loadTeams, type Kra, type KraSet, type TeamLink, type WorkTeam } from './api'
 
+/** a role: its KRAs (by name), whether it leads its people's teams, whether it is Admin / HR */
+export type WorkRole = { id: string; name: string; level: number; is_lead: boolean; is_admin: boolean }
+
 /**
- * Who's who for the KRA pages: members, teams with their leads, KRA sets.
- * - Owner (and Tech Support) see everything.
- * - A team lead sees the members of the teams they lead.
+ * Who's who for the KRA pages: members, their roles, teams, KRA sets.
+ * - Owner (and Tech Support) and Admin / HR (an admin role) see everything.
+ * - A team-lead role leads every team its person is in, and sees those teams' members.
  * - Everyone else sees only themselves.
  */
 export function useWork() {
@@ -19,15 +23,22 @@ export function useWork() {
   const [links, setLinks] = useState<TeamLink[]>([])
   const [sets, setSets] = useState<KraSet[]>([])
   const [kras, setKras] = useState<Kra[]>([])
+  const [roles, setRoles] = useState<WorkRole[]>([])
   const [error, setError] = useState<string | null>(null)
   const [tick, setTick] = useState(0)
   const reload = useCallback(() => setTick((t) => t + 1), [])
 
   useEffect(() => {
     let live = true
-    Promise.all([listMembers(tenant.id), loadTeams(tenant.id), loadKraSets(tenant.id)])
-      .then(([m, t, k]) => {
+    Promise.all([
+      listMembers(tenant.id),
+      loadTeams(tenant.id),
+      loadKraSets(tenant.id),
+      db().from('roles').select('id, name, level, is_lead, is_admin').eq('tenant_id', tenant.id).order('level').order('name'),
+    ])
+      .then(([m, t, k, r]) => {
         if (!live) return
+        setRoles(((r.data ?? []) as WorkRole[]).map((x) => ({ ...x, is_lead: !!x.is_lead, is_admin: !!x.is_admin })))
         setMembers(m.filter((x) => x.status === 'active'))
         setTeams(t.teams)
         setLinks(t.links)
@@ -48,17 +59,24 @@ export function useWork() {
   }, [members])
   const teamName = useMemo(() => new Map(teams.map((t) => [t.id, t.name])), [teams])
   const teamsOf = useCallback((memberId: string) => links.filter((l) => l.member_id === memberId).map((l) => l.team_id), [links])
-  const ledBy = useCallback((memberId: string | undefined) => (memberId ? links.filter((l) => l.member_id === memberId && l.is_lead).map((l) => l.team_id) : []), [links])
+  const roleOf = useCallback(
+    (memberId: string | null | undefined) => {
+      const m = (members ?? []).find((x) => x.id === memberId)
+      return m ? (roles.find((r) => r.id === m.role_id) ?? null) : null
+    },
+    [members, roles],
+  )
+  /** a lead role leads every team its person is in */
+  const ledBy = useCallback((memberId: string | undefined) => (memberId && roleOf(memberId)?.is_lead ? teamsOf(memberId) : []), [roleOf, teamsOf])
   const leadOf = useCallback(
-    (teamId: string | null) => (teamId ? (links.find((l) => l.team_id === teamId && l.is_lead)?.member_id ?? null) : null),
-    [links],
+    (teamId: string | null) => (teamId ? (links.find((l) => l.team_id === teamId && roleOf(l.member_id)?.is_lead)?.member_id ?? null) : null),
+    [links, roleOf],
   )
   const homeTeam = useCallback((memberId: string) => teamsOf(memberId)[0] ?? null, [teamsOf])
   const myLed = ledBy(me)
   const isLead = myLed.length > 0
-  /** Admin / HR team (by name) gets approval and scorecard approval rights, as the client's document says */
-  const hrTeam = teams.find((t) => /admin|hr/i.test(t.name))
-  const inHr = !!(me && hrTeam && links.some((l) => l.team_id === hrTeam.id && l.member_id === me))
+  /** an admin role (Admin / HR) approves scorecards and requests and sees every team */
+  const inHr = !!roleOf(me)?.is_admin
   const canApprove = isOwner || inHr || can('requests', 'approve')
 
   /** members this user can see */
@@ -79,5 +97,8 @@ export function useWork() {
     return all.filter((m) => ids.has(m.id))
   }, [members, isOwner, me, teamsOf, links])
 
-  return { members, teams, links, sets, kras, error, reload, me, isOwner, isLead, myLed, inHr, canApprove, nameOf, teamName, teamsOf, ledBy, leadOf, homeTeam, scope, assignable }
+  /** the KRA list's name for a person: their role's name */
+  const designationOf = useCallback((memberId: string) => roleOf(memberId)?.name ?? (members ?? []).find((x) => x.id === memberId)?.designation ?? null, [roleOf, members])
+
+  return { members, teams, links, sets, kras, roles, error, reload, me, isOwner, isLead, myLed, inHr, canApprove, nameOf, teamName, teamsOf, ledBy, leadOf, homeTeam, scope, assignable, roleOf, designationOf }
 }

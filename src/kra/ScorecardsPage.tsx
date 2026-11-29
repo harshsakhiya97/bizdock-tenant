@@ -164,7 +164,7 @@ export function ScorecardDrawer({ memberId, month, card, onClose, onSaved }: { m
   const locked = status === 'published' || month < monthStart()
   const canRate = (k: Kra) => {
     if (locked) return false
-    if (k.rated_by === 'owner') return w.isOwner || (w.inHr && person?.designation !== 'Admin / HR Manager')
+    if (k.rated_by === 'owner') return w.isOwner || (w.inHr && !w.roleOf(person?.id)?.is_admin)
     if (k.rated_by === 'admin_hr') return approver
     if (myLeadOfHim && (status === 'draft' || status === 'sent_back')) return true
     return approver

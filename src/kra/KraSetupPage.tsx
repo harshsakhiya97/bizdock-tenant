@@ -3,14 +3,14 @@ import { History, Pencil, Plus, Target, Trash2, Users } from 'lucide-react'
 import { useAuth } from '@/auth/useAuth'
 import { Button } from '@/components/Button'
 import { Drawer } from '@/components/Drawer'
-import { FormSection, Label, TextArea, TextInput } from '@/components/Field'
+import { Checkbox, FormSection, Label, TextArea, TextInput } from '@/components/Field'
 import { Flash } from '@/components/Flash'
 import { SearchSelect } from '@/components/SearchSelect'
 import { Empty, PageHead, StatCard } from '@/components/ui'
 import { db } from '@/lib/supabase'
 import { useTenant } from '@/tenant/useTenant'
 import { fmtDay, fmtMonth, nextMonthStart, RATED_BY, saveKraVersion, setFor, today, type Kra, type KraSet, type RatedBy } from './api'
-import { useWork } from './useWork'
+import { useWork, type WorkRole } from './useWork'
 
 /**
  * KRA Setup: KRAs per designation with weights, daily/weekly tasks, monthly targets and who rates them.
@@ -26,15 +26,31 @@ export function KraSetupPage() {
   const [edit, setEdit] = useState<{ kra: Kra | null } | null>(null)
   const [history, setHistory] = useState(false)
   const [newDes, setNewDes] = useState(false)
+  const [roleEdit, setRoleEdit] = useState(false)
   const canEdit = w.isOwner || w.inHr
-  const designations = useMemo(() => [...new Set(w.sets.map((s) => s.designation))].sort(), [w.sets])
+  // the workspace's roles (Owner and Tech Support have no KRAs), leads first; plus any older KRA list without a role
+  const designations = useMemo(() => {
+    const named = w.roles.filter((r) => r.level >= 2).sort((a, b) => Number(b.is_admin) - Number(a.is_admin) || Number(b.is_lead) - Number(a.is_lead) || a.name.localeCompare(b.name)).map((r) => r.name)
+    return [...named, ...[...new Set(w.sets.map((s) => s.designation))].filter((d) => !named.includes(d)).sort()]
+  }, [w.roles, w.sets])
   const des = cur ?? designations[0] ?? null
+  const role = w.roles.find((r) => r.name === des) ?? null
   const set = setFor(w.sets, des) ?? w.sets.filter((s) => s.designation === des).sort((a, b) => a.version - b.version)[0] ?? null
   const upcoming = w.sets.filter((s) => s.designation === des && s.effective_from > today() && s.status === 'active').sort((a, b) => b.version - a.version)[0]
   const shownSet = upcoming ?? set
   const rows = shownSet ? w.kras.filter((k) => k.kra_set_id === shownSet.id).sort((a, b) => a.sort_order - b.sort_order) : []
   const total = rows.reduce((t, k) => t + Number(k.weight), 0)
-  const people = (w.members ?? []).filter((m) => m.designation === des)
+  const people = (w.members ?? []).filter((m) => (role ? m.role_id === role.id : m.designation === des))
+
+  // a role without KRAs yet: its first list (v1, from this month)
+  async function startKras() {
+    if (!des) return
+    const { error: e } = await db()
+      .from('kra_sets')
+      .insert({ tenant_id: tenant.id, designation: des, role_id: role?.id ?? null, version: 1, effective_from: new Date().toLocaleDateString('en-CA').slice(0, 8) + '01', status: 'active', note: 'First version', created_by: membership?.id ?? null })
+    if (e) setError(e.message)
+    w.reload()
+  }
 
   async function saveChange(next: Kra[], note: string) {
     if (!shownSet) return
@@ -62,12 +78,12 @@ export function KraSetupPage() {
   return (
     <>
       <PageHead
-        title="KRA Setup"
-        subtitle="KRAs for each designation: weight, the daily task it creates, the monthly target and who rates it. Score = rating ÷ 10 × weight, out of 100."
+        title="Roles & KRAs"
+        subtitle="Each role has its KRAs (weight, the daily task it creates, the monthly target, who rates it) and decides access. A team-lead role leads every team its person is in. Score = rating ÷ 10 × weight, out of 100."
         actions={
           canEdit && (
             <Button variant="outline" onClick={() => setNewDes(true)}>
-              <Plus size={16} /> New designation
+              <Plus size={16} /> New role
             </Button>
           )
         }
@@ -75,9 +91,9 @@ export function KraSetupPage() {
       {(error || w.error) && <div className="alert alert-error">{error || w.error}</div>}
       <Flash msg={notice} dep={notice} />
       <div className="stat-grid">
-        <StatCard icon={Target} tone="brand" value={designations.length} label="Designations" />
+        <StatCard icon={Target} tone="brand" value={designations.length} label="Roles" />
         <StatCard icon={Target} tone="info" value={new Set(w.kras.map((k) => k.code)).size} label="KRAs" />
-        <StatCard icon={Users} tone="warning" value={(w.members ?? []).filter((m) => m.designation && designations.includes(m.designation)).length} label="People with KRAs" />
+        <StatCard icon={Users} tone="warning" value={(w.members ?? []).filter((m) => !m.is_support && w.roleOf(m.id)?.level !== 1 && w.roleOf(m.id)).length} label="People with a role" />
       </div>
       {!w.members ? (
         <div className="empty">Loading…</div>
@@ -88,9 +104,13 @@ export function KraSetupPage() {
           <section className="panel kra-list">
             {designations.map((d) => (
               <button key={d} type="button" className={`kra-list-item${d === des ? ' is-on' : ''}`} onClick={() => setCur(d)}>
-                <b>{d}</b>
+                <b>
+                  {d}
+                  {w.roles.find((r) => r.name === d)?.is_admin && <span className="badge badge-warning" style={{ marginLeft: 6 }}>Admin</span>}
+                  {w.roles.find((r) => r.name === d)?.is_lead && <span className="badge badge-brand" style={{ marginLeft: 6 }}>Lead</span>}
+                </b>
                 <span>
-                  {w.kras.filter((k) => k.kra_set_id === setFor(w.sets, d)?.id).length} KRAs · {(w.members ?? []).filter((m) => m.designation === d).length} people
+                  {w.kras.filter((k) => k.kra_set_id === setFor(w.sets, d)?.id).length} KRAs · {(w.members ?? []).filter((m) => { const r = w.roles.find((x) => x.name === d); return r ? m.role_id === r.id : m.designation === d }).length} people
                 </span>
               </button>
             ))}
@@ -99,7 +119,10 @@ export function KraSetupPage() {
             <div className="panel-head">
               <div>
                 <h3>{des}</h3>
-                <p className="muted small">{people.length ? people.map((p) => p.name).join(', ') : 'No one has this designation yet (set it in Teams).'}</p>
+                <p className="muted small">
+                  {role?.is_admin ? 'Admin: sees every team, approves scorecards and requests. ' : role?.is_lead ? 'Team lead: leads every team its person is in. ' : ''}
+                  {people.length ? people.map((p) => p.name).join(', ') : 'No one has this role yet (Team Members).'}
+                </p>
               </div>
               <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
                 {shownSet && (
@@ -107,10 +130,20 @@ export function KraSetupPage() {
                     v{shownSet.version} · {upcoming ? 'from' : 'since'} {fmtDay(shownSet.effective_from)}
                   </span>
                 )}
+                {canEdit && role && (
+                  <Button variant="outline" size="sm" onClick={() => setRoleEdit(true)}>
+                    Role settings
+                  </Button>
+                )}
                 <Button variant="outline" size="sm" onClick={() => setHistory(true)}>
                   <History size={14} /> History
                 </Button>
-                {canEdit && (
+                {canEdit && !shownSet && (
+                  <Button size="sm" onClick={() => void startKras()}>
+                    <Plus size={14} /> Start KRAs
+                  </Button>
+                )}
+                {canEdit && shownSet && (
                   <Button size="sm" onClick={() => setEdit({ kra: null })}>
                     <Plus size={14} /> Add KRA
                   </Button>
@@ -190,14 +223,19 @@ export function KraSetupPage() {
         />
       )}
       {history && des && <HistoryDrawer designation={des} sets={w.sets} onClose={() => setHistory(false)} />}
-      {newDes && (
-        <NewDesignationDrawer
+      {(newDes || (roleEdit && role)) && (
+        <RoleDrawer
+          role={newDes ? null : role}
           existing={designations}
-          onClose={() => setNewDes(false)}
-          onSaved={(d) => {
+          onClose={() => {
             setNewDes(false)
+            setRoleEdit(false)
+          }}
+          onSaved={(d, msg) => {
+            setNewDes(false)
+            setRoleEdit(false)
             setCur(d)
-            setNotice(`${d} added. Add its KRAs now.`)
+            setNotice(msg)
             w.reload()
           }}
         />
@@ -352,26 +390,57 @@ function HistoryDrawer({ designation, sets, onClose }: { designation: string; se
   )
 }
 
-function NewDesignationDrawer({ existing, onClose, onSaved }: { existing: string[]; onClose: () => void; onSaved: (d: string) => void }) {
+/** New role / role settings: name, team lead, admin. A new role starts with its first (empty) KRA list and the
+ *  access of a similar role (a lead role: an existing lead role's access; else a member role's). Renaming a role renames
+ *  its KRA lists and its people's designation too. */
+function RoleDrawer({ role, existing, onClose, onSaved }: { role: WorkRole | null; existing: string[]; onClose: () => void; onSaved: (name: string, msg: string) => void }) {
   const tenant = useTenant()
   const { membership } = useAuth()
-  const [name, setName] = useState('')
+  const [name, setName] = useState(role?.name ?? '')
+  const [lead, setLead] = useState(role?.is_lead ?? false)
+  const [admin, setAdmin] = useState(role?.is_admin ?? false)
+  const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   async function save() {
     const d = name.trim()
-    if (!d) return setError('Enter the designation.')
-    if (existing.includes(d)) return setError('This designation already exists.')
-    const { error: e } = await db()
-      .from('kra_sets')
-      .insert({ tenant_id: tenant.id, designation: d, version: 1, effective_from: new Date().toLocaleDateString('en-CA').slice(0, 8) + '01', status: 'active', note: 'First version', created_by: membership?.id ?? null })
-    if (e) return setError(e.message)
-    onSaved(d)
+    if (!d) return setError('Enter the role name.')
+    if (d !== role?.name && existing.includes(d)) return setError('This role already exists.')
+    setBusy(true)
+    setError(null)
+    try {
+      if (role) {
+        const { error: e } = await db().from('roles').update({ name: d, is_lead: lead && !admin, is_admin: admin }).eq('id', role.id)
+        if (e) throw e
+        if (d !== role.name) {
+          await db().from('kra_sets').update({ designation: d }).eq('tenant_id', tenant.id).eq('designation', role.name)
+          await db().from('tenant_members').update({ designation: d }).eq('tenant_id', tenant.id).eq('role_id', role.id)
+        }
+        onSaved(d, `${d} saved.`)
+      } else {
+        // access like a similar role
+        const { data: like } = await db().from('roles').select('permissions, level').eq('tenant_id', tenant.id).eq(admin ? 'is_admin' : 'is_lead', admin || lead).gte('level', 2).limit(1).maybeSingle()
+        const { data: made, error: e } = await db()
+          .from('roles')
+          .insert({ tenant_id: tenant.id, name: d, level: admin || lead ? 2 : 3, is_lead: lead && !admin, is_admin: admin, permissions: like?.permissions ?? {} })
+          .select('id')
+          .single()
+        if (e) throw e
+        await db()
+          .from('kra_sets')
+          .insert({ tenant_id: tenant.id, designation: d, role_id: made.id, version: 1, effective_from: new Date().toLocaleDateString('en-CA').slice(0, 8) + '01', status: 'active', note: 'First version', created_by: membership?.id ?? null })
+        onSaved(d, `${d} added. Add its KRAs now; its access can be fine-tuned in Access Control.`)
+      }
+    } catch (e) {
+      setError((e as Error).message)
+    } finally {
+      setBusy(false)
+    }
   }
   return (
     <Drawer
       open
       onClose={onClose}
-      title="New designation"
+      title={role ? `${role.name} · settings` : 'New role'}
       footer={
         <>
           <Button variant="outline" onClick={onClose}>
@@ -379,16 +448,22 @@ function NewDesignationDrawer({ existing, onClose, onSaved }: { existing: string
           </Button>
           <div className="foot-end">
             {error && <p className="err-text">{error}</p>}
-            <Button onClick={() => void save()}>Create</Button>
+            <Button disabled={busy} onClick={() => void save()}>
+              {role ? 'Save' : 'Create'}
+            </Button>
           </div>
         </>
       }
     >
-      <FormSection title="Designation">
+      <FormSection title="Role">
         <Label htmlFor="nd" required>
           Name
         </Label>
         <TextInput id="nd" value={name} placeholder="e.g. Content Writer" onChange={(e) => setName(e.target.value)} />
+      </FormSection>
+      <FormSection title="What this role can do" description="What it can see in each module is set in Access Control.">
+        <Checkbox id="nd-lead" checked={lead && !admin} onChange={(v) => setLead(v)} label="Team lead" description="Leads every team its person is in: sees, verifies and rates them" />
+        <Checkbox id="nd-admin" checked={admin} onChange={(v) => setAdmin(v)} label="Admin / HR" description="Sees every team, approves scorecards and requests" />
       </FormSection>
     </Drawer>
   )

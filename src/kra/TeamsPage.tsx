@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { useNavigate } from 'react-router'
 import { Crown, Link2, Plus, Trash2, UserPlus, Users } from 'lucide-react'
 import { Avatar } from '@/components/Avatar'
 import { Button } from '@/components/Button'
@@ -16,6 +17,7 @@ import { useWork } from './useWork'
 export function TeamsPage() {
   const tenant = useTenant()
   const w = useWork()
+  const navigate = useNavigate()
   const [cur, setCur] = useState<string | null>(null)
   const [notice, setNotice] = useState<string>()
   const [error, setError] = useState<string | null>(null)
@@ -27,15 +29,6 @@ export function TeamsPage() {
   const inTeam = useMemo(() => (team ? w.links.filter((l) => l.team_id === team.id) : []), [team, w.links])
   const people = (w.members ?? []).filter((m) => !m.is_support)
 
-  async function setLead(memberId: string) {
-    if (!team) return
-    setError(null)
-    const { error: e1 } = await db().from('work_team_members').update({ is_lead: false }).eq('team_id', team.id)
-    const { error: e2 } = await db().from('work_team_members').update({ is_lead: true }).eq('team_id', team.id).eq('member_id', memberId)
-    if (e1 || e2) return setError((e1 ?? e2)!.message)
-    setNotice(`${w.nameOf(memberId)} is now the lead of ${team.name}.`)
-    w.reload()
-  }
   async function remove() {
     if (!removing) return
     const { error: e } = await db().from('work_team_members').delete().eq('team_id', removing.team_id).eq('member_id', removing.member_id)
@@ -49,15 +42,15 @@ export function TeamsPage() {
     <>
       <PageHead
         title="Teams"
-        subtitle="Departments with a team lead and members. One person can be in more than one team. Team leads see everything their members do."
+        subtitle="Departments and who is in them. One person can be in more than one team. The team lead is whoever in the team has a team-lead role (set in Team Members)."
         actions={
           canEdit && (
             <>
               <Button variant="outline" onClick={() => setTeamDrawer({ team: null })}>
                 <Plus size={16} /> New team
               </Button>
-              <Button onClick={() => setMemberDrawer({ memberId: null })}>
-                <UserPlus size={16} /> Add to teams
+              <Button onClick={() => navigate('/team-members')}>
+                <UserPlus size={16} /> Team Members
               </Button>
             </>
           )
@@ -68,7 +61,7 @@ export function TeamsPage() {
       <div className="stat-grid">
         <StatCard icon={Users} tone="brand" value={w.teams.length} label="Teams" />
         <StatCard icon={UserPlus} tone="info" value={new Set(w.links.map((l) => l.member_id)).size} label="People in teams" hint={`${people.length} in the workspace`} />
-        <StatCard icon={Crown} tone="warning" value={w.links.filter((l) => l.is_lead).length} label="Team leads" />
+        <StatCard icon={Crown} tone="warning" value={w.teams.filter((t) => w.leadOf(t.id)).length} label="Teams with a lead" />
       </div>
       {!w.members ? (
         <div className="empty">Loading…</div>
@@ -79,14 +72,14 @@ export function TeamsPage() {
           <section className="panel kra-list">
             {w.teams.map((t) => {
               const n = w.links.filter((l) => l.team_id === t.id)
-              const lead = n.find((l) => l.is_lead)
+              const lead = w.leadOf(t.id)
               return (
                 <button key={t.id} type="button" className={`kra-list-item${team?.id === t.id ? ' is-on' : ''}`} onClick={() => setCur(t.id)}>
                   <b>
                     {t.name} {t.has_affiliates && <Link2 size={12} />}
                   </b>
                   <span>
-                    {lead ? `Lead: ${w.nameOf(lead.member_id)}` : 'No lead yet'} · {n.length} {n.length === 1 ? 'member' : 'members'}
+                    {lead ? `Lead: ${w.nameOf(lead)}` : 'No lead yet'} · {n.length} {n.length === 1 ? 'member' : 'members'}
                   </span>
                 </button>
               )
@@ -105,7 +98,7 @@ export function TeamsPage() {
                       <Button variant="outline" size="sm" onClick={() => setTeamDrawer({ team })}>
                         Edit team
                       </Button>
-                      <Button size="sm" onClick={() => setMemberDrawer({ memberId: null })}>
+                      <Button size="sm" onClick={() => navigate('/team-members')}>
                         <UserPlus size={14} /> Add member
                       </Button>
                     </div>
@@ -119,8 +112,7 @@ export function TeamsPage() {
                       <thead>
                         <tr>
                           <th>Member</th>
-                          <th>Role in team</th>
-                          <th>Designation</th>
+                          <th>Role</th>
                           <th>All teams</th>
                           {canEdit && <th />}
                         </tr>
@@ -129,15 +121,16 @@ export function TeamsPage() {
                         {inTeam.map((l) => {
                           const m = people.find((p) => p.id === l.member_id)
                           return (
-                            <tr key={l.member_id} className={canEdit ? 'is-clickable' : undefined} onClick={() => canEdit && setMemberDrawer({ memberId: l.member_id })}>
+                            <tr key={l.member_id}>
                               <td>
                                 <div className="row" style={{ gap: 8 }}>
                                   <Avatar name={w.nameOf(l.member_id)} size={28} />
                                   <b>{w.nameOf(l.member_id)}</b>
                                 </div>
                               </td>
-                              <td>{l.is_lead ? <span className="badge badge-brand">Team lead</span> : <span className="badge badge-muted">Member</span>}</td>
-                              <td className="small">{m?.designation || <span className="muted">—</span>}</td>
+                              <td>
+                                <span className={`badge ${w.roleOf(l.member_id)?.is_lead ? 'badge-brand' : w.roleOf(l.member_id)?.is_admin ? 'badge-warning' : 'badge-muted'}`}>{w.roleOf(l.member_id)?.name ?? m?.designation ?? 'No role'}</span>
+                              </td>
                               <td>
                                 {w.teamsOf(l.member_id).map((t) => (
                                   <span key={t} className="badge badge-muted" style={{ marginRight: 4 }}>
@@ -147,18 +140,6 @@ export function TeamsPage() {
                               </td>
                               {canEdit && (
                                 <td className="right nowrap">
-                                  {!l.is_lead && (
-                                    <button
-                                      type="button"
-                                      className="btn btn-ghost btn-sm"
-                                      onClick={(e) => {
-                                        e.stopPropagation()
-                                        void setLead(l.member_id)
-                                      }}
-                                    >
-                                      <Crown size={14} /> Make lead
-                                    </button>
-                                  )}
                                   <button
                                     type="button"
                                     className="btn btn-ghost btn-icon btn-sm danger-text"
