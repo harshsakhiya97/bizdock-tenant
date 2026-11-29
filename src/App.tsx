@@ -57,7 +57,7 @@ import { WebinarDateWidgetsPage } from '@/widgets/WebinarDateWidgetsPage'
 import { EmbedPage } from '@/widgets/EmbedPage'
 import { AttendancePage } from '@/attendance/AttendancePage'
 import { ZoomWatchPage } from '@/pages/ZoomWatch'
-import { ServerListSwitch } from '@/leads/ServerListPage'
+import { ServerListSwitch, InnerCirclePage } from '@/leads/ServerListPage'
 import { TagMangoLogsPage } from './integrations/TagMangoLogsPage'
 import { TeamsPage } from '@/kra/TeamsPage'
 import { TeamMembersPage } from '@/kra/TeamMembersPage'
@@ -137,6 +137,7 @@ export default function App() {
                 <Route path="/team-members" element={<TeamMembersPage />} />
                 <Route path="/performance" element={<PerformancePage />} />
                 <Route path="/tm-payments" element={<TmPaymentsPage />} />
+                <Route path="/inner-circle" element={<InnerCirclePage />} />
                 <Route path="/expenses" element={<RequirePermission module="expenses"><ExpensesPage /></RequirePermission>} />
                 <Route path="/follow-ups" element={<RequirePermission area="leads"><FollowUpsPage /></RequirePermission>} />
                 <Route

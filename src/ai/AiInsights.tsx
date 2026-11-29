@@ -126,7 +126,12 @@ export function AiInsights({ page }: { page: string }) {
 
   async function start() {
     setOpen(true)
-    if (!status?.connected) return
+    // not connected when the page loaded: check again (Gemini may have been connected since)
+    if (!status?.connected) {
+      const d = (await ask({ action: 'insights_status', tenant_id: tenant.id }).catch(() => null)) as unknown as { connected: boolean } | null
+      setStatus(d)
+      if (!d?.connected) return
+    }
     setMsgs([])
     setError(null)
     setInput('')

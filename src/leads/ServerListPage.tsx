@@ -65,14 +65,17 @@ const SORTS: Record<Mode, { value: string; label: string }[]> = {
  * sorts and counts (public.leads_page) and sends one page at a time, so it opens fast with 50,000+ people.
  * Enquiries = bought nothing; Students = paid for at least one purchase.
  */
-export function ServerListPage({ mode }: { mode: Mode }) {
+/** `fixed`: a list of one course's buyers (e.g. Inner Circle): the course filter is locked to it */
+export type FixedCourse = { courseId: string; title: string; subtitle: string; key: string }
+
+export function ServerListPage({ mode, fixed }: { mode: Mode; fixed?: FixedCourse }) {
   const tenant = useTenant()
   const term = useTerm()
   const navigate = useNavigate()
   const { can } = useAuth()
   const { selected, sub } = useBusiness()
   const students = mode === 'students'
-  const key = `srvlist.${mode}.${tenant.id}`
+  const key = `srvlist.${fixed ? fixed.key : mode}.${tenant.id}`
   const kept = useMemo(() => {
     try {
       return JSON.parse(sessionStorage.getItem(key) ?? '{}') as Record<string, unknown>
@@ -86,7 +89,7 @@ export function ServerListPage({ mode }: { mode: Mode }) {
   const [source, setSource] = useState(String(kept.source ?? ''))
   const [owner, setOwner] = useState(String(kept.owner ?? ''))
   const [temp, setTemp] = useState(String(kept.temp ?? ''))
-  const [course, setCourse] = useState(String(kept.course ?? ''))
+  const [course, setCourse] = useState(fixed ? fixed.courseId : String(kept.course ?? ''))
   const [range, setRange] = useState<Range>((kept.range as Range) ?? ALL_DATES)
   const [sort, setSort] = useState(String(kept.sort ?? SORTS[mode][0].value))
   const [page, setPage] = useState(Number(kept.page ?? 1))
@@ -211,13 +214,13 @@ export function ServerListPage({ mode }: { mode: Mode }) {
   const st = data?.stats
   const n = (x?: number) => Number(x ?? 0).toLocaleString('en-IN')
   const open = (id: string) => navigate(students ? `/customers/${id}` : `/leads/${id}`)
-  const filtered = !!(debounced || source || owner || temp || course || range.from)
+  const filtered = !!(debounced || source || owner || temp || (course && !fixed) || range.from)
 
   return (
     <>
       <PageHead
-        title={term(students ? 'Customers' : 'Leads')}
-        subtitle={students ? term('Booked at least one purchase') : 'Everyone who hasn’t bought yet. Students are under Students.'}
+        title={fixed ? fixed.title : term(students ? 'Customers' : 'Leads')}
+        subtitle={fixed ? fixed.subtitle : students ? term('Booked at least one purchase') : 'Everyone who hasn’t bought yet. Students are under Students.'}
         actions={
           <>
             {can('leads', 'export') && (
@@ -244,9 +247,9 @@ export function ServerListPage({ mode }: { mode: Mode }) {
       <div className="stat-grid">
         {students ? (
           <>
-            <StatCard icon={GraduationCap} tone="brand" value={n(st?.total)} label={term('Customers')} hint={`${n(st?.new_students_week)} new this week`} />
+            <StatCard icon={GraduationCap} tone="brand" value={n(st?.total)} label={fixed ? 'Members' : term('Customers')} hint={fixed ? 'bought this course' : `${n(st?.new_students_week)} new this week`} />
             <StatCard icon={ShoppingBag} tone="info" value={n(st?.purchases)} label="Purchases" hint={filtered ? 'with these filters' : 'all time'} />
-            <StatCard icon={BadgeIndianRupee} tone="success" value={money(st?.billed ?? 0)} label="Revenue" hint="Billed, with GST" />
+            <StatCard icon={BadgeIndianRupee} tone="success" value={money(st?.billed ?? 0)} label="Revenue" hint={fixed ? 'all their purchases, with GST' : 'Billed, with GST'} />
             <StatCard icon={Wallet} tone="warning" value={money(st?.paid ?? 0)} label="Received" hint={`${money(Math.max(0, (st?.billed ?? 0) - (st?.paid ?? 0)))} balance`} />
           </>
         ) : (
@@ -282,7 +285,7 @@ export function ServerListPage({ mode }: { mode: Mode }) {
               ))}
             </Select>
           </div>
-          {students ? (
+          {fixed ? null : students ? (
             <div style={{ width: 240 }}>
               <Select value={course} onChange={(e) => setCourse(e.target.value)} aria-label={term('Product')}>
                 <option value="">All {term('products')}</option>
@@ -429,4 +432,27 @@ export function ServerListPage({ mode }: { mode: Mode }) {
 export function ServerListSwitch({ mode, fallback }: { mode: Mode; fallback: React.ReactNode }) {
   const tenant = useTenant()
   return (tenant.extra_pages ?? []).includes('server-lists') ? <ServerListPage key={mode} mode={mode} /> : <>{fallback}</>
+}
+
+/** Inner Circle: the students who bought the "Inner Circle" course (found by name in the courses list) */
+export function InnerCirclePage() {
+  const tenant = useTenant()
+  const [course, setCourse] = useState<{ id: string; name: string } | null | undefined>(undefined)
+  useEffect(() => {
+    void listProducts(tenant.id).then(
+      (p) => setCourse(p.find((x) => /inner\s*circle/i.test(x.name)) ?? null),
+      () => setCourse(null),
+    )
+  }, [tenant.id])
+  if (course === undefined) return <div className="empty">Loading…</div>
+  if (!course)
+    return (
+      <>
+        <PageHead title="Inner Circle" subtitle="Members of the Inner Circle." />
+        <section className="panel">
+          <Empty icon={Users}>No "Inner Circle" course in Masters yet. It appears here once someone buys it on TagMango.</Empty>
+        </section>
+      </>
+    )
+  return <ServerListPage mode="students" fixed={{ courseId: course.id, title: 'Inner Circle', subtitle: `Everyone who bought “${course.name}”.`, key: 'inner-circle' }} />
 }

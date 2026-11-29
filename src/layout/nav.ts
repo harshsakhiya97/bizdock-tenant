@@ -1,4 +1,4 @@
-import { Award, ClipboardCheck, FileCheck2, Gauge, Target, BarChart3, BadgeIndianRupee, Zap, Blocks, GraduationCap, TrendingUp, Wallet, Building2, CalendarCheck, CalendarClock, Clock3, Contact, CreditCard, Database, FileText, Handshake, LayoutGrid, Megaphone, MessageCircle, MessageSquareText, MessagesSquare, Network, PackageCheck, Phone, PhoneCall, PhoneOutgoing, Plug, ScrollText, ShieldCheck, Sparkles, Sun, User, Users, Users2, Workflow, type LucideIcon } from 'lucide-react'
+import { Crown, Award, ClipboardCheck, FileCheck2, Gauge, Target, BarChart3, BadgeIndianRupee, Zap, Blocks, GraduationCap, TrendingUp, Wallet, Building2, CalendarCheck, CalendarClock, Clock3, Contact, CreditCard, Database, FileText, Handshake, LayoutGrid, Megaphone, MessageCircle, MessageSquareText, MessagesSquare, Network, PackageCheck, Phone, PhoneCall, PhoneOutgoing, Plug, ScrollText, ShieldCheck, Sparkles, Sun, User, Users, Users2, Workflow, type LucideIcon } from 'lucide-react'
 import { type SubBusinessType } from '@/auth/auth-context'
 
 /** `module` (+ `action`, default view): only shown to people with that permission */
@@ -107,6 +107,7 @@ export const navSections: { title: string; /** no heading shown in the side menu
       { to: '/team-dashboard', label: 'Team Dashboard', icon: Gauge, optIn: true },
       { to: '/performance', label: 'Performance', icon: TrendingUp, optIn: true },
       { to: '/tm-payments', label: 'Invoices & Payments', icon: BadgeIndianRupee, optIn: true },
+      { to: '/inner-circle', label: 'Inner Circle', icon: Crown, area: 'leads', optIn: true },
       { to: '/tasks', label: 'Tasks', icon: ClipboardCheck, optIn: true },
       { to: '/requests', label: 'Requests', icon: FileCheck2, optIn: true },
       { to: '/scorecards', label: 'Scorecards', icon: Award, optIn: true },
@@ -146,7 +147,7 @@ export type LayoutItem = string | { to: string; label?: string; icon?: LucideIco
 export const menuLayouts: Record<string, { title: string; items: LayoutItem[] }[]> = {
   manifest: [
     { title: 'Overview', items: ['/my-day', '/dashboard'] },
-    { title: 'CRM', items: ['/leads', '/customers', '/follow-ups', '/enrolled-courses', '/upsell', '/tm-payments'] },
+    { title: 'CRM', items: ['/leads', '/customers', '/inner-circle', '/follow-ups', '/enrolled-courses', '/upsell', '/tm-payments'] },
     // no funnels here: Automation is the workflows list itself
     { title: 'Growth', items: [{ to: '/workflows', label: 'Automation', icon: Zap }, '/whatsapp', '/ai-calling'] },
     { title: 'Team', items: [{ to: '/performance', label: 'Performance' }, '/team-members', '/teams', '/kra-setup', '/tasks', '/requests', '/meetings', '/attendance'] },
@@ -183,6 +184,7 @@ export const pageMeta: Record<string, { title: string; crumb: string; icon: Luci
   '/scorecards': { title: 'Scorecards', crumb: 'Monthly KPI scores', icon: Award },
   '/kra-setup': { title: 'Roles & KRAs', crumb: 'Roles, KRAs, weights & versions', icon: Target },
   '/performance': { title: 'Performance', crumb: 'Tasks, KPI scores, scorecards & follow-ups', icon: TrendingUp },
+  '/inner-circle': { title: 'Inner Circle', crumb: 'Inner Circle members', icon: Crown },
   '/tm-payments': { title: 'Invoices & Payments', crumb: 'Course purchases from TagMango', icon: BadgeIndianRupee },
   '/team-members': { title: 'Team Members', crumb: 'People, roles & reporting', icon: Contact },
   '/teams': { title: 'Teams', crumb: 'Departments & leads', icon: Users2 },
