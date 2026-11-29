@@ -14,7 +14,7 @@ import { APP_VERSION } from '@/config'
 import { cn } from '@/lib/cn'
 import { AiInsights } from '@/ai/AiInsights'
 import { NotificationBell } from './NotificationBell'
-import { navSections, pageMeta, tabNames, type NavItem } from './nav'
+import { menuFor, navSections, pageMeta, tabNames, type NavItem } from './nav'
 import { useTenant } from '@/tenant/useTenant'
 import { useTerm } from '@/tenant/useTerm'
 
@@ -66,7 +66,7 @@ function Shell() {
     (!i.onlyType || !type || [i.onlyType].flat().includes(type)) &&
     (i.area ? scope(i.area) !== 'none' : true) &&
     (!i.module || can(i.module, i.action ?? 'view') || Boolean(i.or && can(i.or.module, i.or.action)))
-  const sections = navSections
+  const sections = menuFor(tenant.sidebar_style)
     .map((s) => ({
       ...s,
       items: s.items

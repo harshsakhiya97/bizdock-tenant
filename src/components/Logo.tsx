@@ -28,6 +28,14 @@ export function TenantLogo({ size = 34, className }: { size?: number; className?
 /** Theme-kit brand lockup: logo + app name, for the sidebar header. */
 export function TenantLockup() {
   const tenant = useTenant()
+  if (tenant.sidebar_style === 'manifest') {
+    return (
+      <div className="brand-lockup brand-wordmark">
+        <img src={`${import.meta.env.BASE_URL}themes/manifest/logo.png`} alt={tenant.app_name} />
+        <small>Business OS</small>
+      </div>
+    )
+  }
   return (
     <div className="brand-lockup">
       <TenantLogo size={34} />

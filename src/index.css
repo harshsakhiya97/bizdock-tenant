@@ -9,6 +9,8 @@
 /* the "Soft Indigo" look on top */
 @import "./styles/soft.css" layer(components);
 @import "./styles/kra.css" layer(components);
+/* Dr. Amiett Kumar's look, only on <html data-theme="manifest"> */
+@import "./styles/manifest.css" layer(components);
 
 /* Tailwind utilities read the same tokens */
 @theme inline {
