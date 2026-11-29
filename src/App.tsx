@@ -63,6 +63,7 @@ import { TeamsPage } from '@/kra/TeamsPage'
 import { TeamMembersPage } from '@/kra/TeamMembersPage'
 import { PerformancePage } from '@/kra/PerformancePage'
 import { TmPaymentsPage } from '@/tagmango/TmPaymentsPage'
+import { TmInvoicePage } from '@/tagmango/TmInvoicePage'
 import { KraSetupPage } from '@/kra/KraSetupPage'
 import { TasksPage } from '@/kra/TasksPage'
 import { ScorecardsPage } from '@/kra/ScorecardsPage'
@@ -96,6 +97,7 @@ export default function App() {
                   </RequirePermission>
                 }
               />
+              <Route path="/tm-invoice/:id" element={<TmInvoicePage />} />
               <Route
                 path="/bookings/:id/invoice"
                 element={

@@ -8,6 +8,7 @@ import { Select } from '@/components/Field'
 import { Empty, PageFoot, PageHead, SearchInput, StatCard } from '@/components/ui'
 import { db } from '@/lib/supabase'
 import { listProducts } from '@/masters/api'
+import { tmInvoiceHref } from './TmInvoicePage'
 import { useTenant } from '@/tenant/useTenant'
 
 type Row = {
@@ -175,7 +176,7 @@ export function TmPaymentsPage() {
               </thead>
               <tbody>
                 {data.rows.map((r) => (
-                  <tr key={r.id} className="is-clickable" onClick={() => setOpen(r)}>
+                  <tr key={r.id} className="is-clickable" onClick={() => window.open(tmInvoiceHref(r.id), '_blank')}>
                     <td className="nowrap small">{day(r.purchase_date)}</td>
                     <td className="small mono">{invNo(r)}</td>
                     <td>
@@ -348,7 +349,7 @@ export function LeadTmInvoices({
           </thead>
           <tbody>
             {rows.map((r) => (
-              <tr key={r.id} className="is-clickable" onClick={() => setOpen(r)}>
+              <tr key={r.id} className="is-clickable" onClick={() => window.open(tmInvoiceHref(r.id), '_blank')}>
                 <td className="nowrap small">{day(r.purchase_date)}</td>
                 <td className="small mono">{invNo(r)}</td>
                 <td>{r.name}</td>
