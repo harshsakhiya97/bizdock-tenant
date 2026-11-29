@@ -121,8 +121,8 @@ export function TmPaymentsPage() {
   return (
     <>
       <PageHead
-        title="Invoices & Payments"
-        subtitle="Every course purchase from TagMango: payment, GST and refunds. Open one for its invoice. Updated with the TagMango sync."
+        title="Invoices"
+        subtitle="Every course purchase from TagMango is an invoice: amount, GST and refunds. Open one to print it. Updated with the TagMango sync."
         actions={
           <Button variant="outline" disabled={exporting || !data?.total} onClick={() => void exportCsv()}>
             <Download size={15} /> {exporting ? 'Exporting…' : 'Export'}

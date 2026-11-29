@@ -276,3 +276,32 @@ export const scopeTone: Record<Scope, string> = {
   own: 'badge-brand',
   none: 'badge-muted',
 }
+
+/**
+ * The modules grouped like a workspace look's own side menu (so Access Control matches the menu).
+ * Manifest (Dr. Amiett Kumar): one business, no funnels / studio / Razorpay / Callyzer / expenses.
+ */
+const LOOK_SECTIONS: Record<string, { title: string; modules: [key: string, label?: string][] }[]> = {
+  manifest: [
+    { title: 'Overview', modules: [['dashboards', 'Dashboard'], ['my_day'], ['calendar', 'Calendar & webinars']] },
+    { title: 'Students', modules: [['leads', 'Leads'], ['customers', 'Students & Inner Circle'], ['follow_ups']] },
+    { title: 'Billing', modules: [['invoices', 'Invoices'], ['invoice_payments', 'Payments']] },
+    { title: 'Team', modules: [['team_report', 'Performance → Follow-ups'], ['attendance']] },
+    { title: 'Growth', modules: [['workflows', 'Automation'], ['whatsapp'], ['ai_calling']] },
+    { title: 'Settings', modules: [['masters'], ['access'], ['integrations']] },
+    { title: 'On every page', modules: [['ai_insights']] },
+  ],
+}
+
+export function sectionsFor(look?: string | null) {
+  const layout = look ? LOOK_SECTIONS[look] : undefined
+  if (!layout) return MODULE_SECTIONS
+  const all = MODULE_SECTIONS.flatMap((s) => s.modules)
+  return layout.map((s) => ({
+    title: s.title,
+    modules: s.modules.map(([key, label]) => {
+      const m = all.find((x) => x.key === key)
+      return m ? { ...m, label: label ?? m.label } : null
+    }).filter((m): m is ModuleDef => !!m),
+  }))
+}

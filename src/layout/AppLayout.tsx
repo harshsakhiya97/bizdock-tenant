@@ -217,7 +217,7 @@ function Shell() {
               <small>{term(meta.crumb)}</small>
             </div>
             <div className="topbar-right">
-              <BusinessSwitcher />
+              {!tenant.extra_pages?.includes('single-business') && <BusinessSwitcher />}
               <NotificationBell />
             </div>
           </header>

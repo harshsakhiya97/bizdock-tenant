@@ -1,0 +1,133 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { BadgeIndianRupee, Clock, ReceiptText, Wallet } from 'lucide-react'
+import { ALL_DATES, DateRangePicker, type Range } from '@/components/DateRange'
+import { SearchSelect } from '@/components/SearchSelect'
+import { Empty, PageFoot, PageHead, SearchInput, StatCard } from '@/components/ui'
+import { db } from '@/lib/supabase'
+import { useTenant } from '@/tenant/useTenant'
+import { tmInvoiceHref } from './TmInvoicePage'
+
+type Row = {
+  id: string
+  purchase_id: string
+  label: string | null
+  amount: number
+  paid_on: string | null
+  due_on: string | null
+  status: string
+  note: string | null
+  course: string
+  external_ref: string | null
+  invoice_total: number
+  buyer: string
+  phone: string | null
+  email: string | null
+}
+type Page = { total: number; rows: Row[]; stats: { count?: number; received?: number; pending?: number; invoices?: number }; denied?: boolean }
+
+const rs = (n: number | null | undefined) => `₹${Number(n ?? 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`
+const day = (d: string | null) => (d ? new Date(`${d}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '—')
+const invNo = (r: Row) => (r.external_ref ?? '').replace(/^tagmango:/, '') || r.purchase_id.slice(0, 8)
+
+/** Billing → Payments: each payment received (an invoice can have more than one), with its invoice. */
+export function TmPaymentRowsPage() {
+  const tenant = useTenant()
+  const [q, setQ] = useState('')
+  const [debounced, setDebounced] = useState('')
+  const [range, setRange] = useState<Range>(ALL_DATES)
+  const [status, setStatus] = useState<string | null>(null)
+  const [page, setPage] = useState(1)
+  const [perPage, setPerPage] = useState(20)
+  const [data, setData] = useState<Page | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const req = useRef(0)
+  useEffect(() => {
+    const t = window.setTimeout(() => setDebounced(q), 300)
+    return () => window.clearTimeout(t)
+  }, [q])
+  useEffect(() => setPage(1), [debounced, range, status, perPage])
+  const load = useCallback(() => {
+    const id = ++req.current
+    void db()
+      .rpc('tm_payment_rows', { p_tenant: tenant.id, p_q: debounced || null, p_from: range.from || null, p_to: range.to || null, p_status: status, p_offset: (page - 1) * perPage, p_limit: perPage })
+      .then(({ data: d, error: e }) => {
+        if (id !== req.current) return
+        if (e) return setError(e.message)
+        setError(null)
+        setData(d as Page)
+      })
+  }, [tenant.id, debounced, range, status, page, perPage])
+  useEffect(load, [load])
+  const s = data?.stats ?? {}
+  return (
+    <>
+      <PageHead title="Payments" subtitle="Every payment received. One invoice can have more than one payment; open a row for its invoice." />
+      {error && <div className="alert alert-error">{error}</div>}
+      {data?.denied && <div className="alert alert-error">You don't have access to payments. Ask the Owner or Admin / HR.</div>}
+      <div className="stat-grid">
+        <StatCard icon={BadgeIndianRupee} tone="brand" value={rs(s.received)} label="Received" hint={`${(s.count ?? 0).toLocaleString('en-IN')} payments`} />
+        <StatCard icon={ReceiptText} tone="info" value={(s.invoices ?? 0).toLocaleString('en-IN')} label="Invoices" hint="with these payments" />
+        <StatCard icon={Clock} tone="warning" value={rs(s.pending)} label="Pending" hint="not received yet" />
+        <StatCard icon={Wallet} tone="success" value={s.count ? rs(Number(s.received ?? 0) / Math.max(1, Number(s.count))) : '—'} label="Average payment" />
+      </div>
+      <section className="panel">
+        <div className="panel-filters">
+          <SearchInput placeholder="Student, phone, email, course or invoice no." value={q} onChange={setQ} width={300} />
+          <div style={{ width: 180 }}>
+            <SearchSelect
+              value={status}
+              onChange={(v) => setStatus(v)}
+              placeholder="Any status"
+              options={[
+                { value: 'paid', label: 'Received' },
+                { value: 'pending', label: 'Pending' },
+              ]}
+            />
+          </div>
+          <DateRangePicker value={range} onChange={setRange} allDates />
+        </div>
+        {!data ? (
+          <div className="empty">Loading…</div>
+        ) : !data.rows.length ? (
+          <Empty icon={Wallet}>No payments for these filters.</Empty>
+        ) : (
+          <div className="table-wrap">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Student</th>
+                  <th>Invoice no.</th>
+                  <th>Course</th>
+                  <th>Mode</th>
+                  <th className="num">Amount</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.rows.map((r) => (
+                  <tr key={r.id} className="is-clickable" onClick={() => window.open(tmInvoiceHref(r.purchase_id), '_blank')}>
+                    <td className="nowrap small">{day(r.paid_on ?? r.due_on)}</td>
+                    <td>
+                      <b>{r.buyer || '—'}</b>
+                      <div className="muted small">{r.phone ?? r.email ?? ''}</div>
+                    </td>
+                    <td className="small mono">{invNo(r)}</td>
+                    <td className="small">{r.course}</td>
+                    <td className="small">{r.label || 'TagMango'}</td>
+                    <td className="num">
+                      <b>{rs(r.amount)}</b>
+                      {Number(r.amount) < Number(r.invoice_total) && <div className="muted small">of {rs(r.invoice_total)}</div>}
+                    </td>
+                    <td>{r.status === 'paid' ? <span className="badge badge-success">Received</span> : <span className="badge badge-warning">Pending</span>}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        {!!data?.total && <PageFoot total={data.total} page={page} perPage={perPage} onPage={setPage} onPerPage={setPerPage} sizes={[20, 50, 100]} />}
+      </section>
+    </>
+  )
+}

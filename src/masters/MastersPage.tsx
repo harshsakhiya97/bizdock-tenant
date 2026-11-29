@@ -43,6 +43,8 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'podcast_studios', label: 'Podcast Studios' },
   { id: 'whatsapp', label: 'WhatsApp messages' },
 ]
+/** hidden in one-business workspaces (extra_pages 'single-business') */
+const SINGLE_HIDDEN: Tab[] = ['business_types', 'products', 'whatsapp']
 /** only with a Webinar business */
 const WEBINAR_TABS: Tab[] = ['goods']
 
@@ -57,7 +59,9 @@ export function MastersPage() {
   // Podcast Studios: only with a Paid Podcast / Studio Rental business
   const studios = businesses.some((b) => isStudioType(b.type))
   const term = useTerm()
-  const tabs = TABS.map((t) => (t.id === 'goods' ? { ...t, label: term(t.label) } : t)).filter((t) => (webinar || !WEBINAR_TABS.includes(t.id)) && (brandDeals || t.id !== 'deal_steps') && (studios || t.id !== 'podcast_studios'))
+  // a one-business workspace (e.g. Dr. Amiett Kumar): no business types, services or WhatsApp messages tabs
+  const single = !!useTenant().extra_pages?.includes('single-business')
+  const tabs = TABS.map((t) => (t.id === 'goods' ? { ...t, label: term(t.label) } : t)).filter((t) => (webinar || !WEBINAR_TABS.includes(t.id)) && (brandDeals || t.id !== 'deal_steps') && (studios || t.id !== 'podcast_studios') && !(single && SINGLE_HIDDEN.includes(t.id)))
   const tab = (tabs.find((t) => t.id === params.get('tab'))?.id ?? 'overview') as Tab
   const [notice, setNotice] = useState<{ ok?: string; error?: string }>({})
   const go = (t: Tab) => {
@@ -119,9 +123,10 @@ const ABOUT: Partial<Record<Tab, { table: string; purpose: string }>> = {
 function Overview({ go, webinar, brandDeals, studios }: { go: (t: Tab) => void; webinar: boolean; brandDeals: boolean; studios: boolean }) {
   const tenant = useTenant()
   const term = useTerm()
+  const single = !!tenant.extra_pages?.includes('single-business')
   const [counts, setCounts] = useState<Record<string, number>>({})
   // the same lists, in the same order, as the tabs
-  const rows = TABS.filter((t) => t.id !== 'overview' && (webinar || !WEBINAR_TABS.includes(t.id)) && (brandDeals || t.id !== 'deal_steps') && (studios || t.id !== 'podcast_studios') && ABOUT[t.id]).map((t) => ({ tab: t.id, label: t.id === 'goods' ? term(t.label) : t.label, ...ABOUT[t.id]! }))
+  const rows = TABS.filter((t) => t.id !== 'overview' && (webinar || !WEBINAR_TABS.includes(t.id)) && (brandDeals || t.id !== 'deal_steps') && (studios || t.id !== 'podcast_studios') && !(single && SINGLE_HIDDEN.includes(t.id)) && ABOUT[t.id]).map((t) => ({ tab: t.id, label: t.id === 'goods' ? term(t.label) : t.label, ...ABOUT[t.id]! }))
   useEffect(() => {
     void Promise.all(
       Object.values(ABOUT).map(({ table: t }) => {
@@ -162,15 +167,17 @@ function Overview({ go, webinar, brandDeals, studios }: { go: (t: Tab) => void; 
               <td className="muted">{r.purpose}</td>
             </tr>
           ))}
-          <tr>
-            <td>
-              <Link to="/funnels" className="link-btn">
-                Funnels & stages
-              </Link>
-            </td>
-            <td className="muted">—</td>
-            <td className="muted">Lead stages are set per funnel on the Funnels page.</td>
-          </tr>
+          {!tenant.extra_pages?.includes('no-funnels') && (
+            <tr>
+              <td>
+                <Link to="/funnels" className="link-btn">
+                  Funnels & stages
+                </Link>
+              </td>
+              <td className="muted">—</td>
+              <td className="muted">Lead stages are set per funnel on the Funnels page.</td>
+            </tr>
+          )}
         </tbody>
       </table>
     </div>

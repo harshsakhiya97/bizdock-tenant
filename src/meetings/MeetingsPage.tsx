@@ -36,7 +36,8 @@ type Entry = { id: string; date: string; start: string; title: string; type: str
  * meetings) and the webinars they host. People who may see others pick a team member (or all). Schedule (or drag over
  * free time) adds a Lead / Team (internal) meeting or a Webinar.
  */
-export function MeetingsPage() {
+/** `webinars`: the Webinars page — only webinars (every host), as a list or on the calendar */
+export function MeetingsPage({ webinars: webinarsOnly = false }: { webinars?: boolean } = {}) {
   const tenant = useTenant()
   const { membership, can, businesses } = useAuth()
   // the business picked on top only presets a new webinar's business; meetings go by team member
@@ -56,9 +57,11 @@ export function MeetingsPage() {
   const [members, setMembers] = useState<MemberOption[]>([])
   // filters: team member (me; '' = all team members) → type → category (lead meetings) → status
   // kept for this tab: back from a lead, the same filters
-  const kk = `meetings.${tenant.id}`
-  const [memberF, setMemberF] = useKept(`${kk}.member`, me)
-  const [typeF, setTypeF] = useKept<TypeF>(`${kk}.type`, '')
+  const kk = `meetings.${tenant.id}${webinarsOnly ? '.webinars' : ''}`
+  const [memberF, setMemberF] = useKept(`${kk}.member`, webinarsOnly ? '' : me)
+  const [typeF, setTypeF] = useKept<TypeF>(`${kk}.type`, webinarsOnly ? 'webinar' : '')
+  const [wView, setWView] = useKept<'list' | 'calendar'>(`${kk}.view`, 'list')
+  const showCal = !webinarsOnly || wView === 'calendar'
   const [catF, setCatF] = useKept(`${kk}.cat`, '')
   const [status, setStatus] = useKept<'' | MeetingStatus>(`${kk}.status`, '')
   const [drawer, setDrawer] = useState<{ meeting: MeetingRow | null; date?: string; start?: string; end?: string; kind?: MeetingKind } | null>(null)
@@ -279,26 +282,40 @@ export function MeetingsPage() {
   return (
     <>
       <PageHead
-        title="My Calendar"
-        subtitle="Meetings with leads, team (internal) meetings and the webinars hosted. Schedule, or drag over free time, to add a meeting or a webinar."
+        title={webinarsOnly ? 'Webinars' : 'My Calendar'}
+        subtitle={webinarsOnly ? 'Every webinar with its dates. See them as a list or on the calendar.' : 'Meetings with leads, team (internal) meetings and the webinars hosted. Schedule, or drag over free time, to add a meeting or a webinar.'}
         actions={
-          <button type="button" className="btn btn-primary" onClick={() => schedule({ date: anchor >= today ? anchor : today })}>
-            <Plus size={16} /> Schedule
-          </button>
+          <>
+            {webinarsOnly && (
+              <div className="seg" role="group" aria-label="View">
+                <button type="button" className={wView === 'list' ? 'is-active' : undefined} onClick={() => setWView('list')}>
+                  List
+                </button>
+                <button type="button" className={wView === 'calendar' ? 'is-active' : undefined} onClick={() => setWView('calendar')}>
+                  Calendar
+                </button>
+              </div>
+            )}
+            {(!webinarsOnly || (canWebinar && webinarBiz.length > 0)) && (
+              <button type="button" className="btn btn-primary" onClick={() => schedule({ date: anchor >= today ? anchor : today })}>
+                <Plus size={16} /> {webinarsOnly ? 'New webinar' : 'Schedule'}
+              </button>
+            )}
+          </>
         }
       />
       {notice.error && <div className="alert alert-error">{notice.error}</div>}
       <Flash msg={notice.ok} dep={notice} />
 
-      <div className="stat-grid">
+      {!webinarsOnly && <div className="stat-grid">
         <StatCard icon={Handshake} tone="brand" value={stats.count} label={`In ${mon}`} onClick={showList(`In ${mon}`, (e) => e.date.slice(0, 7) === month)} />
         <StatCard icon={CalendarClock} tone="info" value={stats.upcoming} label="Upcoming" hint={`${stats.todays} today`} onClick={showList('Upcoming', (e) => e.status === 'scheduled' && e.date >= today)} />
         <StatCard icon={CircleCheck} tone="success" value={stats.done} label="Done" hint={stats.done + stats.noShow ? `${stats.rate}% showed up` : undefined} onClick={showList('Done', (e) => e.date.slice(0, 7) === month && e.status === 'done')} />
         <StatCard icon={UserX} tone="danger" value={stats.noShow} label="No-show" onClick={showList('No-show', (e) => e.date.slice(0, 7) === month && e.status === 'no_show')} />
-      </div>
+      </div>}
       <StatRecords show={statShow} onClose={() => setStatShow(null)} rowKey={(e) => e.id} onRow={(e) => e.open()} />
 
-      <SlotCalendar
+      {showCal && <SlotCalendar
         items={items}
         anchor={anchor}
         setAnchor={setAnchor}
@@ -333,7 +350,7 @@ export function MeetingsPage() {
                   ))}
               </Select>
             )}
-            <Select
+            {!webinarsOnly && <Select
               className="input input-sm filter-select cal-filter"
               value={typeF}
               onChange={(e) => {
@@ -347,7 +364,7 @@ export function MeetingsPage() {
               <option value="lead">Lead meetings</option>
               <option value="team">Team meetings</option>
               <option value="webinar">Webinars</option>
-            </Select>
+            </Select>}
             {typeF === 'lead' && (
               <Select className="input input-sm filter-select cal-filter" value={catF} onChange={(e) => setCatF(e.target.value)} aria-label="Lead category">
                 <option value="">All categories</option>
@@ -368,9 +385,9 @@ export function MeetingsPage() {
             </Select>
           </>
         }
-      />
+      />}
 
-      <div className="cal-legend">
+      {showCal && <div className="cal-legend">
         {(Object.keys(MEETING_STATUS) as MeetingStatus[]).map((s) => (
           <span key={s} className="stage-pill" style={{ ['--c' as string]: MEETING_STATUS[s].color }}>
             {MEETING_STATUS[s].label}
@@ -382,10 +399,10 @@ export function MeetingsPage() {
         <span className="stage-pill" style={{ ['--c' as string]: WEBINAR_COLOR }}>
           Webinar
         </span>
-      </div>
+      </div>}
 
-      {typeF === 'webinar' && (
-        <section className="panel" style={{ marginTop: 16 }}>
+      {typeF === 'webinar' && (!webinarsOnly || wView === 'list') && (
+        <section className="panel" style={{ marginTop: webinarsOnly ? 0 : 16 }}>
           <div className="panel-bar">
             <div>
               <b>Webinars</b>
@@ -395,7 +412,7 @@ export function MeetingsPage() {
           {!webinars ? (
             <div className="empty">Loading…</div>
           ) : !myWebinars.length ? (
-            <Empty icon={Presentation}>No webinars yet. Add one with Schedule → Webinar.</Empty>
+            <Empty icon={Presentation}>{webinarsOnly ? 'No webinars yet. Add one with New webinar.' : 'No webinars yet. Add one with Schedule → Webinar.'}</Empty>
           ) : (
             <Paged rows={myWebinars}>
               {(paged) => (

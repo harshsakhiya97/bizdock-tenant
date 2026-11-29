@@ -1,5 +1,6 @@
 import { Fragment, type ReactNode } from 'react'
-import { FULL_ACCESS, MODE_ROW, MODULE_SECTIONS, SCOPES, getAction, getScope, setAction, setScope, type ActionRow, type ModuleDef, type Permissions, type Scope } from './catalog'
+import { useTenant } from '@/tenant/useTenant'
+import { FULL_ACCESS, MODE_ROW, SCOPES, sectionsFor, getAction, getScope, setAction, setScope, type ActionRow, type ModuleDef, type Permissions, type Scope } from './catalog'
 import { Select } from '@/components/Field'
 
 export type MatrixColumn = {
@@ -19,6 +20,7 @@ export function AccessMatrix({
   columns: MatrixColumn[]
   onChange: (id: string, perms: Permissions) => void
 }) {
+  const look = useTenant().sidebar_style
   const span = columns.length + 1
   return (
     <div className="table-wrap">
@@ -34,7 +36,7 @@ export function AccessMatrix({
           </tr>
         </thead>
         <tbody>
-          {MODULE_SECTIONS.map((sec) => (
+          {sectionsFor(look).map((sec) => (
             <Fragment key={sec.title}>
               <tr className="am-section">
                 <td colSpan={span}>{sec.title}</td>
