@@ -295,13 +295,15 @@ export type PurchaseInput = {
   purchase_date: string
   notes: string
   parts: PartDraft[]
+  /** set: the GST as charged (a TagMango course: price + GST is a whole rupee, as TagMango charges) */
+  gst_amount?: number
   refund_amount?: number
   refund_reason?: string
   refunded_on?: string
 }
 
 export async function savePurchase(tenantId: string, memberId: string | undefined, existing: Purchase | null, p: PurchaseInput) {
-  const gst = p.gst_applicable ? Math.round(p.price * p.gst_rate) / 100 : 0
+  const gst = p.gst_amount ?? (p.gst_applicable ? Math.round(p.price * p.gst_rate) / 100 : 0)
   const row = {
     business_id: p.business_id,
     lead_id: p.lead_id,
