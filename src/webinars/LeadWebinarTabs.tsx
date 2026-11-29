@@ -138,7 +138,6 @@ export function PurchasesTab({
                       </td>
                       <td className="nowrap">
                         {fmtDay(p.purchase_date)}
-                        <div className="muted small">Added {at(p.created_at)}</div>
                       </td>
                       <td className="nowrap" style={{ textAlign: 'right' }}>{money(p.total_amount)}</td>
                       <td className="nowrap" style={{ textAlign: 'right' }}>{money(p.paid_amount)}</td>
