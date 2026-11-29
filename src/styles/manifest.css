@@ -207,3 +207,19 @@ html[data-theme='manifest'] .stat-grid > .stat.is-clickable:hover .stat-value { 
 html[data-theme='manifest'] .stat-grid > .stat.is-clickable:hover .stat-label { color: #e4c9d1; }
 html[data-theme='manifest'] .stat-grid > .stat.is-clickable:hover .stat-hint { color: var(--gold-2); }
 @media (prefers-reduced-motion: reduce) { html[data-theme='manifest'] .stat, html[data-theme='manifest'] .stat .stat-icon { transition: none; } html[data-theme='manifest'] .stat:hover { transform: none; } }
+
+/* ── The maroon highlight moves to the card under the mouse (the first card goes back to white meanwhile) ── */
+html[data-theme='manifest'] .stat-grid > .stat:hover {
+  background: linear-gradient(135deg, var(--maroon), #6b1d3c); border-color: transparent; color: #fff;
+}
+html[data-theme='manifest'] .stat-grid > .stat:hover .stat-value { color: #fff; }
+html[data-theme='manifest'] .stat-grid > .stat:hover .stat-label { color: #e4c9d1; }
+html[data-theme='manifest'] .stat-grid > .stat:hover .stat-hint { color: var(--gold-2); }
+html[data-theme='manifest'] .stat-grid > .stat:hover .stat-icon { background: rgba(255, 255, 255, .14) !important; color: var(--gold-2) !important; }
+html[data-theme='manifest'] .stat-grid:hover > .stat:first-child:not(:hover) {
+  background: var(--surface); border-color: var(--line); color: var(--text); box-shadow: none;
+}
+html[data-theme='manifest'] .stat-grid:hover > .stat:first-child:not(:hover) .stat-value { color: var(--text); }
+html[data-theme='manifest'] .stat-grid:hover > .stat:first-child:not(:hover) .stat-label { color: var(--text-muted); }
+html[data-theme='manifest'] .stat-grid:hover > .stat:first-child:not(:hover) .stat-hint { color: var(--text-muted); }
+html[data-theme='manifest'] .stat-grid:hover > .stat:first-child:not(:hover) .stat-icon { background: var(--brand-soft) !important; color: var(--maroon) !important; }
