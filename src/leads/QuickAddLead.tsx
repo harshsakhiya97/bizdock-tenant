@@ -68,7 +68,7 @@ export function QuickAddLead({
         referred_by: '',
         temperature: '',
         estimated_amount: '',
-        owner_id: me ?? '',
+        owner_id: tenant.extra_pages?.includes('no-lead-owner') ? '' : (me ?? ''),
         tags: tags.join(', '),
         notes: '',
         next_follow_up_at: '',

@@ -36,6 +36,7 @@ export function LeadGlance({
   temperature,
   createdAt,
   owner,
+  hideOwner,
   billing: m,
   onBilling,
   onBillTo,
@@ -46,6 +47,8 @@ export function LeadGlance({
   temperature: Temperature | null
   createdAt: string
   owner: string | null
+  /** no lead owners in this workspace */
+  hideOwner?: boolean
   /** billed / received / overdue (bookings & purchases), invoices count, billing details */
   billing: { billed: number; received: number; overdue: number; invoices: number | null; company: string | null; gstin: string | null }
   /** opens Payments */
@@ -171,8 +174,9 @@ export function LeadGlance({
           <span className="muted">No messages</span>
         )}
       </Item>
-      <Item icon={UserRound} label="Age · Owner">
-        {ago(createdAt).replace(' ago', '')} · {owner ?? <span className="muted">Unassigned</span>}
+      <Item icon={UserRound} label={hideOwner ? 'Age' : 'Age · Owner'}>
+        {ago(createdAt).replace(' ago', '')}
+        {!hideOwner && <> · {owner ?? <span className="muted">Unassigned</span>}</>}
       </Item>
     </div>
   )

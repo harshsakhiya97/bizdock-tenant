@@ -55,7 +55,7 @@ export function LeadDrawer({
     referred_by: lead?.referred_by ?? '',
     temperature: lead?.temperature ?? '',
     estimated_amount: lead?.estimated_amount != null ? String(lead.estimated_amount) : '',
-    owner_id: lead ? (lead.owner_id ?? '') : (me && members.some((m) => m.id === me) ? me : ''),
+    owner_id: lead ? (lead.owner_id ?? '') : !tenant.extra_pages?.includes('no-lead-owner') && me && members.some((m) => m.id === me) ? me : '',
     tags: (lead?.tags ?? []).join(', '),
     notes: lead?.notes ?? '',
     next_follow_up_at: toLocalInput(lead?.next_follow_up_at ?? null),

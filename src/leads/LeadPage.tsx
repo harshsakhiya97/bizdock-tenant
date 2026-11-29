@@ -215,6 +215,7 @@ export function LeadPage() {
   const overdue = [...won.flatMap((b) => b.booking_payments), ...bought.flatMap((p) => p.purchase_payments)].filter((p) => p.status !== 'paid' && p.due_on && p.due_on < today)
   const sourceName = refs.sources.find((s) => s.id === lead.source_id)?.name
   const ownerName = members.find((m) => m.id === lead.owner_id)?.name ?? null
+  const noOwner = !!tenant.extra_pages?.includes('no-lead-owner')
 
   const vars = {
     first_name: lead.first_name,
@@ -236,7 +237,7 @@ export function LeadPage() {
     ...(lead.webinar_category ? ([['Webinar category', lead.webinar_category]] as [string, React.ReactNode][]) : []),
     ['Role', String(lead.extra?.role ?? '').trim() || '—'],
     ['Business', biz ? (subName ? `${biz} · ${subName}` : biz) : '—'],
-    ['Owner', ownerName ?? '—'],
+    ...(noOwner ? [] : ([['Owner', ownerName ?? '—']] as [string, React.ReactNode][])),
   ]
   // Details → More fields (the less used ones and the form's own fields)
   const more: [string, React.ReactNode][] = [
@@ -423,6 +424,7 @@ export function LeadPage() {
                 temperature={lead.temperature}
                 createdAt={lead.created_at}
                 owner={ownerName}
+                hideOwner={noOwner}
                 billing={{
                   billed,
                   received,

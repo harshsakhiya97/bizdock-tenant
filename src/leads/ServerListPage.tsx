@@ -75,6 +75,8 @@ export function ServerListPage({ mode, fixed }: { mode: Mode; fixed?: FixedCours
   const { can } = useAuth()
   const { selected, sub } = useBusiness()
   const students = mode === 'students'
+  // no lead owners in this workspace (e.g. Dr. Amiett Kumar): no Owner filter or column
+  const noOwner = !!tenant.extra_pages?.includes('no-lead-owner')
   const key = `srvlist.${fixed ? fixed.key : mode}.${tenant.id}`
   const kept = useMemo(() => {
     try {
@@ -184,13 +186,13 @@ export function ServerListPage({ mode, fixed }: { mode: Mode; fixed?: FixedCours
         if (rows.length < 200) break
       }
       const head = students
-        ? ['Name', 'Phone', 'Email', 'City', 'Source', 'Owner', 'Student since', 'Purchases', 'Last course', 'Last purchase', 'Billed', 'Paid']
-        : ['Name', 'Phone', 'Email', 'City', 'Source', 'Owner', 'Category', 'Added', 'Next follow-up']
+        ? ['Name', 'Phone', 'Email', 'City', 'Source', 'Owner', 'Student since', 'Purchases', 'Last course', 'Last purchase', 'Billed', 'Paid'].filter((h) => !noOwner || h !== 'Owner')
+        : ['Name', 'Phone', 'Email', 'City', 'Source', 'Owner', 'Category', 'Added', 'Next follow-up'].filter((h) => !noOwner || h !== 'Owner')
       const cell = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`
       const lines = all.map((r) =>
         (students
-          ? [fullName(r), r.phone, r.email, r.city, srcName(r.source_id), ownerName(r.owner_id), r.first_date, r.purchases, r.last_course, r.last_date, r.billed, r.paid]
-          : [fullName(r), r.phone, r.email, r.city, srcName(r.source_id), ownerName(r.owner_id), tempOf(r.temperature as never)?.label, r.created_at.slice(0, 10), r.next_follow_up_at?.slice(0, 10)]
+          ? [fullName(r), r.phone, r.email, r.city, srcName(r.source_id), ...(noOwner ? [] : [ownerName(r.owner_id)]), r.first_date, r.purchases, r.last_course, r.last_date, r.billed, r.paid]
+          : [fullName(r), r.phone, r.email, r.city, srcName(r.source_id), ...(noOwner ? [] : [ownerName(r.owner_id)]), tempOf(r.temperature as never)?.label, r.created_at.slice(0, 10), r.next_follow_up_at?.slice(0, 10)]
         )
           .map(cell)
           .join(','),
@@ -275,7 +277,7 @@ export function ServerListPage({ mode, fixed }: { mode: Mode; fixed?: FixedCours
               ))}
             </Select>
           </div>
-          <div style={{ width: 170 }}>
+          {!noOwner && <div style={{ width: 170 }}>
             <Select value={owner} onChange={(e) => setOwner(e.target.value)} aria-label="Owner">
               <option value="">All owners</option>
               {members.map((m) => (
@@ -284,7 +286,7 @@ export function ServerListPage({ mode, fixed }: { mode: Mode; fixed?: FixedCours
                 </option>
               ))}
             </Select>
-          </div>
+          </div>}
           {fixed ? null : students ? (
             <div style={{ width: 240 }}>
               <Select value={course} onChange={(e) => setCourse(e.target.value)} aria-label={term('Product')}>
@@ -346,7 +348,7 @@ export function ServerListPage({ mode, fixed }: { mode: Mode; fixed?: FixedCours
                       <th>Next follow-up</th>
                     </>
                   )}
-                  <th>Owner</th>
+                  {!noOwner && <th>Owner</th>}
                 </tr>
               </thead>
               <tbody>
@@ -387,7 +389,7 @@ export function ServerListPage({ mode, fixed }: { mode: Mode; fixed?: FixedCours
                           <td className="nowrap">{r.next_follow_up_at ? day(r.next_follow_up_at) : <span className="muted">—</span>}</td>
                         </>
                       )}
-                      <td>{ownerName(r.owner_id) || <span className="muted">—</span>}</td>
+                      {!noOwner && <td>{ownerName(r.owner_id) || <span className="muted">—</span>}</td>}
                     </tr>
                   )
                 })}
