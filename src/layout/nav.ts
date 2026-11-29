@@ -153,8 +153,8 @@ export const menuLayouts: Record<string, { title: string; items: LayoutItem[] }[
     { title: 'Students', items: ['/leads', '/customers', '/inner-circle', '/webinars', '/follow-ups'] },
     { title: 'Billing', items: [{ to: '/tm-payments', label: 'Invoices', icon: FileText }, '/tm-payment-rows'] },
     { title: 'Team', items: [{ to: '/performance', label: 'Performance' }, '/team-members', '/teams-roles', '/tasks', '/requests', '/attendance'] },
-    // no funnels here: Automation is the workflows list itself
-    { title: 'Growth', items: [{ to: '/workflows', label: 'Automation', icon: Zap }, '/whatsapp', '/ai-calling'] },
+    // Automation as in Pride: Funnels and Workflows under it
+    { title: 'Growth', items: ['/automation', '/whatsapp', '/ai-calling'] },
     { title: 'Settings', items: ['/masters', '/access-control', '/integrations'] },
   ],
 }

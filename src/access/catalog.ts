@@ -287,7 +287,7 @@ const LOOK_SECTIONS: Record<string, { title: string; modules: [key: string, labe
     { title: 'Students', modules: [['leads', 'Leads'], ['customers', 'Students & Inner Circle'], ['follow_ups']] },
     { title: 'Billing', modules: [['invoices', 'Invoices'], ['invoice_payments', 'Payments']] },
     { title: 'Team', modules: [['team_report', 'Performance → Follow-ups'], ['attendance']] },
-    { title: 'Growth', modules: [['workflows', 'Automation'], ['whatsapp'], ['ai_calling']] },
+    { title: 'Growth', modules: [['funnels'], ['workflows'], ['whatsapp'], ['ai_calling']] },
     { title: 'Settings', modules: [['masters'], ['access'], ['integrations']] },
     { title: 'On every page', modules: [['ai_insights']] },
   ],
