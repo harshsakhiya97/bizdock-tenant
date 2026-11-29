@@ -57,6 +57,7 @@ import { WebinarDateWidgetsPage } from '@/widgets/WebinarDateWidgetsPage'
 import { EmbedPage } from '@/widgets/EmbedPage'
 import { AttendancePage } from '@/attendance/AttendancePage'
 import { ZoomWatchPage } from '@/pages/ZoomWatch'
+import { TagMangoLogsPage } from './integrations/TagMangoLogsPage'
 import { TeamsPage } from '@/kra/TeamsPage'
 import { KraSetupPage } from '@/kra/KraSetupPage'
 import { TasksPage } from '@/kra/TasksPage'
@@ -212,6 +213,14 @@ export default function App() {
                   element={
                     <RequirePermission module="settings" action="edit">
                       <GoogleLogsPage />
+                    </RequirePermission>
+                  }
+                />
+                <Route
+                  path="/integrations/tagmango/logs"
+                  element={
+                    <RequirePermission module="settings" action="edit">
+                      <TagMangoLogsPage />
                     </RequirePermission>
                   }
                 />

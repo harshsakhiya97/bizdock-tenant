@@ -140,13 +140,13 @@ export const PROVIDERS: Provider[] = [
     description: 'Your TagMango courses, students and purchases (paid course = Student, free sign-up = Enquiry).',
     usedFor: 'Students and enquiries from TagMango, course purchases, webinar sign-ups',
     guide: [
-      'TagMango’s API is on the Ultimate plan. Log in to your TagMango dashboard → Automation → Platform Integrations (any of them shows the key) and copy the API key. No key there? Ask your TagMango account manager for it.',
-      'White-label host: the address your students open your TagMango site on (e.g. learn.amiettkumar.com), without https://.',
-      'Paste both and press Connect. BizDock keeps the key safely; bringing students and purchases in is switched on once the key is saved.',
+      'Log in to your TagMango dashboard → Automation → Platform Integrations. Open any of them (e.g. Pabbly or Zapier): it shows your API key. Copy it exactly as shown.',
+      'Paste it below and press Connect. BizDock asks TagMango to send each event here as it happens: sign-ups and free joins become Enquiries, paid orders become Students with the purchase, and course progress, webinar attendance and refunds are noted on the person.',
+      'TagMango only sends what happens from now on. Past students: export them from TagMango (Subscribers) and import them in Enquiries.',
     ],
     fields: [
-      { key: 'api_key', label: 'API key', secret: true, required: true, hint: 'TagMango → Automation → Platform Integrations.' },
-      { key: 'whitelabel_host', label: 'White-label host', required: true, placeholder: 'learn.amiettkumar.com', hint: 'Your TagMango site’s address, without https://.' },
+      { key: 'api_key', label: 'Platform Integrations API key', secret: true, required: true, hint: 'TagMango → Automation → Platform Integrations → any integration → API key.' },
+      { key: 'whitelabel_host', label: 'Your TagMango site', placeholder: 'learn.amiettkumar.com', hint: 'Optional. Your TagMango site’s address, without https://.' },
     ],
   },
   {

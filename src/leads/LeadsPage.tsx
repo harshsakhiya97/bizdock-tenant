@@ -105,10 +105,19 @@ export function LeadsPage({ customers = false }: { customers?: boolean }) {
   const [allLoaded, setAllLoaded] = useState(false)
   const [srvStats, setSrvStats] = useState<SrvStats | null>(null)
   const [revenue, setRevenue] = useState<Map<string, Revenue> | null>(null)
+  const apart = !customers && (tenant.extra_pages ?? []).includes('leads-without-customers')
   // Leads: every lead (Closed ones too; Customers lists the Closed leads). customers mode: leads with a booking
   const leads = useMemo(
-    () => (allLeads && (revenue || !customers) ? (customers ? allLeads.filter((l) => revenue!.has(l.id)) : allLeads) : null),
-    [allLeads, revenue, customers],
+    () =>
+      allLeads && (revenue || !customers)
+        ? customers
+          ? allLeads.filter((l) => revenue!.has(l.id))
+          : // workspaces that keep them apart (Enquiries / Students): a lead who bought something is only under Students
+            apart && revenue
+            ? allLeads.filter((l) => !revenue.has(l.id))
+            : allLeads
+        : null,
+    [allLeads, revenue, customers, apart],
   )
   const word = customers ? 'customer' : 'lead'
   const Word = customers ? 'Customer' : 'Lead'

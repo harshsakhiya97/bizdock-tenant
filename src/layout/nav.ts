@@ -143,7 +143,7 @@ export const menuLayouts: Record<string, { title: string; items: string[] }[]> =
   manifest: [
     { title: 'Overview', items: ['/my-day', '/dashboard', '/team-dashboard'] },
     { title: 'CRM', items: ['/leads', '/customers', '/follow-ups', '/enrolled-courses', '/upsell'] },
-    { title: 'Growth', items: ['/automation', '/whatsapp', '/ai-calling', '/callyzer', '/reports'] },
+    { title: 'Growth', items: ['/automation', '/whatsapp', '/ai-calling', '/reports'] },
     { title: 'Team', items: ['/tasks', '/scorecards', '/kra-setup', '/requests', '/teams', '/meetings', '/attendance'] },
     { title: 'Settings', items: ['/masters', '/access-control', '/integrations', '/businesses'] },
   ],

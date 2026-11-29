@@ -189,6 +189,9 @@ function ProductsTab({ canEdit, onNotice, kind = 'service' }: { canEdit: boolean
   const [rows, setRows] = useState<ProductRow[] | null>(null)
   const [drawer, setDrawer] = useState<{ product: ProductRow | null } | null>(null)
   const [showOff, setShowOff] = useState(false)
+  // workspaces whose courses come only from TagMango: no adding here, synced courses can't be edited
+  const fromTagMango = kind === 'product' && (tenant.extra_pages ?? []).includes('courses-from-tagmango')
+  const locked = (p: ProductRow) => p.source === 'tagmango'
 
   const load = useCallback(() => {
     listProducts(tenant.id)
@@ -210,14 +213,16 @@ function ProductsTab({ canEdit, onNotice, kind = 'service' }: { canEdit: boolean
         <div>
           <b>{Words}</b>
           <div className="muted small">
-            {selected ? `${Words} of ${selected.name}${sub ? ` · ${sub.name}` : ''}.` : `${Words} of every business.`} Pick the business in the top bar to narrow the list.
+            {fromTagMango
+              ? `${Words} come from TagMango: each one is added here the first time someone signs up for or buys it.`
+              : `${selected ? `${Words} of ${selected.name}${sub ? ` · ${sub.name}` : ''}.` : `${Words} of every business.`} Pick the business in the top bar to narrow the list.`}
           </div>
         </div>
         <div className="row">
           <label className="check-inline">
             <input type="checkbox" checked={showOff} onChange={(e) => setShowOff(e.target.checked)} /> Show inactive
           </label>
-          {canEdit && (
+          {canEdit && !fromTagMango && (
             <button type="button" className="btn btn-primary" onClick={() => setDrawer({ product: null })} disabled={!businesses.length}>
               <Plus size={16} /> Add {word}
             </button>
@@ -228,7 +233,9 @@ function ProductsTab({ canEdit, onNotice, kind = 'service' }: { canEdit: boolean
         <div className="empty">Loading…</div>
       ) : visible.length === 0 ? (
         <Empty icon={Package}>
-          {kind === 'product'
+          {fromTagMango
+            ? `No ${term('products')} yet. They appear here from TagMango as soon as someone signs up for or buys one (System Connections → TagMango).`
+            : kind === 'product'
             ? `No ${term('products')} yet. Add what webinar leads buy so a purchase can be entered on the lead.`
             : 'No services yet. Add the services you offer (studio, editing, host…) so they can be picked on a booking.'}
         </Empty>
@@ -252,9 +259,10 @@ function ProductsTab({ canEdit, onNotice, kind = 'service' }: { canEdit: boolean
               {paged.map((p) => {
                 const total = Number(p.price) * (1 + (p.gst_applicable ? Number(p.gst_rate) : 0) / 100)
                 return (
-                  <tr key={p.id} className={canEdit ? 'is-clickable' : undefined} onClick={() => canEdit && setDrawer({ product: p })}>
+                  <tr key={p.id} className={canEdit && !locked(p) ? 'is-clickable' : undefined} onClick={() => canEdit && !locked(p) && setDrawer({ product: p })}>
                     <td>
                       <b>{p.name}</b>
+                      {locked(p) && <span className="badge badge-warning" style={{ marginLeft: 8 }}>TagMango</span>}
                       {p.sub_business_id && <div className="muted small">{businesses.find((b) => b.id === p.business_id)?.subs.find((x) => x.id === p.sub_business_id)?.name}</div>}
                     </td>
                     {!selected && <td>{bizName.get(p.business_id) ?? '—'}</td>}
@@ -266,9 +274,9 @@ function ProductsTab({ canEdit, onNotice, kind = 'service' }: { canEdit: boolean
                     </td>
                     {canEdit && (
                       <td className="right">
-                        <button type="button" className="btn btn-ghost btn-icon btn-sm" aria-label={`Edit ${p.name}`}>
+                        {!locked(p) && <button type="button" className="btn btn-ghost btn-icon btn-sm" aria-label={`Edit ${p.name}`}>
                           <Pencil size={15} />
-                        </button>
+                        </button>}
                       </td>
                     )}
                   </tr>

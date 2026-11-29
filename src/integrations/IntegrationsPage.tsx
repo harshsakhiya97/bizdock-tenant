@@ -32,6 +32,12 @@ import { FundsLine } from '@/meta/FundsLine'
 import { cidText, listGoogleAccounts, syncGoogle, testGoogle, updateGoogleAccount, type GAccount } from '@/google/api'
 
 /** System Connections: third-party services (WhatsApp, Callyzer, Zoom, voice calls, Perisclaw). */
+/** TagMango: at least one event TagMango now sends here */
+function tmHooks(r: IntegrationRow) {
+  const w = (r.config as unknown as { webhooks?: Record<string, string> }).webhooks ?? {}
+  return Object.values(w).some((v) => v && !String(v).startsWith('error'))
+}
+
 export function IntegrationsPage() {
   const tenant = useTenant()
   const { can } = useAuth()
@@ -55,6 +61,20 @@ export function IntegrationsPage() {
     }
   }
   const [notice, setNotice] = useState<{ ok?: string; error?: string }>({})
+  // TagMango: ask TagMango to send its events (sign-ups, purchases, course progress) here
+  const [tmBusy, setTmBusy] = useState(false)
+  async function tmStart(r: IntegrationRow) {
+    setTmBusy(true)
+    try {
+      const { data, error: e } = await db().functions.invoke('tagmango', { body: { action: 'register', id: r.id } })
+      const why = data?.error ?? (e ? await errText(e) : null)
+      if (why) setNotice({ error: why })
+      else setNotice({ ok: `TagMango will now send ${data?.ok} kinds of events here: sign-ups, purchases, course progress and more. They appear in Logs as they happen.` })
+      load()
+    } finally {
+      setTmBusy(false)
+    }
+  }
   // what BizDock (admin) allows this workspace: { whatsapp: { allowed, provider } }
   const [allow, setAllow] = useState<({ whatsapp?: { allowed: boolean; provider: WhatsAppVendor | null } } & Record<string, { allowed?: boolean } | undefined>) | null>(null)
   useEffect(() => {
@@ -562,7 +582,13 @@ export function IntegrationsPage() {
                   ))}
               <div className="int-foot">
                 <span className="muted small">
-                  {p.id === 'callyzer' && r && !off
+                  {p.id === 'tagmango' && r && !off
+                    ? tmHooks(r)
+                      ? r.config.last_event_at
+                        ? `Receiving events · last one ${ago(r.config.last_event_at)}`
+                        : 'Listening · events appear as people sign up or buy'
+                      : 'Connected · press Start receiving events'
+                    : p.id === 'callyzer' && r && !off
                     ? r.config.cursor
                       ? 'Bringing in past calls…'
                       : r.config.last_sync_at
@@ -623,6 +649,16 @@ export function IntegrationsPage() {
                   )}
                   {p.id === 'google_ads' && !off && r && gAccounts.length > 0 && (
                     <Link to="/integrations/google-ads/logs" className="btn btn-outline btn-sm">
+                      <ScrollText size={14} /> Logs
+                    </Link>
+                  )}
+                  {p.id === 'tagmango' && !off && r && !tmHooks(r) && (
+                    <button type="button" className="btn btn-sm btn-primary" disabled={tmBusy || !r.is_enabled} onClick={() => void tmStart(r)}>
+                      <PlugZap size={14} /> {tmBusy ? 'Starting…' : 'Start receiving events'}
+                    </button>
+                  )}
+                  {p.id === 'tagmango' && !off && r && (
+                    <Link to="/integrations/tagmango/logs" className="btn btn-outline btn-sm">
                       <ScrollText size={14} /> Logs
                     </Link>
                   )}
@@ -860,6 +896,13 @@ function ConnectDrawer({
     setBusy(true)
     try {
       const id = await saveIntegration(tenant.id, membership?.id, existing ?? (replaceId ? ({ id: replaceId } as IntegrationRow) : null), provider.id, config, provider.multiple ? label.trim() : null)
+      // TagMango: ask TagMango to send its events here straight away
+      if (provider.id === 'tagmango' && id) {
+        const { data, error: e } = await db().functions.invoke('tagmango', { body: { action: 'register', id } })
+        const why = data?.error ?? (e ? await errText(e) : null)
+        onSaved(why ? `TagMango saved, but ${why}` : `TagMango connected. It now sends sign-ups, purchases and course progress here (${data?.ok} kinds of events); see Logs.`)
+        return
+      }
       // Razorpay keys: checked straight away
       if (provider.id === 'razorpay' && id) {
         const { data, error: e } = await db().functions.invoke('razorpay', { body: { action: 'test', id } })
