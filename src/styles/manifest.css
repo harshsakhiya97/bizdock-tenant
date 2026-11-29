@@ -1,7 +1,7 @@
 /* ─────────────────────────────────────────────────────────────
    "Manifest" look (tenants.sidebar_style = 'manifest', Dr. Amiett Kumar):
    the clickable prototype's design — maroon sidebar with gold accents,
-   cream page, Pride's fonts (Inter / Plus Jakarta Sans), the first stat card in maroon.
+   cream page, Pride's fonts (Inter / Plus Jakarta Sans), stat cards turn maroon on hover.
    Only active on <html data-theme="manifest"> (branding.ts), so other
    workspaces are unchanged.
    ───────────────────────────────────────────────────────────── */
@@ -107,26 +107,20 @@ html[data-theme='manifest'] .input:focus, html[data-theme='manifest'] .ss-trigge
 html[data-theme='manifest'] .field-label .req { color: var(--danger); }
 html[data-theme='manifest'] .select-filled { background-color: var(--maroon); }
 
-/* ── Cards & stat cards: the first one maroon ────────────── */
+/* ── Cards & stat cards: maroon on hover ────────────── */
 html[data-theme='manifest'] :is(.card, .panel, .settings) { border-color: var(--line); border-radius: 14px; box-shadow: none; }
 html[data-theme='manifest'] .stat { border-radius: 14px; box-shadow: none; padding: 18px 20px; }
 html[data-theme='manifest'] .stat-value { font-family: var(--font); font-weight: 700; font-size: 26px; color: var(--text); }
 html[data-theme='manifest'] .stat-label { font-weight: 500; }
-html[data-theme='manifest'] .stat-grid > .stat:first-child,
 html[data-theme='manifest'] .stat-grid > .stat.is-active,
 html[data-theme='manifest'] .stat-grid > .stat.is-clickable:hover { background: linear-gradient(135deg, var(--maroon), #6b1d3c); border-color: transparent; color: #fff; box-shadow: none; }
-html[data-theme='manifest'] .stat-grid > .stat:first-child :is(.stat-value) { color: #fff; }
-html[data-theme='manifest'] .stat-grid > .stat:first-child :is(.stat-label) { color: #e4c9d1; }
-html[data-theme='manifest'] .stat-grid > .stat:first-child :is(.stat-hint) { color: var(--gold-2); }
-html[data-theme='manifest'] .stat-grid > .stat:first-child .stat-icon { background: rgba(255, 255, 255, .14) !important; color: var(--gold-2) !important; }
-/* the coloured left edges of the dashboard number cards → none; first card maroon */
+/* the coloured left edges of the dashboard number cards → none; maroon on hover */
 html[data-theme='manifest'] .db-card { border-radius: 14px; box-shadow: none; border-left-width: 1px !important; border-left-color: var(--line) !important; }
 html[data-theme='manifest'] .db-card b { font-family: var(--font); font-weight: 700; color: var(--text); }
-html[data-theme='manifest'] .db-cards > .db-card:first-child { background: linear-gradient(135deg, var(--maroon), #6b1d3c); border-color: transparent !important; }
-html[data-theme='manifest'] .db-cards > .db-card:first-child :is(b) { color: #fff; }
-html[data-theme='manifest'] .db-cards > .db-card:first-child :is(span) { color: #e4c9d1; }
-html[data-theme='manifest'] .db-cards > .db-card:first-child :is(small) { color: var(--gold-2); }
-html[data-theme='manifest'] .db-card:hover { background: linear-gradient(135deg, var(--maroon), #6b1d3c); }
+html[data-theme='manifest'] .db-card:hover { background: linear-gradient(135deg, var(--maroon), #6b1d3c); border-color: transparent !important; }
+html[data-theme='manifest'] .db-card:hover :is(b) { color: #fff; }
+html[data-theme='manifest'] .db-card:hover :is(span) { color: #e4c9d1; }
+html[data-theme='manifest'] .db-card:hover :is(small) { color: var(--gold-2); }
 
 /* ── Tabs: underline in gold ─────────────────────────────── */
 html[data-theme='manifest'] .tab { border-radius: 20px; }
@@ -201,25 +195,17 @@ html[data-theme='manifest'] .stat { transition: transform .18s ease, box-shadow 
 html[data-theme='manifest'] .stat:hover { transform: translateY(-3px); border-color: var(--gold); box-shadow: 0 12px 28px rgba(65, 12, 32, 0.14); }
 html[data-theme='manifest'] .stat:hover .stat-icon { transform: scale(1.08); }
 html[data-theme='manifest'] .stat .stat-icon { transition: transform .18s ease; }
-html[data-theme='manifest'] .stat-grid > .stat:first-child:hover { border-color: var(--gold); box-shadow: 0 14px 32px rgba(65, 12, 32, 0.32); }
 /* a clickable card turning maroon on hover: its text turns light too */
 html[data-theme='manifest'] .stat-grid > .stat.is-clickable:hover .stat-value { color: #fff; }
 html[data-theme='manifest'] .stat-grid > .stat.is-clickable:hover .stat-label { color: #e4c9d1; }
 html[data-theme='manifest'] .stat-grid > .stat.is-clickable:hover .stat-hint { color: var(--gold-2); }
 @media (prefers-reduced-motion: reduce) { html[data-theme='manifest'] .stat, html[data-theme='manifest'] .stat .stat-icon { transition: none; } html[data-theme='manifest'] .stat:hover { transform: none; } }
 
-/* ── The maroon highlight moves to the card under the mouse (the first card goes back to white meanwhile) ── */
+/* ── The maroon highlight moves to the card under the mouse ── */
 html[data-theme='manifest'] .stat-grid > .stat:hover {
   background: linear-gradient(135deg, var(--maroon), #6b1d3c); border-color: transparent; color: #fff;
 }
-html[data-theme='manifest'] .stat-grid > .stat:hover .stat-value { color: #fff; }
-html[data-theme='manifest'] .stat-grid > .stat:hover .stat-label { color: #e4c9d1; }
+html[data-theme='manifest'] .stat-grid > .stat:hover .stat-value, html[data-theme='manifest'] .stat-grid > .stat.is-active .stat-value { color: #fff; }
+html[data-theme='manifest'] .stat-grid > .stat:hover .stat-label, html[data-theme='manifest'] .stat-grid > .stat.is-active .stat-label { color: #e4c9d1; }
 html[data-theme='manifest'] .stat-grid > .stat:hover .stat-hint { color: var(--gold-2); }
 html[data-theme='manifest'] .stat-grid > .stat:hover .stat-icon { background: rgba(255, 255, 255, .14) !important; color: var(--gold-2) !important; }
-html[data-theme='manifest'] .stat-grid:hover > .stat:first-child:not(:hover) {
-  background: var(--surface); border-color: var(--line); color: var(--text); box-shadow: none;
-}
-html[data-theme='manifest'] .stat-grid:hover > .stat:first-child:not(:hover) .stat-value { color: var(--text); }
-html[data-theme='manifest'] .stat-grid:hover > .stat:first-child:not(:hover) .stat-label { color: var(--text-muted); }
-html[data-theme='manifest'] .stat-grid:hover > .stat:first-child:not(:hover) .stat-hint { color: var(--text-muted); }
-html[data-theme='manifest'] .stat-grid:hover > .stat:first-child:not(:hover) .stat-icon { background: var(--brand-soft) !important; color: var(--maroon) !important; }
