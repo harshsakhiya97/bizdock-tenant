@@ -27,6 +27,8 @@ type Ev = {
 
 /** what each TagMango event means, in plain words */
 const EVENT: Record<string, string> = {
+  import: 'Import (everything)',
+  sync: 'Sync (every 15 min)',
   'order.completed': 'Purchase',
   'order.initiated': 'Checkout started',
   'order.failed': 'Payment failed',
@@ -83,7 +85,7 @@ export function TagMangoLogsPage() {
     <>
       <PageHead
         title="TagMango logs"
-        subtitle="Every event TagMango sent, and what BizDock did with it: new enquiries, students, purchases and course progress."
+        subtitle="Each sync with TagMango and what it brought in: new students, enquiries, purchases and courses."
         actions={
           <div className="row">
             <Link to="/integrations" className="btn btn-outline btn-sm">

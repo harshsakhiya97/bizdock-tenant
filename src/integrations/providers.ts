@@ -140,13 +140,13 @@ export const PROVIDERS: Provider[] = [
     description: 'Your TagMango courses, students and purchases (paid course = Student, free sign-up = Enquiry).',
     usedFor: 'Students and enquiries from TagMango, course purchases, webinar sign-ups',
     guide: [
-      'Log in to your TagMango dashboard → Automation → Platform Integrations. Open any of them (e.g. Pabbly or Zapier): it shows your API key. Copy it exactly as shown.',
-      'Paste it below and press Connect. BizDock asks TagMango to send each event here as it happens: sign-ups and free joins become Enquiries, paid orders become Students with the purchase, and course progress, webinar attendance and refunds are noted on the person.',
-      'TagMango only sends what happens from now on. Past students: export them from TagMango (Subscribers) and import them in Enquiries.',
+      'API key: TagMango’s external API key (starts with tm…). It is on the Ultimate plan; ask your TagMango account manager for it.',
+      'Dashboard address: the address in your browser when you’re in your TagMango dashboard (e.g. mydomain.tagmango.com), without https://. TagMango needs it on every call.',
+      'Paste both below and press Connect. BizDock brings in everything once (it can take an hour for a big account), then syncs every 15 minutes: courses go to Masters, people who paid become Students with their purchases, and sign-ups who bought nothing become Enquiries.',
     ],
     fields: [
-      { key: 'api_key', label: 'Platform Integrations API key', secret: true, required: true, hint: 'TagMango → Automation → Platform Integrations → any integration → API key.' },
-      { key: 'whitelabel_host', label: 'Your TagMango site', placeholder: 'learn.amiettkumar.com', hint: 'Optional. Your TagMango site’s address, without https://.' },
+      { key: 'api_key', label: 'API key', secret: true, required: true, placeholder: 'tm…', hint: 'TagMango’s external API key (from your TagMango account manager).' },
+      { key: 'whitelabel_host', label: 'TagMango dashboard address', required: true, placeholder: 'mydomain.tagmango.com', hint: 'The address you open your TagMango dashboard on (e.g. mydomain.tagmango.com or your own domain), without https://. TagMango needs it on every API call (x-whitelabel-host).' },
     ],
   },
   {

@@ -32,10 +32,16 @@ import { FundsLine } from '@/meta/FundsLine'
 import { cidText, listGoogleAccounts, syncGoogle, testGoogle, updateGoogleAccount, type GAccount } from '@/google/api'
 
 /** System Connections: third-party services (WhatsApp, Callyzer, Zoom, voice calls, Perisclaw). */
-/** TagMango: at least one event TagMango now sends here */
-function tmHooks(r: IntegrationRow) {
-  const w = (r.config as unknown as { webhooks?: Record<string, string> }).webhooks ?? {}
-  return Object.values(w).some((v) => v && !String(v).startsWith('error'))
+/** TagMango card: the import's progress, else when it last synced */
+function tmStatus(r: IntegrationRow) {
+  const s = (r.config as unknown as { sync?: { phase?: string; imported?: boolean; last_done_at?: string; done?: { tx?: number; free?: number }; totals?: { tx?: number; free?: number } } }).sync
+  if (!s) return 'Connected · the import starts within a minute'
+  const n = (x?: number) => (x ?? 0).toLocaleString('en-IN')
+  if (s.phase && s.phase !== 'idle' && !s.imported) {
+    if (s.phase === 'free') return `Importing sign-ups… ${n(s.done?.free)} of ${n(s.totals?.free)}`
+    return `Importing… ${n(s.done?.tx)} of ${n(s.totals?.tx)} transactions`
+  }
+  return s.last_done_at ? `Synced ${ago(s.last_done_at)} · every 15 min` : 'Syncing…'
 }
 
 export function IntegrationsPage() {
@@ -63,13 +69,13 @@ export function IntegrationsPage() {
   const [notice, setNotice] = useState<{ ok?: string; error?: string }>({})
   // TagMango: ask TagMango to send its events (sign-ups, purchases, course progress) here
   const [tmBusy, setTmBusy] = useState(false)
-  async function tmStart(r: IntegrationRow) {
+  async function tmSync() {
     setTmBusy(true)
     try {
-      const { data, error: e } = await db().functions.invoke('tagmango', { body: { action: 'register', id: r.id } })
+      const { data, error: e } = await db().functions.invoke('tagmango', { body: { action: 'sync', tenant_id: tenant.id } })
       const why = data?.error ?? (e ? await errText(e) : null)
       if (why) setNotice({ error: why })
-      else setNotice({ ok: `TagMango will now send ${data?.ok} kinds of events here: sign-ups, purchases, course progress and more. They appear in Logs as they happen.` })
+      else setNotice({ ok: data?.busy ? 'TagMango is already syncing; it carries on by itself.' : 'Synced with TagMango. New students, enquiries and purchases are in.' })
       load()
     } finally {
       setTmBusy(false)
@@ -583,11 +589,7 @@ export function IntegrationsPage() {
               <div className="int-foot">
                 <span className="muted small">
                   {p.id === 'tagmango' && r && !off
-                    ? tmHooks(r)
-                      ? r.config.last_event_at
-                        ? `Receiving events · last one ${ago(r.config.last_event_at)}`
-                        : 'Listening · events appear as people sign up or buy'
-                      : 'Connected · press Start receiving events'
+                    ? tmStatus(r)
                     : p.id === 'callyzer' && r && !off
                     ? r.config.cursor
                       ? 'Bringing in past calls…'
@@ -652,9 +654,9 @@ export function IntegrationsPage() {
                       <ScrollText size={14} /> Logs
                     </Link>
                   )}
-                  {p.id === 'tagmango' && !off && r && !tmHooks(r) && (
-                    <button type="button" className="btn btn-sm btn-primary" disabled={tmBusy || !r.is_enabled} onClick={() => void tmStart(r)}>
-                      <PlugZap size={14} /> {tmBusy ? 'Starting…' : 'Start receiving events'}
+                  {p.id === 'tagmango' && !off && r && (
+                    <button type="button" className="btn btn-outline btn-sm" disabled={tmBusy || !r.is_enabled} onClick={() => void tmSync()}>
+                      {tmBusy ? 'Syncing…' : 'Sync now'}
                     </button>
                   )}
                   {p.id === 'tagmango' && !off && r && (
@@ -896,11 +898,11 @@ function ConnectDrawer({
     setBusy(true)
     try {
       const id = await saveIntegration(tenant.id, membership?.id, existing ?? (replaceId ? ({ id: replaceId } as IntegrationRow) : null), provider.id, config, provider.multiple ? label.trim() : null)
-      // TagMango: ask TagMango to send its events here straight away
+      // TagMango: check the key and address, then the import starts (it carries on by itself every minute)
       if (provider.id === 'tagmango' && id) {
-        const { data, error: e } = await db().functions.invoke('tagmango', { body: { action: 'register', id } })
+        const { data, error: e } = await db().functions.invoke('tagmango', { body: { action: 'test', id } })
         const why = data?.error ?? (e ? await errText(e) : null)
-        onSaved(why ? `TagMango saved, but ${why}` : `TagMango connected. It now sends sign-ups, purchases and course progress here (${data?.ok} kinds of events); see Logs.`)
+        onSaved(why ? `TagMango saved, but it refused: ${why}` : `TagMango connected (${data?.courses ?? 'its'} courses found). Students, enquiries, purchases and courses are coming in now; then it syncs every 15 minutes.`)
         return
       }
       // Razorpay keys: checked straight away
