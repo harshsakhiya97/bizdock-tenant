@@ -1,4 +1,4 @@
-import { Bot, ChartNoAxesColumn, CreditCard, Sparkles, Megaphone, MessageCircle, PhoneCall, PhoneOutgoing, Plug, Video, type LucideIcon } from 'lucide-react'
+import { Bot, ChartNoAxesColumn, GraduationCap, CreditCard, Sparkles, Megaphone, MessageCircle, PhoneCall, PhoneOutgoing, Plug, Video, type LucideIcon } from 'lucide-react'
 
 /** the scopes a Zoom Server-to-Server app needs for BizDock (Add with keys) */
 export const ZOOM_KEYS_SCOPES: { label: string; items: string[] }[] = [
@@ -104,7 +104,7 @@ export const claudeKeyPrompt = () => `In Chrome I'm logged in to the Anthropic C
 3. When the key is shown (it starts with sk-ant-), stop and tell me "Copy the API key now".
 4. Then open Settings → Billing and tell me (no secrets) the credit balance, so I know the key can be used.`
 
-export type ProviderId ='whatsapp' | 'facebook_ads' | 'callyzer' | 'zoom' | 'voice_call' | 'perisclaw' | 'razorpay' | 'google_ads' | 'gemini' | 'hellorix' | 'claude'
+export type ProviderId = 'tagmango' | 'whatsapp' | 'facebook_ads' | 'callyzer' | 'zoom' | 'voice_call' | 'perisclaw' | 'razorpay' | 'google_ads' | 'gemini' | 'hellorix' | 'claude'
 export type ProviderField = {
   key: string
   label: string
@@ -132,6 +132,23 @@ export type Provider = {
 }
 
 export const PROVIDERS: Provider[] = [
+  {
+    id: 'tagmango',
+    name: 'TagMango',
+    icon: GraduationCap,
+    color: '#f2700f',
+    description: 'Your TagMango courses, students and purchases (paid course = Student, free sign-up = Enquiry).',
+    usedFor: 'Students and enquiries from TagMango, course purchases, webinar sign-ups',
+    guide: [
+      'TagMango’s API is on the Ultimate plan. Log in to your TagMango dashboard → Automation → Platform Integrations (any of them shows the key) and copy the API key. No key there? Ask your TagMango account manager for it.',
+      'White-label host: the address your students open your TagMango site on (e.g. learn.amiettkumar.com), without https://.',
+      'Paste both and press Connect. BizDock keeps the key safely; bringing students and purchases in is switched on once the key is saved.',
+    ],
+    fields: [
+      { key: 'api_key', label: 'API key', secret: true, required: true, hint: 'TagMango → Automation → Platform Integrations.' },
+      { key: 'whitelabel_host', label: 'White-label host', required: true, placeholder: 'learn.amiettkumar.com', hint: 'Your TagMango site’s address, without https://.' },
+    ],
+  },
   {
     id: 'whatsapp',
     name: 'WhatsApp',
@@ -352,13 +369,20 @@ export const watiPrompt = (webhookUrl: string | null) => `In Chrome I'm logged i
 export const mask = (v: string) => (v ? `${'•'.repeat(8)}${v.slice(-4)}` : '')
 
 /** WhatsApp providers the admin can allow; each needs its own keys */
-export type WhatsAppVendor = 'wati' | 'dovesoft' | 'aisensy' | 'meta'
+export type WhatsAppVendor = 'wati' | 'interakt' | 'dovesoft' | 'aisensy' | 'meta'
 export const WHATSAPP_VENDORS: Record<WhatsAppVendor, { label: string; fields: ProviderField[] }> = {
   wati: {
     label: 'WATI',
     fields: [
       { key: 'api_endpoint', label: 'API endpoint', required: true, placeholder: 'https://live-mt-server.wati.io/123456', hint: 'WATI → API Docs → API Endpoint' },
       { key: 'access_token', label: 'Access token', secret: true, required: true, hint: 'WATI → API Docs → Access Token (without “Bearer”)' },
+      { key: 'business_number', label: 'WhatsApp business number', required: true, placeholder: '+91 98765 43210' },
+    ],
+  },
+  interakt: {
+    label: 'Interakt',
+    fields: [
+      { key: 'api_key', label: 'Secret key', secret: true, required: true, hint: 'Interakt → Settings → Developer Setting → Secret Key (copy it as shown).' },
       { key: 'business_number', label: 'WhatsApp business number', required: true, placeholder: '+91 98765 43210' },
     ],
   },
