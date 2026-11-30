@@ -9,7 +9,7 @@ import { Flash } from '@/components/Flash'
 import { SearchSelect } from '@/components/SearchSelect'
 import { Empty, PageHead, Paged, StatCard } from '@/components/ui'
 import { useTenant } from '@/tenant/useTenant'
-import { fmtMonth, loadScorecards, loadTasks, monthStart, nextMonthStart, points, RATED_BY, saveScorecard, SCORE_STATUS, setFor, type Kra, type Scorecard, type ScoreStatus, type WorkTask } from './api'
+import { krasFor, fmtMonth, loadScorecards, loadTasks, monthStart, nextMonthStart, points, RATED_BY, saveScorecard, SCORE_STATUS, setFor, type Kra, type Scorecard, type ScoreStatus, type WorkTask } from './api'
 import { useWork } from './useWork'
 
 const months = () => {
@@ -152,7 +152,7 @@ export function ScorecardDrawer({ memberId, month, card, onClose, onSaved }: { m
   const w = useWork()
   const person = (w.members ?? []).find((m) => m.id === memberId)
   const set = card?.kra_set_id ? (w.sets.find((s) => s.id === card.kra_set_id) ?? null) : setFor(w.sets, person?.designation, month)
-  const rows: Kra[] = set ? w.kras.filter((k) => k.kra_set_id === set.id).sort((a, b) => a.sort_order - b.sort_order) : []
+  const rows: Kra[] = krasFor(w.kras, set?.id, w.isTeamLead(memberId))
   const [ratings, setRatings] = useState<Record<string, number | null>>(() => Object.fromEntries((card?.scorecard_items ?? []).map((i) => [i.kra_id, i.rating])))
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)

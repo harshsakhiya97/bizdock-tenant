@@ -11,7 +11,7 @@ import { SearchSelect } from '@/components/SearchSelect'
 import { Empty, PageHead, Paged, SearchInput, StatCard } from '@/components/ui'
 import { db } from '@/lib/supabase'
 import { useTenant } from '@/tenant/useTenant'
-import { ensureKraTasks, fmtDay, isOverdue, loadTasks, proofUrl, setFor, TASK_STATUS, today, uploadProof, type TaskStatus, type WorkTask } from './api'
+import { ensureKraTasks, krasFor, fmtDay, isOverdue, loadTasks, proofUrl, setFor, TASK_STATUS, today, uploadProof, type TaskStatus, type WorkTask } from './api'
 import { useWork } from './useWork'
 
 const daysAgo = (n: number) => {
@@ -274,7 +274,7 @@ export function AddOnDrawer({ onClose, onSaved }: { onClose: () => void; onSaved
   const myTeams = w.me ? w.teamsOf(w.me) : []
   // the assignee's KRAs (their role's list in force today): the task counts under the one picked
   const theirSet = f.to ? setFor(w.sets, w.designationOf(f.to)) : null
-  const theirKras = theirSet ? w.kras.filter((k) => k.kra_set_id === theirSet.id).sort((a, b) => a.sort_order - b.sort_order) : []
+  const theirKras = krasFor(w.kras, theirSet?.id, w.isTeamLead(f.to))
   async function save() {
     if (!f.title.trim()) return setError('Write the task.')
     if (!f.to) return setError('Pick who it is for.')

@@ -21,6 +21,8 @@ export type MemberRow = {
   designation: string | null
   joined_on: string | null
   permissions: Permissions | null
+  /** leads the teams they're in (Team Members → Is lead) */
+  is_team_lead?: boolean
   created_at: string
   member_businesses: BusinessPick[]
   // joined in by the api

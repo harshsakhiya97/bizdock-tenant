@@ -8,7 +8,7 @@ import { Flash } from '@/components/Flash'
 import { SearchSelect } from '@/components/SearchSelect'
 import { Empty, PageHead, StatCard } from '@/components/ui'
 import { useTenant } from '@/tenant/useTenant'
-import { fmtDay, fmtMonth, isOverdue, loadScorecards, loadTasks, monthStart, nextMonthStart, points, RATED_BY, SCORE_STATUS, setFor, TASK_STATUS, today, type Scorecard, type WorkTask } from './api'
+import { krasFor, fmtDay, fmtMonth, isOverdue, loadScorecards, loadTasks, monthStart, nextMonthStart, points, RATED_BY, SCORE_STATUS, setFor, TASK_STATUS, today, type Scorecard, type WorkTask } from './api'
 import { ScorecardDrawer, ScorecardsPage } from './ScorecardsPage'
 import { TeamDashboardPage } from './TeamDashboardPage'
 import { AddOnDrawer } from './TasksPage'
@@ -63,7 +63,7 @@ export function MyPerformance() {
   const upcoming = open_.filter((t) => t.due_on >= today()).slice(0, 6)
 
   const set = setFor(w.sets, person ? w.designationOf(person) : null)
-  const kras = set ? w.kras.filter((k) => k.kra_set_id === set.id).sort((a, b) => a.sort_order - b.sort_order) : []
+  const kras = krasFor(w.kras, set?.id, w.isTeamLead(person))
   const lastCard = prev.find((c) => c.member_id === person)
   const curCard = cur.find((c) => c.member_id === person)
   // an employee sees a scorecard once it is published; leads and Admin / HR see it while it is being rated

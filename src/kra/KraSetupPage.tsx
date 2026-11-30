@@ -34,15 +34,22 @@ export function KraSetupPage({ only }: { only?: string } = {}) {
   // the workspace's roles (Owner and Tech Support have no KRAs), leads first; plus any older KRA list without a role
   const designations = useMemo(() => {
     const named = w.roles.filter((r) => r.level >= 2).sort((a, b) => Number(b.is_admin) - Number(a.is_admin) || Number(b.is_lead) - Number(a.is_lead) || a.name.localeCompare(b.name)).map((r) => r.name)
-    return [...named, ...[...new Set(w.sets.map((s) => s.designation))].filter((d) => !named.includes(d)).sort()]
+    return [...named, ...[...new Set(w.sets.filter((s) => s.status === 'active').map((s) => s.designation))].filter((d) => !named.includes(d) && !w.roles.some((r) => r.name === d)).sort()]
   }, [w.roles, w.sets])
   const des = only ?? cur ?? designations[0] ?? null
   const role = w.roles.find((r) => r.name === des) ?? null
   const set = setFor(w.sets, des) ?? w.sets.filter((s) => s.designation === des).sort((a, b) => a.version - b.version)[0] ?? null
   const upcoming = w.sets.filter((s) => s.designation === des && s.effective_from > today() && s.status === 'active').sort((a, b) => b.version - a.version)[0]
   const shownSet = upcoming ?? set
-  const rows = shownSet ? w.kras.filter((k) => k.kra_set_id === shownSet.id).sort((a, b) => a.sort_order - b.sort_order) : []
-  const total = rows.reduce((t, k) => t + Number(k.weight), 0)
+  // the role's people's KRAs first, then the lead's ("For lead")
+  const rows = shownSet ? w.kras.filter((k) => k.kra_set_id === shownSet.id).sort((a, b) => Number(!!a.for_lead) - Number(!!b.for_lead) || a.sort_order - b.sort_order) : []
+  const hasLead = rows.some((k) => k.for_lead)
+  const groups = hasLead
+    ? [
+        { label: 'Members', list: rows.filter((k) => !k.for_lead) },
+        { label: 'Lead', list: rows.filter((k) => k.for_lead) },
+      ]
+    : [{ label: '', list: rows }]
   const people = (w.members ?? []).filter((m) => (role ? m.role_id === role.id : m.designation === des))
 
   // a role without KRAs yet: its first list (v1, from this month)
@@ -64,7 +71,7 @@ export function KraSetupPage({ only }: { only?: string } = {}) {
         await db().from('kras').delete().eq('kra_set_id', upcoming.id)
         const { error: e } = await db()
           .from('kras')
-          .insert(next.map((k, i) => ({ kra_set_id: upcoming.id, tenant_id: tenant.id, code: k.code, name: k.name, weight: k.weight, section: k.section, daily_task: k.daily_task, weekly_task: k.weekly_task, monthly_target: k.monthly_target, rated_by: k.rated_by, sort_order: i })))
+          .insert(next.map((k, i) => ({ kra_set_id: upcoming.id, tenant_id: tenant.id, code: k.code, name: k.name, weight: k.weight, section: k.section, daily_task: k.daily_task, weekly_task: k.weekly_task, monthly_target: k.monthly_target, rated_by: k.rated_by, sort_order: i, for_lead: !!k.for_lead })))
         if (e) throw e
         setNotice(`Saved to v${upcoming.version} · applies from ${fmtDay(upcoming.effective_from)}.`)
       } else {
@@ -124,7 +131,7 @@ export function KraSetupPage({ only }: { only?: string } = {}) {
                 <h3>{des}</h3>
                 <p className="muted small">
                   {role?.is_admin ? 'Admin: sees every team, approves scorecards and requests. ' : role?.is_lead ? 'Team lead: leads every team its person is in. ' : ''}
-                  {people.length ? people.map((p) => p.name).join(', ') : 'No one has this role yet (Team Members).'}
+                  {people.length ? people.map((p) => (p.is_team_lead ? `${p.name} (lead)` : p.name)).join(', ') : 'No one has this role yet (Team Members).'}
                 </p>
               </div>
               <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
@@ -171,6 +178,11 @@ export function KraSetupPage({ only }: { only?: string } = {}) {
                 <tbody>
                   {rows.map((k, i) => (
                     <Fragment key={k.id}>
+                      {hasLead && !!k.for_lead !== !!rows[i - 1]?.for_lead && (
+                        <tr className="kra-sec">
+                          <td colSpan={canEdit ? 8 : 7}>{k.for_lead ? 'For lead' : 'For members'}</td>
+                        </tr>
+                      )}
                       {k.section && k.section !== rows[i - 1]?.section && (
                         <tr key={`s-${k.section}`} className="kra-sec">
                           <td colSpan={canEdit ? 8 : 7}>
@@ -182,7 +194,10 @@ export function KraSetupPage({ only }: { only?: string } = {}) {
                         <td className="nowrap">
                           <b>{k.code}</b>
                         </td>
-                        <td>{k.name}</td>
+                        <td>
+                          {k.name}
+                          {k.for_lead && <span className="badge badge-brand" style={{ marginLeft: 6 }}>Lead</span>}
+                        </td>
                         <td className="num">
                           <b>{Number(k.weight)}%</b>
                         </td>
@@ -203,14 +218,19 @@ export function KraSetupPage({ only }: { only?: string } = {}) {
                 </tbody>
               </table>
             </div>
-            <div className="kra-weight">
-              <span>Total weight</span>
-              <div className="kra-bar">
-                <div style={{ width: `${Math.min(total, 100)}%`, background: total === 100 ? 'var(--success)' : 'var(--warning)' }} />
-              </div>
-              <b>{total}%</b>
-              {total !== 100 && <span className="badge badge-warning">Should add up to 100%</span>}
-            </div>
+            {groups.map((g) => {
+              const total = g.list.reduce((t, k) => t + Number(k.weight), 0)
+              return (
+                <div key={g.label} className="kra-weight">
+                  <span>{g.label ? `Total weight · ${g.label}` : 'Total weight'}</span>
+                  <div className="kra-bar">
+                    <div style={{ width: `${Math.min(total, 100)}%`, background: total === 100 ? 'var(--success)' : 'var(--warning)' }} />
+                  </div>
+                  <b>{total}%</b>
+                  {total !== 100 && <span className="badge badge-warning">Should add up to 100%</span>}
+                </div>
+              )
+            })}
           </section>
         </div>
       )}
@@ -248,6 +268,8 @@ export function KraSetupPage({ only }: { only?: string } = {}) {
   )
 }
 
+const hasLeadKras = (all: Kra[]) => all.some((k) => k.for_lead)
+
 function KraDrawer({ kra, all, upcoming, version, onClose, onSave }: { kra: Kra | null; all: Kra[]; upcoming: boolean; version: number; onClose: () => void; onSave: (next: Kra[], note: string) => void }) {
   const [f, setF] = useState({
     code: kra?.code ?? '',
@@ -258,10 +280,11 @@ function KraDrawer({ kra, all, upcoming, version, onClose, onSave }: { kra: Kra 
     weekly_task: kra?.weekly_task ?? '',
     monthly_target: kra?.monthly_target ?? '',
     rated_by: (kra?.rated_by ?? 'team_lead') as RatedBy,
+    for_lead: !!kra?.for_lead,
   })
   const [error, setError] = useState<string | null>(null)
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((d) => ({ ...d, [k]: v }))
-  const others = all.filter((k) => k.id !== kra?.id).reduce((t, k) => t + Number(k.weight), 0)
+  const others = all.filter((k) => k.id !== kra?.id && !!k.for_lead === f.for_lead).reduce((t, k) => t + Number(k.weight), 0)
   function build(remove = false) {
     if (remove) return all.filter((k) => k.id !== kra?.id)
     const row: Kra = {
@@ -276,6 +299,7 @@ function KraDrawer({ kra, all, upcoming, version, onClose, onSave }: { kra: Kra 
       monthly_target: f.monthly_target.trim() || null,
       rated_by: f.rated_by,
       sort_order: kra?.sort_order ?? all.length,
+      for_lead: f.for_lead,
     }
     return kra ? all.map((k) => (k.id === kra.id ? row : k)) : [...all, row]
   }
@@ -323,7 +347,7 @@ function KraDrawer({ kra, all, upcoming, version, onClose, onSave }: { kra: Kra 
             </Label>
             <TextInput id="k-w" type="number" min={0} max={100} value={f.weight} onChange={(e) => set('weight', e.target.value)} />
             <p className="muted small" style={{ marginTop: 4 }}>
-              Total with this: {others + (Number(f.weight) || 0)}%
+              Total {f.for_lead ? 'for the lead' : hasLeadKras(all) ? 'for members' : ''} with this: {others + (Number(f.weight) || 0)}%
             </p>
           </div>
           <div className="span-2">
@@ -331,6 +355,9 @@ function KraDrawer({ kra, all, upcoming, version, onClose, onSave }: { kra: Kra 
               KRA name
             </Label>
             <TextInput id="k-name" value={f.name} onChange={(e) => set('name', e.target.value)} />
+          </div>
+          <div className="span-2">
+            <Checkbox id="k-lead" checked={f.for_lead} onChange={(v) => set('for_lead', v)} label="For lead" description="Only the role's lead gets this KRA (its tasks and scorecard). Unticked: everyone else in the role." />
           </div>
           <div>
             <Label htmlFor="k-rb">Rated by</Label>
@@ -417,7 +444,7 @@ export function RoleDrawer({
   const tenant = useTenant()
   const { membership, level: myLevel, can } = useAuth()
   const [name, setName] = useState(role?.name ?? '')
-  const [lead, setLead] = useState(role?.is_lead ?? false)
+  const lead = role?.is_lead ?? false
   const admin = role?.is_admin ?? false
   // Access: what this role sees and does in each module (was Access Control)
   const [perms, setPerms] = useState<Permissions | null>(null)
@@ -518,11 +545,8 @@ export function RoleDrawer({
         <FormSection title="Admin / HR">
           <p className="muted small">The HR role: sees every team, approves scorecards and requests. What it can open is under Access below.</p>
         </FormSection>
-      ) : (
-        <FormSection title="Team lead" description="What it can open is under Access below.">
-          <Checkbox id="nd-lead" checked={lead} onChange={(v) => setLead(v)} label="Team lead" description="Leads every team its person is in: sees, verifies and rates them" />
-        </FormSection>
-      )}
+      ) : null}
+      {/* who leads is a person: Team Members → a person → Is lead */}
       <FormSection
         title="Access"
         description={

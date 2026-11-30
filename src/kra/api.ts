@@ -18,6 +18,8 @@ export type Kra = {
   monthly_target: string | null
   rated_by: RatedBy
   sort_order: number
+  /** a lead's KRA (the role's lead gets these; its other people get the rest) */
+  for_lead?: boolean
 }
 export type TaskStatus = 'open' | 'submitted' | 'verified' | 'sent_back'
 export type WorkTask = {
@@ -111,7 +113,7 @@ export async function loadTeams(tenantId: string) {
 export async function loadKraSets(tenantId: string) {
   const [s, k] = await Promise.all([
     db().from('kra_sets').select('id, designation, version, effective_from, status, note, created_at').eq('tenant_id', tenantId).order('designation').order('version', { ascending: false }),
-    db().from('kras').select('id, kra_set_id, code, name, weight, section, daily_task, weekly_task, monthly_target, rated_by, sort_order').eq('tenant_id', tenantId).order('sort_order'),
+    db().from('kras').select('id, kra_set_id, code, name, weight, section, daily_task, weekly_task, monthly_target, rated_by, sort_order, for_lead').eq('tenant_id', tenantId).order('sort_order'),
   ])
   fail(s.error)
   fail(k.error)
@@ -122,6 +124,12 @@ export async function loadKraSets(tenantId: string) {
 export function setFor(sets: KraSet[], designation: string | null | undefined, onDay = today()) {
   if (!designation) return null
   return sets.filter((s) => s.designation === designation && s.status === 'active' && s.effective_from <= onDay).sort((a, b) => b.version - a.version)[0] ?? null
+}
+
+/** a person's KRAs in a list: a lead gets the "For lead" ones, everyone else the rest (a list without lead KRAs: all of them) */
+export function krasFor(kras: Kra[], setId: string | null | undefined, isLead: boolean) {
+  const all = setId ? kras.filter((k) => k.kra_set_id === setId).sort((a, b) => a.sort_order - b.sort_order) : []
+  return all.some((k) => k.for_lead) ? all.filter((k) => !!k.for_lead === isLead) : all
 }
 
 /**
@@ -148,6 +156,7 @@ export async function saveKraVersion(tenantId: string, set: KraSet, kras: Kra[],
     monthly_target: k.monthly_target,
     rated_by: k.rated_by,
     sort_order: i,
+    for_lead: !!k.for_lead,
   }))
   const { error: e2 } = await db().from('kras').insert(rows)
   fail(e2)
@@ -192,7 +201,7 @@ const isFirst = (d: string) => d.endsWith('-01')
  */
 export async function ensureKraTasks(
   tenantId: string,
-  members: { id: string; designation: string | null }[],
+  members: { id: string; designation: string | null; is_team_lead?: boolean }[],
   sets: KraSet[],
   kras: Kra[],
   teamOf: (memberId: string) => string | null,
@@ -204,7 +213,7 @@ export async function ensureKraTasks(
   for (const m of members) {
     const set = setFor(sets, m.designation)
     if (!set) continue
-    for (const k of kras.filter((x) => x.kra_set_id === set.id)) {
+    for (const k of krasFor(kras, set.id, !!m.is_team_lead)) {
       const want: [WorkTask['frequency'], string | null][] = [['daily', k.daily_task]]
       if (isMonday(d)) want.push(['weekly', k.weekly_task])
       if (isFirst(d)) want.push(['monthly', k.monthly_target])

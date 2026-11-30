@@ -115,6 +115,7 @@ html[data-theme='manifest'] .sidebar .count-pill.is-alert { background: #e8574a;
 .oc-tags { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
 .oc-tags:empty { display: none; }
 .oc-people { display: flex; flex-wrap: wrap; gap: 4px; }
+.oc-person .oc-lead { font-size: 10.5px; padding: 1px 6px; margin-left: 2px; }
 .oc-person { display: inline-flex; align-items: center; gap: 5px; border: 0; background: var(--surface-muted); border-radius: 999px; padding: 2px 8px 2px 2px; font-size: 12px; cursor: pointer; color: var(--text); font-family: inherit; }
 .oc-person:hover { background: var(--brand-soft, #f1e6ea); }
 .oc-person.is-off { opacity: .5; text-decoration: line-through; }

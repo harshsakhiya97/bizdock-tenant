@@ -4,7 +4,7 @@ import { KeyRound, ListTree, Pencil, Plus, Rows3, Settings2, Target, Trash2, Use
 import { Avatar } from '@/components/Avatar'
 import { Button } from '@/components/Button'
 import { Drawer } from '@/components/Drawer'
-import { FormSection, Label, TextInput } from '@/components/Field'
+import { Checkbox, FormSection, Label, TextInput } from '@/components/Field'
 import { Flash } from '@/components/Flash'
 import { SearchSelect } from '@/components/SearchSelect'
 import { ConfirmModal, Empty, PageHead, SearchInput, StatCard } from '@/components/ui'
@@ -45,7 +45,7 @@ export function TeamMembersPage() {
     const t = q.trim().toLowerCase()
     return people.filter((m) => !t || [m.name, m.email, m.phone, w.roleOf(m.id)?.name, ...w.teamsOf(m.id).map((x) => w.teamName.get(x))].some((v) => v?.toLowerCase().includes(t)))
   }, [people, q, w])
-  const leads = people.filter((m) => w.roleOf(m.id)?.is_lead).length
+  const leads = people.filter((m) => w.isLeadPerson(m.id)).length
 
   async function act() {
     if (!confirm) return
@@ -146,6 +146,7 @@ export function TeamMembersPage() {
                   <tr key={m.id} className={m.status === 'disabled' ? 'is-muted' : undefined}>
                     <td>
                       <b>{m.name}</b>
+                      {m.is_team_lead && <span className="badge badge-brand" style={{ marginLeft: 6 }}>Lead</span>}
                       <div className="muted small">{[m.phone, m.email].filter(Boolean).join(' · ')}</div>
                     </td>
                     <td>{roleBadge(w.roleOf(m.id))}</td>
@@ -239,6 +240,7 @@ function MemberDrawer({ member, presetRole, w, password, onClose, onSaved }: { m
   const [teams, setTeams] = useState<string[]>(member ? w.teamsOf(member.id) : [])
   const [reportsTo, setReportsTo] = useState<string | null>(member?.reports_to ?? null)
   const [joined, setJoined] = useState(member?.joined_on ?? '')
+  const [isLead, setIsLead] = useState(!!member?.is_team_lead)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const roles = w.roles.filter((r) => r.level >= 1)
@@ -267,8 +269,10 @@ function MemberDrawer({ member, presetRole, w, password, onClose, onSaved }: { m
       let id = member?.id
       if (member) await updateMember(tenant.id, member, input)
       else id = (await addMember(tenant.id, input)).member_id
-      // teams: the ticked ones; a lead role leads them all
+      // teams: the ticked ones; a lead leads them all
       if (id) {
+        const { error: l } = await db().from('tenant_members').update({ is_team_lead: isLead }).eq('id', id)
+        if (l) throw l
         const { error: d } = await db().from('work_team_members').delete().eq('member_id', id)
         if (d) throw d
         if (teams.length) {
@@ -326,7 +330,13 @@ function MemberDrawer({ member, presetRole, w, password, onClose, onSaved }: { m
           placeholder="Pick a role"
           options={roles.map((r) => ({ value: r.id, label: `${r.name}${r.is_admin ? ' · Admin' : r.is_lead ? ' · Team lead' : ''}` }))}
         />
-        {role?.is_lead && <p className="muted small">A team lead: leads every team ticked below.</p>}
+        <Checkbox
+          id="tm-lead"
+          checked={isLead}
+          onChange={setIsLead}
+          label="Is lead"
+          description="Leads every team ticked below: sees their tasks, verifies them and rates their scorecards. Gets the role's “For lead” KRAs. Unticked: a normal member."
+        />
       </FormSection>
       <FormSection title="Teams" description="One person can be in several teams.">
         <div className="kra-teamlist">
@@ -416,7 +426,7 @@ function RoleChart({
   const Card = ({ r, list }: { r: WorkRole; list: MemberRow[] }) => {
     const teams = [...new Set(list.flatMap((m) => w.teamsOf(m.id)))].map((t) => w.teamName.get(t)).filter(Boolean)
     return (
-      <div className={`oc-card${r.level <= 1 ? ' is-top' : r.is_admin ? ' is-admin' : r.is_lead ? ' is-lead' : ''}${list.length ? '' : ' is-open'}`}>
+      <div className={`oc-card${r.level <= 1 ? ' is-top' : r.is_admin ? ' is-admin' : r.is_lead || list.some((m) => m.is_team_lead) ? ' is-lead' : ''}${list.length ? '' : ' is-open'}`}>
         <div className="oc-role">
           <b>{r.name}</b>
           {canManage && r.level >= 2 && (
@@ -432,10 +442,11 @@ function RoleChart({
         </div>
         <div className="oc-people">
           {list.length ? (
-            list.map((m) => (
+            [...list].sort((a, b) => Number(!!b.is_team_lead) - Number(!!a.is_team_lead)).map((m) => (
               <button key={m.id} type="button" className={`oc-person${m.status === 'disabled' ? ' is-off' : ''}`} onClick={() => onPerson(m)} title={[m.phone, m.email].filter(Boolean).join(' · ')}>
                 <Avatar name={m.name} size={22} />
                 <span>{m.name}</span>
+                {m.is_team_lead && <span className="badge badge-brand oc-lead">Lead</span>}
               </button>
             ))
           ) : (
