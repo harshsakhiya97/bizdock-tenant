@@ -17,9 +17,8 @@ import { setFor } from './api'
 import { KraSetupPage, RoleDrawer } from './KraSetupPage'
 import { TeamDrawer } from './TeamsPage'
 import { useWork, type WorkRole } from './useWork'
-import { RolesTab } from '@/access/RolesTab'
-import { listRoles } from '@/team/api'
-import type { RoleRow } from '@/team/types'
+import { AccessMatrix } from '@/access/AccessMatrix'
+import type { Permissions } from '@/access/catalog'
 import { useAuth } from '@/auth/useAuth'
 
 /**
@@ -732,36 +731,140 @@ function TeamsDrawer({ w, onClose, onSaved }: { w: ReturnType<typeof useWork>; o
   )
 }
 
-/** List → Role & access: every team's access side by side (what each can open and do); saved together */
+/** List → Role & access: the teams, with an access action that opens the team's access in a side panel */
 function TeamAccess({ w, onSaved, onError }: { w: ReturnType<typeof useWork>; onSaved: (m: string) => void; onError: (m: string) => void }) {
-  const tenant = useTenant()
-  const { level } = useAuth()
-  const [roles, setRoles] = useState<RoleRow[] | null>(null)
-  const [tick, setTick] = useState(0)
-  useEffect(() => {
-    listRoles(tenant.id)
-      .then((r) => setRoles(r.filter((x) => !x.is_system && w.roles.some((y) => y.id === x.id))))
-      .catch((e: Error) => onError(e.message))
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tenant.id, w.roles, tick])
-  if (!roles || !w.members) return <div className="empty">Loading…</div>
+  const { level, can } = useAuth()
+  const [open, setOpen] = useState<WorkRole | null>(null)
+  const list = w.roles.filter((r) => r.level >= 1).sort((a, b) => a.level - b.level || a.name.localeCompare(b.name))
+  const peopleOf = (r: WorkRole) => {
+    const t = w.teams.find((x) => x.role_id === r.id)?.id
+    return (w.members ?? []).filter((m) => !m.is_support && (t ? w.links.some((l) => l.member_id === m.id && l.team_id === t) : m.role_id === r.id))
+  }
   return (
-    <RolesTab
-      simple
-      roles={roles}
-      members={w.members}
-      myLevel={level}
-      tenantId={tenant.id}
-      onSaved={(msg) => {
-        // people in more than one team: their merged access follows
-        void db()
-          .rpc('sync_team_access', { p_tenant: tenant.id })
-          .then(() => {
-            onSaved(msg.replace('Role access', 'Access'))
-            setTick((t) => t + 1)
-          })
-      }}
-      onError={onError}
-    />
+    <>
+      <div className="table-wrap">
+        <table className="table">
+          <thead>
+            <tr>
+              <th>Team</th>
+              <th>Lead</th>
+              <th className="num">People</th>
+              <th className="num">KRAs</th>
+              <th />
+            </tr>
+          </thead>
+          <tbody>
+            {list.map((r) => {
+              const ppl = peopleOf(r)
+              const t = w.teams.find((x) => x.role_id === r.id)?.id
+              const leads = t ? ppl.filter((m) => w.leadsTeam(m.id, t)) : []
+              const kras = w.kras.filter((k) => k.kra_set_id === setFor(w.sets, r.name)?.id).length
+              const fixed = r.level <= 1
+              const editable = !fixed && r.level > level && can('access', 'edit')
+              return (
+                <tr key={r.id}>
+                  <td>
+                    <b>{r.name}</b>
+                    {r.is_admin && <span className="badge badge-warning" style={{ marginLeft: 6 }}>Admin / HR</span>}
+                  </td>
+                  <td className="small">{leads.length ? leads.map((m) => m.name).join(', ') : <span className="muted">—</span>}</td>
+                  <td className="num">{ppl.length}</td>
+                  <td className="num">{fixed ? <span className="muted">—</span> : kras}</td>
+                  <td className="row-actions right">
+                    {fixed ? (
+                      <span className="badge badge-muted">Full access</span>
+                    ) : (
+                      <Button variant="ghost" size="sm" title={editable ? 'Access control' : 'See access'} onClick={() => setOpen(r)}>
+                        <ShieldCheck size={15} />
+                      </Button>
+                    )}
+                  </td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
+      {open && (
+        <AccessDrawer
+          role={open}
+          editable={open.level > level && can('access', 'edit')}
+          onClose={() => setOpen(null)}
+          onSaved={(m) => {
+            setOpen(null)
+            onSaved(m)
+          }}
+          onError={onError}
+        />
+      )}
+    </>
+  )
+}
+
+/** a team's access: which modules it can open and what it can do there */
+function AccessDrawer({ role, editable, onClose, onSaved, onError }: { role: WorkRole; editable: boolean; onClose: () => void; onSaved: (m: string) => void; onError: (m: string) => void }) {
+  const tenant = useTenant()
+  const [perms, setPerms] = useState<Permissions | null>(null)
+  const [dirty, setDirty] = useState(false)
+  const [busy, setBusy] = useState(false)
+  useEffect(() => {
+    void db()
+      .from('roles')
+      .select('permissions')
+      .eq('id', role.id)
+      .maybeSingle()
+      .then(({ data, error }) => (error ? onError(error.message) : setPerms(((data?.permissions as Permissions | undefined) ?? {}) as Permissions)))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [role.id])
+  async function save() {
+    if (!perms) return
+    setBusy(true)
+    const { error } = await db().from('roles').update({ permissions: perms }).eq('id', role.id)
+    if (error) {
+      setBusy(false)
+      return onError(error.message)
+    }
+    // people in more than one team: their merged access follows
+    await db().rpc('sync_team_access', { p_tenant: tenant.id })
+    setBusy(false)
+    onSaved(`${role.name} · access saved.`)
+  }
+  return (
+    <Drawer
+      open
+      onClose={onClose}
+      width={620}
+      title={`${role.name} · access`}
+      footer={
+        <>
+          <Button variant="outline" onClick={onClose}>
+            {editable ? 'Cancel' : 'Close'}
+          </Button>
+          {editable && (
+            <div className="foot-end">
+              <Button disabled={busy || !dirty} onClick={() => void save()}>
+                {busy ? 'Saving…' : 'Save access'}
+              </Button>
+            </div>
+          )}
+        </>
+      }
+    >
+      <p className="muted small" style={{ marginTop: 0 }}>
+        Which modules this team can open and what it can do there. Own = records they own · Team = theirs + people who report to them · All = everyone’s.
+        {!editable && ' Only someone above this team can change it.'}
+      </p>
+      {!perms ? (
+        <div className="muted small">Loading…</div>
+      ) : (
+        <AccessMatrix
+          columns={[{ id: role.id, head: role.name, perms, editable }]}
+          onChange={(_, p) => {
+            setPerms(p)
+            setDirty(true)
+          }}
+        />
+      )}
+    </Drawer>
   )
 }
