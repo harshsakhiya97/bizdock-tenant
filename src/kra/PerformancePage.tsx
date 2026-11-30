@@ -83,30 +83,32 @@ export function MyPerformance() {
         title={self ? 'My Performance' : `${p?.name ?? '—'} · Performance`}
         subtitle={`${role?.name ?? p?.designation ?? 'No role'} · ${person ? w.teamsOf(person).map((t) => w.teamName.get(t)).join(', ') || 'No team' : ''}`}
         actions={
-          <Button onClick={() => setAddOn(true)}>
-            <Plus size={16} /> Add-on task
-          </Button>
+          <>
+            {!!others.length && (
+              <>
+                <span className="muted small">Dashboard of</span>
+                <div style={{ width: 240 }}>
+                  <SearchSelect
+                    value={person}
+                    onChange={(v) => setWho(v)}
+                    options={[...(w.me ? [{ value: w.me, label: `${w.nameOf(w.me)} (me)` }] : []), ...others.map((m) => ({ value: m.id, label: `${m.name}${w.roleOf(m.id) ? ` · ${w.roleOf(m.id)!.name}` : ''}` }))]}
+                  />
+                </div>
+                {!self && (
+                  <button type="button" className="clear-btn" onClick={() => setWho(null)}>
+                    Back to mine
+                  </button>
+                )}
+              </>
+            )}
+            <Button onClick={() => setAddOn(true)}>
+              <Plus size={16} /> Add-on task
+            </Button>
+          </>
         }
       />
       {(error || w.error) && <div className="alert alert-error">{error || w.error}</div>}
       <Flash msg={notice} dep={notice} />
-      {!!others.length && (
-        <div className="page-filters">
-          <span className="muted small">Dashboard of</span>
-          <div style={{ width: 280 }}>
-            <SearchSelect
-              value={person}
-              onChange={(v) => setWho(v)}
-              options={[...(w.me ? [{ value: w.me, label: `${w.nameOf(w.me)} (me)` }] : []), ...others.map((m) => ({ value: m.id, label: `${m.name}${w.roleOf(m.id) ? ` · ${w.roleOf(m.id)!.name}` : ''}` }))]}
-            />
-          </div>
-          {!self && (
-            <button type="button" className="clear-btn" onClick={() => setWho(null)}>
-              Back to mine
-            </button>
-          )}
-        </div>
-      )}
       <div className="stat-grid">
         <StatCard icon={ClipboardCheck} tone="brand" value={thisMonth.length} label={`Tasks assigned · ${fmtMonth(month).split(' ')[0]}`} hint={`${kras.length} KRAs`} />
         <StatCard icon={CheckCircle2} tone="success" value={verified} label="Tasks completed" hint="verified by team lead" />

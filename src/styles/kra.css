@@ -70,7 +70,9 @@ html[data-theme='manifest'] .sidebar .count-pill.is-alert { background: #e8574a;
 .perf-bar { display: grid; grid-template-columns: 200px 1fr 70px; align-items: center; gap: 12px; font-size: 13px; }
 .perf-bar .kra-bar { height: 10px; }
 .perf-alert .panel-head h3 { display: flex; align-items: center; gap: 6px; color: var(--danger, #c0392b); }
-.perf-tabs { margin-bottom: 18px; } .perf-tabs .seg button { padding: 0 16px; }
+.perf-tabs { margin-bottom: 10px; }
+.perf-tabs + .page-head { padding-top: 0; margin-top: 0; }
+.page-head .page-actions > .muted { white-space: nowrap; align-self: center; } .perf-tabs .seg button { padding: 0 16px; }
 /* Invoices & Payments: invoice preview */
 .tm-inv .inv-top { display: flex; justify-content: space-between; gap: 24px; border-bottom: 2px solid var(--brand); padding-bottom: 14px; }
 .tm-inv .inv-top h2 { margin: 0 0 4px; color: var(--brand); font-size: 20px; }
