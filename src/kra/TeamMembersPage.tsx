@@ -29,6 +29,7 @@ export function TeamMembersPage() {
   const tenant = useTenant()
   const w = useWork()
   const [teamsOpen, setTeamsOpen] = useState(false)
+  const [teamQ, setTeamQ] = useState('')
   const [listTab, setListTab] = useKept<'team' | 'role'>(`team-members.${tenant.id}.listTab`, 'team')
   const [view, setView] = useKept<'tree' | 'list'>(`team-members.${tenant.id}.view`, 'tree')
   const [q, setQ] = useKept(`team-members.${tenant.id}.q`, '')
@@ -114,7 +115,11 @@ export function TeamMembersPage() {
       <section className="panel">
         <div className="panel-filters row-between">
           <div className="row" style={{ gap: 10 }}>
-            {!(view === 'list' && listTab === 'role') && <SearchInput placeholder="Name, team, phone or email" value={q} onChange={setQ} width={300} />}
+            {view === 'list' && listTab === 'role' ? (
+              <SearchInput placeholder="Team name" value={teamQ} onChange={setTeamQ} width={300} />
+            ) : (
+              <SearchInput placeholder="Name, team, phone or email" value={q} onChange={setQ} width={300} />
+            )}
             {view === 'list' && (
               <div className="seg seg-sm">
                 <button type="button" className={listTab === 'team' ? 'is-active' : undefined} onClick={() => setListTab('team')}>
@@ -136,7 +141,7 @@ export function TeamMembersPage() {
           </div>
         </div>
         {view === 'list' && listTab === 'role' ? (
-          <TeamAccess w={w} onSaved={(m) => setNotice(m)} onError={(m) => setError(m)} />
+          <TeamAccess w={w} q={teamQ} onSaved={(m) => setNotice(m)} onError={(m) => setError(m)} />
         ) : !w.members ? (
           <div className="empty">Loading…</div>
         ) : !shown.length ? (
@@ -732,10 +737,10 @@ function TeamsDrawer({ w, onClose, onSaved }: { w: ReturnType<typeof useWork>; o
 }
 
 /** List → Role & access: the teams, with an access action that opens the team's access in a side panel */
-function TeamAccess({ w, onSaved, onError }: { w: ReturnType<typeof useWork>; onSaved: (m: string) => void; onError: (m: string) => void }) {
+function TeamAccess({ w, q, onSaved, onError }: { w: ReturnType<typeof useWork>; q: string; onSaved: (m: string) => void; onError: (m: string) => void }) {
   const { level, can } = useAuth()
   const [open, setOpen] = useState<WorkRole | null>(null)
-  const list = w.roles.filter((r) => r.level >= 1).sort((a, b) => a.level - b.level || a.name.localeCompare(b.name))
+  const list = w.roles.filter((r) => r.level >= 1 && r.name.toLowerCase().includes(q.trim().toLowerCase())).sort((a, b) => a.level - b.level || a.name.localeCompare(b.name))
   const peopleOf = (r: WorkRole) => {
     const t = w.teams.find((x) => x.role_id === r.id)?.id
     return (w.members ?? []).filter((m) => !m.is_support && (t ? w.links.some((l) => l.member_id === m.id && l.team_id === t) : m.role_id === r.id))
@@ -754,6 +759,13 @@ function TeamAccess({ w, onSaved, onError }: { w: ReturnType<typeof useWork>; on
             </tr>
           </thead>
           <tbody>
+            {!list.length && (
+              <tr>
+                <td colSpan={5} className="muted center">
+                  No team matches.
+                </td>
+              </tr>
+            )}
             {list.map((r) => {
               const ppl = peopleOf(r)
               const t = w.teams.find((x) => x.role_id === r.id)?.id
