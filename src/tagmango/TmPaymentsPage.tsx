@@ -1,3 +1,4 @@
+import { freshRange, useKept } from '@/lib/useKept'
 import { withSrNo } from '../lib/csv'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
@@ -49,13 +50,13 @@ const invNo = (r: Row) => (r.external_ref ?? '').replace(/^tagmango:/, '') || r.
 export function TmPaymentsPage() {
   const tenant = useTenant()
   const navigate = useNavigate()
-  const [q, setQ] = useState('')
-  const [debounced, setDebounced] = useState('')
-  const [range, setRange] = useState<Range>(defaultRange)
-  const [course, setCourse] = useState('')
-  const [status, setStatus] = useState('')
-  const [page, setPage] = useState(1)
-  const [perPage, setPerPage] = useState(20)
+  const [q, setQ] = useKept(`invoices-tm.${tenant.id}.q`, '')
+  const [debounced, setDebounced] = useState(q)
+  const [range, setRange] = useKept<Range>(`invoices-tm.${tenant.id}.range`, defaultRange, freshRange)
+  const [course, setCourse] = useKept(`invoices-tm.${tenant.id}.course`, '')
+  const [status, setStatus] = useKept(`invoices-tm.${tenant.id}.status`, '')
+  const [page, setPage] = useKept(`invoices-tm.${tenant.id}.page`, 1)
+  const [perPage, setPerPage] = useKept(`invoices-tm.${tenant.id}.perPage`, 20)
   const [data, setData] = useState<Page | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -74,8 +75,16 @@ export function TmPaymentsPage() {
     const t = window.setTimeout(() => setDebounced(q), 300)
     return () => window.clearTimeout(t)
   }, [q])
-  const [sort, setSort] = useState<ServerSort>(null)
-  useEffect(() => setPage(1), [debounced, range, course, status, perPage, sort])
+  const [sort, setSort] = useKept<ServerSort>(`invoices-tm.${tenant.id}.sort`, null)
+  // a filter change goes back to page 1 (not on opening the page, so Back keeps the page)
+  const firstRun = useRef(true)
+  useEffect(() => {
+    if (firstRun.current) {
+      firstRun.current = false
+      return
+    }
+    setPage(1)
+  }, [debounced, range, course, status, perPage, sort])
 
   const args = useCallback(
     (offset: number, limit: number) => ({

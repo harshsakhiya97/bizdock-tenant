@@ -1,3 +1,4 @@
+import { useKept } from '@/lib/useKept'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Act, Acts } from '@/components/Acts'
 import { useNavigate } from 'react-router'
@@ -29,8 +30,8 @@ export function WorkflowsPage({ funnelId, eventId }: { funnelId?: string; eventI
   const { can, membership } = useAuth()
   const [rows, setRows] = useState<WorkflowRow[] | null>(null)
   const [refData, setRefData] = useState<RefData | null>(null)
-  const [query, setQuery] = useState('')
-  const [filter, setFilter] = useState<'all' | 'on' | 'off'>('all')
+  const [query, setQuery] = useKept(`workflows.${tenant.id}.q`, '')
+  const [filter, setFilter] = useKept<'all' | 'on' | 'off'>(`workflows.${tenant.id}.filter`, 'all')
   const [creating, setCreating] = useState(false)
   const [deleting, setDeleting] = useState<WorkflowRow | null>(null)
   const [busy, setBusy] = useState(false)

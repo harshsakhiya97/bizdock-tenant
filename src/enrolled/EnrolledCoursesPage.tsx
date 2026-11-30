@@ -1,3 +1,4 @@
+import { freshRange, useKept } from '@/lib/useKept'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { BadgeIndianRupee, GraduationCap, RefreshCw, Undo2, Users, Wallet } from 'lucide-react'
@@ -55,11 +56,11 @@ export function EnrolledCoursesPage() {
   const { inScope } = useBusiness()
   const [rows, setRows] = useState<Row[] | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [q, setQ] = useState('')
-  const [course, setCourse] = useState<string | null>(null)
-  const [pay, setPay] = useState<string | null>(null)
-  const [age, setAge] = useState<string | null>(null)
-  const [range, setRange] = useState<Range>(defaultRange)
+  const [q, setQ] = useKept(`enrolled.${tenant.id}.q`, '')
+  const [course, setCourse] = useKept<string | null>(`enrolled.${tenant.id}.course`, null)
+  const [pay, setPay] = useKept<string | null>(`enrolled.${tenant.id}.pay`, null)
+  const [age, setAge] = useKept<string | null>(`enrolled.${tenant.id}.age`, null)
+  const [range, setRange] = useKept<Range>(`enrolled.${tenant.id}.range`, defaultRange, freshRange)
 
   const load = useCallback(() => {
     setRows(null)

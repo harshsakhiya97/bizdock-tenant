@@ -1,3 +1,4 @@
+import { freshRange, useKept } from '@/lib/useKept'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { BadgeIndianRupee, Gift, ShoppingBag, Users } from 'lucide-react'
@@ -48,15 +49,15 @@ const SOURCE: Record<Source, { label: string; tone: string }> = {
 export function PurchasesPage() {
   const tenant = useTenant()
   const navigate = useNavigate()
-  const [q, setQ] = useState('')
-  const [debounced, setDebounced] = useState('')
-  const [range, setRange] = useState<Range>(defaultRange)
-  const [source, setSource] = useState<string | null>(null)
-  const [course, setCourse] = useState<string | null>(null)
+  const [q, setQ] = useKept(`purchases.${tenant.id}.q`, '')
+  const [debounced, setDebounced] = useState(q)
+  const [range, setRange] = useKept<Range>(`purchases.${tenant.id}.range`, defaultRange, freshRange)
+  const [source, setSource] = useKept<string | null>(`purchases.${tenant.id}.source`, null)
+  const [course, setCourse] = useKept<string | null>(`purchases.${tenant.id}.course`, null)
   const [courses, setCourses] = useState<{ id: string; name: string }[]>([])
-  const [sort, setSort] = useState<ServerSort>(null)
-  const [page, setPage] = useState(1)
-  const [perPage, setPerPage] = useState(20)
+  const [sort, setSort] = useKept<ServerSort>(`purchases.${tenant.id}.sort`, null)
+  const [page, setPage] = useKept(`purchases.${tenant.id}.page`, 1)
+  const [perPage, setPerPage] = useKept(`purchases.${tenant.id}.perPage`, 20)
   const [data, setData] = useState<Page | null>(null)
   const [error, setError] = useState<string | null>(null)
   const req = useRef(0)
@@ -70,7 +71,15 @@ export function PurchasesPage() {
     const t = window.setTimeout(() => setDebounced(q), 300)
     return () => window.clearTimeout(t)
   }, [q])
-  useEffect(() => setPage(1), [debounced, range, source, course, perPage, sort])
+  // a filter change goes back to page 1 (not on opening the page, so Back keeps the page)
+  const firstRun = useRef(true)
+  useEffect(() => {
+    if (firstRun.current) {
+      firstRun.current = false
+      return
+    }
+    setPage(1)
+  }, [debounced, range, source, course, perPage, sort])
   const load = useCallback(() => {
     const id = ++req.current
     void db()

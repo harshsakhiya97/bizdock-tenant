@@ -1,3 +1,4 @@
+import { useKept } from '@/lib/useKept'
 import { useEffect, useMemo, useState } from 'react'
 import { KeyRound, ListTree, Pencil, Plus, Rows3, Settings2, Target, UserCheck, UserX, Users } from 'lucide-react'
 import { Avatar } from '@/components/Avatar'
@@ -23,8 +24,8 @@ import { useWork, type WorkRole } from './useWork'
 export function TeamMembersPage() {
   const tenant = useTenant()
   const w = useWork()
-  const [view, setView] = useState<'tree' | 'list'>('tree')
-  const [q, setQ] = useState('')
+  const [view, setView] = useKept<'tree' | 'list'>(`team-members.${tenant.id}.view`, 'tree')
+  const [q, setQ] = useKept(`team-members.${tenant.id}.q`, '')
   const [edit, setEdit] = useState<{ member: MemberRow | null; role?: string } | null>(null)
   const [kraRole, setKraRole] = useState<string | null>(null)
   const [roleForm, setRoleForm] = useState<{ role: WorkRole | null; parent?: string } | null>(null)

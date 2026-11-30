@@ -1,3 +1,4 @@
+import { useKept } from '@/lib/useKept'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { CheckCircle2, ClipboardCheck, Clock, Paperclip, Plus, RefreshCw, RotateCcw, Send } from 'lucide-react'
 import { useAuth } from '@/auth/useAuth'
@@ -29,10 +30,10 @@ export function TasksPage() {
   const [rows, setRows] = useState<WorkTask[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string>()
-  const [q, setQ] = useState('')
-  const [type, setType] = useState<string | null>(null)
-  const [status, setStatus] = useState<string | null>(null)
-  const [who, setWho] = useState<string | null>(null)
+  const [q, setQ] = useKept(`tasks.${tenant.id}.q`, '')
+  const [type, setType] = useKept<string | null>(`tasks.${tenant.id}.type`, null)
+  const [status, setStatus] = useKept<string | null>(`tasks.${tenant.id}.status`, null)
+  const [who, setWho] = useKept<string | null>(`tasks.${tenant.id}.who`, null)
   const [addOn, setAddOn] = useState(false)
   const [done, setDone] = useState<WorkTask | null>(null)
   const [review, setReview] = useState<WorkTask | null>(null)

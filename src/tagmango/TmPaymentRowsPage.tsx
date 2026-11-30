@@ -1,3 +1,4 @@
+import { freshRange, useKept } from '@/lib/useKept'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { BadgeIndianRupee, Clock, ReceiptText, Wallet } from 'lucide-react'
 import { defaultRange, DateRangePicker, type Range } from '@/components/DateRange'
@@ -34,13 +35,13 @@ const invNo = (r: Row) => (r.external_ref ?? '').replace(/^tagmango:/, '') || r.
 /** Billing → Payments: each payment received (an invoice can have more than one), with its invoice. */
 export function TmPaymentRowsPage() {
   const tenant = useTenant()
-  const [q, setQ] = useState('')
-  const [debounced, setDebounced] = useState('')
-  const [range, setRange] = useState<Range>(defaultRange)
-  const [status, setStatus] = useState<string | null>(null)
-  const [sort, setSort] = useState<ServerSort>(null)
-  const [page, setPage] = useState(1)
-  const [perPage, setPerPage] = useState(20)
+  const [q, setQ] = useKept(`payments.${tenant.id}.q`, '')
+  const [debounced, setDebounced] = useState(q)
+  const [range, setRange] = useKept<Range>(`payments.${tenant.id}.range`, defaultRange, freshRange)
+  const [status, setStatus] = useKept<string | null>(`payments.${tenant.id}.status`, null)
+  const [sort, setSort] = useKept<ServerSort>(`payments.${tenant.id}.sort`, null)
+  const [page, setPage] = useKept(`payments.${tenant.id}.page`, 1)
+  const [perPage, setPerPage] = useKept(`payments.${tenant.id}.perPage`, 20)
   const [data, setData] = useState<Page | null>(null)
   const [error, setError] = useState<string | null>(null)
   const req = useRef(0)
@@ -48,7 +49,15 @@ export function TmPaymentRowsPage() {
     const t = window.setTimeout(() => setDebounced(q), 300)
     return () => window.clearTimeout(t)
   }, [q])
-  useEffect(() => setPage(1), [debounced, range, status, perPage, sort])
+  // a filter change goes back to page 1 (not on opening the page, so Back keeps the page)
+  const firstRun = useRef(true)
+  useEffect(() => {
+    if (firstRun.current) {
+      firstRun.current = false
+      return
+    }
+    setPage(1)
+  }, [debounced, range, status, perPage, sort])
   const load = useCallback(() => {
     const id = ++req.current
     void db()
