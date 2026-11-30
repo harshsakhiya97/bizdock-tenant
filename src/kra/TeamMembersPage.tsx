@@ -76,13 +76,15 @@ export function TeamMembersPage() {
     <>
       <PageHead
         title="Team Members"
-        subtitle="Everyone with their role, teams and who they report to. The role decides their KRAs and what they can see; a team-lead role leads all its person's teams."
+        subtitle={w.roleTeams ? 'Everyone with their role (= their team) and who they report to. The role decides their KRAs and what they can open; its lead leads it and the roles under it.' : "Everyone with their role, teams and who they report to. The role decides their KRAs and what they can see; a team-lead role leads all its person's teams."}
         actions={
           canManage && (
             <>
-              <Button variant="outline" onClick={() => setTeamsOpen(true)}>
-                <Users2 size={16} /> Teams
-              </Button>
+              {!w.roleTeams && (
+                <Button variant="outline" onClick={() => setTeamsOpen(true)}>
+                  <Users2 size={16} /> Teams
+                </Button>
+              )}
               <Button variant="outline" onClick={() => setRoleForm({ role: null })}>
                 <Plus size={16} /> Add role
               </Button>
@@ -96,9 +98,13 @@ export function TeamMembersPage() {
       {(error || w.error) && <div className="alert alert-error">{error || w.error}</div>}
       <Flash msg={notice} dep={notice} />
       <div className="stat-grid">
-        <StatCard icon={Users} tone="brand" value={people.filter((m) => m.status === 'active').length} label="Team members" hint={`${w.teams.length} teams`} />
+        <StatCard icon={Users} tone="brand" value={people.filter((m) => m.status === 'active').length} label="Team members" hint={`${w.roleTeams ? w.roles.filter((x) => x.level >= 2).length : w.teams.length} ${w.roleTeams ? 'roles' : 'teams'}`} />
         <StatCard icon={UserCheck} tone="info" value={leads} label="Team leads" />
-        <StatCard icon={UserX} tone="warning" value={people.filter((m) => !w.teamsOf(m.id).length && (w.roleOf(m.id)?.level ?? 9) > 1).length} label="Not in a team" />
+        {w.roleTeams ? (
+          <StatCard icon={UserX} tone="warning" value={w.roles.filter((x) => x.level >= 2 && !people.some((m) => m.role_id === x.id)).length} label="Vacant roles" />
+        ) : (
+          <StatCard icon={UserX} tone="warning" value={people.filter((m) => !w.teamsOf(m.id).length && (w.roleOf(m.id)?.level ?? 9) > 1).length} label="Not in a team" />
+        )}
         <StatCard icon={KeyRound} tone="success" value={people.filter((m) => !m.last_login).length} label="Never logged in" />
       </div>
       <section className="panel">
@@ -135,7 +141,7 @@ export function TeamMembersPage() {
                 <tr>
                   <th>Member</th>
                   <th>Role</th>
-                  <th>Teams</th>
+                  {!w.roleTeams && <th>Teams</th>}
                   <th>Reports to</th>
                   <th>Last login</th>
                   {canManage && <th />}
@@ -150,7 +156,7 @@ export function TeamMembersPage() {
                       <div className="muted small">{[m.phone, m.email].filter(Boolean).join(' · ')}</div>
                     </td>
                     <td>{roleBadge(w.roleOf(m.id))}</td>
-                    <td className="small">{w.teamsOf(m.id).map((t) => w.teamName.get(t)).join(', ') || <span className="muted">—</span>}</td>
+                    {!w.roleTeams && <td className="small">{w.teamsOf(m.id).map((t) => w.teamName.get(t)).join(', ') || <span className="muted">—</span>}</td>}
                     <td>{m.reports_to ? w.nameOf(m.reports_to) : <span className="muted">—</span>}</td>
                     <td className="small">{m.status === 'disabled' ? <span className="badge badge-muted">Disabled</span> : m.last_login ? ago(m.last_login) : <span className="muted">Never</span>}</td>
                     {canManage && (
@@ -273,9 +279,10 @@ function MemberDrawer({ member, presetRole, w, password, onClose, onSaved }: { m
       if (id) {
         const { error: l } = await db().from('tenant_members').update({ is_team_lead: isLead }).eq('id', id)
         if (l) throw l
-        const { error: d } = await db().from('work_team_members').delete().eq('member_id', id)
+        // role = team: their team is their role (the old team ticks are left as they were)
+        const { error: d } = w.roleTeams ? { error: null } : await db().from('work_team_members').delete().eq('member_id', id)
         if (d) throw d
-        if (teams.length) {
+        if (!w.roleTeams && teams.length) {
           const { error: i } = await db()
             .from('work_team_members')
             .insert(teams.map((t) => ({ tenant_id: tenant.id, team_id: t, member_id: id, is_lead: false })))
@@ -335,10 +342,10 @@ function MemberDrawer({ member, presetRole, w, password, onClose, onSaved }: { m
           checked={isLead}
           onChange={setIsLead}
           label="Is lead"
-          description="Leads every team ticked below: sees their tasks, verifies them and rates their scorecards. Gets the role's “For lead” KRAs. Unticked: a normal member."
+          description={w.roleTeams ? "Leads this role and the roles under it: sees their tasks, verifies them and rates their scorecards. Gets the role's “For lead” KRAs. Unticked: a normal member." : "Leads every team ticked below: sees their tasks, verifies them and rates their scorecards. Gets the role's “For lead” KRAs. Unticked: a normal member."}
         />
       </FormSection>
-      <FormSection title="Teams" description="One person can be in several teams.">
+      {!w.roleTeams && <FormSection title="Teams" description="One person can be in several teams.">
         <div className="kra-teamlist">
           {w.teams.map((t) => (
             <label key={t.id} className="kra-teamopt">
@@ -347,7 +354,7 @@ function MemberDrawer({ member, presetRole, w, password, onClose, onSaved }: { m
             </label>
           ))}
         </div>
-      </FormSection>
+      </FormSection>}
       <FormSection title="Reports to">
         <SearchSelect value={reportsTo} onChange={(v) => setReportsTo(v ?? null)} placeholder="Nobody (top)" options={others.map((m) => ({ value: m.id, label: `${m.name}${w.roleOf(m.id) ? ` · ${w.roleOf(m.id)!.name}` : ''}` }))} />
         <Label htmlFor="tm-joined">Joined on</Label>
@@ -438,7 +445,7 @@ function RoleChart({
         <div className="oc-tags">
           {r.is_admin && <span className="badge badge-warning">Admin / HR</span>}
           {r.is_lead && <span className="badge badge-brand">Team lead</span>}
-          {!!teams.length && <span className="muted small">{teams.join(', ')}</span>}
+          {!w.roleTeams && !!teams.length && <span className="muted small">{teams.join(', ')}</span>}
         </div>
         <div className="oc-people">
           {list.length ? (

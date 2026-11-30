@@ -2,7 +2,7 @@ import { db } from '@/lib/supabase'
 
 /** KRA framework: teams (departments), KRA sets per designation (versioned), tasks with proof, scorecards, requests. */
 
-export type WorkTeam = { id: string; name: string; has_affiliates: boolean; sort_order: number }
+export type WorkTeam = { id: string; name: string; has_affiliates: boolean; sort_order: number; role_id?: string | null }
 export type TeamLink = { team_id: string; member_id: string; is_lead: boolean }
 export type KraSet = { id: string; designation: string; version: number; effective_from: string; status: 'active' | 'pending' | 'retired'; note: string | null; created_at: string }
 export type RatedBy = 'team_lead' | 'admin_hr' | 'owner' | 'auto'
@@ -101,7 +101,7 @@ function fail(error: { message: string } | null) {
 // ---------- teams ----------
 export async function loadTeams(tenantId: string) {
   const [t, l] = await Promise.all([
-    db().from('work_teams').select('id, name, has_affiliates, sort_order').eq('tenant_id', tenantId).order('sort_order').order('name'),
+    db().from('work_teams').select('id, name, has_affiliates, sort_order, role_id').eq('tenant_id', tenantId).order('sort_order').order('name'),
     db().from('work_team_members').select('team_id, member_id, is_lead').eq('tenant_id', tenantId),
   ])
   fail(t.error)

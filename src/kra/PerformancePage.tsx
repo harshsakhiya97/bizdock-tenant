@@ -81,7 +81,7 @@ export function MyPerformance() {
     <>
       <PageHead
         title={self ? 'My Performance' : `${p?.name ?? '—'} · Performance`}
-        subtitle={`${role?.name ?? p?.designation ?? 'No role'} · ${person ? w.teamsOf(person).map((t) => w.teamName.get(t)).join(', ') || 'No team' : ''}`}
+        subtitle={w.roleTeams ? `${role?.name ?? p?.designation ?? 'No role'}${w.isTeamLead(person) ? ' · Lead' : ''}` : `${role?.name ?? p?.designation ?? 'No role'} · ${person ? w.teamsOf(person).map((t) => w.teamName.get(t)).join(', ') || 'No team' : ''}`}
         actions={
           <>
             {!!others.length && (

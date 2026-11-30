@@ -479,6 +479,8 @@ export function RoleDrawer({
         if (d !== role.name) {
           await db().from('kra_sets').update({ designation: d }).eq('tenant_id', tenant.id).eq('designation', role.name)
           await db().from('tenant_members').update({ designation: d }).eq('tenant_id', tenant.id).eq('role_id', role.id)
+          // role = team: its team takes the new name too
+          await db().from('work_teams').update({ name: d }).eq('tenant_id', tenant.id).eq('role_id', role.id)
         }
         onSaved(d, `${d} saved.`)
       } else {
@@ -492,6 +494,9 @@ export function RoleDrawer({
           .select('id')
           .single()
         if (e) throw e
+        // role = team (workspaces that use it): the new role gets its team
+        const { count } = await db().from('work_teams').select('id', { count: 'exact', head: true }).eq('tenant_id', tenant.id).not('role_id', 'is', null)
+        if (count) await db().from('work_teams').insert({ tenant_id: tenant.id, name: d, role_id: made.id, sort_order: 99 })
         await db()
           .from('kra_sets')
           .insert({ tenant_id: tenant.id, designation: d, role_id: made.id, version: 1, effective_from: new Date().toLocaleDateString('en-CA').slice(0, 8) + '01', status: 'active', note: 'First version', created_by: membership?.id ?? null })
