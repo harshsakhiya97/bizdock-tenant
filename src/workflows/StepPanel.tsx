@@ -1,6 +1,8 @@
-import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
+import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { RefreshCw } from 'lucide-react'
 import { cn } from '@/lib/cn'
+import { Button } from '@/components/Button'
+import { db } from '@/lib/supabase'
 import { ArrowUp, Braces, ExternalLink, Eye, EyeOff, GripVertical, Plus, Save, Trash2, X } from 'lucide-react'
 import { Checkbox, Hint, Label, Select, TextInput } from '@/components/Field'
 import { HookTrigger } from './HookTrigger'
@@ -1616,6 +1618,21 @@ function TriggerFields({
         </>
       )}
 
+      {t.event === 'existing_leads' && (
+        <>
+          <div>
+            <Label htmlFor="tr-audience" required>
+              Which leads
+            </Label>
+            <Select id="tr-audience" value={t.audience ?? 'leads'} disabled={disabled} onChange={(e) => set({ audience: e.target.value as TriggerData['audience'] })}>
+              <option value="students">Purchased any course (students)</option>
+              <option value="leads">Not purchased any course</option>
+            </Select>
+          </div>
+          <ExistingLeadsStart workflowId={ctx.selfId} audience={t.audience ?? 'leads'} disabled={disabled} />
+        </>
+      )}
+
       {t.event === 'lead_added' && (
         <>
           {funnelSelect(true)}
@@ -1624,7 +1641,7 @@ function TriggerFields({
             <Select id="tr-source" value={t.source ?? 'any'} disabled={disabled} onChange={(e) => set({ source: e.target.value as TriggerData['source'] })}>
               <option value="any">Any way</option>
               <option value="manual">By hand (Add lead)</option>
-              <option value="import">By import</option>
+              <option value="import">By import or the TagMango sync</option>
               <option value="form">By a webhook form</option>
             </Select>
           </div>
@@ -1733,5 +1750,47 @@ function TriggerFields({
         </>
       )}
     </>
+  )
+}
+
+/** "Existing leads": how many it's for, and Start (once per lead; the workflow must be saved and On) */
+function ExistingLeadsStart({ workflowId, audience, disabled }: { workflowId?: string; audience: 'students' | 'leads'; disabled?: boolean }) {
+  const [n, setN] = useState<{ total: number; started: number } | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState<{ ok?: string; error?: string }>({})
+  const load = useCallback(async () => {
+    if (!workflowId) return
+    const { data } = await db().rpc('workflow_existing_count', { p_workflow: workflowId, p_audience: audience })
+    setN((data as { total: number; started: number }) ?? null)
+  }, [workflowId, audience])
+  useEffect(() => {
+    void load()
+  }, [load])
+  async function start() {
+    if (!workflowId) return
+    setBusy(true)
+    setMsg({})
+    const { data, error } = await db().rpc('workflow_start_existing', { p_workflow: workflowId })
+    setBusy(false)
+    if (error) return setMsg({ error: error.message })
+    const c = Number(data) || 0
+    setMsg({ ok: c ? `Started for ${c.toLocaleString('en-IN')} lead${c === 1 ? '' : 's'}. Follow it under Runs.` : 'Everyone in this group has had it already.' })
+    void load()
+  }
+  const left = n ? Math.max(0, n.total - n.started) : 0
+  return (
+    <div className="stack" style={{ gap: 8 }}>
+      {n && (
+        <Hint>
+          {n.total.toLocaleString('en-IN')} lead{n.total === 1 ? '' : 's'} in this group{n.started ? ` · ${n.started.toLocaleString('en-IN')} already had it` : ''}.
+        </Hint>
+      )}
+      <Button size="sm" onClick={() => void start()} disabled={disabled || busy || !workflowId || (n != null && left === 0)}>
+        {busy ? 'Starting…' : `Start for ${left.toLocaleString('en-IN')} lead${left === 1 ? '' : 's'}`}
+      </Button>
+      <Hint>Save the workflow and turn it On first. Each lead gets it once; leads who join the group later can be started with this button again.</Hint>
+      {msg.ok && <p className="small tone-success">{msg.ok}</p>}
+      {msg.error && <p className="err-text">{msg.error}</p>}
+    </div>
   )
 }

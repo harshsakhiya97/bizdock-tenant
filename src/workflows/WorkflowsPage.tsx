@@ -303,8 +303,8 @@ export function WorkflowsPage({ funnelId, eventId }: { funnelId?: string; eventI
           refData={refData && { ...refData, funnels: refData.funnels.filter((f) => inScope(f.business_id, f.sub_business_id)) }}
           onClose={() => setCreating(false)}
           initialFunnel={funnelId}
-          onCreate={async (name, trigger, pickedFunnel) => {
-            const id = await createWorkflow(tenant.id, membership?.id, name, trigger, pickedFunnel)
+          onCreate={async (name, trigger, pickedFunnel, extra) => {
+            const id = await createWorkflow(tenant.id, membership?.id, name, trigger, pickedFunnel, undefined, extra)
             open(id)
           }}
         />
@@ -419,21 +419,25 @@ function NewWorkflowModal({
   refData: RefData | null
   initialFunnel?: string
   onClose: () => void
-  onCreate: (name: string, trigger: TriggerEvent, funnelId?: string) => Promise<void>
+  onCreate: (name: string, trigger: TriggerEvent, funnelId?: string, extra?: Partial<TriggerData>) => Promise<void>
 }) {
   const [name, setName] = useState('')
-  const [trigger, setTrigger] = useState<TriggerEvent>('form_submitted')
+  // Existing leads / New leads / Webinar (then Before or After)
+  const [kind, setKind] = useState<'existing' | 'new' | 'webinar'>('existing')
+  const [audience, setAudience] = useState<'students' | 'leads'>('leads')
+  const [when, setWhen] = useState<'before_event' | 'after_event'>('before_event')
+  const trigger: TriggerEvent = kind === 'existing' ? 'existing_leads' : kind === 'new' ? 'lead_added' : when
   const [funnelId, setFunnelId] = useState(initialFunnel ?? '')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const funnelTrigger = trigger === 'form_submitted' || trigger === 'stage_changed' || trigger === 'lead_added' || trigger === 'webhook_call'
+  const funnelTrigger = trigger === 'lead_added'
 
   async function go() {
     if (!name.trim()) return setError('Give the workflow a name.')
     setBusy(true)
     setError(null)
     try {
-      await onCreate(name, trigger, funnelTrigger ? funnelId || undefined : undefined)
+      await onCreate(name, trigger, funnelTrigger ? funnelId || undefined : undefined, trigger === 'existing_leads' ? { audience } : undefined)
     } catch (e) {
       setError((e as Error).message)
       setBusy(false)
@@ -470,19 +474,55 @@ function NewWorkflowModal({
         <div>
           <span className="field-label">Starts when</span>
           <div className="choice-grid">
-            {TRIGGERS.map((t) => (
-              <button key={t.value} type="button" className={cn('choice', trigger === t.value && 'is-active')} onClick={() => setTrigger(t.value)}>
-                <b>{t.label}</b>
-                <small>{t.hint}</small>
+            {(
+              [
+                ['existing', 'Existing leads', 'Once, for the leads you already have'],
+                ['new', 'New leads', 'Each new lead, as it comes in'],
+                ['webinar', 'Webinar', 'Before a webinar starts or after it ends, for the leads registered'],
+              ] as const
+            ).map(([k, label, hint]) => (
+              <button key={k} type="button" className={cn('choice', kind === k && 'is-active')} onClick={() => setKind(k)}>
+                <b>{label}</b>
+                <small>{hint}</small>
               </button>
             ))}
           </div>
         </div>
+        {kind === 'existing' && (
+          <div>
+            <span className="field-label">Which leads</span>
+            <div className="choice-grid">
+              <button type="button" className={cn('choice', audience === 'students' && 'is-active')} onClick={() => setAudience('students')}>
+                <b>Purchased any course</b>
+                <small>Students</small>
+              </button>
+              <button type="button" className={cn('choice', audience === 'leads' && 'is-active')} onClick={() => setAudience('leads')}>
+                <b>Not purchased any course</b>
+                <small>Leads</small>
+              </button>
+            </div>
+          </div>
+        )}
+        {kind === 'webinar' && (
+          <div>
+            <span className="field-label">When</span>
+            <div className="choice-grid">
+              <button type="button" className={cn('choice', when === 'before_event' && 'is-active')} onClick={() => setWhen('before_event')}>
+                <b>Before it starts</b>
+                <small>e.g. reminders on the day</small>
+              </button>
+              <button type="button" className={cn('choice', when === 'after_event' && 'is-active')} onClick={() => setWhen('after_event')}>
+                <b>After it ends</b>
+                <small>e.g. a thank-you or the recording</small>
+              </button>
+            </div>
+          </div>
+        )}
         {funnelTrigger && (
           <div>
-            <Label htmlFor="wf-funnel">{trigger === 'webhook_call' ? 'Used in funnel' : 'Funnel'}</Label>
+            <Label htmlFor="wf-funnel">Funnel</Label>
             <Select id="wf-funnel" value={funnelId} onChange={(e) => setFunnelId(e.target.value)}>
-              <option value="">{trigger === 'lead_added' ? 'Any funnel' : trigger === 'webhook_call' ? '— not set —' : '— pick now or in the builder —'}</option>
+              <option value="">Any funnel</option>
               {(refData?.funnels ?? []).map((f) => (
                 <option key={f.id} value={f.id}>
                   {f.name}
@@ -492,9 +532,11 @@ function NewWorkflowModal({
           </div>
         )}
         <Hint>
-          {trigger === 'webhook_call'
-            ? 'The workflow gets its own webhook URL; send a test post and pick its fields on the trigger box in the builder.'
-            : 'The rest (forms, webinar, timing) is set on the trigger box in the builder.'}
+          {kind === 'existing'
+            ? 'Add the steps in the builder, turn the workflow On, then press Start on the trigger box. Each lead gets it once.'
+            : kind === 'webinar'
+              ? 'Pick the webinar and the timing on the trigger box in the builder.'
+              : 'It runs for every lead added from now on.'}
         </Hint>
       </div>
     </Modal>

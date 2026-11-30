@@ -39,15 +39,16 @@ export const aiGap = (data?: Record<string, unknown>) => Math.max(5, Math.min(14
 /** every trigger, including ones no longer offered (older workflows still use them) */
 export const ALL_TRIGGERS: { value: TriggerEvent; label: string; hint: string }[] = [
   { value: 'form_submitted', label: 'Funnel form submitted', hint: 'A lead submits a webhook form of a funnel' },
-  { value: 'lead_added', label: 'Lead added', hint: 'A lead is added by hand, by import or by a form' },
+  { value: 'existing_leads', label: 'Existing leads', hint: 'Once, for the leads you already have: those who bought a course, or those who didn’t. Start it from the trigger box.' },
+  { value: 'lead_added', label: 'New leads', hint: 'Each new lead: added by hand, by import, by the TagMango sync or by a form' },
   { value: 'stage_changed', label: 'Lead moved to a stage', hint: 'A lead enters a stage of a funnel' },
   { value: 'tag_added', label: 'Tag added', hint: 'A tag is added to a lead' },
   { value: 'before_event', label: 'Before a webinar starts', hint: 'Some time before each date of the webinar starts, for the leads registered for that date' },
   { value: 'after_event', label: 'After a webinar ends', hint: 'Some time after each date of the webinar ends, for the leads registered for that date' },
   { value: 'webhook_call', label: 'On webhook call', hint: 'A post to this workflow’s own webhook URL; not tied to a funnel, nothing is saved on leads' },
 ]
-/** triggers offered for new workflows */
-export const TRIGGERS = ALL_TRIGGERS.filter((t) => t.value !== 'stage_changed' && t.value !== 'tag_added')
+/** triggers offered for new workflows (a webhook workflow is made from the webhook itself; older triggers stay on the workflows that use them) */
+export const TRIGGERS = ALL_TRIGGERS.filter((t) => ['existing_leads', 'lead_added', 'before_event', 'after_event'].includes(t.value))
 export const triggerLabel = (e: TriggerEvent | undefined) => ALL_TRIGGERS.find((t) => t.value === e)?.label ?? 'Trigger'
 
 /** the steps that can be dragged onto the canvas */
@@ -165,8 +166,10 @@ export function triggerSummary(t: TriggerData, ctx: FlowContext): string {
       const pages = (t.pages ?? []).map((id) => ctx.pages.find((p) => p.id === id)?.name ?? 'Deleted webhook')
       return `${funnel} · ${pages.length ? pages.join(', ') : 'any form'}`
     }
+    case 'existing_leads':
+      return t.audience === 'students' ? 'Leads who bought any course (students)' : 'Leads who didn’t buy any course'
     case 'lead_added':
-      return `${funnel ?? 'Any funnel'} · ${{ any: 'any way', manual: 'added by hand', import: 'imported', form: 'from a form' }[t.source ?? 'any']}`
+      return `${funnel ?? 'Any funnel'} · ${{ any: 'any way', manual: 'added by hand', import: 'imported / synced', form: 'from a form' }[t.source ?? 'any']}`
     case 'stage_changed': {
       const st = ctx.funnels.find((f) => f.id === t.funnel_id)?.stages.find((s) => s.id === t.stage_id)?.name
       return funnel && st ? `${funnel} → ${st}` : 'Pick the funnel and stage'

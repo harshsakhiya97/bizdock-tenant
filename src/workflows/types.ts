@@ -3,7 +3,7 @@ import type { Edge, Node } from '@xyflow/react'
 export type Unit = 'minutes' | 'hours' | 'days'
 
 /** what starts a workflow (the trigger box) */
-export type TriggerEvent = 'form_submitted' | 'lead_added' | 'stage_changed' | 'tag_added' | 'before_event' | 'after_event' | 'webhook_call'
+export type TriggerEvent = 'form_submitted' | 'lead_added' | 'existing_leads' | 'stage_changed' | 'tag_added' | 'before_event' | 'after_event' | 'webhook_call'
 export type TriggerData = {
   event: TriggerEvent
   /** optional box name shown on the canvas */
@@ -18,6 +18,8 @@ export type TriggerData = {
   tag?: string
   /** lead_added: how the lead came in */
   source?: 'any' | 'manual' | 'import' | 'form'
+  /** existing_leads: who it goes to — bought a course (students), didn't (leads) */
+  audience?: 'students' | 'leads'
   /** before_event / after_event: the webinar (every date of it, for the leads registered on each) */
   webinar_id?: string
   /** before_event / after_event (older workflows): one calendar event */
@@ -188,6 +190,7 @@ export const STEP_DEFAULTS: Record<Exclude<StepKind, 'trigger'>, Record<string, 
 export const TRIGGER_DEFAULTS: Record<TriggerEvent, TriggerData> = {
   form_submitted: { event: 'form_submitted', funnel_id: '', pages: [] },
   lead_added: { event: 'lead_added', funnel_id: '', source: 'any' },
+  existing_leads: { event: 'existing_leads', audience: 'leads' },
   stage_changed: { event: 'stage_changed', funnel_id: '', stage_id: '' },
   tag_added: { event: 'tag_added', tag: '' },
   before_event: { event: 'before_event', webinar_id: '', event_id: '', amount: 1, unit: 'days' },
