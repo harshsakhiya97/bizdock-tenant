@@ -6,7 +6,7 @@ import { Md } from '@/ai/AiInsights'
 import { Tabs } from '@/components/ui'
 import { TranscriptList } from '@/zoom/RecordingPanel'
 
-type Watch = { title: string | null; recorded_at: string | null; duration_sec: number | null; video_url: string | null; audio_url: string | null; summary: string | null; transcript: string | null }
+type Watch = { title: string | null; recorded_at: string | null; duration_sec: number | null; video_url: string | null; audio_url: string | null; summary: string | null; transcript: string | null; notes?: string | null }
 
 /** <app>/zoom/<meeting-id>: a Zoom meeting's / webinar's recording, for anyone with the link (no login) */
 export function ZoomWatchPage() {
@@ -14,7 +14,7 @@ export function ZoomWatchPage() {
   const { id = '' } = useParams()
   const [rec, setRec] = useState<Watch | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [tab, setTab] = useState('Summary')
+  const [tab, setTab] = useState('AI Summary')
 
   useEffect(() => {
     void (async () => {
@@ -54,11 +54,13 @@ export function ZoomWatchPage() {
                   <audio className="watch-media" src={rec.audio_url} controls preload="metadata" />
                 ) : null}
               </div>
-              {(rec.summary || rec.transcript) && (
+              {(rec.summary || rec.transcript || rec.notes) && (
                 <div className="watch-side">
-                  <Tabs tabs={['Summary', 'Transcript']} value={tab} onChange={setTab} />
+                  <Tabs tabs={rec.notes ? ['AI Summary', 'Notes', 'Transcript'] : ['AI Summary', 'Transcript']} value={tab} onChange={setTab} />
                   <div className="watch-side-body">
-                    {tab === 'Summary' ? (
+                    {tab === 'Notes' ? (
+                      <Md text={rec.notes ?? ''} />
+                    ) : tab === 'AI Summary' ? (
                       rec.summary ? <Md text={rec.summary} /> : <p className="muted small">No summary yet.</p>
                     ) : rec.transcript ? (
                       <TranscriptList text={rec.transcript} />

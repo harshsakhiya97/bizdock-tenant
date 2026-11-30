@@ -21,6 +21,8 @@ export type Recording = {
   copy_error: string | null
   transcript: string | null
   summary: string | null
+  /** typed by people: pointers etc. (also on the watch page) */
+  notes?: string | null
   ai_status: 'waiting' | 'done' | 'error' | 'skipped'
   ai_error: string | null
   ai_at: string | null
@@ -99,4 +101,10 @@ export async function recordingCheck(t: RecTarget): Promise<{ state: string | nu
     .eq('id', t.id)
     .maybeSingle()
   return { state: (data?.rec_state as string | null) ?? null, at: (data?.rec_checked_at as string | null) ?? null }
+}
+
+/** the recording's notes (anyone who can see the recording) */
+export async function saveRecordingNotes(id: string, notes: string): Promise<void> {
+  const { error } = await db().rpc('recording_set_notes', { p_id: id, p_notes: notes })
+  if (error) throw new Error(error.message)
 }
