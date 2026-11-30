@@ -218,6 +218,7 @@ export function LeadPage() {
   const sourceName = refs.sources.find((s) => s.id === lead.source_id)?.name
   const ownerName = members.find((m) => m.id === lead.owner_id)?.name ?? null
   const noOwner = !!tenant.extra_pages?.includes('no-lead-owner')
+  const oneBiz = !!tenant.extra_pages?.includes('single-business')
 
   const vars = {
     first_name: lead.first_name,
@@ -235,10 +236,15 @@ export function LeadPage() {
     ['Email', lead.email || '—'],
     ['City', lead.city || '—'],
     ['Source', sourceName ?? '—'],
-    ['Purpose', lead.purpose || '—'],
+    // one-business workspaces: no Purpose, Role or Business
+    ...(oneBiz ? [] : ([['Purpose', lead.purpose || '—']] as [string, React.ReactNode][])),
     ...(lead.webinar_category ? ([['Webinar category', lead.webinar_category]] as [string, React.ReactNode][]) : []),
-    ['Role', String(lead.extra?.role ?? '').trim() || '—'],
-    ['Business', biz ? (subName ? `${biz} · ${subName}` : biz) : '—'],
+    ...(oneBiz
+      ? []
+      : ([
+          ['Role', String(lead.extra?.role ?? '').trim() || '—'],
+          ['Business', biz ? (subName ? `${biz} · ${subName}` : biz) : '—'],
+        ] as [string, React.ReactNode][])),
     ...(noOwner ? [] : ([['Owner', ownerName ?? '—']] as [string, React.ReactNode][])),
   ]
   // Details → More fields (the less used ones and the form's own fields)

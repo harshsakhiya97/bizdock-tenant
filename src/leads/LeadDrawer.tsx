@@ -1,6 +1,6 @@
 import { TagInput } from '@/components/TagInput'
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
-import { PhoneInput, fullPhone, localPhone, phoneValid } from '@/components/PhoneInput'
+import { PhoneInput, fullPhone, intlPhoneValid, isIndianPhone, localPhone, phoneValid } from '@/components/PhoneInput'
 import { useAuth } from '@/auth/useAuth'
 import { Button } from '@/components/Button'
 import { Drawer } from '@/components/Drawer'
@@ -42,12 +42,14 @@ export function LeadDrawer({
   // a lead imported without a funnel can stay without one, or be put into a funnel of its business
   const noFunnelLead = !!lead && !lead.funnel_id
   const firstFunnel = noFunnelLead ? undefined : (funnels.find((f) => f.id === (lead?.funnel_id ?? defaultFunnelId)) ?? funnels[0])
+  const [intl, setIntl] = useState(() => !!lead?.phone && !isIndianPhone(lead.phone))
   const [input, setInput] = useState<LeadInput>(() => ({
     funnel_id: noFunnelLead ? '' : (lead?.funnel_id ?? firstFunnel?.id ?? ''),
     stage_id: noFunnelLead ? '' : (lead?.stage_id ?? firstFunnel?.funnel_stages[0]?.id ?? ''),
     first_name: lead?.first_name ?? '',
     last_name: lead?.last_name ?? '',
-    phone: localPhone(lead?.phone),
+    // a number from outside India (e.g. +971…) is kept whole, with its country code
+    phone: lead?.phone && !isIndianPhone(lead.phone) ? lead.phone : localPhone(lead?.phone),
     whatsapp: lead?.whatsapp ?? '',
     email: lead?.email ?? '',
     city: lead?.city ?? '',
@@ -105,7 +107,8 @@ export function LeadDrawer({
     if (!keepNoFunnel && (!funnel || !stage)) return setError('Pick a funnel and stage.')
     if (!input.first_name.trim()) return setError('Name is required.')
     // the phone is optional; when given it must be a valid mobile number
-    if (input.phone.trim() && !phoneValid(input.phone)) return setError('Enter a valid 10-digit mobile number, or leave it empty.')
+    if (input.phone.trim() && !intl && !phoneValid(input.phone)) return setError('Enter a valid 10-digit mobile number, or leave it empty.')
+    if (input.phone.trim() && intl && !intlPhoneValid(input.phone)) return setError('Enter the number with its country code, e.g. +971 508484086, or leave it empty.')
     if (input.estimated_amount.trim() && Number.isNaN(Number(input.estimated_amount))) return setError('Estimated amount must be a number.')
     if (needsNote && stage.note_required && !stageNote.trim()) return setError(`A note is required when moving to ${stage.name}.`)
     if (needsNote && stage.kind === 'lost' && !lostReason) return setError('Pick a lost reason.')
@@ -114,7 +117,7 @@ export function LeadDrawer({
     try {
       const businessId = funnel?.business_id ?? lead!.business_id
       // a sub-business only stays when it belongs to the lead's business
-      const clean = { ...input, phone: input.phone.trim() ? fullPhone(input.phone) : '', sub_business_id: subOf(subs, input.sub_business_id) }
+      const clean = { ...input, phone: input.phone.trim() ? (intl ? input.phone.trim().replace(/\s+/g, ' ') : fullPhone(input.phone)) : '', sub_business_id: subOf(subs, input.sub_business_id) }
       const leadId = lead
         ? (await updateLead(tenant.id, me, lead, clean, { note: stageNote, lost_reason_id: lostReason || null }), lead.id)
         : await createLead(tenant.id, businessId, me, clean)
@@ -214,7 +217,23 @@ export function LeadDrawer({
               <Label htmlFor="l-phone">
                 Phone
               </Label>
-              <PhoneInput id="l-phone" value={input.phone} onChange={(v) => setInput((d) => ({ ...d, phone: v }))} disabled={!canEdit} />
+              {intl ? (
+                <TextInput id="l-phone" type="tel" placeholder="+971 508484086" value={input.phone} disabled={!canEdit} onChange={(e) => setInput((d) => ({ ...d, phone: e.target.value.replace(/[^\d+\s-]/g, '') }))} />
+              ) : (
+                <PhoneInput id="l-phone" value={input.phone} onChange={(v) => setInput((d) => ({ ...d, phone: v }))} disabled={!canEdit} />
+              )}
+              {canEdit && (
+                <button
+                  type="button"
+                  className="link-btn small"
+                  onClick={() => {
+                    setIntl((x) => !x)
+                    setInput((d) => ({ ...d, phone: '' }))
+                  }}
+                >
+                  {intl ? 'Indian number' : 'Number from outside India'}
+                </button>
+              )}
             </div>
             <div>
               <Label htmlFor="l-city">City</Label>
@@ -231,10 +250,12 @@ export function LeadDrawer({
                 ))}
               </Select>
             </div>
-            <div>
-              <Label htmlFor="l-purpose">Purpose</Label>
-              <TextInput id="l-purpose" placeholder="e.g. Podcast" value={input.purpose} onChange={set('purpose')} disabled={!canEdit} />
-            </div>
+            {!tenant.extra_pages?.includes('single-business') && (
+              <div>
+                <Label htmlFor="l-purpose">Purpose</Label>
+                <TextInput id="l-purpose" placeholder="e.g. Podcast" value={input.purpose} onChange={set('purpose')} disabled={!canEdit} />
+              </div>
+            )}
             <SubBusinessSelect id="l-sub" businessId={bizId} value={input.sub_business_id} onChange={(v) => setInput((d) => ({ ...d, sub_business_id: v }))} disabled={!canEdit} />
             <div className="span-2">
               <Label htmlFor="l-tags">Tags</Label>
