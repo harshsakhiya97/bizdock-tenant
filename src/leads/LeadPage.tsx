@@ -207,7 +207,9 @@ export function LeadPage() {
     } else setTab('bookings')
   }
   // …or a purchase with a paid part
-  const bought = (purchases ?? []).filter((p) => p.status === 'active' && Number(p.paid_amount) > 0)
+  // course workspaces: any purchase (even ₹0) makes a Student
+  const anyBuy = !!tenant.extra_pages?.includes('courses-from-tagmango')
+  const bought = (purchases ?? []).filter((p) => p.status === 'active' && (anyBuy || Number(p.paid_amount) > 0))
   const isCustomer = won.length > 0 || bought.length > 0
   const billed = won.reduce((n, b) => n + Number(b.total_amount), 0) + bought.reduce((n, p) => n + Number(p.total_amount), 0)
   const received = won.reduce((n, b) => n + Number(b.paid_amount), 0) + bought.reduce((n, p) => n + Number(p.paid_amount), 0)

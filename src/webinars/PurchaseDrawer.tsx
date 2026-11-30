@@ -234,7 +234,7 @@ export function PurchaseDrawer({
         const r = await pushToTagMango(savedId)
         if (!/isn’t a TagMango course/.test(r.message)) tmNote = r.ok ? ' Ordered on TagMango too.' : ` Not ordered on TagMango: ${r.message} (Retry from the Purchases tab.)`
       }
-      onSaved((purchase ? 'Purchase saved.' : `${f.name.trim()} added for ${lead.name}.${paid > 0 ? ' They’re a customer now.' : ''}`) + tmNote)
+      onSaved((purchase ? 'Purchase saved.' : `${f.name.trim()} added for ${lead.name}.${tmMode ? ` They’re a ${term('customer')} now.` : paid > 0 ? ' They’re a customer now.' : ''}`) + tmNote)
     } catch (e) {
       setError((e as Error).message)
       setBusy(false)
@@ -357,7 +357,7 @@ export function PurchaseDrawer({
           </div>
         </FormSection>
 
-        <FormSection title="Payment plan" description="Split the amount into parts; mark each Paid when the money comes in. The first paid part makes the lead a customer.">
+        <FormSection title="Payment plan" description={tmMode ? `Split the amount into parts; mark each Paid when the money comes in. The purchase makes the lead a ${term('customer')}.` : 'Split the amount into parts; mark each Paid when the money comes in. The first paid part makes the lead a customer.'}>
           {f.parts.length > 0 && (
             <div className="stack" style={{ gap: 8 }}>
               {f.parts.map((p) => {
