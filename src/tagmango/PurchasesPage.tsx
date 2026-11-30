@@ -8,7 +8,7 @@ import { db } from '@/lib/supabase'
 import { listProducts } from '@/masters/api'
 import { useTenant } from '@/tenant/useTenant'
 
-type Source = 'tagmango' | 'given' | 'crm'
+type Source = 'paid' | 'manual'
 type Row = {
   id: string
   lead_id: string | null
@@ -21,6 +21,7 @@ type Row = {
   status: string
   notes: string | null
   source: Source
+  given_on_tagmango: boolean
   tm_status: string | null
   buyer: string
   phone: string | null
@@ -29,7 +30,7 @@ type Row = {
 type Page = {
   total: number
   rows: Row[]
-  stats: { count?: number; billed?: number; paid?: number; tagmango?: number; given?: number; crm?: number; students?: number }
+  stats: { count?: number; billed?: number; paid?: number; paid_count?: number; manual?: number; students?: number }
   denied?: boolean
 }
 
@@ -37,12 +38,11 @@ const rs = (n: number | null | undefined) => `₹${Number(n ?? 0).toLocaleString
 const day = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
 const clock = (d: string | null) => (d ? new Date(d).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true }) : '')
 const SOURCE: Record<Source, { label: string; tone: string }> = {
-  tagmango: { label: 'Paid on TagMango', tone: 'badge-success' },
-  given: { label: 'Given on TagMango', tone: 'badge-info' },
-  crm: { label: 'Added in CRM', tone: 'badge-brand' },
+  paid: { label: 'Paid', tone: 'badge-success' },
+  manual: { label: 'Manually attached', tone: 'badge-info' },
 }
 
-/** Billing → Purchases: every course purchase — paid on TagMango, given by hand on TagMango (₹0), added in the CRM. */
+/** Billing → Purchases: every course a student has — Paid (TagMango checkout) or Manually attached (given on the TagMango dashboard, or attached in the CRM and ordered on TagMango). */
 export function PurchasesPage() {
   const tenant = useTenant()
   const navigate = useNavigate()
@@ -92,12 +92,12 @@ export function PurchasesPage() {
   const s = data?.stats ?? {}
   return (
     <>
-      <PageHead title="Purchases" subtitle="Every course a student has: paid on TagMango, given by hand on TagMango (₹0) and added here in the CRM." />
+      <PageHead title="Purchases" subtitle="Every course a student has: paid at TagMango’s checkout, or attached by hand (on TagMango’s dashboard or from a lead here)." />
       {error && <div className="alert alert-error">{error}</div>}
       {data?.denied && <div className="alert alert-error">You don't have access to purchases. Ask the Owner or Admin / HR.</div>}
       <div className="stat-grid">
-        <StatCard icon={ShoppingBag} tone="brand" value={(s.count ?? 0).toLocaleString('en-IN')} label="Purchases" hint={`${(s.tagmango ?? 0).toLocaleString('en-IN')} TagMango · ${(s.crm ?? 0).toLocaleString('en-IN')} CRM`} />
-        <StatCard icon={Gift} tone="info" value={(s.given ?? 0).toLocaleString('en-IN')} label="Given free" hint="by hand on TagMango (₹0)" />
+        <StatCard icon={ShoppingBag} tone="brand" value={(s.count ?? 0).toLocaleString('en-IN')} label="Purchases" hint={`${(s.paid_count ?? 0).toLocaleString('en-IN')} paid · ${(s.manual ?? 0).toLocaleString('en-IN')} manually attached`} />
+        <StatCard icon={Gift} tone="info" value={(s.manual ?? 0).toLocaleString('en-IN')} label="Manually attached" hint="on TagMango’s dashboard or from a lead" />
         <StatCard icon={BadgeIndianRupee} tone="success" value={rs(s.paid)} label="Paid" hint={Number(s.billed ?? 0) - Number(s.paid ?? 0) > 0.01 ? `${rs(Number(s.billed) - Number(s.paid))} due` : 'nothing due'} />
         <StatCard icon={Users} tone="warning" value={(s.students ?? 0).toLocaleString('en-IN')} label="Students" hint="with these purchases" />
       </div>
@@ -110,9 +110,8 @@ export function PurchasesPage() {
               onChange={(v) => setSource(v)}
               placeholder="All kinds"
               options={[
-                { value: 'tagmango', label: 'Paid on TagMango' },
-                { value: 'given', label: 'Given on TagMango (₹0)' },
-                { value: 'crm', label: 'Added in CRM' },
+                { value: 'paid', label: 'Paid' },
+                { value: 'manual', label: 'Manually attached' },
               ]}
             />
           </div>
@@ -151,11 +150,16 @@ export function PurchasesPage() {
                     </td>
                     <td className="small">
                       {r.name}
-                      {r.source === 'given' && r.notes && <div className="muted small">{r.notes.replace(/^Given on TagMango · /, '')}</div>}
+                      {r.given_on_tagmango && r.notes && <div className="muted small">{r.notes.replace(/^Given on TagMango · /, '')}</div>}
                       {r.status === 'cancelled' && <div className="small tone-danger">Cancelled</div>}
                     </td>
                     <td>
                       <span className={`badge ${SOURCE[r.source].tone}`}>{SOURCE[r.source].label}</span>
+                      {r.source === 'manual' && (
+                        <div className="muted small">
+                          {r.given_on_tagmango ? 'on TagMango' : r.tm_status === 'sent' ? 'from a lead · on TagMango' : r.tm_status === 'failed' ? 'from a lead · not on TagMango' : 'from a lead'}
+                        </div>
+                      )}
                     </td>
                     <td className="num">{rs(r.total_amount)}</td>
                     <td className="num">
