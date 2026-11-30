@@ -16,6 +16,7 @@ export function RolesTab({
   tenantId,
   onSaved,
   onError,
+  simple,
 }: {
   roles: RoleRow[]
   members: MemberRow[]
@@ -23,6 +24,8 @@ export function RolesTab({
   tenantId: string
   onSaved: (msg: string) => void
   onError: (msg: string) => void
+  /** just the access grid (Team Members → List → Role): no new-role form, no level / rename */
+  simple?: boolean
 }) {
   const [drafts, setDrafts] = useState<Record<string, Permissions>>({})
   const [busy, setBusy] = useState(false)
@@ -88,17 +91,18 @@ export function RolesTab({
                 <div className="am-head">
                   <b>{r.name}</b>
                   <small>
-                    Level {r.level} · {counts.get(r.id) ?? 0} {counts.get(r.id) === 1 ? 'person' : 'people'}
+                    {simple ? '' : `Level ${r.level} · `}
+                    {counts.get(r.id) ?? 0} {counts.get(r.id) === 1 ? 'person' : 'people'}
                   </small>
                   {owner ? (
                     <span className="badge badge-purple" style={{ marginTop: 2 }}>
                       Fixed
                     </span>
-                  ) : editable ? (
+                  ) : editable && !simple ? (
                     <button type="button" className="btn btn-ghost btn-sm" onClick={() => setEditing(r)}>
                       <Pencil size={13} /> Edit
                     </button>
-                  ) : (
+                  ) : editable ? null : (
                     <Lock size={13} className="muted" />
                   )}
                 </div>
@@ -117,12 +121,12 @@ export function RolesTab({
             </Button>
           )}
           <Button onClick={saveAll} disabled={busy || !dirty.length}>
-            {busy ? 'Saving…' : dirty.length ? `Save role access (${dirty.length})` : 'Save role access'}
+            {busy ? 'Saving…' : dirty.length ? `Save access (${dirty.length})` : 'Save access'}
           </Button>
         </div>
       </div>
 
-      <div className="panel-filters" style={{ borderTop: '1px solid var(--line)', borderBottom: 0, alignItems: 'flex-end' }}>
+      {!simple && <div className="panel-filters" style={{ borderTop: '1px solid var(--line)', borderBottom: 0, alignItems: 'flex-end' }}>
         <div>
           <Label htmlFor="nr-name">New role</Label>
           <TextInput id="nr-name" placeholder="e.g. Team Lead" value={newName} onChange={(e) => setNewName(e.target.value)} />
@@ -149,7 +153,7 @@ export function RolesTab({
           />
         </div>
         <Button onClick={create}>Create role</Button>
-      </div>
+      </div>}
 
       {editing && (
         <RoleModal

@@ -1,6 +1,6 @@
 import { useKept } from '@/lib/useKept'
 import { useEffect, useMemo, useState } from 'react'
-import { KeyRound, ListTree, Pencil, Plus, Rows3, Settings2, Target, Trash2, UserCheck, UserX, Users, Users2 } from 'lucide-react'
+import { KeyRound, ShieldCheck, ListTree, Pencil, Plus, Rows3, Settings2, Target, Trash2, UserCheck, UserX, Users, Users2 } from 'lucide-react'
 import { Avatar } from '@/components/Avatar'
 import { Button } from '@/components/Button'
 import { Drawer } from '@/components/Drawer'
@@ -17,6 +17,10 @@ import { setFor } from './api'
 import { KraSetupPage, RoleDrawer } from './KraSetupPage'
 import { TeamDrawer } from './TeamsPage'
 import { useWork, type WorkRole } from './useWork'
+import { RolesTab } from '@/access/RolesTab'
+import { listRoles } from '@/team/api'
+import type { RoleRow } from '@/team/types'
+import { useAuth } from '@/auth/useAuth'
 
 /**
  * Team Members: everyone with their role (= designation: decides KRAs and access), teams and who they report to.
@@ -26,6 +30,7 @@ export function TeamMembersPage() {
   const tenant = useTenant()
   const w = useWork()
   const [teamsOpen, setTeamsOpen] = useState(false)
+  const [listTab, setListTab] = useKept<'team' | 'role'>(`team-members.${tenant.id}.listTab`, 'team')
   const [view, setView] = useKept<'tree' | 'list'>(`team-members.${tenant.id}.view`, 'tree')
   const [q, setQ] = useKept(`team-members.${tenant.id}.q`, '')
   const [edit, setEdit] = useState<{ member: MemberRow | null; role?: string } | null>(null)
@@ -109,7 +114,19 @@ export function TeamMembersPage() {
       </div>
       <section className="panel">
         <div className="panel-filters row-between">
-          <SearchInput placeholder="Name, team, phone or email" value={q} onChange={setQ} width={300} />
+          <div className="row" style={{ gap: 10 }}>
+            {!(view === 'list' && listTab === 'role') && <SearchInput placeholder="Name, team, phone or email" value={q} onChange={setQ} width={300} />}
+            {view === 'list' && (
+              <div className="seg seg-sm">
+                <button type="button" className={listTab === 'team' ? 'is-active' : undefined} onClick={() => setListTab('team')}>
+                  <Users size={15} /> Team
+                </button>
+                <button type="button" className={listTab === 'role' ? 'is-active' : undefined} onClick={() => setListTab('role')}>
+                  <ShieldCheck size={15} /> Role &amp; access
+                </button>
+              </div>
+            )}
+          </div>
           <div className="seg seg-sm">
             <button type="button" className={view === 'tree' ? 'is-active' : undefined} onClick={() => setView('tree')}>
               <ListTree size={15} /> Organisation chart
@@ -119,7 +136,9 @@ export function TeamMembersPage() {
             </button>
           </div>
         </div>
-        {!w.members ? (
+        {view === 'list' && listTab === 'role' ? (
+          <TeamAccess w={w} onSaved={(m) => setNotice(m)} onError={(m) => setError(m)} />
+        ) : !w.members ? (
           <div className="empty">Loading…</div>
         ) : !shown.length ? (
           <Empty icon={Users}>{q ? 'Nobody matches.' : 'No team members yet.'}</Empty>
@@ -710,5 +729,39 @@ function TeamsDrawer({ w, onClose, onSaved }: { w: ReturnType<typeof useWork>; o
         onConfirm={() => del && void remove(del)}
       />
     </>
+  )
+}
+
+/** List → Role & access: every team's access side by side (what each can open and do); saved together */
+function TeamAccess({ w, onSaved, onError }: { w: ReturnType<typeof useWork>; onSaved: (m: string) => void; onError: (m: string) => void }) {
+  const tenant = useTenant()
+  const { level } = useAuth()
+  const [roles, setRoles] = useState<RoleRow[] | null>(null)
+  const [tick, setTick] = useState(0)
+  useEffect(() => {
+    listRoles(tenant.id)
+      .then((r) => setRoles(r.filter((x) => !x.is_system && w.roles.some((y) => y.id === x.id))))
+      .catch((e: Error) => onError(e.message))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tenant.id, w.roles, tick])
+  if (!roles || !w.members) return <div className="empty">Loading…</div>
+  return (
+    <RolesTab
+      simple
+      roles={roles}
+      members={w.members}
+      myLevel={level}
+      tenantId={tenant.id}
+      onSaved={(msg) => {
+        // people in more than one team: their merged access follows
+        void db()
+          .rpc('sync_team_access', { p_tenant: tenant.id })
+          .then(() => {
+            onSaved(msg.replace('Role access', 'Access'))
+            setTick((t) => t + 1)
+          })
+      }}
+      onError={onError}
+    />
   )
 }
