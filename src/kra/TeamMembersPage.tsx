@@ -141,7 +141,7 @@ export function TeamMembersPage() {
           </div>
         </div>
         {view === 'list' && listTab === 'role' ? (
-          <TeamAccess w={w} q={teamQ} onSaved={(m) => setNotice(m)} onError={(m) => setError(m)} />
+          <TeamAccess w={w} q={teamQ} onKras={(name) => setKraRole(name)} onSaved={(m) => setNotice(m)} onError={(m) => setError(m)} />
         ) : !w.members ? (
           <div className="empty">Loading…</div>
         ) : !shown.length ? (
@@ -737,7 +737,7 @@ function TeamsDrawer({ w, onClose, onSaved }: { w: ReturnType<typeof useWork>; o
 }
 
 /** List → Role & access: the teams, with an access action that opens the team's access in a side panel */
-function TeamAccess({ w, q, onSaved, onError }: { w: ReturnType<typeof useWork>; q: string; onSaved: (m: string) => void; onError: (m: string) => void }) {
+function TeamAccess({ w, q, onKras, onSaved, onError }: { w: ReturnType<typeof useWork>; q: string; onKras: (teamName: string) => void; onSaved: (m: string) => void; onError: (m: string) => void }) {
   const { level, can } = useAuth()
   const [open, setOpen] = useState<WorkRole | null>(null)
   const list = w.roles.filter((r) => r.level >= 1 && r.name.toLowerCase().includes(q.trim().toLowerCase())).sort((a, b) => a.level - b.level || a.name.localeCompare(b.name))
@@ -786,9 +786,14 @@ function TeamAccess({ w, q, onSaved, onError }: { w: ReturnType<typeof useWork>;
                     {fixed ? (
                       <span className="badge badge-muted">Full access</span>
                     ) : (
-                      <Button variant="ghost" size="sm" title={editable ? 'Access control' : 'See access'} onClick={() => setOpen(r)}>
-                        <ShieldCheck size={15} />
-                      </Button>
+                      <>
+                        <Button variant="ghost" size="sm" title="KRAs" onClick={() => onKras(r.name)}>
+                          <Target size={15} />
+                        </Button>
+                        <Button variant="ghost" size="sm" title={editable ? 'Access control' : 'See access'} onClick={() => setOpen(r)}>
+                          <ShieldCheck size={15} />
+                        </Button>
+                      </>
                     )}
                   </td>
                 </tr>
