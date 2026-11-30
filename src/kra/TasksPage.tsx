@@ -11,7 +11,7 @@ import { SearchSelect } from '@/components/SearchSelect'
 import { Empty, PageHead, Paged, SearchInput, StatCard } from '@/components/ui'
 import { db } from '@/lib/supabase'
 import { useTenant } from '@/tenant/useTenant'
-import { ensureKraTasks, krasFor, fmtDay, isOverdue, loadTasks, proofUrl, setFor, TASK_STATUS, today, uploadProof, type TaskStatus, type WorkTask } from './api'
+import { ensureKraTasks, fmtDay, isOverdue, loadTasks, proofUrl, TASK_STATUS, today, uploadProof, type TaskStatus, type WorkTask } from './api'
 import { useWork } from './useWork'
 
 const daysAgo = (n: number) => {
@@ -55,10 +55,10 @@ export function TasksPage() {
     if (ensured || !rows || !w.members || !w.sets.length) return
     setEnsured(true)
     const people = w.members.filter((m) => !m.is_support && m.designation)
-    ensureKraTasks(tenant.id, people, w.sets, w.kras, w.homeTeam, rows)
+    ensureKraTasks(tenant.id, people, w.krasOf, w.homeTeam, rows)
       .then((n) => n && load())
       .catch(() => undefined)
-  }, [ensured, rows, w.members, w.sets, w.kras, w.homeTeam, tenant.id, load])
+  }, [ensured, rows, w.members, w.sets, w.krasOf, w.homeTeam, tenant.id, load])
 
   const scopeIds = useMemo(() => new Set(w.scope.map((m) => m.id)), [w.scope])
   const mineOnly = !w.isOwner && !w.isLead && !w.inHr
@@ -273,8 +273,7 @@ export function AddOnDrawer({ onClose, onSaved }: { onClose: () => void; onSaved
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((d) => ({ ...d, [k]: v }))
   const myTeams = w.me ? w.teamsOf(w.me) : []
   // the assignee's KRAs (their role's list in force today): the task counts under the one picked
-  const theirSet = f.to ? setFor(w.sets, w.designationOf(f.to)) : null
-  const theirKras = krasFor(w.kras, theirSet?.id, w.isTeamLead(f.to))
+  const theirKras = w.krasOf(f.to)
   async function save() {
     if (!f.title.trim()) return setError('Write the task.')
     if (!f.to) return setError('Pick who it is for.')
@@ -336,7 +335,7 @@ export function AddOnDrawer({ onClose, onSaved }: { onClose: () => void; onSaved
               value={f.kra || null}
               onChange={(v) => set('kra', v ?? '')}
               disabled={!f.to || !theirKras.length}
-              placeholder={!f.to ? 'Pick the person first' : theirKras.length ? 'Optional · pick a KRA' : 'No KRAs for their role yet'}
+              placeholder={!f.to ? 'Pick the person first' : theirKras.length ? 'Optional · pick a KRA' : 'No KRAs for their team yet'}
               options={theirKras.map((k) => ({ value: k.id, label: `${k.code} · ${k.name}` }))}
             />
           </div>

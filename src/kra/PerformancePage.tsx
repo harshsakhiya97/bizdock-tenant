@@ -8,7 +8,7 @@ import { Flash } from '@/components/Flash'
 import { SearchSelect } from '@/components/SearchSelect'
 import { Empty, PageHead, StatCard } from '@/components/ui'
 import { useTenant } from '@/tenant/useTenant'
-import { krasFor, fmtDay, fmtMonth, isOverdue, loadScorecards, loadTasks, monthStart, nextMonthStart, points, RATED_BY, SCORE_STATUS, setFor, TASK_STATUS, today, type Scorecard, type WorkTask } from './api'
+import { fmtDay, fmtMonth, isOverdue, loadScorecards, loadTasks, monthStart, nextMonthStart, points, RATED_BY, SCORE_STATUS, setFor, TASK_STATUS, today, type Scorecard, type WorkTask } from './api'
 import { ScorecardDrawer, ScorecardsPage } from './ScorecardsPage'
 import { TeamDashboardPage } from './TeamDashboardPage'
 import { AddOnDrawer } from './TasksPage'
@@ -63,7 +63,7 @@ export function MyPerformance() {
   const upcoming = open_.filter((t) => t.due_on >= today()).slice(0, 6)
 
   const set = setFor(w.sets, person ? w.designationOf(person) : null)
-  const kras = krasFor(w.kras, set?.id, w.isTeamLead(person))
+  const kras = w.krasOf(person)
   const lastCard = prev.find((c) => c.member_id === person)
   const curCard = cur.find((c) => c.member_id === person)
   // an employee sees a scorecard once it is published; leads and Admin / HR see it while it is being rated
@@ -81,7 +81,7 @@ export function MyPerformance() {
     <>
       <PageHead
         title={self ? 'My Performance' : `${p?.name ?? '—'} · Performance`}
-        subtitle={w.roleTeams ? `${role?.name ?? p?.designation ?? 'No role'}${w.isTeamLead(person) ? ' · Lead' : ''}` : `${role?.name ?? p?.designation ?? 'No role'} · ${person ? w.teamsOf(person).map((t) => w.teamName.get(t)).join(', ') || 'No team' : ''}`}
+        subtitle={w.roleTeams ? (person ? w.teamsOf(person).map((t) => `${w.teamName.get(t)}${w.leadsTeam(person, t) ? ' (lead)' : ''}`).join(' · ') : '') || 'No team' : `${role?.name ?? p?.designation ?? 'No role'} · ${person ? w.teamsOf(person).map((t) => w.teamName.get(t)).join(', ') || 'No team' : ''}`}
         actions={
           <>
             {!!others.length && (
@@ -201,12 +201,12 @@ export function MyPerformance() {
           <section className="panel">
             <div className="panel-head">
               <h3>
-                {self ? 'My KRAs' : `${p?.name}'s KRAs`} · {set?.designation ?? '—'}
+                {self ? 'My KRAs' : `${p?.name}'s KRAs`} · {w.teamsOf(person ?? '').map((t) => `${w.teamName.get(t)}${w.leadsTeam(person, t) ? ' (lead)' : ''}`).join(', ') || set?.designation || '—'}
               </h3>
               <span className="muted small">rating ÷ 10 × weight = points</span>
             </div>
             {!kras.length ? (
-              <Empty icon={Award}>No KRAs for this role yet (Roles & KRAs).</Empty>
+              <Empty icon={Award}>No KRAs for this team yet (Team Members → View KRAs).</Empty>
             ) : (
               <div className="table-wrap">
                 <table className="table">

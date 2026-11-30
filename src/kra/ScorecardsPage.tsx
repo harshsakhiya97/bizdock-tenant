@@ -9,7 +9,7 @@ import { Flash } from '@/components/Flash'
 import { SearchSelect } from '@/components/SearchSelect'
 import { Empty, PageHead, Paged, StatCard } from '@/components/ui'
 import { useTenant } from '@/tenant/useTenant'
-import { krasFor, fmtMonth, loadScorecards, loadTasks, monthStart, nextMonthStart, points, RATED_BY, saveScorecard, SCORE_STATUS, setFor, type Kra, type Scorecard, type ScoreStatus, type WorkTask } from './api'
+import { fmtMonth, loadScorecards, loadTasks, monthStart, nextMonthStart, points, RATED_BY, saveScorecard, SCORE_STATUS, setFor, type Kra, type Scorecard, type ScoreStatus, type WorkTask } from './api'
 import { useWork } from './useWork'
 
 const months = () => {
@@ -82,7 +82,7 @@ export function ScorecardsPage({ embedded }: { embedded?: boolean } = {}) {
                     <tr>
                       <th>Employee</th>
                       <th>Team</th>
-                      <th>Role</th>
+                      <th>Team</th>
                       <th>Rated by</th>
                       <th className="num">Score</th>
                       <th>Status</th>
@@ -152,7 +152,8 @@ export function ScorecardDrawer({ memberId, month, card, onClose, onSaved }: { m
   const w = useWork()
   const person = (w.members ?? []).find((m) => m.id === memberId)
   const set = card?.kra_set_id ? (w.sets.find((s) => s.id === card.kra_set_id) ?? null) : setFor(w.sets, person?.designation, month)
-  const rows: Kra[] = krasFor(w.kras, set?.id, w.isTeamLead(memberId))
+  // every team they're in: lead KRAs where they lead, member KRAs elsewhere
+  const rows: Kra[] = w.krasOf(memberId, month)
   const [ratings, setRatings] = useState<Record<string, number | null>>(() => Object.fromEntries((card?.scorecard_items ?? []).map((i) => [i.kra_id, i.rating])))
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -181,8 +182,11 @@ export function ScorecardDrawer({ memberId, month, card, onClose, onSaved }: { m
     if (myLeadOfHim && (status === 'draft' || status === 'sent_back')) return true
     return approver
   }
-  const weights = Object.fromEntries(rows.map((k) => [k.id, Number(k.weight)]))
-  const total = Math.round(rows.reduce((t, k) => t + points(ratings[k.id], Number(k.weight)), 0) * 10) / 10
+  // in more than one team the weights add up past 100: scale them so the score stays out of 100
+  const wSum = rows.reduce((t, k) => t + Number(k.weight), 0)
+  const scale = wSum > 100 ? 100 / wSum : 1
+  const weights = Object.fromEntries(rows.map((k) => [k.id, Number(k.weight) * scale]))
+  const total = Math.round(rows.reduce((t, k) => t + points(ratings[k.id], weights[k.id]), 0) * 10) / 10
 
   async function save(next: ScoreStatus, msg: string) {
     if (!set) return
@@ -282,7 +286,7 @@ export function ScorecardDrawer({ memberId, month, card, onClose, onSaved }: { m
                         <td className="num">
                           {(() => {
                             const part = rows.filter((x) => x.section === k.section)
-                            const got = Math.round(part.reduce((t, x) => t + points(ratings[x.id], Number(x.weight)), 0) * 10) / 10
+                            const got = Math.round(part.reduce((t, x) => t + points(ratings[x.id], weights[x.id]), 0) * 10) / 10
                             return `${got} / ${part.reduce((t, x) => t + Number(x.weight), 0)}`
                           })()}
                         </td>
@@ -327,7 +331,7 @@ export function ScorecardDrawer({ memberId, month, card, onClose, onSaved }: { m
                         )}
                       </td>
                       <td className="num">
-                        <b>{ratings[k.id] ? points(ratings[k.id], Number(k.weight)) : '—'}</b>
+                        <b>{ratings[k.id] ? points(ratings[k.id], weights[k.id]) : '—'}</b>
                       </td>
                     </tr>
                   </Fragment>

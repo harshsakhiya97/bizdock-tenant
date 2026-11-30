@@ -4,7 +4,7 @@ import { db } from '@/lib/supabase'
 import { listMembers } from '@/team/api'
 import type { MemberRow } from '@/team/types'
 import { useTenant } from '@/tenant/useTenant'
-import { loadKraSets, loadTeams, type Kra, type KraSet, type TeamLink, type WorkTeam } from './api'
+import { krasFor, loadKraSets, loadTeams, setFor, type Kra, type KraSet, type TeamLink, type WorkTeam } from './api'
 
 /** a role: its KRAs (by name), whether it leads its people's teams, whether it is Admin / HR */
 export type WorkRole = { id: string; name: string; level: number; is_lead: boolean; is_admin: boolean; parent_role_id: string | null; merged_into?: string | null }
@@ -54,27 +54,22 @@ export function useWork() {
     }
   }, [tenant.id, tick])
 
-  // role = team: the teams are the roles' teams; who is in which comes from their role (and a lead leads the roles under theirs)
+  // role = team: the teams are the roles' teams. A person can be in several (member in one, lead in another);
+  // their main team (role) is always one of them.
   const shownTeams = useMemo(() => (roleTeams ? teams.filter((t) => t.role_id && roles.some((r) => r.id === t.role_id)) : teams), [roleTeams, teams, roles])
   const shownLinks = useMemo(() => {
     if (!roleTeams) return links
+    const ids = new Set(shownTeams.map((t) => t.id))
+    const out = links.filter((l) => ids.has(l.team_id))
     const teamOfRole = new Map(shownTeams.map((t) => [t.role_id as string, t.id]))
-    const under = (roleId: string): string[] => {
-      const out: string[] = []
-      const walk = (id: string, seen: Set<string>) => {
-        for (const r of roles) if (r.parent_role_id === id && !seen.has(r.id)) { seen.add(r.id); out.push(r.id); walk(r.id, seen) }
-      }
-      walk(roleId, new Set([roleId]))
-      return out
-    }
-    const out: TeamLink[] = []
     for (const m of members ?? []) {
       const own = teamOfRole.get(m.role_id)
-      if (own) out.push({ team_id: own, member_id: m.id, is_lead: !!m.is_team_lead })
-      if (m.is_team_lead) for (const r of under(m.role_id)) { const t = teamOfRole.get(r); if (t) out.push({ team_id: t, member_id: m.id, is_lead: true }) }
+      if (own && !out.some((l) => l.member_id === m.id && l.team_id === own)) out.unshift({ team_id: own, member_id: m.id, is_lead: !!m.is_team_lead })
     }
-    return out
-  }, [roleTeams, links, shownTeams, roles, members])
+    // main team first
+    const main = new Map((members ?? []).map((m) => [m.id, teamOfRole.get(m.role_id)]))
+    return out.sort((x, y) => Number(main.get(y.member_id) === y.team_id) - Number(main.get(x.member_id) === x.team_id))
+  }, [roleTeams, links, shownTeams, members])
   const me = membership?.id
   const isOwner = level <= 1
   const nameOf = useMemo(() => {
@@ -90,15 +85,38 @@ export function useWork() {
     },
     [members, roles],
   )
-  /** a lead (ticked "Is lead", or an older lead role like PR / Collaboration) leads every team they're in */
-  const isLeadPerson = useCallback(
-    (memberId: string | null | undefined) => !!memberId && (!!(members ?? []).find((x) => x.id === memberId)?.is_team_lead || !!roleOf(memberId)?.is_lead),
-    [members, roleOf],
+  /** a lead leads only the teams they're marked lead in (older lead roles, like before: every team they're in) */
+  const ledBy = useCallback(
+    (memberId: string | undefined) => {
+      if (!memberId) return []
+      const marked = shownLinks.filter((l) => l.member_id === memberId && l.is_lead).map((l) => l.team_id)
+      return marked.length || roleTeams ? marked : roleOf(memberId)?.is_lead ? teamsOf(memberId) : []
+    },
+    [shownLinks, roleTeams, roleOf, teamsOf],
   )
-  const ledBy = useCallback((memberId: string | undefined) => (memberId && isLeadPerson(memberId) ? teamsOf(memberId) : []), [isLeadPerson, teamsOf])
-  const leadOf = useCallback((teamId: string | null) => (teamId ? (shownLinks.find((l) => l.team_id === teamId && isLeadPerson(l.member_id))?.member_id ?? null) : null), [shownLinks, isLeadPerson])
-  /** a person's KRAs: the lead's ones for a lead, the rest for everyone else */
+  const isLeadPerson = useCallback((memberId: string | null | undefined) => !!memberId && ledBy(memberId).length > 0, [ledBy])
+  const leadOf = useCallback(
+    (teamId: string | null) => (teamId ? (shownLinks.find((l) => l.team_id === teamId && (l.is_lead || (!roleTeams && !!roleOf(l.member_id)?.is_lead)))?.member_id ?? null) : null),
+    [shownLinks, roleTeams, roleOf],
+  )
+  /** leads this team */
+  const leadsTeam = useCallback((memberId: string | null | undefined, teamId: string) => shownLinks.some((l) => l.member_id === memberId && l.team_id === teamId && l.is_lead), [shownLinks])
   const isTeamLead = useCallback((memberId: string | null | undefined) => !!(members ?? []).find((x) => x.id === memberId)?.is_team_lead, [members])
+  /** a person's KRAs on a day: from every team they're in — the "For lead" ones where they lead, the rest where they're a member */
+  const krasOf = useCallback(
+    (memberId: string | null | undefined, onDay?: string): Kra[] => {
+      if (!memberId) return []
+      const m = (members ?? []).find((x) => x.id === memberId)
+      if (!m) return []
+      const mine = roleTeams ? shownLinks.filter((l) => l.member_id === memberId) : []
+      const parts = mine.length
+        ? mine.map((l) => ({ name: roles.find((r) => r.id === shownTeams.find((t) => t.id === l.team_id)?.role_id)?.name, lead: l.is_lead }))
+        : [{ name: roles.find((r) => r.id === m.role_id)?.name ?? m.designation, lead: !!m.is_team_lead }]
+      const seen = new Set<string>()
+      return parts.flatMap((p) => krasFor(kras, setFor(sets, p.name, onDay)?.id, p.lead)).filter((k) => !seen.has(k.id) && !!seen.add(k.id))
+    },
+    [members, roleTeams, shownLinks, roles, shownTeams, kras, sets],
+  )
   const homeTeam = useCallback((memberId: string) => teamsOf(memberId)[0] ?? null, [teamsOf])
   const myLed = ledBy(me)
   const isLead = myLed.length > 0
@@ -127,5 +145,5 @@ export function useWork() {
   /** the KRA list's name for a person: their role's name */
   const designationOf = useCallback((memberId: string) => roleOf(memberId)?.name ?? (members ?? []).find((x) => x.id === memberId)?.designation ?? null, [roleOf, members])
 
-  return { members, teams: shownTeams, links: shownLinks, roleTeams, sets, kras, roles, error, reload, me, isOwner, isLead, myLed, isLeadPerson, isTeamLead, inHr, canApprove, nameOf, teamName, teamsOf, ledBy, leadOf, homeTeam, scope, assignable, roleOf, designationOf }
+  return { members, teams: shownTeams, links: shownLinks, roleTeams, sets, kras, roles, error, reload, me, isOwner, isLead, myLed, isLeadPerson, isTeamLead, leadsTeam, krasOf, inHr, canApprove, nameOf, teamName, teamsOf, ledBy, leadOf, homeTeam, scope, assignable, roleOf, designationOf }
 }

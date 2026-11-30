@@ -175,7 +175,7 @@ export function TeamDashboardPage({ embedded }: { embedded?: boolean } = {}) {
                     <tr>
                       <th>Employee</th>
                       <th>Team</th>
-                      <th>Role</th>
+                      <th>Team</th>
                       <th className="num">Assigned</th>
                       <th className="num">Verified</th>
                       <th className="num">Pending</th>

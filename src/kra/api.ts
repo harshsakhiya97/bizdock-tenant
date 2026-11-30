@@ -102,7 +102,7 @@ function fail(error: { message: string } | null) {
 export async function loadTeams(tenantId: string) {
   const [t, l] = await Promise.all([
     db().from('work_teams').select('id, name, has_affiliates, sort_order, role_id').eq('tenant_id', tenantId).order('sort_order').order('name'),
-    db().from('work_team_members').select('team_id, member_id, is_lead').eq('tenant_id', tenantId),
+    db().from('work_team_members').select('team_id, member_id, is_lead').eq('tenant_id', tenantId).is('retired_at', null),
   ])
   fail(t.error)
   fail(l.error)
@@ -202,8 +202,7 @@ const isFirst = (d: string) => d.endsWith('-01')
 export async function ensureKraTasks(
   tenantId: string,
   members: { id: string; designation: string | null; is_team_lead?: boolean }[],
-  sets: KraSet[],
-  kras: Kra[],
+  krasOf: (memberId: string) => Kra[],
   teamOf: (memberId: string) => string | null,
   existing: WorkTask[],
 ) {
@@ -211,9 +210,7 @@ export async function ensureKraTasks(
   const have = new Set(existing.filter((t) => t.kind === 'kra' && t.due_on === d).map((t) => `${t.assigned_to}|${t.kra_id}|${t.frequency}`))
   const rows: Record<string, unknown>[] = []
   for (const m of members) {
-    const set = setFor(sets, m.designation)
-    if (!set) continue
-    for (const k of krasFor(kras, set.id, !!m.is_team_lead)) {
+    for (const k of krasOf(m.id)) {
       const want: [WorkTask['frequency'], string | null][] = [['daily', k.daily_task]]
       if (isMonday(d)) want.push(['weekly', k.weekly_task])
       if (isFirst(d)) want.push(['monthly', k.monthly_target])

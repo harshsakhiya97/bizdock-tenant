@@ -88,12 +88,12 @@ export function KraSetupPage({ only }: { only?: string } = {}) {
   return (
     <>
       {!only && <PageHead
-        title="Roles & KRAs"
+        title="Teams & KRAs"
         subtitle="Each role has its KRAs (weight, the daily task it creates, the monthly target, who rates it) and decides access. A team-lead role leads every team its person is in. Score = rating ÷ 10 × weight, out of 100."
         actions={
           canEdit && (
             <Button variant="outline" onClick={() => setNewDes(true)}>
-              <Plus size={16} /> New role
+              <Plus size={16} /> New team
             </Button>
           )
         }
@@ -101,7 +101,7 @@ export function KraSetupPage({ only }: { only?: string } = {}) {
       {(error || w.error) && <div className="alert alert-error">{error || w.error}</div>}
       <Flash msg={notice} dep={notice} />
       {!only && <div className="stat-grid">
-        <StatCard icon={Target} tone="brand" value={designations.length} label="Roles" />
+        <StatCard icon={Target} tone="brand" value={designations.length} label="Teams" />
         <StatCard icon={Target} tone="info" value={new Set(w.kras.map((k) => k.code)).size} label="KRAs" />
         <StatCard icon={Users} tone="warning" value={(w.members ?? []).filter((m) => !m.is_support && w.roleOf(m.id)?.level !== 1 && w.roleOf(m.id)).length} label="People with a role" />
       </div>}
@@ -131,7 +131,7 @@ export function KraSetupPage({ only }: { only?: string } = {}) {
                 <h3>{des}</h3>
                 <p className="muted small">
                   {role?.is_admin ? 'Admin: sees every team, approves scorecards and requests. ' : role?.is_lead ? 'Team lead: leads every team its person is in. ' : ''}
-                  {people.length ? people.map((p) => (p.is_team_lead ? `${p.name} (lead)` : p.name)).join(', ') : 'No one has this role yet (Team Members).'}
+                  {people.length ? people.map((p) => (p.is_team_lead ? `${p.name} (lead)` : p.name)).join(', ') : 'No one is in this team yet (Team Members).'}
                 </p>
               </div>
               <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
@@ -357,7 +357,7 @@ function KraDrawer({ kra, all, upcoming, version, onClose, onSave }: { kra: Kra 
             <TextInput id="k-name" value={f.name} onChange={(e) => set('name', e.target.value)} />
           </div>
           <div className="span-2">
-            <Checkbox id="k-lead" checked={f.for_lead} onChange={(v) => set('for_lead', v)} label="For lead" description="Only the role's lead gets this KRA (its tasks and scorecard). Unticked: everyone else in the role." />
+            <Checkbox id="k-lead" checked={f.for_lead} onChange={(v) => set('for_lead', v)} label="For lead" description="Only the team's lead gets this KRA (its tasks and scorecard). Unticked: everyone else in the team." />
           </div>
           <div>
             <Label htmlFor="k-rb">Rated by</Label>
@@ -465,8 +465,8 @@ export function RoleDrawer({
   const [error, setError] = useState<string | null>(null)
   async function save() {
     const d = name.trim()
-    if (!d) return setError('Enter the role name.')
-    if (d !== role?.name && existing.includes(d)) return setError('This role already exists.')
+    if (!d) return setError('Enter the team name.')
+    if (d !== role?.name && existing.includes(d)) return setError('This team already exists.')
     setBusy(true)
     setError(null)
     try {
@@ -476,6 +476,8 @@ export function RoleDrawer({
           .update({ name: d, is_lead: lead && !admin, is_admin: admin, ...(roles.length ? { parent_role_id: parent } : {}), ...(permsTouched && perms && canAccess ? { permissions: perms } : {}) })
           .eq('id', role.id)
         if (e) throw e
+        // people in more than one team: their merged access follows this team's change
+        if (permsTouched) await db().rpc('sync_team_access', { p_tenant: tenant.id })
         if (d !== role.name) {
           await db().from('kra_sets').update({ designation: d }).eq('tenant_id', tenant.id).eq('designation', role.name)
           await db().from('tenant_members').update({ designation: d }).eq('tenant_id', tenant.id).eq('role_id', role.id)
@@ -500,7 +502,7 @@ export function RoleDrawer({
         await db()
           .from('kra_sets')
           .insert({ tenant_id: tenant.id, designation: d, role_id: made.id, version: 1, effective_from: new Date().toLocaleDateString('en-CA').slice(0, 8) + '01', status: 'active', note: 'First version', created_by: membership?.id ?? null })
-        onSaved(d, `${d} added. Add its KRAs now; its access is in the role's settings.`)
+        onSaved(d, `${d} added. Add its KRAs now; its access is in the team's settings.`)
       }
     } catch (e) {
       setError((e as Error).message)
@@ -512,7 +514,7 @@ export function RoleDrawer({
     <Drawer
       open
       onClose={onClose}
-      title={role ? `${role.name} · settings` : 'New role'}
+      title={role ? `${role.name} · settings` : 'New team'}
       footer={
         <>
           <Button variant="outline" onClick={onClose}>
@@ -527,7 +529,7 @@ export function RoleDrawer({
         </>
       }
     >
-      <FormSection title="Role">
+      <FormSection title="Team">
         <Label htmlFor="nd" required>
           Name
         </Label>
@@ -548,7 +550,7 @@ export function RoleDrawer({
       {/* Admin / HR is the one HR role (set up once); every other role is a team lead or a normal member */}
       {admin ? (
         <FormSection title="Admin / HR">
-          <p className="muted small">The HR role: sees every team, approves scorecards and requests. What it can open is under Access below.</p>
+          <p className="muted small">The HR team: sees every team, approves scorecards and requests. What it can open is under Access below.</p>
         </FormSection>
       ) : null}
       {/* who leads is a person: Team Members → a person → Is lead */}
@@ -556,17 +558,17 @@ export function RoleDrawer({
         title="Access"
         description={
           canAccess
-            ? 'Which modules this role can open and what it can do there. Own = records they own · Team = theirs + people who report to them · All = everyone’s.'
-            : 'Which modules this role can open. Only someone above this role (with Access Control) can change it.'
+            ? 'Which modules this team can open and what it can do there. Own = records they own · Team = theirs + people who report to them · All = everyone’s.'
+            : 'Which modules this team can open. Only someone above this team can change it.'
         }
       >
         {role && role.level <= 1 ? (
-          <div className="muted small">The top role always has full access to everything.</div>
+          <div className="muted small">The Owner always has full access to everything.</div>
         ) : !perms ? (
           <div className="muted small">Loading…</div>
         ) : (
           <AccessMatrix
-            columns={[{ id: 'role', head: name.trim() || 'This role', perms, editable: canAccess }]}
+            columns={[{ id: 'role', head: name.trim() || 'This team', perms, editable: canAccess }]}
             onChange={(_, p) => {
               setPerms(p)
               setPermsTouched(true)

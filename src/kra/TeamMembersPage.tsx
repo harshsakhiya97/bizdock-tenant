@@ -69,14 +69,14 @@ export function TeamMembersPage() {
     r ? (
       <span className={`badge ${r.level <= 1 ? 'badge-ink' : r.is_admin ? 'badge-warning' : r.is_lead ? 'badge-brand' : 'badge-muted'}`}>{r.name}</span>
     ) : (
-      <span className="muted">No role</span>
+      <span className="muted">No team</span>
     )
 
   return (
     <>
       <PageHead
         title="Team Members"
-        subtitle={w.roleTeams ? 'Everyone with their role (= their team) and who they report to. The role decides their KRAs and what they can open; its lead leads it and the roles under it.' : "Everyone with their role, teams and who they report to. The role decides their KRAs and what they can see; a team-lead role leads all its person's teams."}
+        subtitle={w.roleTeams ? 'Everyone with their team and who they report to. The team decides their KRAs and what they can open; its lead leads it and the teams under it.' : "Everyone with their role, teams and who they report to. The role decides their KRAs and what they can see; a team-lead role leads all its person's teams."}
         actions={
           canManage && (
             <>
@@ -86,7 +86,7 @@ export function TeamMembersPage() {
                 </Button>
               )}
               <Button variant="outline" onClick={() => setRoleForm({ role: null })}>
-                <Plus size={16} /> Add role
+                <Plus size={16} /> Add team
               </Button>
               <Button onClick={() => setEdit({ member: null })}>
                 <Plus size={16} /> Add member
@@ -98,10 +98,10 @@ export function TeamMembersPage() {
       {(error || w.error) && <div className="alert alert-error">{error || w.error}</div>}
       <Flash msg={notice} dep={notice} />
       <div className="stat-grid">
-        <StatCard icon={Users} tone="brand" value={people.filter((m) => m.status === 'active').length} label="Team members" hint={`${w.roleTeams ? w.roles.filter((x) => x.level >= 2).length : w.teams.length} ${w.roleTeams ? 'roles' : 'teams'}`} />
+        <StatCard icon={Users} tone="brand" value={people.filter((m) => m.status === 'active').length} label="Team members" hint={`${w.roleTeams ? w.roles.filter((x) => x.level >= 2).length : w.teams.length} teams`} />
         <StatCard icon={UserCheck} tone="info" value={leads} label="Team leads" />
         {w.roleTeams ? (
-          <StatCard icon={UserX} tone="warning" value={w.roles.filter((x) => x.level >= 2 && !people.some((m) => m.role_id === x.id)).length} label="Vacant roles" />
+          <StatCard icon={UserX} tone="warning" value={w.roles.filter((x) => x.level >= 2 && !people.some((m) => m.role_id === x.id)).length} label="Vacant teams" />
         ) : (
           <StatCard icon={UserX} tone="warning" value={people.filter((m) => !w.teamsOf(m.id).length && (w.roleOf(m.id)?.level ?? 9) > 1).length} label="Not in a team" />
         )}
@@ -109,7 +109,7 @@ export function TeamMembersPage() {
       </div>
       <section className="panel">
         <div className="panel-filters row-between">
-          <SearchInput placeholder="Name, role, team, phone or email" value={q} onChange={setQ} width={300} />
+          <SearchInput placeholder="Name, team, phone or email" value={q} onChange={setQ} width={300} />
           <div className="seg seg-sm">
             <button type="button" className={view === 'tree' ? 'is-active' : undefined} onClick={() => setView('tree')}>
               <ListTree size={15} /> Organisation chart
@@ -140,7 +140,7 @@ export function TeamMembersPage() {
               <thead>
                 <tr>
                   <th>Member</th>
-                  <th>Role</th>
+                  <th>Team</th>
                   {!w.roleTeams && <th>Teams</th>}
                   <th>Reports to</th>
                   <th>Last login</th>
@@ -152,10 +152,19 @@ export function TeamMembersPage() {
                   <tr key={m.id} className={m.status === 'disabled' ? 'is-muted' : undefined}>
                     <td>
                       <b>{m.name}</b>
-                      {m.is_team_lead && <span className="badge badge-brand" style={{ marginLeft: 6 }}>Lead</span>}
+                      {!w.roleTeams && m.is_team_lead && <span className="badge badge-brand" style={{ marginLeft: 6 }}>Lead</span>}
                       <div className="muted small">{[m.phone, m.email].filter(Boolean).join(' · ')}</div>
                     </td>
-                    <td>{roleBadge(w.roleOf(m.id))}</td>
+                    <td>
+                      {w.roleTeams && w.teamsOf(m.id).length
+                        ? w.teamsOf(m.id).map((t) => (
+                            <span key={t} className={`badge ${w.leadsTeam(m.id, t) ? 'badge-brand' : 'badge-muted'}`} style={{ marginRight: 4 }}>
+                              {w.teamName.get(t)}
+                              {w.leadsTeam(m.id, t) ? ' · Lead' : ''}
+                            </span>
+                          ))
+                        : roleBadge(w.roleOf(m.id))}
+                    </td>
                     {!w.roleTeams && <td className="small">{w.teamsOf(m.id).map((t) => w.teamName.get(t)).join(', ') || <span className="muted">—</span>}</td>}
                     <td>{m.reports_to ? w.nameOf(m.reports_to) : <span className="muted">—</span>}</td>
                     <td className="small">{m.status === 'disabled' ? <span className="badge badge-muted">Disabled</span> : m.last_login ? ago(m.last_login) : <span className="muted">Never</span>}</td>
@@ -247,6 +256,17 @@ function MemberDrawer({ member, presetRole, w, password, onClose, onSaved }: { m
   const [reportsTo, setReportsTo] = useState<string | null>(member?.reports_to ?? null)
   const [joined, setJoined] = useState(member?.joined_on ?? '')
   const [isLead, setIsLead] = useState(!!member?.is_team_lead)
+  // role = team: the teams they're in, member or lead in each; the first is their main team
+  const teamOfRole = (rid: string) => w.teams.find((t) => t.role_id === rid)?.id ?? null
+  const [rows, setRows] = useState<{ team: string | null; lead: boolean }[]>(() => {
+    if (member) {
+      const mine = w.links.filter((l) => l.member_id === member.id).map((l) => ({ team: l.team_id, lead: l.is_lead }))
+      if (mine.length) return mine
+      return [{ team: teamOfRole(member.role_id), lead: !!member.is_team_lead }]
+    }
+    return [{ team: presetRole ? teamOfRole(presetRole) : null, lead: false }]
+  })
+  const roleOfTeam = (tid: string | null) => w.teams.find((t) => t.id === tid)?.role_id ?? ''
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const roles = w.roles.filter((r) => r.level >= 1)
@@ -255,7 +275,12 @@ function MemberDrawer({ member, presetRole, w, password, onClose, onSaved }: { m
 
   async function save() {
     if (!name.trim()) return setError('Enter the name.')
-    if (!roleId) return setError('Pick a role.')
+    const picked = rows.filter((x) => x.team)
+    if (w.roleTeams && !picked.length) return setError('Pick a team.')
+    if (w.roleTeams && new Set(picked.map((x) => x.team)).size !== picked.length) return setError('A team is listed twice.')
+    const mainRole = w.roleTeams ? roleOfTeam(picked[0].team) : roleId
+    const mainName = w.roles.find((x) => x.id === mainRole)?.name ?? ''
+    if (!mainRole) return setError('Pick a team.')
     if (!member && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return setError('Enter an email (it is their login).')
     setBusy(true)
     setError(null)
@@ -264,10 +289,10 @@ function MemberDrawer({ member, presetRole, w, password, onClose, onSaved }: { m
         full_name: name.trim(),
         email: email.trim().toLowerCase(),
         phone: phone.trim(),
-        role_id: roleId,
+        role_id: mainRole,
         reports_to: reportsTo,
         department: '',
-        designation: role?.name ?? '',
+        designation: w.roleTeams ? mainName : (role?.name ?? ''),
         joined_on: joined,
         all_businesses: true,
         businesses: [],
@@ -277,9 +302,20 @@ function MemberDrawer({ member, presetRole, w, password, onClose, onSaved }: { m
       else id = (await addMember(tenant.id, input)).member_id
       // teams: the ticked ones; a lead leads them all
       if (id) {
-        const { error: l } = await db().from('tenant_members').update({ is_team_lead: isLead }).eq('id', id)
+        const { error: l } = await db().from('tenant_members').update({ is_team_lead: w.roleTeams ? picked[0].lead : isLead }).eq('id', id)
         if (l) throw l
-        // role = team: their team is their role (the old team ticks are left as they were)
+        if (w.roleTeams) {
+          // their teams, member or lead in each; a team taken off is kept as retired
+          const { error: u } = await db()
+            .from('work_team_members')
+            .upsert(picked.map((x) => ({ tenant_id: tenant.id, team_id: x.team as string, member_id: id, is_lead: x.lead, retired_at: null })), { onConflict: 'team_id,member_id' })
+          if (u) throw u
+          const keep = picked.map((x) => x.team as string)
+          const { error: o } = await db().from('work_team_members').update({ retired_at: new Date().toISOString() }).eq('member_id', id).is('retired_at', null).not('team_id', 'in', `(${keep.join(',')})`)
+          if (o) throw o
+          // in more than one team: all their teams' access merged
+          await db().rpc('sync_team_access', { p_tenant: tenant.id })
+        }
         const { error: d } = w.roleTeams ? { error: null } : await db().from('work_team_members').delete().eq('member_id', id)
         if (d) throw d
         if (!w.roleTeams && teams.length) {
@@ -330,11 +366,46 @@ function MemberDrawer({ member, presetRole, w, password, onClose, onSaved }: { m
         <TextInput id="tm-email" value={email} disabled={!!member} placeholder="name@company.com" onChange={(e) => setEmail(e.target.value)} />
         {!member && <p className="muted small">They log in with this email and the workspace's default password{password ? ` (${password})` : ''}, then set their own.</p>}
       </FormSection>
-      <FormSection title="Role" description="Decides their KRAs, daily tasks, scorecard and what they can see.">
+      {w.roleTeams ? (
+        <FormSection title="Teams" description="Member or lead in each. They get every team's KRAs (the “For lead” ones where they lead) and can open what any of their teams can. The first is their main team.">
+          {rows.map((x, i) => (
+            <div key={i} className="row" style={{ gap: 8, alignItems: 'center', marginBottom: 8 }}>
+              <div style={{ flex: 1 }}>
+                <SearchSelect
+                  value={x.team}
+                  onChange={(v) => setRows(rows.map((y, j) => (j === i ? { ...y, team: v ?? null } : y)))}
+                  placeholder="Pick a team"
+                  options={w.teams.filter((t) => t.id === x.team || !rows.some((y) => y.team === t.id)).map((t) => ({ value: t.id, label: t.name }))}
+                />
+              </div>
+              <div className="seg seg-sm">
+                <button type="button" className={!x.lead ? 'is-active' : undefined} onClick={() => setRows(rows.map((y, j) => (j === i ? { ...y, lead: false } : y)))}>
+                  Member
+                </button>
+                <button type="button" className={x.lead ? 'is-active' : undefined} onClick={() => setRows(rows.map((y, j) => (j === i ? { ...y, lead: true } : y)))}>
+                  Lead
+                </button>
+              </div>
+              {rows.length > 1 && (
+                <Button variant="ghost" size="sm" title="Take off this team" onClick={() => setRows(rows.filter((_, j) => j !== i))}>
+                  <Trash2 size={15} />
+                </Button>
+              )}
+            </div>
+          ))}
+          <Button variant="outline" size="sm" onClick={() => setRows([...rows, { team: null, lead: false }])}>
+            <Plus size={14} /> Add team
+          </Button>
+          <p className="muted small" style={{ marginTop: 8 }}>
+            Lead: leads that team only — sees its people's tasks, verifies them and rates their scorecards.
+          </p>
+        </FormSection>
+      ) : (
+      <FormSection title="Team" description="Decides their KRAs, daily tasks, scorecard and what they can see.">
         <SearchSelect
           value={roleId || null}
           onChange={(v) => setRoleId(v ?? '')}
-          placeholder="Pick a role"
+          placeholder="Pick a team"
           options={roles.map((r) => ({ value: r.id, label: `${r.name}${r.is_admin ? ' · Admin' : r.is_lead ? ' · Team lead' : ''}` }))}
         />
         <Checkbox
@@ -342,9 +413,10 @@ function MemberDrawer({ member, presetRole, w, password, onClose, onSaved }: { m
           checked={isLead}
           onChange={setIsLead}
           label="Is lead"
-          description={w.roleTeams ? "Leads this role and the roles under it: sees their tasks, verifies them and rates their scorecards. Gets the role's “For lead” KRAs. Unticked: a normal member." : "Leads every team ticked below: sees their tasks, verifies them and rates their scorecards. Gets the role's “For lead” KRAs. Unticked: a normal member."}
+          description="Leads every team ticked below: sees their tasks, verifies them and rates their scorecards. Gets the role's “For lead” KRAs. Unticked: a normal member."
         />
       </FormSection>
+      )}
       {!w.roleTeams && <FormSection title="Teams" description="One person can be in several teams.">
         <div className="kra-teamlist">
           {w.teams.map((t) => (
@@ -391,7 +463,16 @@ function RoleChart({
   onSubRole: (parentRoleId: string) => void
 }) {
   const roles = w.roles.filter((r) => r.level >= 1)
-  const ofRole = (r: WorkRole) => people.filter((m) => m.role_id === r.id)
+  // role = team: a team's people are everyone in it (some are in several teams)
+  const teamOf = (r: WorkRole) => (w.roleTeams ? (w.teams.find((t) => t.role_id === r.id)?.id ?? null) : null)
+  const ofRole = (r: WorkRole) => {
+    const t = teamOf(r)
+    return t ? people.filter((m) => w.links.some((l) => l.member_id === m.id && l.team_id === t)) : people.filter((m) => m.role_id === r.id)
+  }
+  const leadHere = (m: MemberRow, r: WorkRole) => {
+    const t = teamOf(r)
+    return t ? w.leadsTeam(m.id, t) : !!m.is_team_lead
+  }
   const used = roles.filter((r) => ofRole(r).length || (r.parent_role_id && roles.some((x) => x.id === r.parent_role_id)))
   const parentOf = new Map<string, string | null>()
   for (const r of used) {
@@ -433,11 +514,11 @@ function RoleChart({
   const Card = ({ r, list }: { r: WorkRole; list: MemberRow[] }) => {
     const teams = [...new Set(list.flatMap((m) => w.teamsOf(m.id)))].map((t) => w.teamName.get(t)).filter(Boolean)
     return (
-      <div className={`oc-card${r.level <= 1 ? ' is-top' : r.is_admin ? ' is-admin' : r.is_lead || list.some((m) => m.is_team_lead) ? ' is-lead' : ''}${list.length ? '' : ' is-open'}`}>
+      <div className={`oc-card${r.level <= 1 ? ' is-top' : r.is_admin ? ' is-admin' : r.is_lead || list.some((m) => leadHere(m, r)) ? ' is-lead' : ''}${list.length ? '' : ' is-open'}`}>
         <div className="oc-role">
           <b>{r.name}</b>
           {canManage && r.level >= 2 && (
-            <button type="button" className="oc-icon" title="Role settings" onClick={() => onRole(r)}>
+            <button type="button" className="oc-icon" title="Team settings" onClick={() => onRole(r)}>
               <Settings2 size={13} />
             </button>
           )}
@@ -449,11 +530,11 @@ function RoleChart({
         </div>
         <div className="oc-people">
           {list.length ? (
-            [...list].sort((a, b) => Number(!!b.is_team_lead) - Number(!!a.is_team_lead)).map((m) => (
+            [...list].sort((a, b) => Number(leadHere(b, r)) - Number(leadHere(a, r))).map((m) => (
               <button key={m.id} type="button" className={`oc-person${m.status === 'disabled' ? ' is-off' : ''}`} onClick={() => onPerson(m)} title={[m.phone, m.email].filter(Boolean).join(' · ')}>
                 <Avatar name={m.name} size={22} />
                 <span>{m.name}</span>
-                {m.is_team_lead && <span className="badge badge-brand oc-lead">Lead</span>}
+                {leadHere(m, r) && <span className="badge badge-brand oc-lead">Lead</span>}
               </button>
             ))
           ) : (
@@ -473,8 +554,8 @@ function RoleChart({
           </div>
         )}
         {canManage && (
-          <button type="button" className="oc-addrole" onClick={() => onSubRole(r.id)} title={`Add a role under ${r.name}`}>
-            <Plus size={12} /> Role under this
+          <button type="button" className="oc-addrole" onClick={() => onSubRole(r.id)} title={`Add a team under ${r.name}`}>
+            <Plus size={12} /> Team under this
           </button>
         )}
       </div>
@@ -511,7 +592,7 @@ function RoleChart({
       </div>
       {!!open.length && (
         <div className="oc-open">
-          <h4>Open roles · no one yet</h4>
+          <h4>Open teams · no one yet</h4>
           <div className="oc-open-list">
             {open.map((r) => (
               <Card key={r.id} r={r} list={[]} />
