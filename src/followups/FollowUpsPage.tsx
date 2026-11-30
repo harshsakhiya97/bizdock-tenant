@@ -1,3 +1,4 @@
+import { withSrNo } from '../lib/csv'
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { freshRange, useKept } from '@/lib/useKept'
@@ -124,7 +125,7 @@ export function FollowUpsPage() {
         data.members.find((m) => m.id === f.assigned_to)?.name ?? '',
       ]),
     ]
-    const csv = out.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n')
+    const csv = withSrNo(out).map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n')
     const a = document.createElement('a')
     a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }))
     a.download = 'follow-ups.csv'

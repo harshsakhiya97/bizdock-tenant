@@ -4,6 +4,7 @@ import { defaultRange, DateRangePicker, type Range } from '@/components/DateRang
 import { SearchSelect } from '@/components/SearchSelect'
 import { SortTh, sortParam, type ServerSort } from '@/components/SortTh'
 import { Empty, PageFoot, PageHead, SearchInput, StatCard } from '@/components/ui'
+import { downloadCsv } from '@/lib/csv'
 import { db } from '@/lib/supabase'
 import { useTenant } from '@/tenant/useTenant'
 import { tmInvoiceHref } from './TmInvoicePage'
@@ -61,9 +62,29 @@ export function TmPaymentRowsPage() {
   }, [tenant.id, debounced, range, status, page, perPage, sort])
   useEffect(load, [load])
   const s = data?.stats ?? {}
+  // the whole list with these filters and this order, 5,000 at a time
+  async function exportAll() {
+    const out: unknown[][] = [['Date', 'Student', 'Phone', 'Email', 'Invoice no.', 'Course', 'Mode', 'Amount', 'Invoice total', 'Status']]
+    for (let off = 0; off < (data?.total ?? 0); off += 5000) {
+      const { data: d, error: e } = await db().rpc('tm_payment_rows', {
+        p_tenant: tenant.id,
+        p_q: debounced || null,
+        p_from: range.from || null,
+        p_to: range.to || null,
+        p_status: status,
+        p_offset: off,
+        p_limit: 5000,
+        p_sort: sortParam(sort),
+      })
+      if (e) return setError(e.message)
+      for (const r of (d as Page).rows)
+        out.push([r.paid_on ?? r.due_on ?? '', r.buyer, r.phone, r.email, invNo(r), r.course, r.label || 'TagMango', r.amount, r.invoice_total, r.status === 'paid' ? 'Received' : 'Pending'])
+    }
+    downloadCsv(out, 'payments')
+  }
   return (
     <>
-      <PageHead title="Payments" subtitle="Every payment received. One invoice can have more than one payment; open a row for its invoice." />
+      <PageHead title="Payments" onExport={exportAll} subtitle="Every payment received. One invoice can have more than one payment; open a row for its invoice." />
       {error && <div className="alert alert-error">{error}</div>}
       {data?.denied && <div className="alert alert-error">You don't have access to payments. Ask the Owner or Admin / HR.</div>}
       <div className="stat-grid">

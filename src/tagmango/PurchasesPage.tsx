@@ -5,6 +5,7 @@ import { defaultRange, DateRangePicker, type Range } from '@/components/DateRang
 import { SearchSelect } from '@/components/SearchSelect'
 import { SortTh, sortParam, type ServerSort } from '@/components/SortTh'
 import { Empty, PageFoot, PageHead, SearchInput, StatCard } from '@/components/ui'
+import { downloadCsv } from '@/lib/csv'
 import { db } from '@/lib/supabase'
 import { listProducts } from '@/masters/api'
 import { useTenant } from '@/tenant/useTenant'
@@ -93,9 +94,30 @@ export function PurchasesPage() {
   }, [tenant.id, debounced, source, course, range, page, perPage, sort])
   useEffect(load, [load])
   const s = data?.stats ?? {}
+  // the whole list with these filters and this order, 5,000 at a time
+  async function exportAll() {
+    const out: unknown[][] = [['Date', 'Time', 'Student', 'Phone', 'Email', 'Course', 'Kind', 'Amount', 'Paid', 'Refund', 'Note']]
+    for (let off = 0; off < (data?.total ?? 0); off += 5000) {
+      const { data: d, error: e } = await db().rpc('purchases_page', {
+        p_tenant: tenant.id,
+        p_q: debounced || null,
+        p_source: source,
+        p_course: course,
+        p_from: range.from || null,
+        p_to: range.to || null,
+        p_offset: off,
+        p_limit: 5000,
+        p_sort: sortParam(sort),
+      })
+      if (e) return setError(e.message)
+      for (const r of (d as Page).rows)
+        out.push([r.purchase_date, clock(r.purchased_at), r.buyer, r.phone, r.email, r.name, SOURCE[r.source].label, r.total_amount, r.paid_amount, r.refund_amount ?? 0, r.notes ?? ''])
+    }
+    downloadCsv(out, 'purchases')
+  }
   return (
     <>
-      <PageHead title="Purchases" subtitle="Every course a student has: paid at TagMango’s checkout, or attached by hand (on TagMango’s dashboard or from a lead here)." />
+      <PageHead title="Purchases" onExport={exportAll} subtitle="Every course a student has: paid at TagMango’s checkout, or attached by hand (on TagMango’s dashboard or from a lead here)." />
       {error && <div className="alert alert-error">{error}</div>}
       {data?.denied && <div className="alert alert-error">You don't have access to purchases. Ask the Owner or Admin / HR.</div>}
       <div className="stat-grid">

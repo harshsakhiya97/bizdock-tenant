@@ -1,3 +1,4 @@
+import { withSrNo } from '../lib/csv'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { BadgeIndianRupee, Download, FileText, Printer, ReceiptText, RotateCcw, Users } from 'lucide-react'
@@ -31,7 +32,12 @@ type Row = {
   email: string | null
   city: string | null
 }
-type Page = { total: number; rows: Row[]; stats: { count?: number; gross?: number; gst?: number; refunds?: number; refunded?: number; buyers?: number; billed?: number; collected?: number; due?: number; unpaid?: number }; denied?: boolean }
+type Page = {
+  total: number
+  rows: Row[]
+  stats: { count?: number; gross?: number; gst?: number; refunds?: number; refunded?: number; buyers?: number; billed?: number; collected?: number; due?: number; unpaid?: number }
+  denied?: boolean
+}
 type Biz = { name: string; legal_name: string | null; address: string | null; city: string | null; state: string | null; gst_number: string | null; phone: string | null; email: string | null }
 
 const rs = (n: number | null | undefined, dp = 0) => `₹${Number(n ?? 0).toLocaleString('en-IN', { minimumFractionDigits: dp, maximumFractionDigits: dp })}`
@@ -59,7 +65,10 @@ export function TmPaymentsPage() {
   const req = useRef(0)
 
   useEffect(() => {
-    void listProducts(tenant.id).then((p) => setCourses(p.filter((x) => x.kind === 'product').map((x) => ({ id: x.id, name: x.name }))), () => setCourses([]))
+    void listProducts(tenant.id).then(
+      (p) => setCourses(p.filter((x) => x.kind === 'product').map((x) => ({ id: x.id, name: x.name }))),
+      () => setCourses([]),
+    )
   }, [tenant.id])
   useEffect(() => {
     const t = window.setTimeout(() => setDebounced(q), 300)
@@ -107,7 +116,22 @@ export function TmPaymentsPage() {
       }
       const head = ['Date', 'Invoice no.', 'Student', 'Phone', 'Email', 'Course', 'Taxable value', 'GST', 'Total', 'Refund', 'Status']
       const esc = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`
-      const lines = [head, ...all.map((r) => [r.purchase_date, invNo(r), r.buyer, r.phone, r.email, r.name, r.price, r.gst_amount, r.total_amount, r.refund_amount ?? 0, Number(r.refund_amount) > 0 ? 'Refunded' : 'Paid'])]
+      const lines = withSrNo([
+        head,
+        ...all.map((r) => [
+          r.purchase_date,
+          invNo(r),
+          r.buyer,
+          r.phone,
+          r.email,
+          r.name,
+          r.price,
+          r.gst_amount,
+          r.total_amount,
+          r.refund_amount ?? 0,
+          Number(r.refund_amount) > 0 ? 'Refunded' : 'Paid',
+        ]),
+      ])
       const blob = new Blob([lines.map((l) => l.map(esc).join(',')).join('\n')], { type: 'text/csv' })
       const a = document.createElement('a')
       a.href = URL.createObjectURL(blob)
@@ -328,7 +352,11 @@ export function InvoiceDrawer({ row: r, onClose, onStudent }: { row: Row; onClos
             )}
           </tbody>
         </table>
-        {r.notes && <p className="muted small" style={{ marginTop: 14 }}>{r.notes}</p>}
+        {r.notes && (
+          <p className="muted small" style={{ marginTop: 14 }}>
+            {r.notes}
+          </p>
+        )}
       </div>
     </Drawer>
   )
@@ -339,7 +367,23 @@ export function LeadTmInvoices({
   purchases,
   lead,
 }: {
-  purchases: { id: string; name: string; price: number; gst_amount: number; total_amount: number; paid_amount: number; refund_amount: number; refunded_on: string | null; purchase_date: string; status: string; notes: string | null; external_ref?: string | null; lead_id: string }[] | null
+  purchases:
+    | {
+        id: string
+        name: string
+        price: number
+        gst_amount: number
+        total_amount: number
+        paid_amount: number
+        refund_amount: number
+        refunded_on: string | null
+        purchase_date: string
+        status: string
+        notes: string | null
+        external_ref?: string | null
+        lead_id: string
+      }[]
+    | null
   lead: { first_name: string; last_name: string | null; phone: string | null; email: string | null; city: string | null }
 }) {
   const [open, setOpen] = useState<Row | null>(null)

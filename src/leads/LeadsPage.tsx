@@ -1,3 +1,4 @@
+import { withSrNo } from '../lib/csv'
 import { BT } from '@/auth/auth-context'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
@@ -541,7 +542,7 @@ export function LeadsPage({ customers = false }: { customers?: boolean }) {
         new Date(l.created_at).toLocaleDateString('en-IN'),
       ]),
     ]
-    const csv = rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n')
+    const csv = withSrNo(rows).map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n')
     const a = document.createElement('a')
     a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }))
     a.download = `${word}s${funnel ? ` - ${funnel.name}` : ''}.csv`

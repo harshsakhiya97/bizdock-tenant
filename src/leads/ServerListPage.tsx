@@ -73,7 +73,23 @@ const SORTS: Record<Mode, { value: string; label: string }[]> = {
 }
 
 /** a header that sorts on the server: first click one order, again the reverse (both are in the sort menu too) */
-function ColSort({ first, second, sort, onSort, right, asc, children }: { first: string; second: string; sort: string; onSort: (v: string) => void; right?: boolean; asc?: boolean; children: React.ReactNode }) {
+function ColSort({
+  first,
+  second,
+  sort,
+  onSort,
+  right,
+  asc,
+  children,
+}: {
+  first: string
+  second: string
+  sort: string
+  onSort: (v: string) => void
+  right?: boolean
+  asc?: boolean
+  children: React.ReactNode
+}) {
   const on = sort === first || sort === second
   return (
     <th
@@ -142,7 +158,11 @@ export function ServerListPage({ mode, fixed }: { mode: Mode; fixed?: FixedCours
     void listSources(tenant.id).then(setSources, () => setSources([]))
     void listMemberOptions(tenant.id).then(setMembers, () => setMembers([]))
     void listFunnels(tenant.id).then(setFunnels, () => setFunnels([]))
-    if (students) void listProducts(tenant.id).then((p) => setCourses(p.filter((x) => x.kind === 'product').map((x) => ({ id: x.id, name: x.name }))), () => setCourses([]))
+    if (students)
+      void listProducts(tenant.id).then(
+        (p) => setCourses(p.filter((x) => x.kind === 'product').map((x) => ({ id: x.id, name: x.name }))),
+        () => setCourses([]),
+      )
   }, [tenant.id, students])
 
   // search waits until typing stops
@@ -217,15 +237,27 @@ export function ServerListPage({ mode, fixed }: { mode: Mode; fixed?: FixedCours
         ? ['Name', 'Phone', 'Email', 'City', 'Source', 'Owner', 'Student since', 'Purchases', 'Last course', 'Last purchase', 'Billed', 'Paid'].filter((h) => !noOwner || h !== 'Owner')
         : ['Name', 'Phone', 'Email', 'City', 'Source', 'Owner', 'Category', 'Added', 'Next follow-up'].filter((h) => !noOwner || h !== 'Owner')
       const cell = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`
-      const lines = all.map((r) =>
-        (students
-          ? [fullName(r), r.phone, r.email, r.city, srcName(r.source_id), ...(noOwner ? [] : [ownerName(r.owner_id)]), r.first_date, r.purchases, r.last_course, r.last_date, r.billed, r.paid]
-          : [fullName(r), r.phone, r.email, r.city, srcName(r.source_id), ...(noOwner ? [] : [ownerName(r.owner_id)]), tempOf(r.temperature as never)?.label, r.created_at.slice(0, 10), r.next_follow_up_at?.slice(0, 10)]
-        )
+      const lines = all.map((r, i) =>
+        [
+          i + 1,
+          ...(students
+            ? [fullName(r), r.phone, r.email, r.city, srcName(r.source_id), ...(noOwner ? [] : [ownerName(r.owner_id)]), r.first_date, r.purchases, r.last_course, r.last_date, r.billed, r.paid]
+            : [
+                fullName(r),
+                r.phone,
+                r.email,
+                r.city,
+                srcName(r.source_id),
+                ...(noOwner ? [] : [ownerName(r.owner_id)]),
+                tempOf(r.temperature as never)?.label,
+                r.created_at.slice(0, 10),
+                r.next_follow_up_at?.slice(0, 10),
+              ]),
+        ]
           .map(cell)
           .join(','),
       )
-      const blob = new Blob([[head.map(cell).join(','), ...lines].join('\n')], { type: 'text/csv' })
+      const blob = new Blob([[['Sr. No.', ...head].map(cell).join(','), ...lines].join('\n')], { type: 'text/csv' })
       const a = document.createElement('a')
       a.href = URL.createObjectURL(blob)
       a.download = `${term(students ? 'customers' : 'leads')}.csv`
@@ -277,7 +309,13 @@ export function ServerListPage({ mode, fixed }: { mode: Mode; fixed?: FixedCours
       <div className="stat-grid">
         {students ? (
           <>
-            <StatCard icon={GraduationCap} tone="brand" value={n(st?.total)} label={fixed ? 'Members' : term('Customers')} hint={fixed ? 'bought this course' : `${n(st?.new_students_week)} new this week`} />
+            <StatCard
+              icon={GraduationCap}
+              tone="brand"
+              value={n(st?.total)}
+              label={fixed ? 'Members' : term('Customers')}
+              hint={fixed ? 'bought this course' : `${n(st?.new_students_week)} new this week`}
+            />
             <StatCard icon={ShoppingBag} tone="info" value={n(st?.purchases)} label="Purchases" hint={filtered ? 'with these filters' : 'all time'} />
             <StatCard icon={BadgeIndianRupee} tone="success" value={money(st?.billed ?? 0)} label="Revenue" hint={fixed ? 'all their purchases, with GST' : 'Billed, with GST'} />
             <StatCard icon={Wallet} tone="warning" value={money(st?.paid ?? 0)} label="Received" hint={`${money(Math.max(0, (st?.billed ?? 0) - (st?.paid ?? 0)))} balance`} />
@@ -305,16 +343,18 @@ export function ServerListPage({ mode, fixed }: { mode: Mode; fixed?: FixedCours
               ))}
             </Select>
           </div>
-          {!noOwner && <div style={{ width: 170 }}>
-            <Select value={owner} onChange={(e) => setOwner(e.target.value)} aria-label="Owner">
-              <option value="">All owners</option>
-              {members.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.name}
-                </option>
-              ))}
-            </Select>
-          </div>}
+          {!noOwner && (
+            <div style={{ width: 170 }}>
+              <Select value={owner} onChange={(e) => setOwner(e.target.value)} aria-label="Owner">
+                <option value="">All owners</option>
+                {members.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.name}
+                  </option>
+                ))}
+              </Select>
+            </div>
+          )}
           {fixed ? null : students ? (
             <div style={{ width: 240 }}>
               <Select value={course} onChange={(e) => setCourse(e.target.value)} aria-label={term('Product')}>

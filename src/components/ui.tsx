@@ -1,19 +1,72 @@
 import { useAiRows } from '@/ai/insights'
 // Shared building blocks from the theme kit.
-import { useState, type ReactNode } from 'react'
-import { ChevronLeft, ChevronRight, Inbox, Search, type LucideIcon } from 'lucide-react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { ChevronLeft, ChevronRight, Download, Inbox, Search, type LucideIcon } from 'lucide-react'
+import { downloadCsv, mainTable, tableRows } from '@/lib/csv'
 import { cn } from '@/lib/cn'
 import { Modal } from './Modal'
 import { Select } from '@/components/Field'
 
-export function PageHead({ title, subtitle, actions }: { title: ReactNode; subtitle?: ReactNode; actions?: ReactNode }) {
+/**
+ * A page's title row. Pages with a list get an Export CSV button: `onExport` for a full export (lists that load page by
+ * page), otherwise the list table as shown. Not shown when the page has no list, or has its own Export button.
+ */
+export function PageHead({ title, subtitle, actions, onExport, noExport }: { title: ReactNode; subtitle?: ReactNode; actions?: ReactNode; onExport?: () => void | Promise<void>; noExport?: boolean }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const [hasList, setHasList] = useState(false)
+  const [ownExport, setOwnExport] = useState(false)
+  const [busy, setBusy] = useState(false)
+  useEffect(() => {
+    if (noExport) return
+    const el = ref.current
+    const scope = (el?.closest('main') as HTMLElement | null) ?? document.body
+    const check = () => {
+      setHasList(!!mainTable(el))
+      const own = Array.from(el?.querySelectorAll('.page-actions button, .page-actions a') ?? []).some((b) => !b.hasAttribute('data-auto-export') && /export/i.test((b as HTMLElement).innerText))
+      setOwnExport(own)
+    }
+    check()
+    let t = 0
+    const mo = new MutationObserver(() => {
+      window.clearTimeout(t)
+      t = window.setTimeout(check, 250)
+    })
+    mo.observe(scope, { childList: true, subtree: true })
+    return () => {
+      mo.disconnect()
+      window.clearTimeout(t)
+    }
+  }, [noExport])
+  const showExport = !noExport && !ownExport && (!!onExport || hasList)
+  const name = typeof title === 'string' ? title : (ref.current?.querySelector('h2')?.textContent ?? 'export')
+  async function exportNow() {
+    setBusy(true)
+    try {
+      if (onExport) await onExport()
+      else {
+        const t = mainTable(ref.current)
+        if (t) downloadCsv(tableRows(t), name)
+      }
+    } finally {
+      setBusy(false)
+    }
+  }
   return (
-    <div className="row-between page-top">
+    <div className="row-between page-top" ref={ref}>
       <div className="page-head">
         <h2>{title}</h2>
         {subtitle && <p>{subtitle}</p>}
       </div>
-      {actions && <div className="row page-actions">{actions}</div>}
+      {(actions || showExport) && (
+        <div className="row page-actions">
+          {showExport && (
+            <button type="button" className="btn btn-outline" data-auto-export disabled={busy} onClick={() => void exportNow()} title={onExport ? 'Download the whole list (all pages, with these filters)' : 'Download this list as shown'}>
+              <Download size={15} /> {busy ? 'Exporting…' : 'Export CSV'}
+            </button>
+          )}
+          {actions}
+        </div>
+      )}
     </div>
   )
 }
