@@ -1,6 +1,6 @@
 import { useAiRows } from '@/ai/insights'
 // Shared building blocks from the theme kit.
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { ChevronLeft, ChevronRight, Download, Inbox, Search, type LucideIcon } from 'lucide-react'
 import { downloadCsv, mainTable, tableRows } from '@/lib/csv'
 import { cn } from '@/lib/cn'
@@ -16,7 +16,7 @@ export function PageHead({ title, subtitle, actions, onExport, noExport }: { tit
   const [hasList, setHasList] = useState(false)
   const [ownExport, setOwnExport] = useState(false)
   const [busy, setBusy] = useState(false)
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (noExport) return
     const el = ref.current
     const scope = (el?.closest('main') as HTMLElement | null) ?? document.body
@@ -26,15 +26,19 @@ export function PageHead({ title, subtitle, actions, onExport, noExport }: { tit
       setOwnExport(own)
     }
     check()
+    // re-check on the next frame after the page changes (no visible delay when a list appears / goes)
     let t = 0
     const mo = new MutationObserver(() => {
-      window.clearTimeout(t)
-      t = window.setTimeout(check, 250)
+      if (t) return
+      t = window.requestAnimationFrame(() => {
+        t = 0
+        check()
+      })
     })
     mo.observe(scope, { childList: true, subtree: true })
     return () => {
       mo.disconnect()
-      window.clearTimeout(t)
+      if (t) window.cancelAnimationFrame(t)
     }
   }, [noExport])
   const showExport = !noExport && !ownExport && (!!onExport || hasList)

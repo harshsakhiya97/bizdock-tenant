@@ -83,6 +83,7 @@ export function TeamMembersPage() {
     <>
       <PageHead
         title="Team Members"
+        noExport={view === 'tree'}
         subtitle={w.roleTeams ? 'Everyone with their team and who they report to. The team decides their KRAs and what they can open; its lead leads it and the teams under it.' : "Everyone with their role, teams and who they report to. The role decides their KRAs and what they can see; a team-lead role leads all its person's teams."}
         actions={
           <>
