@@ -39,11 +39,15 @@ type Row = {
   paid: number
   first_date: string | null
   last_date: string | null
+  /** the moment of the first / last purchase (null: only the day is known) */
+  first_at?: string | null
+  last_at?: string | null
   last_course: string | null
 }
 type Stats = { total: number; new_week: number; new_students_week: number; due: number; overdue: number; purchases: number; billed: number; paid: number; hot: number; warm: number; cold: number }
 type Page = { total: number; rows: Row[]; stats: Stats }
 
+const clock = (d: string | null | undefined) => (d ? new Date(d).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true }) : '')
 const day = (d: string | null) => (d ? new Date(d.length === 10 ? `${d}T00:00:00` : d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '—')
 const SORTS: Record<Mode, { value: string; label: string }[]> = {
   enquiries: [
@@ -373,11 +377,17 @@ export function ServerListPage({ mode, fixed }: { mode: Mode; fixed?: FixedCours
                       <td>{srcName(r.source_id) || '—'}</td>
                       {students ? (
                         <>
-                          <td className="nowrap">{day(r.first_date)}</td>
+                          <td className="nowrap">
+                            {day(r.first_date)}
+                            {r.first_at && <div className="muted small">{clock(r.first_at)}</div>}
+                          </td>
                           <td style={{ textAlign: 'right' }}>{r.purchases}</td>
                           <td>
                             {r.last_course ?? '—'}
-                            <div className="muted small">{day(r.last_date)}</div>
+                            <div className="muted small">
+                              {day(r.last_date)}
+                              {r.last_at ? `, ${clock(r.last_at)}` : ''}
+                            </div>
                           </td>
                           <td style={{ textAlign: 'right' }} className="nowrap">
                             {money(r.paid)}
@@ -386,7 +396,10 @@ export function ServerListPage({ mode, fixed }: { mode: Mode; fixed?: FixedCours
                       ) : (
                         <>
                           <td>{t ? <span className={cn('badge', t.tone)}>{t.label}</span> : <span className="muted">—</span>}</td>
-                          <td className="nowrap">{day(r.created_at)}</td>
+                          <td className="nowrap">
+                            {day(r.created_at)}
+                            <div className="muted small">{clock(r.created_at)}</div>
+                          </td>
                           <td className="nowrap">{r.next_follow_up_at ? day(r.next_follow_up_at) : <span className="muted">—</span>}</td>
                         </>
                       )}
