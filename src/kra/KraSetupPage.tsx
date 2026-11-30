@@ -418,7 +418,7 @@ export function RoleDrawer({
   const { membership, level: myLevel, can } = useAuth()
   const [name, setName] = useState(role?.name ?? '')
   const [lead, setLead] = useState(role?.is_lead ?? false)
-  const [admin, setAdmin] = useState(role?.is_admin ?? false)
+  const admin = role?.is_admin ?? false
   // Access: what this role sees and does in each module (was Access Control)
   const [perms, setPerms] = useState<Permissions | null>(null)
   const [permsTouched, setPermsTouched] = useState(false)
@@ -513,10 +513,16 @@ export function RoleDrawer({
           </>
         )}
       </FormSection>
-      <FormSection title="What this role can do" description="What it can see in each module is set under Access below.">
-        <Checkbox id="nd-lead" checked={lead && !admin} onChange={(v) => setLead(v)} label="Team lead" description="Leads every team its person is in: sees, verifies and rates them" />
-        <Checkbox id="nd-admin" checked={admin} onChange={(v) => setAdmin(v)} label="Admin / HR" description="Sees every team, approves scorecards and requests" />
-      </FormSection>
+      {/* Admin / HR is the one HR role (set up once); every other role is a team lead or a normal member */}
+      {admin ? (
+        <FormSection title="Admin / HR">
+          <p className="muted small">The HR role: sees every team, approves scorecards and requests. What it can open is under Access below.</p>
+        </FormSection>
+      ) : (
+        <FormSection title="Team lead" description="What it can open is under Access below.">
+          <Checkbox id="nd-lead" checked={lead} onChange={(v) => setLead(v)} label="Team lead" description="Leads every team its person is in: sees, verifies and rates them" />
+        </FormSection>
+      )}
       <FormSection
         title="Access"
         description={
