@@ -208,7 +208,7 @@ export function MeetingDrawer({
     try {
       await saveMeeting(tenant.id, membership?.id, meeting, f, reason)
       const name = guest ? fullName(guest) : 'the guest'
-      const what = team ? `Team meeting “${f.title.trim()}”` : `Meeting with ${name}`
+      const what = team ? `Team meeting “${f.title.trim()}”` : f.title.trim() ? `“${f.title.trim()}” with ${name}` : `Meeting with ${name}`
       const when = `${fmtDay(f.meeting_date, { day: 'numeric', month: 'short' })}, ${clock(f.start_time)}`
       onSaved(
         !meeting
@@ -240,7 +240,7 @@ export function MeetingDrawer({
       open
       onClose={onClose}
       width={620}
-      title={meeting ? (meeting.kind === 'team' ? `Team meeting · ${meeting.title ?? ''}` : `Meeting · ${guest ? fullName(guest) : ''}`) : onWebinar ? 'Schedule' : 'Schedule meeting'}
+      title={meeting ? (meeting.kind === 'team' ? `Team meeting · ${meeting.title ?? ''}` : `Meeting · ${meeting.title ? `${meeting.title} · ` : ''}${guest ? fullName(guest) : ''}`) : onWebinar ? 'Schedule' : 'Schedule meeting'}
       footer={
         <>
           {canDelete ? (
@@ -343,6 +343,19 @@ export function MeetingDrawer({
                 ) : (
                   <SearchSelect id="mt-lead" value={f.lead_id || null} onChange={pickLead} options={options} placeholder="Search a lead…" />
                 )}
+              </div>
+            )}
+            {!team && (
+              <div className="span-2">
+                <Label htmlFor="mt-title2">Title</Label>
+                <TextInput
+                  id="mt-title2"
+                  placeholder="Optional — e.g. Proposal walkthrough (else “Meeting with <lead>”)"
+                  value={f.title}
+                  onChange={(e) => set('title', e.target.value)}
+                  disabled={!canEdit}
+                />
+                <Hint>Also the Zoom meeting’s name.</Hint>
               </div>
             )}
             <div className="span-2">
