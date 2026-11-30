@@ -368,34 +368,42 @@ function MemberDrawer({ member, presetRole, w, password, onClose, onSaved }: { m
       </FormSection>
       {w.roleTeams ? (
         <FormSection title="Teams" description="Member or lead in each. They get every team's KRAs (the “For lead” ones where they lead) and can open what any of their teams can. The first is their main team.">
-          {rows.map((x, i) => (
-            <div key={i} className="row" style={{ gap: 8, alignItems: 'center', marginBottom: 8 }}>
-              <div style={{ flex: 1 }}>
-                <SearchSelect
-                  value={x.team}
-                  onChange={(v) => setRows(rows.map((y, j) => (j === i ? { ...y, team: v ?? null } : y)))}
-                  placeholder="Pick a team"
-                  options={w.teams.filter((t) => t.id === x.team || !rows.some((y) => y.team === t.id)).map((t) => ({ value: t.id, label: t.name }))}
-                />
-              </div>
-              <div className="seg seg-sm">
-                <button type="button" className={!x.lead ? 'is-active' : undefined} onClick={() => setRows(rows.map((y, j) => (j === i ? { ...y, lead: false } : y)))}>
-                  Member
-                </button>
-                <button type="button" className={x.lead ? 'is-active' : undefined} onClick={() => setRows(rows.map((y, j) => (j === i ? { ...y, lead: true } : y)))}>
-                  Lead
-                </button>
-              </div>
-              {rows.length > 1 && (
-                <Button variant="ghost" size="sm" title="Take off this team" onClick={() => setRows(rows.filter((_, j) => j !== i))}>
-                  <Trash2 size={15} />
-                </Button>
-              )}
-            </div>
-          ))}
-          <Button variant="outline" size="sm" onClick={() => setRows([...rows, { team: null, lead: false }])}>
-            <Plus size={14} /> Add team
-          </Button>
+          <table className="table tm-teams" data-nosort>
+            <thead>
+              <tr>
+                <th>Team</th>
+                <th className="center" style={{ width: 70 }}>Lead</th>
+                <th style={{ width: 44 }} />
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((x, i) => (
+                <tr key={i}>
+                  <td>
+                    <SearchSelect
+                      value={x.team}
+                      onChange={(v) => setRows(rows.map((y, j) => (j === i ? { ...y, team: v ?? null } : y)))}
+                      placeholder="Pick a team"
+                      options={w.teams.filter((t) => t.id === x.team || !rows.some((y) => y.team === t.id)).map((t) => ({ value: t.id, label: t.name }))}
+                    />
+                  </td>
+                  <td className="center">
+                    <input type="checkbox" aria-label="Lead" checked={x.lead} onChange={(e) => setRows(rows.map((y, j) => (j === i ? { ...y, lead: e.target.checked } : y)))} />
+                  </td>
+                  <td className="right">
+                    {rows.length > 1 && (
+                      <Button variant="ghost" size="sm" title="Take off this team" onClick={() => setRows(rows.filter((_, j) => j !== i))}>
+                        <Trash2 size={15} />
+                      </Button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <button type="button" className="btn btn-ghost btn-sm" style={{ marginTop: 6 }} onClick={() => setRows([...rows, { team: null, lead: false }])}>
+            <Plus size={14} /> Add more
+          </button>
           <p className="muted small" style={{ marginTop: 8 }}>
             Lead: leads that team only — sees its people's tasks, verifies them and rates their scorecards.
           </p>
