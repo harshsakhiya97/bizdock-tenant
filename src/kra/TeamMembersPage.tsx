@@ -1,6 +1,6 @@
 import { useKept } from '@/lib/useKept'
 import { useEffect, useMemo, useState } from 'react'
-import { KeyRound, ShieldCheck, ListTree, Pencil, Plus, Rows3, Settings2, Target, Trash2, UserCheck, UserX, Users, Users2 } from 'lucide-react'
+import { Download, KeyRound, ShieldCheck, ListTree, Pencil, Plus, Rows3, Settings2, Target, Trash2, UserCheck, UserX, Users, Users2 } from 'lucide-react'
 import { Avatar } from '@/components/Avatar'
 import { Button } from '@/components/Button'
 import { Drawer } from '@/components/Drawer'
@@ -9,6 +9,7 @@ import { Flash } from '@/components/Flash'
 import { SearchSelect } from '@/components/SearchSelect'
 import { ConfirmModal, Empty, PageHead, SearchInput, StatCard } from '@/components/ui'
 import { db } from '@/lib/supabase'
+import { downloadNodePng } from '@/lib/nodePng'
 import { addMember, getDefaultPassword, resetMemberPassword, setMemberStatus, updateMember } from '@/team/api'
 import type { MemberRow } from '@/team/types'
 import { ago } from '@/team/time'
@@ -30,6 +31,7 @@ export function TeamMembersPage() {
   const w = useWork()
   const [teamsOpen, setTeamsOpen] = useState(false)
   const [teamQ, setTeamQ] = useState('')
+  const [savingPng, setSavingPng] = useState(false)
   const [listTab, setListTab] = useKept<'team' | 'role'>(`team-members.${tenant.id}.listTab`, 'team')
   const [view, setView] = useKept<'tree' | 'list'>(`team-members.${tenant.id}.view`, 'tree')
   const [q, setQ] = useKept(`team-members.${tenant.id}.q`, '')
@@ -131,6 +133,24 @@ export function TeamMembersPage() {
               </div>
             )}
           </div>
+          <div className="row" style={{ gap: 10 }}>
+          {view === 'tree' && (
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={savingPng}
+              onClick={() => {
+                const el = document.querySelector<HTMLElement>('.oc-wrap .oc')
+                if (!el) return
+                setSavingPng(true)
+                downloadNodePng(el, `${tenant.app_name} organisation chart`, ['.oc-actions', '.oc-addrole', '.oc-icon'])
+                  .catch((e: Error) => setError(e.message))
+                  .finally(() => setSavingPng(false))
+              }}
+            >
+              <Download size={15} /> {savingPng ? 'Saving…' : 'Download PNG'}
+            </Button>
+          )}
           <div className="seg seg-sm">
             <button type="button" className={view === 'tree' ? 'is-active' : undefined} onClick={() => setView('tree')}>
               <ListTree size={15} /> Organisation chart
@@ -138,6 +158,7 @@ export function TeamMembersPage() {
             <button type="button" className={view === 'list' ? 'is-active' : undefined} onClick={() => setView('list')}>
               <Rows3 size={15} /> List
             </button>
+          </div>
           </div>
         </div>
         {view === 'list' && listTab === 'role' ? (
