@@ -42,7 +42,8 @@ export function LeadDrawer({
   // a lead imported without a funnel can stay without one, or be put into a funnel of its business
   const noFunnelLead = !!lead && !lead.funnel_id
   const firstFunnel = noFunnelLead ? undefined : (funnels.find((f) => f.id === (lead?.funnel_id ?? defaultFunnelId)) ?? funnels[0])
-  const [intl, setIntl] = useState(() => !!lead?.phone && !isIndianPhone(lead.phone))
+  // a number already saved from outside India (e.g. from TagMango) is shown and kept as it is
+  const [intl] = useState(() => !!lead?.phone && !isIndianPhone(lead.phone))
   const [input, setInput] = useState<LeadInput>(() => ({
     funnel_id: noFunnelLead ? '' : (lead?.funnel_id ?? firstFunnel?.id ?? ''),
     stage_id: noFunnelLead ? '' : (lead?.stage_id ?? firstFunnel?.funnel_stages[0]?.id ?? ''),
@@ -222,18 +223,7 @@ export function LeadDrawer({
               ) : (
                 <PhoneInput id="l-phone" value={input.phone} onChange={(v) => setInput((d) => ({ ...d, phone: v }))} disabled={!canEdit} />
               )}
-              {canEdit && (
-                <button
-                  type="button"
-                  className="link-btn small"
-                  onClick={() => {
-                    setIntl((x) => !x)
-                    setInput((d) => ({ ...d, phone: '' }))
-                  }}
-                >
-                  {intl ? 'Indian number' : 'Number from outside India'}
-                </button>
-              )}
+
             </div>
             <div>
               <Label htmlFor="l-city">City</Label>
@@ -273,7 +263,7 @@ export function LeadDrawer({
           </div>
         </FormSection>
 
-        {lead && <LeadOrigin lead={lead} />}
+        {lead && !tenant.extra_pages?.includes('single-business') && <LeadOrigin lead={lead} />}
 
         {lead && (
           <FormSection title="Activity">
