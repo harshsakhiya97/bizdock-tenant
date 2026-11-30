@@ -142,7 +142,7 @@ export function KraSetupPage({ only }: { only?: string } = {}) {
                 )}
                 {canEdit && role && (
                   <Button variant="outline" size="sm" onClick={() => setRoleEdit(true)}>
-                    Role settings
+                    Team settings
                   </Button>
                 )}
                 <Button variant="outline" size="sm" onClick={() => setHistory(true)}>
