@@ -20,6 +20,10 @@ export type TriggerData = {
   source?: 'any' | 'manual' | 'import' | 'form'
   /** existing_leads: who it goes to — bought a course (students), didn't (leads) */
   audience?: 'students' | 'leads'
+  /** existing_leads: one course (empty = any course) */
+  course_id?: string
+  /** existing_leads: the course's name, for the box on the canvas */
+  course_name?: string
   /** before_event / after_event: the webinar (every date of it, for the leads registered on each) */
   webinar_id?: string
   /** before_event / after_event (older workflows): one calendar event */

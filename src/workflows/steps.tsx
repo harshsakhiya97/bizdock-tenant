@@ -167,7 +167,11 @@ export function triggerSummary(t: TriggerData, ctx: FlowContext): string {
       return `${funnel} · ${pages.length ? pages.join(', ') : 'any form'}`
     }
     case 'existing_leads':
-      return t.audience === 'students' ? 'Leads who bought any course (students)' : 'Leads who didn’t buy any course'
+      return t.course_id
+        ? `${t.audience === 'students' ? 'Bought' : 'Didn’t buy'} ${t.course_name ?? 'the course'}`
+        : t.audience === 'students'
+          ? 'Leads who bought any course (students)'
+          : 'Leads who didn’t buy any course'
     case 'lead_added':
       return `${funnel ?? 'Any funnel'} · ${{ any: 'any way', manual: 'added by hand', import: 'imported / synced', form: 'from a form' }[t.source ?? 'any']}`
     case 'stage_changed': {

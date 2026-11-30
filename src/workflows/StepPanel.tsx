@@ -3,6 +3,7 @@ import { RefreshCw } from 'lucide-react'
 import { cn } from '@/lib/cn'
 import { Button } from '@/components/Button'
 import { db } from '@/lib/supabase'
+import { listProducts } from '@/masters/api'
 import { ArrowUp, Braces, ExternalLink, Eye, EyeOff, GripVertical, Plus, Save, Trash2, X } from 'lucide-react'
 import { Checkbox, Hint, Label, Select, TextInput } from '@/components/Field'
 import { HookTrigger } from './HookTrigger'
@@ -1625,11 +1626,12 @@ function TriggerFields({
               Which leads
             </Label>
             <Select id="tr-audience" value={t.audience ?? 'leads'} disabled={disabled} onChange={(e) => set({ audience: e.target.value as TriggerData['audience'] })}>
-              <option value="students">Purchased any course (students)</option>
-              <option value="leads">Not purchased any course</option>
+              <option value="students">Purchased</option>
+              <option value="leads">Not purchased</option>
             </Select>
           </div>
-          <ExistingLeadsStart workflowId={ctx.selfId} audience={t.audience ?? 'leads'} disabled={disabled} />
+          <CoursePick value={t.course_id ?? ''} disabled={disabled} onChange={(id, name) => set({ course_id: id, course_name: name })} />
+          <ExistingLeadsStart workflowId={ctx.selfId} audience={t.audience ?? 'leads'} course={t.course_id ?? ''} disabled={disabled} />
         </>
       )}
 
@@ -1754,15 +1756,40 @@ function TriggerFields({
 }
 
 /** "Existing leads": how many it's for, and Start (once per lead; the workflow must be saved and On) */
-function ExistingLeadsStart({ workflowId, audience, disabled }: { workflowId?: string; audience: 'students' | 'leads'; disabled?: boolean }) {
+function CoursePick({ value, disabled, onChange }: { value: string; disabled?: boolean; onChange: (id: string, name: string) => void }) {
+  const tenant = useTenant()
+  const [courses, setCourses] = useState<{ id: string; name: string }[]>([])
+  useEffect(() => {
+    void listProducts(tenant.id).then(
+      (p) => setCourses(p.filter((x) => x.kind === 'product').map((x) => ({ id: x.id, name: x.name }))),
+      () => setCourses([]),
+    )
+  }, [tenant.id])
+  return (
+    <div>
+      <Label htmlFor="tr-course" required>
+        Course
+      </Label>
+      <SearchSelect
+        id="tr-course"
+        value={value || 'any'}
+        disabled={disabled}
+        options={[{ value: 'any', label: 'Any course' }, ...courses.map((c) => ({ value: c.id, label: c.name }))]}
+        onChange={(v) => (v && v !== 'any' ? onChange(v, courses.find((c) => c.id === v)?.name ?? '') : onChange('', ''))}
+      />
+    </div>
+  )
+}
+
+function ExistingLeadsStart({ workflowId, audience, course, disabled }: { workflowId?: string; audience: 'students' | 'leads'; course: string; disabled?: boolean }) {
   const [n, setN] = useState<{ total: number; started: number } | null>(null)
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState<{ ok?: string; error?: string }>({})
   const load = useCallback(async () => {
     if (!workflowId) return
-    const { data } = await db().rpc('workflow_existing_count', { p_workflow: workflowId, p_audience: audience })
+    const { data } = await db().rpc('workflow_existing_count', { p_workflow: workflowId, p_audience: audience, p_course: course || null })
     setN((data as { total: number; started: number }) ?? null)
-  }, [workflowId, audience])
+  }, [workflowId, audience, course])
   useEffect(() => {
     void load()
   }, [load])
