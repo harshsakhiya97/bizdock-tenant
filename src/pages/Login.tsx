@@ -152,7 +152,7 @@ export function LoginPage() {
               </button>
             </div>
           )}
-          <div className="auth-version">Version {APP_VERSION}</div>
+          {/* the version isn’t shown on the login page */}
           <DevelopedBy className="auth-dev" />
         </form>
       </div>
