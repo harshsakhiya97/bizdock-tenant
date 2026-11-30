@@ -85,7 +85,24 @@ export function TeamMembersPage() {
         title="Team Members"
         subtitle={w.roleTeams ? 'Everyone with their team and who they report to. The team decides their KRAs and what they can open; its lead leads it and the teams under it.' : "Everyone with their role, teams and who they report to. The role decides their KRAs and what they can see; a team-lead role leads all its person's teams."}
         actions={
-          canManage && (
+          <>
+          {view === 'tree' && (
+            <Button
+              variant="outline"
+              disabled={savingPng}
+              onClick={() => {
+                const el = document.querySelector<HTMLElement>('.oc-wrap .oc')
+                if (!el) return
+                setSavingPng(true)
+                downloadNodePng(el, `${tenant.app_name} organisation chart`, ['.oc-actions', '.oc-addrole', '.oc-icon'])
+                  .catch((e: Error) => setError(e.message))
+                  .finally(() => setSavingPng(false))
+              }}
+            >
+              <Download size={15} /> {savingPng ? 'Saving…' : 'Download PNG'}
+            </Button>
+          )}
+          {canManage && (
             <>
               {!w.roleTeams && (
                 <Button variant="outline" onClick={() => setTeamsOpen(true)}>
@@ -99,7 +116,8 @@ export function TeamMembersPage() {
                 <Plus size={16} /> Add member
               </Button>
             </>
-          )
+          )}
+          </>
         }
       />
       {(error || w.error) && <div className="alert alert-error">{error || w.error}</div>}
@@ -134,23 +152,6 @@ export function TeamMembersPage() {
             )}
           </div>
           <div className="row" style={{ gap: 10 }}>
-          {view === 'tree' && (
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={savingPng}
-              onClick={() => {
-                const el = document.querySelector<HTMLElement>('.oc-wrap .oc')
-                if (!el) return
-                setSavingPng(true)
-                downloadNodePng(el, `${tenant.app_name} organisation chart`, ['.oc-actions', '.oc-addrole', '.oc-icon'])
-                  .catch((e: Error) => setError(e.message))
-                  .finally(() => setSavingPng(false))
-              }}
-            >
-              <Download size={15} /> {savingPng ? 'Saving…' : 'Download PNG'}
-            </Button>
-          )}
           <div className="seg seg-sm">
             <button type="button" className={view === 'tree' ? 'is-active' : undefined} onClick={() => setView('tree')}>
               <ListTree size={15} /> Organisation chart
