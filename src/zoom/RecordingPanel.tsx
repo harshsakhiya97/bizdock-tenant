@@ -6,7 +6,7 @@ import { Drawer } from '@/components/Drawer'
 import { Hint, Label, TextInput } from '@/components/Field'
 import { ConfirmModal, Tabs } from '@/components/ui'
 import { useTenant } from '@/tenant/useTenant'
-import { addRecording, listRecordings, recordingUrl, redoRecording, REC_BUCKET, removeRecording, type RecTarget, type Recording } from './recordings'
+import { addRecording, listRecordings, recordingCheck, recordingUrl, redoRecording, REC_BUCKET, removeRecording, type RecTarget, type Recording } from './recordings'
 
 const when = (s: string | null) => (s ? new Date(s).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : '')
 const mb = (n: number | null) => (n ? `${(n / 1_048_576).toFixed(n > 10_485_760 ? 0 : 1)} MB` : '')
@@ -37,12 +37,15 @@ export function RecordingPanel({
   const [error, setError] = useState<string | null>(null)
   const [adding, setAdding] = useState(false)
   const [removing, setRemoving] = useState<Recording | null>(null)
+  const [check, setCheck] = useState<{ state: string | null; at: string | null } | null>(null)
   const { kind, id } = target
   const load = useCallback(() => {
     listRecordings({ kind, id }).then(
       (r) => {
         setRows(r)
         onCount?.(r.length)
+        // none yet: what Zoom said at the last check
+        if (!r.length) void recordingCheck({ kind, id }).then(setCheck)
       },
       (e: Error) => setError(e.message),
     )
@@ -74,7 +77,7 @@ export function RecordingPanel({
       {!rows ? (
         <div className="muted small">Loading…</div>
       ) : !rows.length ? (
-        <div className="muted small">No recording yet.</div>
+        <RecWait check={check} />
       ) : (
         rows.map((r) => <RecordingCard key={r.id} r={r} onChanged={load} onRemove={() => setRemoving(r)} shareUrl={r.source === 'zoom' ? shareUrl : undefined} />)
       )}
@@ -328,5 +331,32 @@ export function TranscriptList({ text }: { text: string }) {
         </li>
       ))}
     </ol>
+  )
+}
+
+const hm = (d: Date) => d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })
+/** no recording yet: Zoom's answer at the last check, and when we look again */
+function RecWait({ check }: { check: { state: string | null; at: string | null } | null }) {
+  if (!check?.at) return <div className="muted small">No recording yet.</div>
+  const at = new Date(check.at)
+  const next = new Date(at.getTime() + (check.state === 'processing' ? 10 : 30) * 60_000)
+  const text =
+    check.state === 'processing'
+      ? 'Zoom is still processing the recording.'
+      : check.state === 'none'
+        ? 'Zoom has no cloud recording for this yet. If it was recorded on the computer (not to the cloud), use Add recording.'
+        : check.state === 'error'
+          ? 'Zoom could not be asked about the recording.'
+          : check.state === 'ready'
+            ? 'Zoom has the recording — it is being copied here.'
+            : 'No recording yet.'
+  return (
+    <div className={`rec-wait is-${check.state ?? 'none'}`}>
+      <b>{text}</b>
+      <span className="muted small">
+        Checked {hm(at)}
+        {check.state !== 'ready' && next.getTime() > Date.now() - 60_000 ? ` · next check about ${hm(next)}` : ''}
+      </span>
+    </div>
   )
 }
