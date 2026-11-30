@@ -99,6 +99,8 @@ html[data-theme='manifest'] .sidebar .count-pill.is-alert { background: #e8574a;
 .oc li:last-child::before { border-right: 2px solid var(--line-strong, #e0d5ca); border-radius: 0 8px 0 0; }
 .oc li:first-child::after { border-radius: 8px 0 0 0; }
 .oc > ul > li::before, .oc > ul > li::after { display: none; }
+/* an only child is also first and last child: keep its line down from the parent (the rules above took it off) */
+.oc ul li:only-child::after { border: 0 none; border-left: 2px solid var(--line-strong, #e0d5ca); border-radius: 0; }
 .oc ul ul::before { content: ''; position: absolute; top: 0; left: 50%; height: 22px; border-left: 2px solid var(--line-strong, #e0d5ca); }
 .oc-card { width: 220px; text-align: left; background: var(--surface); border: 1px solid var(--line); border-top: 3px solid var(--text-faint, #a8999e); border-radius: var(--radius); padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; box-shadow: 0 1px 2px rgba(0, 0, 0, .03); }
 .oc-card.is-top { border-top-color: var(--brand); background: var(--brand); color: #fff; }
