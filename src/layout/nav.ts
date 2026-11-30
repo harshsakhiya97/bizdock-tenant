@@ -153,10 +153,11 @@ export const menuLayouts: Record<string, { title: string; items: LayoutItem[] }[
     { title: 'Overview', items: ['/dashboard', '/my-day', { to: '/meetings', label: 'Calendar' }] },
     { title: 'Students', items: ['/leads', '/customers', '/inner-circle', '/webinars', '/follow-ups'] },
     { title: 'Billing', items: [{ to: '/tm-payments', label: 'Invoices', icon: FileText }, '/tm-payment-rows', '/all-purchases', { to: '/payments/logs', label: 'Razorpay' }] },
-    { title: 'Team', items: [{ to: '/performance', label: 'Performance' }, '/team-members', '/teams-roles', '/tasks', '/requests', '/attendance'] },
+    { title: 'Team', items: [{ to: '/performance', label: 'Performance' }, '/team-members', '/tasks', '/requests', '/attendance'] },
     // Automation as in Pride: Funnels and Workflows under it
     { title: 'Growth', items: ['/automation', '/whatsapp', '/ai-calling'] },
-    { title: 'Settings', items: ['/masters', '/access-control', '/integrations'] },
+    // Teams & Roles and Access Control are inside Team Members (Teams button, role settings → Access)
+    { title: 'Settings', items: ['/masters', '/integrations'] },
   ],
 }
 

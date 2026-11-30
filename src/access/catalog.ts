@@ -286,9 +286,9 @@ const LOOK_SECTIONS: Record<string, { title: string; modules: [key: string, labe
     { title: 'Overview', modules: [['dashboards', 'Dashboard'], ['my_day'], ['calendar', 'Calendar & webinars']] },
     { title: 'Students', modules: [['leads', 'Leads'], ['customers', 'Students & Inner Circle'], ['follow_ups']] },
     { title: 'Billing', modules: [['invoices', 'Invoices & Purchases'], ['invoice_payments', 'Payments'], ['payments', 'Razorpay']] },
-    { title: 'Team', modules: [['team_report', 'Performance → Follow-ups'], ['attendance']] },
+    { title: 'Team', modules: [['access', 'Team Members (people, roles, teams & access)'], ['team_report', 'Performance → Follow-ups'], ['attendance']] },
     { title: 'Growth', modules: [['funnels'], ['workflows'], ['whatsapp'], ['ai_calling']] },
-    { title: 'Settings', modules: [['masters'], ['access'], ['integrations']] },
+    { title: 'Settings', modules: [['masters'], ['integrations']] },
     { title: 'On every page', modules: [['ai_insights']] },
   ],
 }

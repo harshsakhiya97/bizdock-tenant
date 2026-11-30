@@ -205,7 +205,7 @@ export function TeamsPage() {
   )
 }
 
-function TeamDrawer({ team, tenantId, count, onClose, onSaved }: { team: WorkTeam | null; tenantId: string; count: number; onClose: () => void; onSaved: (m: string) => void }) {
+export function TeamDrawer({ team, tenantId, count, onClose, onSaved }: { team: WorkTeam | null; tenantId: string; count: number; onClose: () => void; onSaved: (m: string) => void }) {
   const [name, setName] = useState(team?.name ?? '')
   const [aff, setAff] = useState(team?.has_affiliates ?? false)
   const [error, setError] = useState<string | null>(null)

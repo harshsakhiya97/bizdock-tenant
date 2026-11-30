@@ -1,4 +1,4 @@
-import { Fragment, useMemo, useState } from 'react'
+import { Fragment, useEffect, useMemo, useState } from 'react'
 import { History, Pencil, Plus, Target, Trash2, Users } from 'lucide-react'
 import { useAuth } from '@/auth/useAuth'
 import { Button } from '@/components/Button'
@@ -11,6 +11,8 @@ import { db } from '@/lib/supabase'
 import { useTenant } from '@/tenant/useTenant'
 import { fmtDay, fmtMonth, nextMonthStart, RATED_BY, saveKraVersion, setFor, today, type Kra, type KraSet, type RatedBy } from './api'
 import { useWork, type WorkRole } from './useWork'
+import { AccessMatrix } from '@/access/AccessMatrix'
+import type { Permissions } from '@/access/catalog'
 
 /**
  * KRA Setup: KRAs per designation with weights, daily/weekly tasks, monthly targets and who rates them.
@@ -413,10 +415,24 @@ export function RoleDrawer({
   onSaved: (name: string, msg: string) => void
 }) {
   const tenant = useTenant()
-  const { membership } = useAuth()
+  const { membership, level: myLevel, can } = useAuth()
   const [name, setName] = useState(role?.name ?? '')
   const [lead, setLead] = useState(role?.is_lead ?? false)
   const [admin, setAdmin] = useState(role?.is_admin ?? false)
+  // Access: what this role sees and does in each module (was Access Control)
+  const [perms, setPerms] = useState<Permissions | null>(null)
+  const [permsTouched, setPermsTouched] = useState(false)
+  const canAccess = can('access', 'edit') && (role ? role.level > myLevel : true)
+  useEffect(() => {
+    if (permsTouched) return
+    let q = db().from('roles').select('permissions').eq('tenant_id', tenant.id)
+    // a new role starts with the access of a similar role
+    q = role ? q.eq('id', role.id) : (admin ? q.eq('is_admin', true) : lead ? q.eq('is_lead', true) : q.eq('is_lead', false).eq('is_admin', false)).gte('level', 2)
+    void q
+      .limit(1)
+      .maybeSingle()
+      .then(({ data }) => setPerms(((data?.permissions as Permissions | undefined) ?? {}) as Permissions))
+  }, [tenant.id, role, lead, admin, permsTouched])
   const [parent, setParent] = useState<string | null>(role ? (role.parent_role_id ?? null) : (presetParent ?? null))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -428,7 +444,10 @@ export function RoleDrawer({
     setError(null)
     try {
       if (role) {
-        const { error: e } = await db().from('roles').update({ name: d, is_lead: lead && !admin, is_admin: admin, ...(roles.length ? { parent_role_id: parent } : {}) }).eq('id', role.id)
+        const { error: e } = await db()
+          .from('roles')
+          .update({ name: d, is_lead: lead && !admin, is_admin: admin, ...(roles.length ? { parent_role_id: parent } : {}), ...(permsTouched && perms && canAccess ? { permissions: perms } : {}) })
+          .eq('id', role.id)
         if (e) throw e
         if (d !== role.name) {
           await db().from('kra_sets').update({ designation: d }).eq('tenant_id', tenant.id).eq('designation', role.name)
@@ -442,14 +461,14 @@ export function RoleDrawer({
         const { data: like } = await likeQ.limit(1).maybeSingle()
         const { data: made, error: e } = await db()
           .from('roles')
-          .insert({ tenant_id: tenant.id, name: d, level: admin || lead ? 2 : 3, is_lead: lead && !admin, is_admin: admin, permissions: like?.permissions ?? {}, parent_role_id: parent })
+          .insert({ tenant_id: tenant.id, name: d, level: admin || lead ? 2 : 3, is_lead: lead && !admin, is_admin: admin, permissions: (permsTouched && perms) || like?.permissions || {}, parent_role_id: parent })
           .select('id')
           .single()
         if (e) throw e
         await db()
           .from('kra_sets')
           .insert({ tenant_id: tenant.id, designation: d, role_id: made.id, version: 1, effective_from: new Date().toLocaleDateString('en-CA').slice(0, 8) + '01', status: 'active', note: 'First version', created_by: membership?.id ?? null })
-        onSaved(d, `${d} added. Add its KRAs now; its access can be fine-tuned in Access Control.`)
+        onSaved(d, `${d} added. Add its KRAs now; its access is in the role's settings.`)
       }
     } catch (e) {
       setError((e as Error).message)
@@ -494,9 +513,31 @@ export function RoleDrawer({
           </>
         )}
       </FormSection>
-      <FormSection title="What this role can do" description="What it can see in each module is set in Access Control.">
+      <FormSection title="What this role can do" description="What it can see in each module is set under Access below.">
         <Checkbox id="nd-lead" checked={lead && !admin} onChange={(v) => setLead(v)} label="Team lead" description="Leads every team its person is in: sees, verifies and rates them" />
         <Checkbox id="nd-admin" checked={admin} onChange={(v) => setAdmin(v)} label="Admin / HR" description="Sees every team, approves scorecards and requests" />
+      </FormSection>
+      <FormSection
+        title="Access"
+        description={
+          canAccess
+            ? 'Which modules this role can open and what it can do there. Own = records they own · Team = theirs + people who report to them · All = everyone’s.'
+            : 'Which modules this role can open. Only someone above this role (with Access Control) can change it.'
+        }
+      >
+        {role && role.level <= 1 ? (
+          <div className="muted small">The top role always has full access to everything.</div>
+        ) : !perms ? (
+          <div className="muted small">Loading…</div>
+        ) : (
+          <AccessMatrix
+            columns={[{ id: 'role', head: name.trim() || 'This role', perms, editable: canAccess }]}
+            onChange={(_, p) => {
+              setPerms(p)
+              setPermsTouched(true)
+            }}
+          />
+        )}
       </FormSection>
     </Drawer>
   )

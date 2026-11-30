@@ -1,6 +1,6 @@
 import { useKept } from '@/lib/useKept'
 import { useEffect, useMemo, useState } from 'react'
-import { KeyRound, ListTree, Pencil, Plus, Rows3, Settings2, Target, UserCheck, UserX, Users } from 'lucide-react'
+import { KeyRound, ListTree, Pencil, Plus, Rows3, Settings2, Target, Trash2, UserCheck, UserX, Users, Users2 } from 'lucide-react'
 import { Avatar } from '@/components/Avatar'
 import { Button } from '@/components/Button'
 import { Drawer } from '@/components/Drawer'
@@ -15,6 +15,7 @@ import { ago } from '@/team/time'
 import { useTenant } from '@/tenant/useTenant'
 import { setFor } from './api'
 import { KraSetupPage, RoleDrawer } from './KraSetupPage'
+import { TeamDrawer } from './TeamsPage'
 import { useWork, type WorkRole } from './useWork'
 
 /**
@@ -24,6 +25,7 @@ import { useWork, type WorkRole } from './useWork'
 export function TeamMembersPage() {
   const tenant = useTenant()
   const w = useWork()
+  const [teamsOpen, setTeamsOpen] = useState(false)
   const [view, setView] = useKept<'tree' | 'list'>(`team-members.${tenant.id}.view`, 'tree')
   const [q, setQ] = useKept(`team-members.${tenant.id}.q`, '')
   const [edit, setEdit] = useState<{ member: MemberRow | null; role?: string } | null>(null)
@@ -78,6 +80,9 @@ export function TeamMembersPage() {
         actions={
           canManage && (
             <>
+              <Button variant="outline" onClick={() => setTeamsOpen(true)}>
+                <Users2 size={16} /> Teams
+              </Button>
               <Button variant="outline" onClick={() => setRoleForm({ role: null })}>
                 <Plus size={16} /> Add role
               </Button>
@@ -177,6 +182,16 @@ export function TeamMembersPage() {
           onSaved={(msg) => {
             setEdit(null)
             setNotice(msg)
+            w.reload()
+          }}
+        />
+      )}
+      {teamsOpen && (
+        <TeamsDrawer
+          w={w}
+          onClose={() => setTeamsOpen(false)}
+          onSaved={(m) => {
+            setNotice(m)
             w.reload()
           }}
         />
@@ -487,5 +502,106 @@ function RoleChart({
         </div>
       )}
     </div>
+  )
+}
+
+/** Teams (departments): add, rename, and delete an empty one. People are put in teams from their own drawer. */
+function TeamsDrawer({ w, onClose, onSaved }: { w: ReturnType<typeof useWork>; onClose: () => void; onSaved: (m: string) => void }) {
+  const tenant = useTenant()
+  const [edit, setEdit] = useState<{ team: (typeof w.teams)[number] | null } | null>(null)
+  const [del, setDel] = useState<(typeof w.teams)[number] | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const people = (id: string) => w.links.filter((l) => l.team_id === id)
+  async function remove(t: (typeof w.teams)[number]) {
+    const { error: e } = await db().from('work_teams').delete().eq('id', t.id)
+    setDel(null)
+    if (e) return setError(e.message)
+    onSaved(`${t.name} deleted.`)
+  }
+  return (
+    <>
+      <Drawer
+        open
+        onClose={onClose}
+        width={560}
+        title="Teams"
+        footer={
+          <>
+            <Button variant="outline" onClick={onClose}>
+              Close
+            </Button>
+            <div className="foot-end">
+              {error && <p className="err-text">{error}</p>}
+              <Button onClick={() => setEdit({ team: null })}>
+                <Plus size={16} /> New team
+              </Button>
+            </div>
+          </>
+        }
+      >
+        <p className="muted small" style={{ marginTop: 0 }}>
+          Departments. One person can be in more than one team; tick their teams in their own settings. The team lead is whoever in the team has a team-lead role.
+        </p>
+        {!w.teams.length ? (
+          <Empty icon={Users2}>No teams yet.</Empty>
+        ) : (
+          <table className="table" data-nosort>
+            <thead>
+              <tr>
+                <th>Team</th>
+                <th>Lead</th>
+                <th className="num">People</th>
+                <th />
+              </tr>
+            </thead>
+            <tbody>
+              {w.teams.map((t) => {
+                const n = people(t.id).length
+                const lead = w.leadOf(t.id)
+                return (
+                  <tr key={t.id}>
+                    <td>
+                      <b>{t.name}</b>
+                    </td>
+                    <td className="small">{lead ? w.nameOf(lead) : <span className="muted">—</span>}</td>
+                    <td className="num">{n}</td>
+                    <td className="row-actions">
+                      <Button variant="ghost" size="sm" title="Rename" onClick={() => setEdit({ team: t })}>
+                        <Pencil size={15} />
+                      </Button>
+                      <Button variant="ghost" size="sm" title={n ? 'Take its people out of it first' : 'Delete'} disabled={!!n} onClick={() => setDel(t)}>
+                        <Trash2 size={15} />
+                      </Button>
+                    </td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        )}
+      </Drawer>
+      {edit && (
+        <TeamDrawer
+          team={edit.team}
+          tenantId={tenant.id}
+          count={w.teams.length}
+          onClose={() => setEdit(null)}
+          onSaved={(m) => {
+            setEdit(null)
+            onSaved(m)
+          }}
+        />
+      )}
+      <ConfirmModal
+        open={!!del}
+        icon={Trash2}
+        danger
+        title={`Delete ${del?.name ?? ''}?`}
+        message="Nobody is in this team. Tasks and requests that were tagged with it stay, without a team."
+        confirmLabel="Delete"
+        onCancel={() => setDel(null)}
+        onConfirm={() => del && void remove(del)}
+      />
+    </>
   )
 }
