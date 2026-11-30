@@ -41,7 +41,7 @@ export function Md({ text }: { text: string }) {
   }
   for (const raw of text.split('\n')) {
     const line = raw.trimEnd()
-    const bullet = /^\s*[-*•]\s+(.*)$/.exec(line)
+    const bullet = /^\s*[-*•–—]\s+(.*)$/.exec(line)
     const num = /^\s*\d+[.)]\s+(.*)$/.exec(line)
     if (bullet || num) {
       const ordered = !!num && !bullet
