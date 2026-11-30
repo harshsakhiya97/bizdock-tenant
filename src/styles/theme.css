@@ -170,6 +170,10 @@ textarea.input { height: auto; padding: 10px 12px; resize: vertical; }
 /* ── Helpers ─────────────────────────────────────────────── */
 .row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .row-between { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+/* page header: title on the left, buttons stay on the right (a long subtitle wraps instead of pushing them down) */
+.page-top { flex-wrap: nowrap; align-items: flex-start; }
+.page-top > .page-head { flex: 1 1 auto; min-width: 0; }
+.page-top > .page-actions { flex-shrink: 0; margin-left: auto; }
 .stack { display: flex; flex-direction: column; gap: 16px; }
 .muted { color: var(--text-muted); }
 .small { font-size: 12px; }
