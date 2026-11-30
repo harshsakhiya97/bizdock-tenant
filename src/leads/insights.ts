@@ -24,7 +24,11 @@ export async function getLeadInsight(leadId: string): Promise<InsightRow | null>
 /** write it again now (Gemini) */
 export async function refreshLeadInsight(leadId: string): Promise<{ content: LeadInsight; generated_at: string }> {
   const { data, error } = await db().functions.invoke('lead-insight', { body: { action: 'refresh', lead_id: leadId } })
-  if (error) throw new Error(error.message)
+  if (error) {
+    // the function's own reason (e.g. "Please log in again."), not "Edge Function returned a non-2xx status code"
+    const j = await (error as { context?: Response }).context?.json().catch(() => null)
+    throw new Error((j as { error?: string } | null)?.error ?? error.message)
+  }
   if (data?.error) throw new Error(data.error)
   return data
 }
