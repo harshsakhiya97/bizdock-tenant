@@ -37,7 +37,8 @@ export async function saveMeeting(tenantId: string, memberId: string | undefined
   const team = input.kind === 'team'
   const row = {
     kind: input.kind,
-    title: team ? clean(input.title) : null,
+    // team meetings must have one; a lead meeting may (it becomes the Zoom meeting's name)
+    title: clean(input.title),
     agenda: clean(input.agenda),
     lead_id: team ? null : input.lead_id,
     business_id: team ? null : input.business_id,
