@@ -2335,3 +2335,8 @@ audio.watch-media { background: none; }
 .rec-wait.is-processing { background: color-mix(in oklab, var(--warning, #d97706) 12%, transparent); }
 .rec-wait.is-ready { background: color-mix(in oklab, var(--success, #16a34a) 12%, transparent); }
 .rec-wait.is-error { background: color-mix(in oklab, var(--danger, #dc2626) 10%, transparent); }
+/* markdown text (AI summary, notes): show the bullet dots / numbers */
+.ai-md ul { list-style: disc; padding-left: 20px; margin: 4px 0; }
+.ai-md ol { list-style: decimal; padding-left: 20px; margin: 4px 0; }
+.ai-md li { margin: 3px 0; }
+.ai-md li::marker { color: var(--brand); }
