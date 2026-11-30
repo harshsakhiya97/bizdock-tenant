@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { BadgeIndianRupee, Clock, ReceiptText, Wallet } from 'lucide-react'
 import { defaultRange, DateRangePicker, type Range } from '@/components/DateRange'
 import { SearchSelect } from '@/components/SearchSelect'
+import { SortTh, sortParam, type ServerSort } from '@/components/SortTh'
 import { Empty, PageFoot, PageHead, SearchInput, StatCard } from '@/components/ui'
 import { db } from '@/lib/supabase'
 import { useTenant } from '@/tenant/useTenant'
@@ -36,6 +37,7 @@ export function TmPaymentRowsPage() {
   const [debounced, setDebounced] = useState('')
   const [range, setRange] = useState<Range>(defaultRange)
   const [status, setStatus] = useState<string | null>(null)
+  const [sort, setSort] = useState<ServerSort>(null)
   const [page, setPage] = useState(1)
   const [perPage, setPerPage] = useState(20)
   const [data, setData] = useState<Page | null>(null)
@@ -45,18 +47,18 @@ export function TmPaymentRowsPage() {
     const t = window.setTimeout(() => setDebounced(q), 300)
     return () => window.clearTimeout(t)
   }, [q])
-  useEffect(() => setPage(1), [debounced, range, status, perPage])
+  useEffect(() => setPage(1), [debounced, range, status, perPage, sort])
   const load = useCallback(() => {
     const id = ++req.current
     void db()
-      .rpc('tm_payment_rows', { p_tenant: tenant.id, p_q: debounced || null, p_from: range.from || null, p_to: range.to || null, p_status: status, p_offset: (page - 1) * perPage, p_limit: perPage })
+      .rpc('tm_payment_rows', { p_tenant: tenant.id, p_q: debounced || null, p_from: range.from || null, p_to: range.to || null, p_status: status, p_offset: (page - 1) * perPage, p_limit: perPage, p_sort: sortParam(sort) })
       .then(({ data: d, error: e }) => {
         if (id !== req.current) return
         if (e) return setError(e.message)
         setError(null)
         setData(d as Page)
       })
-  }, [tenant.id, debounced, range, status, page, perPage])
+  }, [tenant.id, debounced, range, status, page, perPage, sort])
   useEffect(load, [load])
   const s = data?.stats ?? {}
   return (
@@ -92,15 +94,23 @@ export function TmPaymentRowsPage() {
           <Empty icon={Wallet}>No payments for these filters.</Empty>
         ) : (
           <div className="table-wrap">
-            <table className="table">
+            <table className="table" data-nosort>
               <thead>
                 <tr>
-                  <th>Date</th>
-                  <th>Student</th>
+                  <SortTh k="date" sort={sort} onSort={setSort}>
+                    Date
+                  </SortTh>
+                  <SortTh k="student" sort={sort} onSort={setSort}>
+                    Student
+                  </SortTh>
                   <th>Invoice no.</th>
-                  <th>Course</th>
+                  <SortTh k="course" sort={sort} onSort={setSort}>
+                    Course
+                  </SortTh>
                   <th>Mode</th>
-                  <th className="num">Amount</th>
+                  <SortTh k="amount" sort={sort} onSort={setSort} className="num" firstDir="desc">
+                    Amount
+                  </SortTh>
                   <th>Status</th>
                 </tr>
               </thead>
@@ -126,7 +136,7 @@ export function TmPaymentRowsPage() {
             </table>
           </div>
         )}
-        {!!data?.total && <PageFoot total={data.total} page={page} perPage={perPage} onPage={setPage} onPerPage={setPerPage} sizes={[20, 50, 100]} />}
+        {!!data?.total && <PageFoot total={data.total} page={page} perPage={perPage} onPage={setPage} onPerPage={setPerPage} />}
       </section>
     </>
   )

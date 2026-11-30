@@ -54,14 +54,37 @@ const SORTS: Record<Mode, { value: string; label: string }[]> = {
     { value: 'newest', label: 'Newest first' },
     { value: 'oldest', label: 'Oldest first' },
     { value: 'follow_up', label: 'Follow-up date' },
+    { value: 'follow_up_desc', label: 'Follow-up date, latest first' },
     { value: 'name', label: 'Name A–Z' },
+    { value: 'name_desc', label: 'Name Z–A' },
   ],
   students: [
     { value: 'since', label: 'Newest student first' },
     { value: 'last_purchase', label: 'Latest purchase first' },
+    { value: 'since_asc', label: 'Oldest student first' },
+    { value: 'last_purchase_asc', label: 'Oldest purchase first' },
     { value: 'revenue', label: 'Highest paid first' },
+    { value: 'revenue_asc', label: 'Lowest paid first' },
+    { value: 'purchases', label: 'Most purchases first' },
+    { value: 'purchases_asc', label: 'Fewest purchases first' },
     { value: 'name', label: 'Name A–Z' },
+    { value: 'name_desc', label: 'Name Z–A' },
   ],
+}
+
+/** a header that sorts on the server: first click one order, again the reverse (both are in the sort menu too) */
+function ColSort({ first, second, sort, onSort, right, asc, children }: { first: string; second: string; sort: string; onSort: (v: string) => void; right?: boolean; asc?: boolean; children: React.ReactNode }) {
+  const on = sort === first || sort === second
+  return (
+    <th
+      className={cn('sort-th', on && 'is-sorted')}
+      data-dir={sort === first ? (asc ? 'asc' : 'desc') : sort === second ? (asc ? 'desc' : 'asc') : ''}
+      style={right ? { textAlign: 'right' } : undefined}
+      onClick={() => onSort(sort === first ? second : first)}
+    >
+      {children}
+    </th>
+  )
 }
 
 /**
@@ -100,7 +123,7 @@ export function ServerListPage({ mode, fixed }: { mode: Mode; fixed?: FixedCours
   const [range, setRange] = useState<Range>((kept.range as Range) ?? defaultRange())
   const [sort, setSort] = useState(String(kept.sort ?? SORTS[mode][0].value))
   const [page, setPage] = useState(Number(kept.page ?? 1))
-  const [perPage, setPerPage] = useState(Number(kept.perPage ?? 25))
+  const [perPage, setPerPage] = useState(Number(kept.perPage ?? 20))
   const [data, setData] = useState<Page | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -334,23 +357,37 @@ export function ServerListPage({ mode, fixed }: { mode: Mode; fixed?: FixedCours
           <Empty icon={Users}>{filtered ? 'Nobody matches these filters.' : students ? 'No students yet.' : 'No enquiries yet.'}</Empty>
         ) : (
           <div className={cn('table-wrap', loading && 'is-loading')} style={{ opacity: loading ? 0.6 : 1, transition: 'opacity .15s' }}>
-            <table className="table">
+            <table className="table" data-nosort>
               <thead>
                 <tr>
-                  <th>{term(students ? 'Customer' : 'Lead')}</th>
+                  <ColSort first="name" second="name_desc" sort={sort} onSort={setSort} asc>
+                    {term(students ? 'Customer' : 'Lead')}
+                  </ColSort>
                   <th>Source</th>
                   {students ? (
                     <>
-                      <th>{term('Customer since')}</th>
-                      <th style={{ textAlign: 'right' }}>Purchases</th>
-                      <th>Last {term('product')}</th>
-                      <th style={{ textAlign: 'right' }}>Paid</th>
+                      <ColSort first="since" second="since_asc" sort={sort} onSort={setSort}>
+                        {term('Customer since')}
+                      </ColSort>
+                      <ColSort first="purchases" second="purchases_asc" sort={sort} onSort={setSort} right>
+                        Purchases
+                      </ColSort>
+                      <ColSort first="last_purchase" second="last_purchase_asc" sort={sort} onSort={setSort}>
+                        Last {term('product')}
+                      </ColSort>
+                      <ColSort first="revenue" second="revenue_asc" sort={sort} onSort={setSort} right>
+                        Paid
+                      </ColSort>
                     </>
                   ) : (
                     <>
                       <th>Category</th>
-                      <th>Added</th>
-                      <th>Next follow-up</th>
+                      <ColSort first="newest" second="oldest" sort={sort} onSort={setSort}>
+                        Added
+                      </ColSort>
+                      <ColSort first="follow_up" second="follow_up_desc" sort={sort} onSort={setSort} asc>
+                        Next follow-up
+                      </ColSort>
                     </>
                   )}
                   {!noOwner && <th>Owner</th>}
@@ -411,7 +448,7 @@ export function ServerListPage({ mode, fixed }: { mode: Mode; fixed?: FixedCours
             </table>
           </div>
         )}
-        {!!data?.total && <PageFoot total={data.total} page={page} perPage={perPage} onPage={setPage} onPerPage={setPerPage} sizes={[25, 50, 100]} />}
+        {!!data?.total && <PageFoot total={data.total} page={page} perPage={perPage} onPage={setPage} onPerPage={setPerPage} />}
       </section>
 
       {adding && (

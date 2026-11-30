@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router'
 import { BadgeIndianRupee, Gift, ShoppingBag, Users } from 'lucide-react'
 import { defaultRange, DateRangePicker, type Range } from '@/components/DateRange'
 import { SearchSelect } from '@/components/SearchSelect'
+import { SortTh, sortParam, type ServerSort } from '@/components/SortTh'
 import { Empty, PageFoot, PageHead, SearchInput, StatCard } from '@/components/ui'
 import { db } from '@/lib/supabase'
 import { listProducts } from '@/masters/api'
@@ -52,6 +53,7 @@ export function PurchasesPage() {
   const [source, setSource] = useState<string | null>(null)
   const [course, setCourse] = useState<string | null>(null)
   const [courses, setCourses] = useState<{ id: string; name: string }[]>([])
+  const [sort, setSort] = useState<ServerSort>(null)
   const [page, setPage] = useState(1)
   const [perPage, setPerPage] = useState(20)
   const [data, setData] = useState<Page | null>(null)
@@ -67,7 +69,7 @@ export function PurchasesPage() {
     const t = window.setTimeout(() => setDebounced(q), 300)
     return () => window.clearTimeout(t)
   }, [q])
-  useEffect(() => setPage(1), [debounced, range, source, course, perPage])
+  useEffect(() => setPage(1), [debounced, range, source, course, perPage, sort])
   const load = useCallback(() => {
     const id = ++req.current
     void db()
@@ -80,6 +82,7 @@ export function PurchasesPage() {
         p_to: range.to || null,
         p_offset: (page - 1) * perPage,
         p_limit: perPage,
+        p_sort: sortParam(sort),
       })
       .then(({ data: d, error: e }) => {
         if (id !== req.current) return
@@ -87,7 +90,7 @@ export function PurchasesPage() {
         setError(null)
         setData(d as Page)
       })
-  }, [tenant.id, debounced, source, course, range, page, perPage])
+  }, [tenant.id, debounced, source, course, range, page, perPage, sort])
   useEffect(load, [load])
   const s = data?.stats ?? {}
   return (
@@ -126,15 +129,25 @@ export function PurchasesPage() {
           <Empty icon={ShoppingBag}>No purchases for these filters.</Empty>
         ) : (
           <div className="table-wrap">
-            <table className="table">
+            <table className="table" data-nosort>
               <thead>
                 <tr>
-                  <th>Date</th>
-                  <th>Student</th>
-                  <th>Course</th>
+                  <SortTh k="date" sort={sort} onSort={setSort} firstDir="asc">
+                    Date
+                  </SortTh>
+                  <SortTh k="student" sort={sort} onSort={setSort}>
+                    Student
+                  </SortTh>
+                  <SortTh k="course" sort={sort} onSort={setSort}>
+                    Course
+                  </SortTh>
                   <th>Kind</th>
-                  <th className="num">Amount</th>
-                  <th className="num">Paid</th>
+                  <SortTh k="amount" sort={sort} onSort={setSort} className="num" firstDir="desc">
+                    Amount
+                  </SortTh>
+                  <SortTh k="paid" sort={sort} onSort={setSort} className="num" firstDir="desc">
+                    Paid
+                  </SortTh>
                 </tr>
               </thead>
               <tbody>
@@ -173,7 +186,7 @@ export function PurchasesPage() {
             </table>
           </div>
         )}
-        {!!data?.total && <PageFoot total={data.total} page={page} perPage={perPage} onPage={setPage} onPerPage={setPerPage} sizes={[20, 50, 100]} />}
+        {!!data?.total && <PageFoot total={data.total} page={page} perPage={perPage} onPage={setPage} onPerPage={setPerPage} />}
       </section>
     </>
   )

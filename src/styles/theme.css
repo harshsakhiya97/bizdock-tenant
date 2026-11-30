@@ -512,3 +512,12 @@ body { overscroll-behavior: none; -webkit-tap-highlight-color: transparent; touc
   .drawer-backdrop, .modal-backdrop { height: 100dvh; }
 }
 .profile-actions { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+
+/* column sorting (lib/tableSort): any header with text can be clicked; the sorted one shows its arrow */
+.table thead th:not(:empty):not([data-nosort]) { cursor: pointer; user-select: none; }
+.table thead th:not(:empty):not([data-nosort]):hover { color: var(--text); }
+.table thead th::after { content: ''; display: inline-block; width: 0; margin-left: 0; }
+.table thead th.is-sorted[data-dir='asc']::after { content: '▲'; width: auto; margin-left: 5px; font-size: 9px; vertical-align: 1px; }
+.table thead th.is-sorted[data-dir='desc']::after { content: '▼'; width: auto; margin-left: 5px; font-size: 9px; vertical-align: 1px; }
+.table thead th.sort-th { cursor: pointer; user-select: none; }
+.table thead th.sort-th:hover { color: var(--text); }

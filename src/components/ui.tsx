@@ -270,7 +270,7 @@ export function PageFoot({
   perPage,
   onPage,
   onPerPage,
-  sizes = [10, 20, 50, 100],
+  sizes = [10, 20, 50, 100, 500, 1000, 5000, 10000],
 }: {
   total: number
   page: number

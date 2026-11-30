@@ -5,6 +5,7 @@ import { Button } from '@/components/Button'
 import { defaultRange, DateRangePicker, type Range } from '@/components/DateRange'
 import { Drawer } from '@/components/Drawer'
 import { Select } from '@/components/Field'
+import { SortTh, sortParam, type ServerSort } from '@/components/SortTh'
 import { Empty, PageFoot, PageHead, SearchInput, StatCard } from '@/components/ui'
 import { db } from '@/lib/supabase'
 import { listProducts } from '@/masters/api'
@@ -48,7 +49,7 @@ export function TmPaymentsPage() {
   const [course, setCourse] = useState('')
   const [status, setStatus] = useState('')
   const [page, setPage] = useState(1)
-  const [perPage, setPerPage] = useState(25)
+  const [perPage, setPerPage] = useState(20)
   const [data, setData] = useState<Page | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -64,7 +65,8 @@ export function TmPaymentsPage() {
     const t = window.setTimeout(() => setDebounced(q), 300)
     return () => window.clearTimeout(t)
   }, [q])
-  useEffect(() => setPage(1), [debounced, range, course, status, perPage])
+  const [sort, setSort] = useState<ServerSort>(null)
+  useEffect(() => setPage(1), [debounced, range, course, status, perPage, sort])
 
   const args = useCallback(
     (offset: number, limit: number) => ({
@@ -76,8 +78,9 @@ export function TmPaymentsPage() {
       p_status: status || null,
       p_offset: offset,
       p_limit: limit,
+      p_sort: sortParam(sort),
     }),
-    [tenant.id, debounced, range, course, status],
+    [tenant.id, debounced, range, course, status, sort],
   )
   useEffect(() => {
     const id = ++req.current
@@ -168,14 +171,22 @@ export function TmPaymentsPage() {
           <Empty icon={ReceiptText}>No payments for these filters.</Empty>
         ) : (
           <div className="table-wrap">
-            <table className="table">
+            <table className="table" data-nosort>
               <thead>
                 <tr>
-                  <th>Date</th>
+                  <SortTh k="date" sort={sort} onSort={setSort}>
+                    Date
+                  </SortTh>
                   <th>Invoice no.</th>
-                  <th>Student</th>
-                  <th>Course</th>
-                  <th className="num">Amount</th>
+                  <SortTh k="student" sort={sort} onSort={setSort}>
+                    Student
+                  </SortTh>
+                  <SortTh k="course" sort={sort} onSort={setSort}>
+                    Course
+                  </SortTh>
+                  <SortTh k="amount" sort={sort} onSort={setSort} className="num" firstDir="desc">
+                    Amount
+                  </SortTh>
                   <th className="num">GST</th>
                   <th>Status</th>
                 </tr>
@@ -201,7 +212,7 @@ export function TmPaymentsPage() {
             </table>
           </div>
         )}
-        {!!data?.total && <PageFoot total={data.total} page={page} perPage={perPage} onPage={setPage} onPerPage={setPerPage} sizes={[25, 50, 100]} />}
+        {!!data?.total && <PageFoot total={data.total} page={page} perPage={perPage} onPage={setPage} onPerPage={setPerPage} />}
       </section>
       {open && <InvoiceDrawer row={open} onClose={() => setOpen(null)} onStudent={(id) => navigate(`/leads/${id}`)} />}
     </>
