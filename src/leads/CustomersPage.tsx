@@ -9,7 +9,7 @@ import { activeType, orderNoun } from '@/business/activeType'
 import { Empty, PageHead, Paged, SearchInput, StatCard } from '@/components/ui'
 import { Flash } from '@/components/Flash'
 import { StatRecords, type StatShow, type StatCol } from '@/components/StatRecords'
-import { ALL_DATES, DateRangePicker, isoDay, type Range } from '@/components/DateRange'
+import { defaultRange, DateRangePicker, isoDay, type Range } from '@/components/DateRange'
 import { listBookings } from '@/bookings/api'
 import { BookingDrawer } from '@/bookings/BookingDrawer'
 import { useBookingRefs } from '@/bookings/useBookingRefs'
@@ -71,7 +71,7 @@ export function CustomersPage() {
   // kept for this tab: back from a customer, the same filters
   const [f, setF] = useKept<{ q: string; owner: string; source: string; pay: Pay; sort: Sort; range: Range }>(
     `customers-list.${tenant.id}`,
-    { q: '', owner: '', source: '', pay: '', sort: 'newest', range: ALL_DATES },
+    { q: '', owner: '', source: '', pay: '', sort: 'newest', range: defaultRange() },
     (x) => ({ ...x, range: freshRange(x.range) }),
   )
   const [book, setBook] = useState<{ lead: LeadRow; service: boolean; copy: BookingRow | null } | null>(null)
@@ -216,7 +216,7 @@ export function CustomersPage() {
   }
 
   const scopeText = { all: 'all customers', team: 'your and your team’s customers', own: 'your own customers', none: 'no customers' }[scope('leads')]
-  const filtered = f.q || f.owner || f.source || f.pay || f.sort !== 'newest' || f.range.key !== 'all'
+  const filtered = f.q || f.owner || f.source || f.pay || f.sort !== 'newest' || f.range.key !== 'thisMonth'
 
   return (
     <>
@@ -285,7 +285,7 @@ export function CustomersPage() {
             </div>
           )}
           {filtered && (
-            <button type="button" className="clear-btn" onClick={() => setF({ q: '', owner: '', source: '', pay: '', sort: 'newest', range: ALL_DATES })}>
+            <button type="button" className="clear-btn" onClick={() => setF({ q: '', owner: '', source: '', pay: '', sort: 'newest', range: defaultRange() })}>
               Reset
             </button>
           )}

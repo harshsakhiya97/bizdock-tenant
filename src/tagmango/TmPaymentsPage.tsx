@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { BadgeIndianRupee, Download, FileText, Printer, ReceiptText, RotateCcw, Users } from 'lucide-react'
 import { Button } from '@/components/Button'
-import { ALL_DATES, DateRangePicker, type Range } from '@/components/DateRange'
+import { defaultRange, DateRangePicker, type Range } from '@/components/DateRange'
 import { Drawer } from '@/components/Drawer'
 import { Select } from '@/components/Field'
 import { Empty, PageFoot, PageHead, SearchInput, StatCard } from '@/components/ui'
@@ -44,7 +44,7 @@ export function TmPaymentsPage() {
   const navigate = useNavigate()
   const [q, setQ] = useState('')
   const [debounced, setDebounced] = useState('')
-  const [range, setRange] = useState<Range>(ALL_DATES)
+  const [range, setRange] = useState<Range>(defaultRange)
   const [course, setCourse] = useState('')
   const [status, setStatus] = useState('')
   const [page, setPage] = useState(1)

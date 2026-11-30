@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router'
 import { BadgeIndianRupee, CircleCheck, CircleX, CreditCard, RefreshCw, Undo2 } from 'lucide-react'
 import { ConfirmModal, Empty, PageHead, Paged, SearchInput, StatCard } from '@/components/ui'
 import { useAuth } from '@/auth/useAuth'
-import { ALL_DATES, DateRangePicker, type Range } from '@/components/DateRange'
+import { defaultRange, DateRangePicker, type Range } from '@/components/DateRange'
 import { StatRecords, type StatShow } from '@/components/StatRecords'
 import { db } from '@/lib/supabase'
 import { cn } from '@/lib/cn'
@@ -64,7 +64,7 @@ export function PaymentsLogsPage() {
   const [capturing, setCapturing] = useState<Pay | null>(null)
   const [capBusy, setCapBusy] = useState(false)
   const [capError, setCapError] = useState<string | null>(null)
-  const [range, setRange] = useState<Range>(ALL_DATES)
+  const [range, setRange] = useState<Range>(defaultRange)
   const { from, to } = range
   const [rows, setRows] = useState<Pay[] | null>(null)
   const [q, setQ] = useState('')

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { Clock, Percent, PhoneCall, PhoneMissed } from 'lucide-react'
-import { DateRangePicker, presetRange, rangeLabel, type Range } from '@/components/DateRange'
+import { defaultRange, DateRangePicker, rangeLabel, type Range } from '@/components/DateRange'
 import { StatRecords, type StatCol, type StatShow } from '@/components/StatRecords'
 import { Empty, PageHead, StatCard } from '@/components/ui'
 import { cn } from '@/lib/cn'
@@ -52,7 +52,7 @@ const TYPE: Record<string, string> = { Incoming: 'Incoming', Outgoing: 'Outgoing
 /** Callyzer → Report: the calls of a date range (today by default), a card per Callyzer number; click any number for its calls */
 export function CallyzerReportPage() {
   const tenant = useTenant()
-  const [range, setRange] = useState<Range>(() => presetRange('today'))
+  const [range, setRange] = useState<Range>(defaultRange)
   const { from: dFrom, to: dTo } = range
   const oneDay = dFrom === dTo
   const [rows, setRows] = useState<Cz[] | null>(null)

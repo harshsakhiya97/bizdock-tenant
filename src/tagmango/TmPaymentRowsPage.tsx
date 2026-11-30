@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { BadgeIndianRupee, Clock, ReceiptText, Wallet } from 'lucide-react'
-import { ALL_DATES, DateRangePicker, type Range } from '@/components/DateRange'
+import { defaultRange, DateRangePicker, type Range } from '@/components/DateRange'
 import { SearchSelect } from '@/components/SearchSelect'
 import { Empty, PageFoot, PageHead, SearchInput, StatCard } from '@/components/ui'
 import { db } from '@/lib/supabase'
@@ -34,7 +34,7 @@ export function TmPaymentRowsPage() {
   const tenant = useTenant()
   const [q, setQ] = useState('')
   const [debounced, setDebounced] = useState('')
-  const [range, setRange] = useState<Range>(ALL_DATES)
+  const [range, setRange] = useState<Range>(defaultRange)
   const [status, setStatus] = useState<string | null>(null)
   const [page, setPage] = useState(1)
   const [perPage, setPerPage] = useState(20)

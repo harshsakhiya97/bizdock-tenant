@@ -3,7 +3,7 @@ import { Plus, ReceiptIndianRupee, RefreshCw, Tags, Trash2, Wallet } from 'lucid
 import { useAuth } from '@/auth/useAuth'
 import { useBusiness } from '@/business/useBusiness'
 import { Button } from '@/components/Button'
-import { ALL_DATES, DateRangePicker, type Range } from '@/components/DateRange'
+import { defaultRange, DateRangePicker, type Range } from '@/components/DateRange'
 import { Drawer } from '@/components/Drawer'
 import { FormSection, Label, TextArea, TextInput } from '@/components/Field'
 import { Flash } from '@/components/Flash'
@@ -40,7 +40,7 @@ export function ExpensesPage() {
   const [notice, setNotice] = useState<string | undefined>()
   const [q, setQ] = useState('')
   const [cat, setCat] = useState<string | null>(null)
-  const [range, setRange] = useState<Range>(ALL_DATES)
+  const [range, setRange] = useState<Range>(defaultRange)
   const [open, setOpen] = useState<{ row: Expense | null } | null>(null)
   const [removing, setRemoving] = useState<Expense | null>(null)
   const [busy, setBusy] = useState(false)
@@ -125,14 +125,14 @@ export function ExpensesPage() {
             <SearchSelect value={cat} onChange={setCat} placeholder="All categories" options={EXPENSE_CATEGORIES.map((c) => ({ value: c, label: c }))} />
           </div>
           <DateRangePicker value={range} onChange={setRange} />
-          {(q || cat || range.key !== 'all') && (
+          {(q || cat || range.key !== 'thisMonth') && (
             <button
               type="button"
               className="clear-btn"
               onClick={() => {
                 setQ('')
                 setCat(null)
-                setRange(ALL_DATES)
+                setRange(defaultRange())
               }}
             >
               Reset

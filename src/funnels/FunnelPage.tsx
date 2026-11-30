@@ -26,7 +26,7 @@ import { listWorkflows } from '@/workflows/api'
 import { typeLabel } from './templates'
 import type { FunnelRow, FunnelSheet, FunnelWebhook, LandingPage, SubmissionRow } from './types'
 import { Flash } from '@/components/Flash'
-import { DateRangePicker, isoDay, presetRange, type Range } from '@/components/DateRange'
+import { defaultRange, DateRangePicker, isoDay, type Range } from '@/components/DateRange'
 import { SpendLines, type Line } from './SpendLines'
 import { TEMPERATURES } from '@/leads/labels'
 import { Select } from '@/components/Field'
@@ -63,7 +63,7 @@ export function FunnelPage() {
   const [subs, setSubs] = useState<SubmissionRow[]>([])
   const [leads, setLeads] = useState<LeadRow[] | null>(null)
   // Leads tab: a date range (lead date), and Graph (leads per day, a line per category) or List
-  const [leadRange, setLeadRange] = useState<Range>(() => presetRange('last30'))
+  const [leadRange, setLeadRange] = useState<Range>(defaultRange)
   const [leadView, setLeadView] = useState<'graph' | 'list'>('graph')
   const [leadTemp, setLeadTemp] = useState('')
   // Leads tab: the Google Sheet a lead came from

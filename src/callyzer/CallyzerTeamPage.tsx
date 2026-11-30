@@ -3,7 +3,7 @@ import { PlayRecording } from './PlayRecording'
 import { Link } from 'react-router'
 import { Drawer } from '@/components/Drawer'
 import { CheckCircle2, MicOff, PhoneOff, RefreshCw, TriangleAlert } from 'lucide-react'
-import { ALL_DATES, DateRangePicker, type Range } from '@/components/DateRange'
+import { defaultRange, DateRangePicker, type Range } from '@/components/DateRange'
 import { Empty, PageHead, Paged, StatCard } from '@/components/ui'
 import { StatRecords, type StatShow } from '@/components/StatRecords'
 import { cn } from '@/lib/cn'
@@ -59,7 +59,7 @@ const bounds = (r: Range) => {
 /** Callyzer → Team numbers: per staff number, are recordings reaching Callyzer? (every call, not only to leads) */
 export function CallyzerTeamPage() {
   const tenant = useTenant()
-  const [range, setRange] = useState<Range>(ALL_DATES)
+  const [range, setRange] = useState<Range>(defaultRange)
   const [rows, setRows] = useState<Row[] | null>(null)
   const [error, setError] = useState<string | null>(null)
 

@@ -9,7 +9,7 @@ import { db } from '@/lib/supabase'
 import { cn } from '@/lib/cn'
 import { useTenant } from '@/tenant/useTenant'
 import { useBusiness } from '@/business/useBusiness'
-import { DateRangePicker, type Range } from '@/components/DateRange'
+import { defaultRange, DateRangePicker, type Range } from '@/components/DateRange'
 import { at, nicePhone as waPhone } from '@/integrations/waLogs'
 import { Select } from '@/components/Field'
 
@@ -47,7 +47,7 @@ export function CallyzerLogsPage() {
   const tenant = useTenant()
   const navigate = useNavigate()
   const { selected, sub } = useBusiness()
-  const [range, setRange] = useState<Range>(() => ({ key: 'custom', from: ago(30), to: day(new Date()) }))
+  const [range, setRange] = useState<Range>(defaultRange)
   const { from, to } = range
   const [rows, setRows] = useState<CallLog[] | null>(null)
   const [error, setError] = useState<string | null>(null)

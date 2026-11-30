@@ -4,7 +4,7 @@ import { Act, Acts } from '@/components/Acts'
 import { Link, useSearchParams } from 'react-router'
 import { AlertTriangle, BadgeIndianRupee, FileText, Printer, Wallet } from 'lucide-react'
 import { useBusiness } from '@/business/useBusiness'
-import { ALL_DATES, DateRangePicker, type Range } from '@/components/DateRange'
+import { defaultRange, DateRangePicker, type Range } from '@/components/DateRange'
 import { Empty, PageHead, SearchInput, StatCard, Paged } from '@/components/ui'
 import { cn } from '@/lib/cn'
 import { money } from '@/leads/labels'
@@ -45,7 +45,7 @@ export function InvoicesPage() {
   const [error, setError] = useState<string | null>(null)
   const [f, setF] = useKept(`invoices.${tenant.id}`, { q: '', state: '' })
   // the invoice date (or the booking's date before an invoice no.); All dates by default
-  const [range, setRange] = useState<Range>(ALL_DATES)
+  const [range, setRange] = useState<Range>(defaultRange)
   // invoices of orders (Default / Brand Deals): their order numbers, by invoice id
   const [orderNos, setOrderNos] = useState<Map<string, string>>(new Map())
   // Print: the company details again from Masters (as the invoice's Print / PDF), then the print page in a new tab
@@ -148,13 +148,13 @@ export function InvoicesPage() {
             ))}
           </Select>
           <DateRangePicker value={range} onChange={setRange} allDates />
-          {(f.q || f.state || range.key !== 'all') && (
+          {(f.q || f.state || range.key !== 'thisMonth') && (
             <button
               type="button"
               className="clear-btn"
               onClick={() => {
                 setF({ q: '', state: '' })
-                setRange(ALL_DATES)
+                setRange(defaultRange())
               }}
             >
               Reset

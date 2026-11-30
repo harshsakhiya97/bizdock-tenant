@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router'
 import { BadgeIndianRupee, GraduationCap, RefreshCw, Undo2, Users, Wallet } from 'lucide-react'
 import { useAuth } from '@/auth/useAuth'
 import { useBusiness } from '@/business/useBusiness'
-import { ALL_DATES, DateRangePicker, type Range } from '@/components/DateRange'
+import { defaultRange, DateRangePicker, type Range } from '@/components/DateRange'
 import { SearchSelect } from '@/components/SearchSelect'
 import { Empty, PageHead, Paged, SearchInput, StatCard } from '@/components/ui'
 import { money } from '@/leads/labels'
@@ -59,7 +59,7 @@ export function EnrolledCoursesPage() {
   const [course, setCourse] = useState<string | null>(null)
   const [pay, setPay] = useState<string | null>(null)
   const [age, setAge] = useState<string | null>(null)
-  const [range, setRange] = useState<Range>(ALL_DATES)
+  const [range, setRange] = useState<Range>(defaultRange)
 
   const load = useCallback(() => {
     setRows(null)
@@ -132,7 +132,7 @@ export function EnrolledCoursesPage() {
             />
           </div>
           <DateRangePicker value={range} onChange={setRange} />
-          {(q || course || pay || age || range.key !== 'all') && (
+          {(q || course || pay || age || range.key !== 'thisMonth') && (
             <button
               type="button"
               className="clear-btn"
@@ -141,7 +141,7 @@ export function EnrolledCoursesPage() {
                 setCourse(null)
                 setPay(null)
                 setAge(null)
-                setRange(ALL_DATES)
+                setRange(defaultRange())
               }}
             >
               Reset

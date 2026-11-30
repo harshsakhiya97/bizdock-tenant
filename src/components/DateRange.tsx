@@ -49,6 +49,9 @@ export function presetRange(key: Exclude<RangeKey, 'custom'>): Range {
 /** every date: no date filter (from and to are '') */
 export const ALL_DATES: Range = { key: 'all', from: '', to: '' }
 
+/** the date filters' starting value everywhere: This month (1st of the month to today) */
+export const defaultRange = (): Range => presetRange('thisMonth')
+
 export function rangeLabel(r: Range) {
   if (r.key === 'all') return 'All dates'
   const name = r.key === 'custom' ? 'Custom' : PRESETS.find((p) => p.key === r.key)!.label

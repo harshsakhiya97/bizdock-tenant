@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { RefreshCw } from 'lucide-react'
-import { ALL_DATES, DateRangePicker, type Range } from '@/components/DateRange'
+import { defaultRange, DateRangePicker, type Range } from '@/components/DateRange'
 import { PageHead } from '@/components/ui'
 import { useBusiness } from '@/business/useBusiness'
 import { money } from '@/leads/labels'
@@ -38,7 +38,7 @@ export function CourseDashboard() {
   const tenant = useTenant()
   const term = useTerm()
   const { selected } = useBusiness()
-  const [range, setRange] = useState<Range>(ALL_DATES)
+  const [range, setRange] = useState<Range>(defaultRange)
   const [d, setD] = useState<Data | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [tick, setTick] = useState(0)

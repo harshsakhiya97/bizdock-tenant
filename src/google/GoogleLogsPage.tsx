@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { ArrowLeft, RefreshCw, X } from 'lucide-react'
-import { DateRangePicker, presetRange, type Range } from '@/components/DateRange'
+import { defaultRange, DateRangePicker, type Range } from '@/components/DateRange'
 import { Empty, PageHead, Paged, SearchInput } from '@/components/ui'
 import { Flash } from '@/components/Flash'
 import { cn } from '@/lib/cn'
@@ -26,7 +26,7 @@ export function GoogleLogsPage() {
   const [accounts, setAccounts] = useState<GAccount[]>([])
   const [tree, setTree] = useState<Awaited<ReturnType<typeof googleStructure>> | null>(null)
   const [days, setDays] = useState<Record<Level, GDay[]> | null>(null)
-  const [range, setRange] = useState<Range>(() => presetRange('last30'))
+  const [range, setRange] = useState<Range>(defaultRange)
   const { from, to } = range
   const [account, setAccount] = useState('')
   const [level, setLevel] = useState<Level>('campaigns')

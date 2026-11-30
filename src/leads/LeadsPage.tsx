@@ -30,7 +30,7 @@ import type { LeadRow, MemberOption, Option, Temperature } from './types'
 import { Flash } from '@/components/Flash'
 import { StatRecords, type StatShow } from '@/components/StatRecords'
 import { leadCols } from './statCols'
-import { ALL_DATES, DateRangePicker, isoDay, type Range } from '@/components/DateRange'
+import { defaultRange, DateRangePicker, isoDay, type Range } from '@/components/DateRange'
 import { listCustomerRevenue, type Revenue } from './customers'
 import { Select } from '@/components/Field'
 
@@ -45,7 +45,7 @@ const POD_COLS: KanbanCol[] = [
 ]
 /** Creative Studio → Leads board: no meetings */
 const STUDIO_COLS: KanbanCol[] = POD_COLS.filter((c) => c.key !== 'meetings')
-const EMPTY: Filters = { q: '', funnel: '', sheet: '', source: '', temp: '', owner: '', followUp: '', form: '', step: '', archived: false, sort: 'newest', range: ALL_DATES }
+const EMPTY: Filters = { q: '', funnel: '', sheet: '', source: '', temp: '', owner: '', followUp: '', form: '', step: '', archived: false, sort: 'newest', range: defaultRange() }
 // the lead's creation date in the picked range
 const inRange = (iso: string, r: Range) => r.key === 'all' || ((d) => d >= r.from && d <= r.to)(isoDay(new Date(iso)))
 

@@ -8,7 +8,7 @@ import { funnelDaySpend, type AdAccount, type AdSet, type Campaign } from '@/met
 import { AdPreviewDrawer } from '@/meta/AdPreviewDrawer'
 import { GoogleAdDrawer } from '@/google/GoogleAdDrawer'
 import { funnelGoogleAdDays, type GAd, type GCampaign } from '@/google/api'
-import { DateRangePicker, presetRange, type Range } from '@/components/DateRange'
+import { defaultRange, DateRangePicker, type Range } from '@/components/DateRange'
 
 // ---------- helpers ----------
 const inr = (n: number) => `₹${Number(n || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
@@ -217,7 +217,7 @@ export function FunnelDaySpend({
   const setWord = google ? 'Ad group' : 'Ad set'
   const tenant = useTenant()
   // same presets as Facebook Ads Manager (Last 30 days ends yesterday)
-  const [own, setRange] = useState<Range>(() => presetRange('last30'))
+  const [own, setRange] = useState<Range>(defaultRange)
   const range = fixed ?? own
   const { from, to } = range
   // the period before, as long (for the ▲ ▼ on the tiles)

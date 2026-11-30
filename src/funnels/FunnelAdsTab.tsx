@@ -2,7 +2,7 @@ import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { ChevronRight, Megaphone, RefreshCw } from 'lucide-react'
 import { Empty } from '@/components/ui'
-import { DateRangePicker, presetRange, type Range } from '@/components/DateRange'
+import { defaultRange, DateRangePicker, type Range } from '@/components/DateRange'
 import { freshRange, useKept } from '@/lib/useKept'
 import { cn } from '@/lib/cn'
 import { useTenant } from '@/tenant/useTenant'
@@ -29,7 +29,7 @@ export function FunnelAdsTab({ funnelId, canEdit, onSaved }: { funnelId: string;
   const [spend, setSpend] = useState<{ c: Map<string, number>; s: Map<string, number> }>({ c: new Map(), s: new Map() })
   const [busy, setBusy] = useState(false)
   // same presets as Facebook Ads Manager (Last 30 days ends yesterday); spend in the tables and the report is for these dates
-  const [range, setRange] = useKept<Range>(`funnel-ads-range:${funnelId}`, () => presetRange('last30'), freshRange)
+  const [range, setRange] = useKept<Range>(`funnel-ads-range:${funnelId}`, defaultRange, freshRange)
   const [error, setError] = useState<string | null>(null)
 
   const load = useCallback(() => {

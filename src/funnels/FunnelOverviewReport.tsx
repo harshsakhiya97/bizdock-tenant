@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router'
 import { useAuth } from '@/auth/useAuth'
 import { BT } from '@/auth/auth-context'
 import { activeType } from '@/business/activeType'
-import { presetRange, rangeLabel, type Range } from '@/components/DateRange'
+import { defaultRange, rangeLabel, type Range } from '@/components/DateRange'
 import { StatRecords, type StatShow } from '@/components/StatRecords'
 import { leadCols } from '@/leads/statCols'
 import type { LeadRow, MemberOption } from '@/leads/types'
@@ -21,7 +21,7 @@ export function FunnelOverviewReport({ funnel, leads, subs, members }: { funnel:
   const { businesses } = useAuth()
   // the report's period and source (Overall / Facebook / Google); the tiles follow them too.
   // Same presets as Facebook Ads Manager (Last 30 days ends yesterday), so the numbers match
-  const [repRange, setRepRange] = useState<Range>(() => presetRange('last30'))
+  const [repRange, setRepRange] = useState<Range>(defaultRange)
   const [repSrc, setRepSrc] = useState<Src>('all')
   const [leadShow, setLeadShow] = useState<StatShow<LeadRow> | null>(null)
   const [subShow, setSubShow] = useState<StatShow<SubmissionRow> | null>(null)

@@ -2,7 +2,7 @@ import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { ChartNoAxesColumn, ChevronRight, RefreshCw } from 'lucide-react'
 import { Empty } from '@/components/ui'
-import { DateRangePicker, presetRange, type Range } from '@/components/DateRange'
+import { defaultRange, DateRangePicker, type Range } from '@/components/DateRange'
 import { freshRange, useKept } from '@/lib/useKept'
 import { cn } from '@/lib/cn'
 import { useTenant } from '@/tenant/useTenant'
@@ -27,7 +27,7 @@ export function FunnelGoogleTab({ funnelId, canEdit, onSaved }: { funnelId: stri
   const [spend, setSpend] = useState<Map<string, number>>(new Map())
   const [busy, setBusy] = useState(false)
   // spend in the tables and the insights is for these dates
-  const [range, setRange] = useKept<Range>(`funnel-google-range:${funnelId}`, () => presetRange('last30'), freshRange)
+  const [range, setRange] = useKept<Range>(`funnel-google-range:${funnelId}`, defaultRange, freshRange)
   const [error, setError] = useState<string | null>(null)
 
   const load = useCallback(() => {

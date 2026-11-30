@@ -3,7 +3,7 @@ import { Link } from 'react-router'
 import { ArrowLeft, Megaphone, RefreshCw, X } from 'lucide-react'
 import { ConfirmModal, Empty, PageHead, Paged, SearchInput } from '@/components/ui'
 import { Flash } from '@/components/Flash'
-import { DateRangePicker, presetRange, type Range } from '@/components/DateRange'
+import { defaultRange, DateRangePicker, type Range } from '@/components/DateRange'
 import { cn } from '@/lib/cn'
 import { useTenant } from '@/tenant/useTenant'
 import { disconnectIntegration, listIntegrations, type IntegrationRow } from '@/integrations/api'
@@ -47,7 +47,7 @@ export function MetaLogsPage() {
   const [accounts, setAccounts] = useState<AdAccount[]>([])
   const [data, setData] = useState<Awaited<ReturnType<typeof metaLogs>> | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [range, setRange] = useState<Range>(() => presetRange('last30'))
+  const [range, setRange] = useState<Range>(defaultRange)
   const { from, to } = range
   const [account, setAccount] = useState('')
   const [level, setLevel] = useState<Level>('campaigns')

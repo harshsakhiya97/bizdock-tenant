@@ -3,7 +3,7 @@ import { useKept } from '@/lib/useKept'
 import { Link, useNavigate } from 'react-router'
 import { AlertTriangle, Clock, Wallet } from 'lucide-react'
 import { useBusiness } from '@/business/useBusiness'
-import { ALL_DATES, DateRangePicker, type Range } from '@/components/DateRange'
+import { defaultRange, DateRangePicker, type Range } from '@/components/DateRange'
 import { SearchSelect } from '@/components/SearchSelect'
 import { Empty, PageHead, Paged, SearchInput, StatCard } from '@/components/ui'
 import { cn } from '@/lib/cn'
@@ -53,7 +53,7 @@ export function InvoicePaymentsPage() {
   const [members, setMembers] = useState<MemberOption[]>([])
   const [error, setError] = useState<string | null>(null)
   // default: all dates
-  const [range, setRange] = useState<Range>(ALL_DATES)
+  const [range, setRange] = useState<Range>(defaultRange)
   const [f, setF] = useKept(`invoice-payments.${tenant.id}`, { q: '', state: '', mode: '', by: '' })
 
   const load = useCallback(() => {

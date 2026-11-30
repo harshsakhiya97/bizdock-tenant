@@ -14,7 +14,7 @@ import { activeType, orderNoun } from '@/business/activeType'
 import { ConfirmModal, Empty, PageHead, Paged, SearchInput, StatCard } from '@/components/ui'
 import { Flash } from '@/components/Flash'
 import { StatRecords, type StatShow } from '@/components/StatRecords'
-import { ALL_DATES, DateRangePicker } from '@/components/DateRange'
+import { defaultRange, DateRangePicker } from '@/components/DateRange'
 import { listLeads, listMemberOptions } from '@/leads/api'
 import { money } from '@/leads/labels'
 import type { LeadRow, MemberOption } from '@/leads/types'
@@ -67,7 +67,7 @@ export function OrdersPage({ bookings = false }: { bookings?: boolean }) {
   const [members, setMembers] = useState<MemberOption[]>([])
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
-  const [f, setF] = useKept(`orders.${tenant.id}`, { q: '', status: '', pay: '', overdue: false, member: '', range: ALL_DATES }, (x) => ({ ...x, range: freshRange(x.range) }))
+  const [f, setF] = useKept(`orders.${tenant.id}`, { q: '', status: '', pay: '', overdue: false, member: '', range: defaultRange() }, (x) => ({ ...x, range: freshRange(x.range) }))
   const [open, setOpen] = useState<{ booking: BookingRow | null; copy?: BookingRow } | null>(null)
   const [invoices, setInvoices] = useState<Map<string, InvoiceRow>>(new Map())
   // orders ticked for one invoice
@@ -170,7 +170,7 @@ export function OrdersPage({ bookings = false }: { bookings?: boolean }) {
     setError(null)
     setInvoicing(pickedRows)
   }
-  const filtered = f.q || f.status || f.pay || f.overdue || f.member || f.range.key !== 'all'
+  const filtered = f.q || f.status || f.pay || f.overdue || f.member || f.range.key !== 'thisMonth'
 
   return (
     <>
@@ -234,7 +234,7 @@ export function OrdersPage({ bookings = false }: { bookings?: boolean }) {
           </label>
           <DateRangePicker allDates future value={f.range} onChange={(range) => setF((x) => ({ ...x, range }))} />
           {filtered && (
-            <button type="button" className="clear-btn" onClick={() => setF({ q: '', status: '', pay: '', overdue: false, member: '', range: ALL_DATES })}>
+            <button type="button" className="clear-btn" onClick={() => setF({ q: '', status: '', pay: '', overdue: false, member: '', range: defaultRange() })}>
               Reset
             </button>
           )}

@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router'
 import { BadgeIndianRupee, CalendarClock, Download, Flame, GraduationCap, Plus, ShoppingBag, Upload, Users, Wallet } from 'lucide-react'
 import { useAuth } from '@/auth/useAuth'
 import { useBusiness } from '@/business/useBusiness'
-import { ALL_DATES, DateRangePicker, type Range } from '@/components/DateRange'
+import { defaultRange, DateRangePicker, type Range } from '@/components/DateRange'
 import { Flash } from '@/components/Flash'
 import { Select } from '@/components/Field'
 import { Empty, PageFoot, PageHead, SearchInput, StatCard } from '@/components/ui'
@@ -93,7 +93,7 @@ export function ServerListPage({ mode, fixed }: { mode: Mode; fixed?: FixedCours
   const [owner, setOwner] = useState(String(kept.owner ?? ''))
   const [temp, setTemp] = useState(String(kept.temp ?? ''))
   const [course, setCourse] = useState(fixed ? fixed.courseId : String(kept.course ?? ''))
-  const [range, setRange] = useState<Range>((kept.range as Range) ?? ALL_DATES)
+  const [range, setRange] = useState<Range>((kept.range as Range) ?? defaultRange())
   const [sort, setSort] = useState(String(kept.sort ?? SORTS[mode][0].value))
   const [page, setPage] = useState(Number(kept.page ?? 1))
   const [perPage, setPerPage] = useState(Number(kept.perPage ?? 25))
