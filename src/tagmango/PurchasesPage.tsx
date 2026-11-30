@@ -1,0 +1,176 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { useNavigate } from 'react-router'
+import { BadgeIndianRupee, Gift, ShoppingBag, Users } from 'lucide-react'
+import { defaultRange, DateRangePicker, type Range } from '@/components/DateRange'
+import { SearchSelect } from '@/components/SearchSelect'
+import { Empty, PageFoot, PageHead, SearchInput, StatCard } from '@/components/ui'
+import { db } from '@/lib/supabase'
+import { listProducts } from '@/masters/api'
+import { useTenant } from '@/tenant/useTenant'
+
+type Source = 'tagmango' | 'given' | 'crm'
+type Row = {
+  id: string
+  lead_id: string | null
+  name: string
+  purchase_date: string
+  purchased_at: string | null
+  total_amount: number
+  paid_amount: number
+  refund_amount: number | null
+  status: string
+  notes: string | null
+  source: Source
+  tm_status: string | null
+  buyer: string
+  phone: string | null
+  email: string | null
+}
+type Page = {
+  total: number
+  rows: Row[]
+  stats: { count?: number; billed?: number; paid?: number; tagmango?: number; given?: number; crm?: number; students?: number }
+  denied?: boolean
+}
+
+const rs = (n: number | null | undefined) => `₹${Number(n ?? 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`
+const day = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
+const clock = (d: string | null) => (d ? new Date(d).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true }) : '')
+const SOURCE: Record<Source, { label: string; tone: string }> = {
+  tagmango: { label: 'Paid on TagMango', tone: 'badge-success' },
+  given: { label: 'Given on TagMango', tone: 'badge-info' },
+  crm: { label: 'Added in CRM', tone: 'badge-brand' },
+}
+
+/** Billing → Purchases: every course purchase — paid on TagMango, given by hand on TagMango (₹0), added in the CRM. */
+export function PurchasesPage() {
+  const tenant = useTenant()
+  const navigate = useNavigate()
+  const [q, setQ] = useState('')
+  const [debounced, setDebounced] = useState('')
+  const [range, setRange] = useState<Range>(defaultRange)
+  const [source, setSource] = useState<string | null>(null)
+  const [course, setCourse] = useState<string | null>(null)
+  const [courses, setCourses] = useState<{ id: string; name: string }[]>([])
+  const [page, setPage] = useState(1)
+  const [perPage, setPerPage] = useState(20)
+  const [data, setData] = useState<Page | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const req = useRef(0)
+  useEffect(() => {
+    void listProducts(tenant.id).then(
+      (p) => setCourses(p.filter((x) => x.kind === 'product').map((x) => ({ id: x.id, name: x.name }))),
+      () => setCourses([]),
+    )
+  }, [tenant.id])
+  useEffect(() => {
+    const t = window.setTimeout(() => setDebounced(q), 300)
+    return () => window.clearTimeout(t)
+  }, [q])
+  useEffect(() => setPage(1), [debounced, range, source, course, perPage])
+  const load = useCallback(() => {
+    const id = ++req.current
+    void db()
+      .rpc('purchases_page', {
+        p_tenant: tenant.id,
+        p_q: debounced || null,
+        p_source: source,
+        p_course: course,
+        p_from: range.from || null,
+        p_to: range.to || null,
+        p_offset: (page - 1) * perPage,
+        p_limit: perPage,
+      })
+      .then(({ data: d, error: e }) => {
+        if (id !== req.current) return
+        if (e) return setError(e.message)
+        setError(null)
+        setData(d as Page)
+      })
+  }, [tenant.id, debounced, source, course, range, page, perPage])
+  useEffect(load, [load])
+  const s = data?.stats ?? {}
+  return (
+    <>
+      <PageHead title="Purchases" subtitle="Every course a student has: paid on TagMango, given by hand on TagMango (₹0) and added here in the CRM." />
+      {error && <div className="alert alert-error">{error}</div>}
+      {data?.denied && <div className="alert alert-error">You don't have access to purchases. Ask the Owner or Admin / HR.</div>}
+      <div className="stat-grid">
+        <StatCard icon={ShoppingBag} tone="brand" value={(s.count ?? 0).toLocaleString('en-IN')} label="Purchases" hint={`${(s.tagmango ?? 0).toLocaleString('en-IN')} TagMango · ${(s.crm ?? 0).toLocaleString('en-IN')} CRM`} />
+        <StatCard icon={Gift} tone="info" value={(s.given ?? 0).toLocaleString('en-IN')} label="Given free" hint="by hand on TagMango (₹0)" />
+        <StatCard icon={BadgeIndianRupee} tone="success" value={rs(s.paid)} label="Paid" hint={Number(s.billed ?? 0) - Number(s.paid ?? 0) > 0.01 ? `${rs(Number(s.billed) - Number(s.paid))} due` : 'nothing due'} />
+        <StatCard icon={Users} tone="warning" value={(s.students ?? 0).toLocaleString('en-IN')} label="Students" hint="with these purchases" />
+      </div>
+      <section className="panel">
+        <div className="page-filters">
+          <SearchInput placeholder="Student, phone, email, course or TagMango ID" value={q} onChange={setQ} width={300} />
+          <div style={{ width: 200 }}>
+            <SearchSelect
+              value={source}
+              onChange={(v) => setSource(v)}
+              placeholder="All kinds"
+              options={[
+                { value: 'tagmango', label: 'Paid on TagMango' },
+                { value: 'given', label: 'Given on TagMango (₹0)' },
+                { value: 'crm', label: 'Added in CRM' },
+              ]}
+            />
+          </div>
+          <div style={{ width: 260 }}>
+            <SearchSelect value={course} onChange={(v) => setCourse(v)} placeholder="All courses" options={courses.map((c) => ({ value: c.id, label: c.name }))} />
+          </div>
+          <DateRangePicker value={range} onChange={setRange} allDates />
+        </div>
+        {!data ? (
+          <div className="empty">Loading…</div>
+        ) : !data.rows.length ? (
+          <Empty icon={ShoppingBag}>No purchases for these filters.</Empty>
+        ) : (
+          <div className="table-wrap">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Student</th>
+                  <th>Course</th>
+                  <th>Kind</th>
+                  <th className="num">Amount</th>
+                  <th className="num">Paid</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.rows.map((r) => (
+                  <tr key={r.id} className={r.lead_id ? 'is-clickable' : undefined} onClick={() => r.lead_id && navigate(`/leads/${r.lead_id}`)}>
+                    <td className="nowrap small">
+                      {day(r.purchase_date)}
+                      {r.purchased_at && <div className="muted small">{clock(r.purchased_at)}</div>}
+                    </td>
+                    <td>
+                      <b>{r.buyer || '—'}</b>
+                      <div className="muted small">{r.phone ?? r.email ?? ''}</div>
+                    </td>
+                    <td className="small">
+                      {r.name}
+                      {r.source === 'given' && r.notes && <div className="muted small">{r.notes.replace(/^Given on TagMango · /, '')}</div>}
+                      {r.status === 'cancelled' && <div className="small tone-danger">Cancelled</div>}
+                    </td>
+                    <td>
+                      <span className={`badge ${SOURCE[r.source].tone}`}>{SOURCE[r.source].label}</span>
+                    </td>
+                    <td className="num">{rs(r.total_amount)}</td>
+                    <td className="num">
+                      <b>{rs(r.paid_amount)}</b>
+                      {Number(r.total_amount) - Number(r.paid_amount) > 0.01 && <div className="small tone-warning">{rs(Number(r.total_amount) - Number(r.paid_amount))} due</div>}
+                      {Number(r.refund_amount ?? 0) > 0 && <div className="small tone-danger">{rs(r.refund_amount)} refunded</div>}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        {!!data?.total && <PageFoot total={data.total} page={page} perPage={perPage} onPage={setPage} onPerPage={setPerPage} sizes={[20, 50, 100]} />}
+      </section>
+    </>
+  )
+}

@@ -1,4 +1,4 @@
-import { Presentation, Crown, Award, ClipboardCheck, FileCheck2, Gauge, Target, BarChart3, BadgeIndianRupee, Zap, Blocks, GraduationCap, TrendingUp, Wallet, Building2, CalendarCheck, CalendarClock, Clock3, Contact, CreditCard, Database, FileText, Handshake, LayoutGrid, Megaphone, MessageCircle, MessageSquareText, MessagesSquare, Network, PackageCheck, Phone, PhoneCall, PhoneOutgoing, Plug, ScrollText, ShieldCheck, Sparkles, Sun, User, Users, Users2, Workflow, type LucideIcon } from 'lucide-react'
+import { ShoppingBag, Presentation, Crown, Award, ClipboardCheck, FileCheck2, Gauge, Target, BarChart3, BadgeIndianRupee, Zap, Blocks, GraduationCap, TrendingUp, Wallet, Building2, CalendarCheck, CalendarClock, Clock3, Contact, CreditCard, Database, FileText, Handshake, LayoutGrid, Megaphone, MessageCircle, MessageSquareText, MessagesSquare, Network, PackageCheck, Phone, PhoneCall, PhoneOutgoing, Plug, ScrollText, ShieldCheck, Sparkles, Sun, User, Users, Users2, Workflow, type LucideIcon } from 'lucide-react'
 import { type SubBusinessType } from '@/auth/auth-context'
 
 /** `module` (+ `action`, default view): only shown to people with that permission */
@@ -110,6 +110,7 @@ export const navSections: { title: string; /** no heading shown in the side menu
       { to: '/inner-circle', label: 'Inner Circle', icon: Crown, area: 'leads', optIn: true },
       { to: '/webinars', label: 'Webinars', icon: Presentation, module: 'calendar', optIn: true },
       { to: '/tm-payment-rows', label: 'Payments', icon: Wallet, optIn: true },
+      { to: '/all-purchases', label: 'Purchases', icon: ShoppingBag, optIn: true },
       { to: '/teams-roles', label: 'Teams & Roles', icon: Users2, optIn: true },
       { to: '/tasks', label: 'Tasks', icon: ClipboardCheck, optIn: true },
       { to: '/requests', label: 'Requests', icon: FileCheck2, optIn: true },
@@ -151,7 +152,7 @@ export const menuLayouts: Record<string, { title: string; items: LayoutItem[] }[
   manifest: [
     { title: 'Overview', items: ['/dashboard', '/my-day', { to: '/meetings', label: 'Calendar' }] },
     { title: 'Students', items: ['/leads', '/customers', '/inner-circle', '/webinars', '/follow-ups'] },
-    { title: 'Billing', items: [{ to: '/tm-payments', label: 'Invoices', icon: FileText }, '/tm-payment-rows', { to: '/payments/logs', label: 'Razorpay' }] },
+    { title: 'Billing', items: [{ to: '/tm-payments', label: 'Invoices', icon: FileText }, '/tm-payment-rows', '/all-purchases', { to: '/payments/logs', label: 'Razorpay' }] },
     { title: 'Team', items: [{ to: '/performance', label: 'Performance' }, '/team-members', '/teams-roles', '/tasks', '/requests', '/attendance'] },
     // Automation as in Pride: Funnels and Workflows under it
     { title: 'Growth', items: ['/automation', '/whatsapp', '/ai-calling'] },
@@ -190,6 +191,7 @@ export const pageMeta: Record<string, { title: string; crumb: string; icon: Luci
   '/performance': { title: 'Performance', crumb: 'Tasks, KPI scores, scorecards & follow-ups', icon: TrendingUp },
   '/webinars': { title: 'Webinars', crumb: 'Webinars & their dates', icon: Presentation },
   '/tm-payment-rows': { title: 'Payments', crumb: 'Payments received', icon: Wallet },
+  '/all-purchases': { title: 'Purchases', crumb: 'Paid, given free and added in the CRM', icon: ShoppingBag },
   '/teams-roles': { title: 'Teams & Roles', crumb: 'Teams, roles & KRAs', icon: Users2 },
   '/inner-circle': { title: 'Inner Circle', crumb: 'Inner Circle members', icon: Crown },
   '/tm-payments': { title: 'Invoices', crumb: 'Course purchases, TagMango & CRM', icon: FileText },
