@@ -32,11 +32,6 @@ type CallLog = {
 /** calls keep the 10-digit number */
 const nicePhone = (p: string) => (p.length === 10 ? `+91 ${p.slice(0, 5)} ${p.slice(5)}` : p ? waPhone(p.replace(/\D/g, '')) : '—')
 const day = (d: Date) => d.toLocaleDateString('en-CA')
-const ago = (n: number) => {
-  const d = new Date()
-  d.setDate(d.getDate() - n)
-  return day(d)
-}
 const secs = (n: number | null) => (!n ? '0s' : n >= 3600 ? `${Math.floor(n / 3600)}h ${Math.floor((n % 3600) / 60)}m` : n >= 60 ? `${Math.floor(n / 60)}m ${n % 60}s` : `${n}s`)
 const DIR: Record<string, string> = { incoming: 'Incoming', outgoing: 'Outgoing', missed: 'Missed', rejected: 'Rejected', unknown: '—' }
 const name = (r: CallLog) => r.lead_name ?? ''

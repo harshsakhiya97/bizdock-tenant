@@ -6,7 +6,6 @@ import { Label, PasswordInput, TextInput } from '@/components/Field'
 import { DevelopedBy } from '@/components/DevelopedBy'
 import { TenantLogo } from '@/components/Logo'
 import { Splash } from '@/components/Splash'
-import { APP_VERSION } from '@/config'
 import { db } from '@/lib/supabase'
 import { useTenant } from '@/tenant/useTenant'
 

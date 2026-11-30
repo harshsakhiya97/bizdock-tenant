@@ -11,7 +11,7 @@ import { ConfirmModal, Empty, PageHead, SearchInput, Paged } from '@/components/
 import { cn } from '@/lib/cn'
 import { useTenant } from '@/tenant/useTenant'
 import { archiveWorkflow, createWorkflow, listWorkflows, loadRefData, setWorkflowActive, updateWorkflowMeta } from './api'
-import { STEP_META, TRIGGERS, flowContext, triggerLabel, triggerSummary } from './steps'
+import { STEP_META, flowContext, triggerLabel, triggerSummary } from './steps'
 import type { RefData, TriggerData, TriggerEvent, WorkflowRow } from './types'
 import { Flash } from '@/components/Flash'
 import { db } from '@/lib/supabase'
