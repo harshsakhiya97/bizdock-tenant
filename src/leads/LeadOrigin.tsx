@@ -8,6 +8,8 @@ import type { LeadRow } from './types'
 
 const UTM_KEYS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content'] as const
 const HIDDEN = new Set(['name', 'first_name', 'last_name', 'email', 'phone', 'city', ...UTM_KEYS])
+/** shown in Lead Information instead (course workspaces) */
+const IN_INFO = new Set(['tagmango_id'])
 const label = (k: string) => k.replace(/_/g, ' ').replace(/^\w/, (c) => c.toUpperCase())
 /** the time the form says it was sent: shown once, as "Lead date" */
 const DATE_KEYS = new Set(['submitted', 'submitted_at', 'submitted_at_utc', 'submitted_on', 'timestamp'])
@@ -133,8 +135,8 @@ const Bare = ({ children }: { children: ReactNode }) => <div className="stack">{
 export const extraOf = (lead: LeadRow) =>
   Object.entries(lead.extra ?? {}).filter(([k, v]) => String(v ?? '').trim() && !DATE_KEYS.has(k.toLowerCase()) && !HIDDEN.has(k))
 
-export function ExtraFields({ lead }: { lead: LeadRow }) {
-  const all = extraOf(lead)
+export function ExtraFields({ lead, skipInInfo }: { lead: LeadRow; skipInInfo?: boolean }) {
+  const all = extraOf(lead).filter(([k]) => !skipInInfo || !IN_INFO.has(k))
   return (
     <dl className="info-grid">
       {all.map(([k, v]) => (

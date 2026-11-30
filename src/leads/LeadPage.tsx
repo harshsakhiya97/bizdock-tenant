@@ -246,6 +246,13 @@ export function LeadPage() {
           ['Business', biz ? (subName ? `${biz} · ${subName}` : biz) : '—'],
         ] as [string, React.ReactNode][])),
     ...(noOwner ? [] : ([['Owner', ownerName ?? '—']] as [string, React.ReactNode][])),
+    // one-business workspaces: when the lead came and their TagMango ID, here instead of Source & Form Submissions
+    ...(oneBiz
+      ? ([
+          ['Lead date', new Date(lead.created_at).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' })],
+          ...(lead.extra?.tagmango_id ? ([['TagMango ID', String(lead.extra.tagmango_id)]] as [string, React.ReactNode][]) : []),
+        ] as [string, React.ReactNode][])
+      : []),
   ]
   // Details → More fields (the less used ones and the form's own fields)
   const more: [string, React.ReactNode][] = [
@@ -398,9 +405,11 @@ export function LeadPage() {
                 </dl>
               </section>
               <div className="acc-list">
-                <Acc title="Source & Form Submissions" icon={ClipboardList}>
-                  <LeadOrigin lead={lead} part="source" funnelName={funnel?.name ?? null} />
-                </Acc>
+                {!oneBiz && (
+                  <Acc title="Source & Form Submissions" icon={ClipboardList}>
+                    <LeadOrigin lead={lead} part="source" funnelName={funnel?.name ?? null} />
+                  </Acc>
+                )}
                   <Acc title="More Fields" icon={Layers}>
                     <div className="stack">
                       <dl className="info-grid">
@@ -421,7 +430,7 @@ export function LeadPage() {
                           ))}
                         </dl>
                       )}
-                      <ExtraFields lead={lead} />
+                      <ExtraFields lead={lead} skipInInfo={oneBiz} />
                     </div>
                   </Acc>
               </div>
@@ -672,6 +681,8 @@ export function LeadPage() {
 /** Details → Lead Information: a small icon per field */
 const FIELD_ICON: Record<string, LucideIcon> = {
   Phone,
+  'Lead date': Clock3,
+  'TagMango ID': Tag,
   Email: Mail,
   City: MapPin,
   Source: Link2,
