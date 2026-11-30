@@ -90,3 +90,13 @@ export async function redoRecording(id: string, copy = false) {
   const why = data?.error ?? (error ? error.message : null)
   if (why) throw new Error(String(why))
 }
+
+/** what Zoom said about the cloud recording at the last check (processing / none / error / ready) and when */
+export async function recordingCheck(t: RecTarget): Promise<{ state: string | null; at: string | null }> {
+  const { data } = await db()
+    .from(t.kind === 'meeting' ? 'meetings' : 'events')
+    .select('rec_state, rec_checked_at')
+    .eq('id', t.id)
+    .maybeSingle()
+  return { state: (data?.rec_state as string | null) ?? null, at: (data?.rec_checked_at as string | null) ?? null }
+}

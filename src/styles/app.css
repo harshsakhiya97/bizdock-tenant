@@ -2330,3 +2330,8 @@ audio.watch-media { background: none; }
 .funnel-ad-tiles .pl-tile { padding: 8px 10px; }
 .funnel-ad-tiles .pl-tile-label { font-size: 10px; }
 .funnel-ad-tiles .pl-tile-value { font-size: 17px; }
+/* Recording tab: what Zoom said at the last check */
+.rec-wait { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 10px; background: var(--surface-muted); font-size: 13.5px; }
+.rec-wait.is-processing { background: color-mix(in oklab, var(--warning, #d97706) 12%, transparent); }
+.rec-wait.is-ready { background: color-mix(in oklab, var(--success, #16a34a) 12%, transparent); }
+.rec-wait.is-error { background: color-mix(in oklab, var(--danger, #dc2626) 10%, transparent); }
