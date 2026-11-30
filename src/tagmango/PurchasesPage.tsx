@@ -102,7 +102,7 @@ export function PurchasesPage() {
         <StatCard icon={Users} tone="warning" value={(s.students ?? 0).toLocaleString('en-IN')} label="Students" hint="with these purchases" />
       </div>
       <section className="panel">
-        <div className="page-filters">
+        <div className="panel-filters">
           <SearchInput placeholder="Student, phone, email, course or TagMango ID" value={q} onChange={setQ} width={300} />
           <div style={{ width: 200 }}>
             <SearchSelect
