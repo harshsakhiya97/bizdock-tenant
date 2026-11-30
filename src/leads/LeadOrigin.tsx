@@ -137,6 +137,7 @@ export const extraOf = (lead: LeadRow) =>
 
 export function ExtraFields({ lead, skipInInfo }: { lead: LeadRow; skipInInfo?: boolean }) {
   const all = extraOf(lead).filter(([k]) => !skipInInfo || !IN_INFO.has(k))
+  if (!all.length) return null
   return (
     <dl className="info-grid">
       {all.map(([k, v]) => (
