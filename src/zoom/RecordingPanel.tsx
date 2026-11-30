@@ -6,7 +6,7 @@ import { Drawer } from '@/components/Drawer'
 import { Hint, Label, TextInput } from '@/components/Field'
 import { ConfirmModal, Tabs } from '@/components/ui'
 import { useTenant } from '@/tenant/useTenant'
-import { addRecording, listRecordings, recordingCheck, recordingUrl, redoRecording, REC_BUCKET, removeRecording, type RecTarget, type Recording } from './recordings'
+import { addRecording, listRecordings, recordingCheck, saveRecordingNotes, recordingUrl, redoRecording, REC_BUCKET, removeRecording, type RecTarget, type Recording } from './recordings'
 
 const when = (s: string | null) => (s ? new Date(s).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : '')
 const mb = (n: number | null) => (n ? `${(n / 1_048_576).toFixed(n > 10_485_760 ? 0 : 1)} MB` : '')
@@ -121,7 +121,7 @@ function RecordingCard({ r, onChanged, onRemove, shareUrl }: { r: Recording; onC
   const [url, setUrl] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState<string | null>(null)
-  const [tab, setTab] = useState('Summary')
+  const [tab, setTab] = useState('AI Summary')
   const path = r.video_path ?? r.audio_path
   const isVideo = !!r.video_path
   useEffect(() => {
@@ -217,16 +217,18 @@ function RecordingCard({ r, onChanged, onRemove, shareUrl }: { r: Recording; onC
 
       <div className="rec-section">
         <div className="rec-section-head">
-          <Tabs tabs={['Summary', 'Transcript']} value={tab} onChange={setTab} />
+          <Tabs tabs={['AI Summary', 'Notes', 'Transcript']} value={tab} onChange={setTab} />
           {r.copy_status === 'done' && r.ai_status !== 'waiting' && path && (
             <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => void redo()}>
               {r.ai_status === 'done' ? <RefreshCw size={13} /> : <Sparkles size={13} />} {r.ai_status === 'done' ? 'Write again' : 'Write summary'}
             </button>
           )}
         </div>
-        {r.ai_status === 'waiting' && r.copy_status === 'done' ? (
+        {tab === 'Notes' ? (
+          <RecNotes r={r} onSaved={onChanged} />
+        ) : r.ai_status === 'waiting' && r.copy_status === 'done' ? (
           <div className="muted small">Writing the transcript and summary… (a few minutes)</div>
-        ) : tab === 'Summary' ? (
+        ) : tab === 'AI Summary' ? (
           r.summary ? <Md text={r.summary} /> : <div className="muted small">{r.ai_error || '—'}</div>
         ) : r.transcript ? (
           <TranscriptList text={r.transcript} />
@@ -357,6 +359,71 @@ function RecWait({ check }: { check: { state: string | null; at: string | null }
         Checked {hm(at)}
         {check.state !== 'ready' && next.getTime() > Date.now() - 60_000 ? ` · next check about ${hm(next)}` : ''}
       </span>
+    </div>
+  )
+}
+
+/** notes typed on a recording: pointers, decisions… (shown on the shareable page too) */
+function RecNotes({ r, onSaved }: { r: Recording; onSaved: () => void }) {
+  const [editing, setEditing] = useState(!r.notes)
+  const [text, setText] = useState(r.notes ?? '')
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState<string | null>(null)
+  useEffect(() => {
+    setText(r.notes ?? '')
+  }, [r.notes])
+  const save = async () => {
+    setBusy(true)
+    setErr(null)
+    try {
+      await saveRecordingNotes(r.id, text)
+      setEditing(!text.trim())
+      onSaved()
+    } catch (e) {
+      setErr((e as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+  if (!editing)
+    return (
+      <div className="stack" style={{ gap: 8 }}>
+        <Md text={r.notes ?? ''} />
+        <div>
+          <Button size="sm" variant="outline" onClick={() => setEditing(true)}>
+            Edit notes
+          </Button>
+        </div>
+      </div>
+    )
+  return (
+    <div className="stack" style={{ gap: 8 }}>
+      <textarea
+        className="input"
+        rows={8}
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        placeholder={'Notes from the meeting — one point per line, e.g.\n- Wants a 3-month plan\n- Send the proposal by Friday'}
+      />
+      <span className="muted small">Also shown on the shareable link.</span>
+      {err && <div className="alert alert-error small">{err}</div>}
+      <div className="row" style={{ gap: 8 }}>
+        <Button size="sm" disabled={busy || text.trim() === (r.notes ?? '').trim()} onClick={() => void save()}>
+          {busy ? 'Saving…' : 'Save notes'}
+        </Button>
+        {r.notes && (
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => {
+              setText(r.notes ?? '')
+              setEditing(false)
+            }}
+          >
+            Cancel
+          </Button>
+        )}
+      </div>
     </div>
   )
 }
