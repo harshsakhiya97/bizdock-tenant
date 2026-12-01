@@ -236,7 +236,7 @@ export function OwnerDashboard({ toggle }: { toggle?: React.ReactNode }) {
 
   return (
     <div className="stack od">
-      <PageHead title="Dashboard" subtitle={`Everything at a glance${selected ? ` · ${selected.name}` : ' · all businesses'}`} />
+      <PageHead noExport title="Dashboard" subtitle={`Everything at a glance${selected ? ` · ${selected.name}` : ' · all businesses'}`} />
       <div className="adsd-head">
         {toggle ?? <span />}
         <DateRangePicker value={range} onChange={setRange} />

@@ -73,7 +73,7 @@ export function CourseDashboard() {
 
   return (
     <>
-      <PageHead
+      <PageHead noExport
         title="Overview"
         subtitle={`${selected ? selected.name : 'All businesses'}: leads, ${term('course')} sales, money collected and what is still due.`}
         actions={
