@@ -57,6 +57,7 @@ import { WebinarDateWidgetsPage } from '@/widgets/WebinarDateWidgetsPage'
 import { EmbedPage } from '@/widgets/EmbedPage'
 import { AttendancePage } from '@/attendance/AttendancePage'
 import { ZoomWatchPage } from '@/pages/ZoomWatch'
+import { ZoomJoinPage } from '@/pages/ZoomJoin'
 
 export default function App() {
   return (
@@ -75,6 +76,7 @@ export default function App() {
             <Route path="/support" element={<SupportPage />} />
             {/* a Zoom meeting's recording, for anyone with the link: <app>/zoom/<meeting-id> */}
             <Route path="/zoom/:id" element={<ZoomWatchPage />} />
+            <Route path="/join/:id" element={<ZoomJoinPage />} />
             <Route path="/:code" element={<ShortLinkPage />} />
             <Route element={<RequireAuth />}>
               <Route
