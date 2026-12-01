@@ -36,13 +36,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!next) return clear()
       const userId = next.user.id
 
-      const { data: member } = await db()
-        .from('tenant_members')
-        .select('id, all_businesses, is_support, permissions, roles(name, permissions, is_system, level)')
-        .eq('tenant_id', tenant.id)
-        .eq('user_id', userId)
-        .eq('status', 'active')
-        .maybeSingle<MemberRow>()
+      const ask = () =>
+        db()
+          .from('tenant_members')
+          .select('id, all_businesses, is_support, permissions, roles(name, permissions, is_system, level)')
+          .eq('tenant_id', tenant.id)
+          .eq('user_id', userId)
+          .eq('status', 'active')
+          .maybeSingle<MemberRow>()
+      let { data: member, error: memberError } = await ask()
+      // right after logging in the first request can go out before the login is attached: wait and ask again
+      // (signing out on that would end the new session)
+      for (let i = 0; memberError && i < 3; i++) {
+        await new Promise((r) => setTimeout(r, 400 * (i + 1)))
+        ;({ data: member, error: memberError } = await ask())
+      }
+      if (memberError) {
+        setAccessError(`Couldn't load your account: ${memberError.message}. Please reload the page.`)
+        return
+      }
 
       if (!member || !member.roles) {
         setAccessError(`This account doesn't have access to ${tenant.app_name}.`)
