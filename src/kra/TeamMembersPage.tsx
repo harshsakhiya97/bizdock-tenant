@@ -327,7 +327,7 @@ function MemberDrawer({ member, presetRole, w, password, onClose, onSaved }: { m
     const mainRole = w.roleTeams ? roleOfTeam(picked[0].team) : roleId
     const mainName = w.roles.find((x) => x.id === mainRole)?.name ?? ''
     if (!mainRole) return setError('Pick a team.')
-    if (!member && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return setError('Enter an email (it is their login).')
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return setError('Enter an email (it is their login).')
     setBusy(true)
     setError(null)
     try {
@@ -406,10 +406,11 @@ function MemberDrawer({ member, presetRole, w, password, onClose, onSaved }: { m
         <TextInput id="tm-name" value={name} onChange={(e) => setName(e.target.value)} />
         <Label htmlFor="tm-phone">Mobile</Label>
         <TextInput id="tm-phone" value={phone} placeholder="98765 43210" onChange={(e) => setPhone(e.target.value)} />
-        <Label htmlFor="tm-email" required={!member}>
+        <Label htmlFor="tm-email" required>
           Email (login)
         </Label>
-        <TextInput id="tm-email" value={email} disabled={!!member} placeholder="name@company.com" onChange={(e) => setEmail(e.target.value)} />
+        <TextInput id="tm-email" value={email} placeholder="name@company.com" onChange={(e) => setEmail(e.target.value)} />
+        {member && email.trim().toLowerCase() !== (member.email ?? '').toLowerCase() && <p className="muted small">They'll log in with the new email from now on; their password stays the same.</p>}
         {!member && <p className="muted small">They log in with this email and the workspace's default password{password ? ` (${password})` : ''}, then set their own.</p>}
       </FormSection>
       {w.roleTeams ? (

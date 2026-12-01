@@ -85,13 +85,15 @@ export async function addMember(tenantId: string, input: MemberInput) {
 }
 
 export async function updateMember(tenantId: string, member: MemberRow, input: MemberInput) {
-  if (input.full_name.trim() !== member.name || (input.phone.trim() || null) !== member.phone) {
+  const newEmail = input.email && input.email.trim().toLowerCase() !== (member.email ?? '').toLowerCase() ? input.email.trim().toLowerCase() : undefined
+  if (input.full_name.trim() !== member.name || (input.phone.trim() || null) !== member.phone || newEmail) {
     await callTeamFunction({
       action: 'update_profile',
       tenant_id: tenantId,
       member_id: member.id,
       full_name: input.full_name,
       phone: input.phone,
+      ...(newEmail ? { email: newEmail } : {}),
     })
   }
   const { error } = await db()
