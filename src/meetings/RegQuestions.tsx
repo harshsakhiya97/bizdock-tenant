@@ -43,7 +43,7 @@ export function RegQuestions({ value, onChange, disabled }: { value: RegQuestion
                 <div key={k} className="rq-opt">
                   <span className="rq-dot" />
                   <TextInput placeholder={`Option ${k + 1}`} value={a} disabled={disabled} onChange={(e) => put(i, { answers: q.answers.map((x, j) => (j === k ? e.target.value : x)) })} />
-                  {!disabled && q.answers.length > 2 && (
+                  {!disabled && (
                     <button type="button" className="btn btn-ghost btn-icon btn-sm" title="Remove option" aria-label="Remove option" onClick={() => put(i, { answers: q.answers.filter((_, j) => j !== k) })}>
                       <X size={14} />
                     </button>
