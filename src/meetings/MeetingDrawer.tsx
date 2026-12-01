@@ -330,6 +330,7 @@ export function MeetingDrawer({
                   Title
                 </Label>
                 <TextInput id="mt-title" placeholder="e.g. Weekly sales review" value={f.title} onChange={(e) => set('title', e.target.value)} disabled={!canEdit} />
+                <Hint>Also the Zoom meeting’s name.</Hint>
               </div>
             ) : (
               <div className="span-2">
@@ -350,7 +351,7 @@ export function MeetingDrawer({
                 <Label htmlFor="mt-title2">Title</Label>
                 <TextInput
                   id="mt-title2"
-                  placeholder="Optional — e.g. Proposal walkthrough (else “Meeting with <lead>”)"
+                  placeholder="e.g. Weekly sales review"
                   value={f.title}
                   onChange={(e) => set('title', e.target.value)}
                   disabled={!canEdit}
