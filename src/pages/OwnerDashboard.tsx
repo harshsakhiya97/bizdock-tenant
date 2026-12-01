@@ -41,7 +41,7 @@ type Biz = {
   expenses_prev: number
   leads_prev: number
 }
-type Day = { day: string; revenue: number; spend: number; leads: number }
+type Day = { day: string; revenue: number; spend: number; leads: number; students?: number }
 type Fun = { id: string; name: string; business: string; leads: number; contacted: number; met: number; closed: number; lost: number; leads_prev: number }
 /** the leads behind a number (owner_dash_leads) */
 type LeadItem = { id: string; name: string | null; phone: string | null; created_at: string; temperature: string | null; stage: string | null; funnel: string | null; source: string | null; owner: string | null }
@@ -86,7 +86,7 @@ const clock = (t: string | null) => {
 }
 
 
-const C = { revenue: '#16a34a', spend: '#6366f1', expense: '#f59e0b', leads: '#0ea5e9', profit: '#16a34a', loss: '#dc2626' }
+const C = { revenue: '#16a34a', spend: '#6366f1', expense: '#f59e0b', leads: '#0ea5e9', students: '#9b2c5a', profit: '#16a34a', loss: '#dc2626' }
 
 function useWidth() {
   const ref = useRef<HTMLDivElement>(null)
@@ -174,10 +174,14 @@ export function OwnerDashboard({ toggle }: { toggle?: React.ReactNode }) {
     setError(null)
     db()
       .rpc('owner_dashboard', { p_tenant: tenant.id, p_from: range.from, p_to: range.to, p_business: selected?.id ?? null })
-      .then(({ data: d, error: e }) => {
+      .then(async ({ data: d, error: e }) => {
         if (e) return setError(e.message)
         if (!d) return setError('Only the owner and admins can see this dashboard.')
-        setData(d as Data)
+        // new students per day (first purchase), for the chart
+        const { data: st } = await db().rpc('dash_new_students', { p_tenant: tenant.id, p_from: range.from, p_to: range.to })
+        const byDay = new Map(((st ?? []) as { day: string; n: number }[]).map((x) => [x.day, x.n]))
+        const dd = d as Data
+        setData({ ...dd, daily: dd.daily.map((x) => ({ ...x, students: byDay.get(x.day.slice(0, 10)) ?? 0 })) })
       })
   }, [tenant.id, range.from, range.to, selected?.id])
   useEffect(load, [load])
@@ -599,18 +603,18 @@ function Spark({ values }: { values: number[] }) {
   )
 }
 
-/** daily revenue (green) and ad spend (indigo) bars, leads (blue line) */
+/** daily revenue (green bars), leads (blue line) and new students (maroon line) */
 function DailyChart({ rows }: { rows: Day[] }) {
   const [ref, W] = useWidth()
   const [hover, setHover] = useState<number | null>(null)
   // the legend turns each series on / off (the scale follows what is shown)
-  const [show, setShow] = useState({ revenue: true, spend: false, leads: true })
+  const [show, setShow] = useState({ revenue: true, spend: false, leads: true, students: true })
   const flip = (k: keyof typeof show) => setShow((v) => ({ ...v, [k]: !v[k] }))
   const H = 240
   const P = { l: 50, r: 34, t: 12, b: 26 }
   const n = rows.length
   const maxM = Math.max(1, ...rows.map((r) => Math.max(show.revenue ? num(r.revenue) : 0, show.spend ? num(r.spend) : 0)))
-  const maxL = Math.max(4, ...rows.map((r) => num(r.leads)))
+  const maxL = Math.max(4, ...rows.map((r) => Math.max(show.leads ? num(r.leads) : 0, show.students ? num(r.students) : 0)))
   const bw = (W - P.l - P.r) / Math.max(1, n)
   const x = (i: number) => P.l + bw * i + bw / 2
   const yM = (v: number) => P.t + (H - P.t - P.b) * (1 - v / maxM)
@@ -627,6 +631,9 @@ function DailyChart({ rows }: { rows: Day[] }) {
         <button type="button" className={show.leads ? undefined : 'is-off'} aria-pressed={show.leads} onClick={() => flip('leads')}>
           <i className="is-line" style={{ background: C.leads }} /> Leads
         </button>
+        <button type="button" className={show.students ? undefined : 'is-off'} aria-pressed={show.students} onClick={() => flip('students')}>
+          <i className="is-line" style={{ background: C.students }} /> New students
+        </button>
       </div>
       <div ref={ref} style={{ position: 'relative' }}>
         <svg width={W} height={H} style={{ display: 'block' }} onMouseLeave={() => setHover(null)}>
@@ -638,8 +645,8 @@ function DailyChart({ rows }: { rows: Day[] }) {
                   {short(f * maxM)}
                 </text>
               )}
-              {show.leads && (
-                <text x={W - P.r + 6} y={yL(f * maxL) + 4} fontSize={10.5} fill={C.leads}>
+              {(show.leads || show.students) && (
+                <text x={W - P.r + 6} y={yL(f * maxL) + 4} fontSize={10.5} fill={show.leads ? C.leads : C.students}>
                   {Math.round(f * maxL)}
                 </text>
               )}
@@ -656,6 +663,7 @@ function DailyChart({ rows }: { rows: Day[] }) {
             </g>
           ))}
           {show.leads && <path d={rows.map((r, i) => `${i ? 'L' : 'M'}${x(i)},${yL(num(r.leads))}`).join(' ')} fill="none" stroke={C.leads} strokeWidth={2} />}
+          {show.students && <path d={rows.map((r, i) => `${i ? 'L' : 'M'}${x(i)},${yL(num(r.students))}`).join(' ')} fill="none" stroke={C.students} strokeWidth={2} strokeDasharray="5 3" />}
           {rows.map((r, i) =>
             i % every === 0 || i === n - 1 ? (
               <text key={r.day} x={x(i)} y={H - 8} textAnchor="middle" fontSize={10.5} fill="var(--text-muted)">
@@ -671,9 +679,8 @@ function DailyChart({ rows }: { rows: Day[] }) {
           <div className="adsd-tip" style={{ left: Math.min(W - 200, Math.max(0, x(hover!) - 100)), top: 4 }}>
             <b>{dayLabel(h.day)}</b>
             <span>Revenue {inr(num(h.revenue))}</span>
-            <span>
-              Leads {num(h.leads)}
-            </span>
+            <span>Leads {num(h.leads)}</span>
+            <span>New students {num(h.students)}</span>
           </div>
         )}
       </div>
