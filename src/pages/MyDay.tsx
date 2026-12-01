@@ -1,102 +1,88 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { AlarmClock, CalendarCheck, CalendarX, Sparkles } from 'lucide-react'
+import { AlarmClock, CalendarCheck, CheckCircle2, ClipboardCheck, Hourglass } from 'lucide-react'
 import { displayName, useAuth } from '@/auth/useAuth'
 import { Empty, PageHead, StatCard } from '@/components/ui'
-import { CompleteModal } from '@/followups/CompleteModal'
 import { MyDayCheckIn } from '@/attendance/MyDayCheckIn'
-import { FollowUpTable } from '@/followups/FollowUpTable'
-import { dayBounds, modeOf } from '@/followups/labels'
-import { ScheduleModal } from '@/followups/ScheduleModal'
-import type { FollowUpRow } from '@/followups/types'
-import { useFollowUpData } from '@/followups/useFollowUpData'
-import { dueText, fullName, isDayOnly } from '@/leads/labels'
 import { cn } from '@/lib/cn'
 import { Flash } from '@/components/Flash'
-import { StatRecords, type StatShow } from '@/components/StatRecords'
-import { leadCols } from '@/leads/statCols'
-import type { LeadRow } from '@/leads/types'
+import { Button } from '@/components/Button'
+import { useTenant } from '@/tenant/useTenant'
+import { useWork } from '@/kra/useWork'
+import { ensureKraTasks, fmtDay, isOverdue, loadTasks, TASK_STATUS, today as todayIso, type WorkTask } from '@/kra/api'
+import { DoneDrawer } from '@/kra/TasksPage'
 
 function greeting() {
   const h = new Date().getHours()
   return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'
 }
+const addDays = (iso: string, n: number) => {
+  const d = new Date(`${iso}T00:00:00`)
+  d.setDate(d.getDate() + n)
+  return d.toLocaleDateString('en-CA')
+}
+const FREQ: Record<string, string> = { daily: 'Daily', weekly: 'Weekly', monthly: 'Monthly' }
 
-/** The day's work: overdue and today's follow-ups, the week ahead, leads with no next step, pipeline. */
+/** The day's work: today's tasks (KRA and add-on), what's overdue, what's waiting for review, the week ahead. */
 export function MyDayPage() {
-  const { profile, user, membership, can } = useAuth()
-  const data = useFollowUpData()
+  const tenant = useTenant()
+  const { profile, user } = useAuth()
+  const w = useWork()
   const navigate = useNavigate()
   const [mine, setMine] = useState(true)
-  const [done, setDone] = useState<FollowUpRow | null>(null)
-  const [schedule, setSchedule] = useState<{ f: FollowUpRow | null; leadId?: string } | null>(null)
+  const [rows, setRows] = useState<WorkTask[] | null>(null)
+  const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
-  const me = membership?.id
-  const canAct = can('follow_ups', 'add') || can('leads', 'edit')
-  const { now, start, end, week } = dayBounds()
+  const [done, setDone] = useState<WorkTask | null>(null)
+  const d = todayIso()
 
-  const fus = data.followUps.filter((f) => f.status === 'pending' && (!mine || f.assigned_to === me))
-  const overdue = fus.filter((f) => new Date(f.due_at) < now)
-  const today = fus.filter((f) => new Date(f.due_at) >= now && new Date(f.due_at) < end)
-  const upcoming = fus.filter((f) => new Date(f.due_at) >= end && new Date(f.due_at) < week)
-  const myLeads = data.leads.filter((l) => !mine || l.owner_id === me)
-  const openLeads = myLeads.filter((l) => data.stageById.get(l.stage_id ?? '')?.kind === 'open')
-  const noFollowUp = openLeads.filter((l) => !l.next_follow_up_at)
-  const stale = noFollowUp.filter((l) => Date.now() - new Date(l.updated_at).getTime() > 7 * 864e5)
-  const newToday = myLeads.filter((l) => new Date(l.created_at) >= start)
-  // a stat card's records: follow-ups or leads (click one to open the lead)
-  const [fuShow, setFuShow] = useState<StatShow<FollowUpRow> | null>(null)
-  const [leadShow, setLeadShow] = useState<StatShow<LeadRow> | null>(null)
-  const showFus = (title: string, rows: FollowUpRow[]) => () =>
-    setFuShow({
-      title,
-      rows: [...rows].sort((a, b) => a.due_at.localeCompare(b.due_at)),
-      cols: [
-        { label: 'Due', render: (f) => <span className="nowrap">{dueText(f.due_at)}</span> },
-        {
-          label: 'Lead',
-          render: (f) => (
-            <>
-              <b>{f.leads ? fullName(f.leads) : '—'}</b>
-              <div className="muted small">{f.leads?.phone}</div>
-            </>
-          ),
-        },
-        { label: 'Mode', render: (f) => modeOf(f.mode).label },
-        { label: 'Assigned to', render: (f) => data.members.find((m) => m.id === f.assigned_to)?.name ?? <span className="muted">—</span> },
-      ],
-    })
-  const showLeads = (title: string, rows: LeadRow[]) => () => setLeadShow({ title, rows, cols: leadCols(data.members) })
+  const load = useCallback(() => {
+    loadTasks(tenant.id, addDays(d, -60))
+      .then(setRows)
+      .catch((e: Error) => setError(e.message))
+  }, [tenant.id, d])
+  useEffect(load, [load])
+
+  // today's KRA tasks are created on their own (once a day), as on Tasks
+  const [ensured, setEnsured] = useState(false)
+  useEffect(() => {
+    if (ensured || !rows || !w.members || !w.sets.length) return
+    setEnsured(true)
+    const people = w.members.filter((m) => !m.is_support && m.designation)
+    ensureKraTasks(tenant.id, people, w.krasOf, w.homeTeam, rows)
+      .then((n) => n && load())
+      .catch(() => undefined)
+  }, [ensured, rows, w.members, w.sets, w.krasOf, w.homeTeam, tenant.id, load])
+
+  const me = w.me
+  const scopeIds = useMemo(() => new Set(w.scope.map((m) => m.id)), [w.scope])
+  const kraCode = useMemo(() => new Map(w.kras.map((k) => [k.id, k.code])), [w.kras])
+  const visible = (rows ?? []).filter((t) => (mine ? t.assigned_to === me : scopeIds.has(t.assigned_to)))
+  const open = (t: WorkTask) => t.status === 'open' || t.status === 'sent_back'
+  const overdue = visible.filter(isOverdue)
+  const dueToday = visible.filter((t) => t.due_on === d && open(t))
+  const waiting = visible.filter((t) => t.status === 'submitted')
+  const doneToday = visible.filter((t) => (t.status === 'submitted' || t.status === 'verified') && (t.submitted_at ?? '').slice(0, 10) === d)
+  const todayList = [...overdue, ...dueToday].sort((a, b) => a.due_on.localeCompare(b.due_on))
+  // a lead / Admin: their team's tasks waiting for them to verify
+  const toReview = (rows ?? []).filter((t) => t.status === 'submitted' && t.assigned_to !== me && scopeIds.has(t.assigned_to))
 
   const byDay = useMemo(() => {
-    const m = new Map<string, FollowUpRow[]>()
-    for (const f of [...upcoming].sort((a, b) => a.due_at.localeCompare(b.due_at))) {
-      const k = new Date(f.due_at).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' })
-      m.set(k, [...(m.get(k) ?? []), f])
+    const m = new Map<string, WorkTask[]>()
+    const end = addDays(d, 7)
+    for (const t of visible.filter((x) => x.due_on > d && x.due_on <= end && open(x)).sort((a, b) => a.due_on.localeCompare(b.due_on))) {
+      const k = new Date(`${t.due_on}T00:00:00`).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' })
+      m.set(k, [...(m.get(k) ?? []), t])
     }
     return [...m.entries()]
-  }, [upcoming])
-
-  const saved = (msg: string) => {
-    setDone(null)
-    setSchedule(null)
-    setNotice(msg)
-    data.reload()
-  }
-  const openFunnel = (funnelId: string) => {
-    try {
-      localStorage.setItem(`leads.funnel.${data.funnels.find((f) => f.id === funnelId)?.tenant_id}`, funnelId)
-    } catch {
-      /* storage unavailable */
-    }
-    navigate('/leads')
-  }
+  }, [visible, d])
 
   return (
     <>
       <PageHead
         title={`${greeting()}, ${displayName(profile?.full_name, user?.email).split(' ')[0]}`}
         subtitle={new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
+        noExport
         actions={
           <div className="seg">
             <button type="button" className={cn(mine && 'is-active')} onClick={() => setMine(true)}>
@@ -110,86 +96,96 @@ export function MyDayPage() {
       />
       <Flash msg={notice} />
       <MyDayCheckIn onNotice={setNotice} />
-      {data.error && <div className="alert alert-error">{data.error}</div>}
+      {(error || w.error) && <div className="alert alert-error">{error || w.error}</div>}
 
       <div className="stat-grid">
-        <StatCard icon={AlarmClock} tone="danger" value={overdue.length} label="Overdue follow-ups" onClick={showFus('Overdue follow-ups', overdue)} />
-        <StatCard icon={CalendarCheck} tone="warning" value={today.length} label="Follow-ups today" onClick={showFus('Follow-ups today', today)} />
-        <StatCard
-          icon={CalendarX}
-          tone="orange"
-          value={noFollowUp.length}
-          label="No follow-up set"
-          hint={stale.length ? `${stale.length} with no action for 7+ days` : 'Open leads without a next step'}
-          onClick={showLeads('No follow-up set', noFollowUp)}
-        />
-        <StatCard icon={Sparkles} tone="info" value={newToday.length} label="New leads today" onClick={showLeads('New leads today', newToday)} />
+        <StatCard icon={AlarmClock} tone="danger" value={overdue.length} label="Overdue tasks" hint="past their day, not done" onClick={() => navigate('/tasks')} />
+        <StatCard icon={CalendarCheck} tone="warning" value={dueToday.length} label="Tasks today" hint="still to do" onClick={() => navigate('/tasks')} />
+        <StatCard icon={Hourglass} tone="info" value={waiting.length} label="Waiting for review" hint="done, lead to verify" onClick={() => navigate('/tasks')} />
+        <StatCard icon={CheckCircle2} tone="success" value={doneToday.length} label="Done today" onClick={() => navigate('/tasks')} />
       </div>
-      <StatRecords show={fuShow} onClose={() => setFuShow(null)} rowKey={(f) => f.id} onRow={(f) => navigate(`/leads/${f.lead_id}`)} />
-      <StatRecords show={leadShow} onClose={() => setLeadShow(null)} rowKey={(l) => l.id} onRow={(l) => navigate(`/leads/${l.id}`)} />
 
       <div className="myday-grid">
         <div className="stack">
           <div className="panel">
             <div className="panel-bar">
-              <b>Today’s follow-ups</b>
-              <Link to="/follow-ups" className="link">
-                All follow-ups →
+              <b>Today’s tasks</b>
+              <Link to="/tasks" className="link">
+                All tasks →
               </Link>
             </div>
-            {data.loading ? (
+            {!rows ? (
               <div className="empty">Loading…</div>
-            ) : overdue.length + today.length === 0 ? (
-              <Empty icon={CalendarCheck}>Nothing due today. 🎉</Empty>
+            ) : !todayList.length ? (
+              <Empty icon={ClipboardCheck}>Nothing left for today. 🎉</Empty>
             ) : (
-              <FollowUpTable
-                compact
-                hideAssigned={mine}
-                rows={[...overdue, ...today]}
-                stageById={data.stageById}
-                members={data.members}
-                outcomes={data.outcomes}
-                canAct={canAct}
-                onDone={setDone}
-                onReschedule={(f) => setSchedule({ f })}
-              />
-            )}
-          </div>
-
-          <div className="panel">
-            <div className="panel-bar">
-              <b>Open leads with no follow-up</b>
-              <span className="muted small">{noFollowUp.length} leads</span>
-            </div>
-            {noFollowUp.length === 0 ? (
-              <Empty icon={CalendarCheck}>Every open lead has a next step.</Empty>
-            ) : (
-              <div className="link-rows" style={{ border: 0, borderRadius: 0 }}>
-                {noFollowUp.slice(0, 8).map((l) => {
-                  const s = data.stageById.get(l.stage_id ?? '')
-                  return (
-                    <div key={l.id}>
-                      <div className="lr-main">
-                        <Link to={`/leads?open=${l.id}`} className="link strong">
-                          {fullName(l)}
-                        </Link>
-                        <div className="lr-meta">
-                          <span>{l.phone}</span>
-                          {s && <span style={{ color: s.color, fontWeight: 600 }}>{s.name}</span>}
-                          <span>Updated {new Date(l.updated_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}</span>
-                        </div>
-                      </div>
-                      {canAct && (
-                        <button type="button" className="btn btn-outline btn-sm" onClick={() => setSchedule({ f: null, leadId: l.id })}>
-                          Schedule
-                        </button>
-                      )}
-                    </div>
-                  )
-                })}
+              <div className="table-wrap">
+                <table className="table" data-nosort>
+                  <thead>
+                    <tr>
+                      <th>Task</th>
+                      {!mine && <th>Person</th>}
+                      <th>Due</th>
+                      <th>Status</th>
+                      <th />
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {todayList.map((t) => {
+                      const late = isOverdue(t)
+                      return (
+                        <tr key={t.id}>
+                          <td>
+                            <b>{t.title}</b>
+                            <div className="muted small">
+                              {t.kind === 'kra' ? [t.kra_id ? kraCode.get(t.kra_id) : null, t.frequency ? FREQ[t.frequency] : null].filter(Boolean).join(' · ') : 'Add-on task'}
+                              {t.status === 'sent_back' && t.review_note ? ` · Sent back: ${t.review_note}` : ''}
+                            </div>
+                          </td>
+                          {!mine && <td className="small">{w.nameOf(t.assigned_to)}</td>}
+                          <td className={cn('nowrap small', late && 'danger-text')}>{t.due_on === d ? 'Today' : fmtDay(t.due_on)}</td>
+                          <td>
+                            <span className={`badge ${late ? 'badge-danger' : TASK_STATUS[t.status].badge}`}>{late ? 'Overdue' : TASK_STATUS[t.status].label}</span>
+                          </td>
+                          <td className="right">
+                            {t.assigned_to === me && (
+                              <Button variant="outline" size="sm" onClick={() => setDone(t)}>
+                                <CheckCircle2 size={14} /> Done
+                              </Button>
+                            )}
+                          </td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
               </div>
             )}
           </div>
+
+          {toReview.length > 0 && (
+            <div className="panel">
+              <div className="panel-bar">
+                <b>Waiting for you to verify</b>
+                <Link to="/tasks" className="link">
+                  Review on Tasks →
+                </Link>
+              </div>
+              <div className="link-rows" style={{ border: 0, borderRadius: 0 }}>
+                {toReview.slice(0, 8).map((t) => (
+                  <div key={t.id}>
+                    <div className="lr-main">
+                      <b>{t.title}</b>
+                      <div className="lr-meta">
+                        <span>{w.nameOf(t.assigned_to)}</span>
+                        <span>{fmtDay(t.due_on)}</span>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
 
         <div className="stack">
@@ -201,63 +197,33 @@ export function MyDayPage() {
               byDay.map(([day, items]) => (
                 <div key={day} className="day-group">
                   <div className="day-label">{day}</div>
-                  {items.map((f) => {
-                    const M = modeOf(f.mode)
-                    return (
-                      <div key={f.id} className="day-item">
-                        <M.icon size={14} className="muted" />
-                        <span className="nowrap muted small">
-                          {isDayOnly(f.due_at) ? 'Any time' : new Date(f.due_at).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}
-                        </span>
-                        <Link to={`/leads?open=${f.lead_id}`} className="link cell-clip">
-                          {f.leads ? fullName(f.leads) : 'Lead'}
-                        </Link>
-                      </div>
-                    )
-                  })}
-                </div>
-              ))
-            )}
-            <Link to="/follow-ups" className="link small">
-              Open follow-ups →
-            </Link>
-          </div>
-
-
-          <div className="card card-pad stack" style={{ gap: 12 }}>
-            <b>Pipeline</b>
-            {data.funnels.length === 0 && <span className="muted small">No funnels yet.</span>}
-            {data.funnels.map((f) => (
-              <div key={f.id} className="stack" style={{ gap: 8 }}>
-                <button type="button" className="link-btn" style={{ justifyContent: 'flex-start' }} onClick={() => openFunnel(f.id)}>
-                  {f.name} →
-                </button>
-                <div className="pipe-tiles">
-                  {f.funnel_stages.map((s) => (
-                    <div key={s.id} className="pipe-tile" style={{ ['--c' as string]: s.color }}>
-                      <small>{s.name}</small>
-                      <b>{myLeads.filter((l) => l.stage_id === s.id).length}</b>
+                  {items.map((t) => (
+                    <div key={t.id} className="day-item">
+                      <ClipboardCheck size={14} className="muted" />
+                      <span className="cell-clip">{t.title}</span>
+                      {!mine && <span className="muted small nowrap">{w.nameOf(t.assigned_to)}</span>}
                     </div>
                   ))}
                 </div>
-              </div>
-            ))}
+              ))
+            )}
+            <Link to="/tasks" className="link small">
+              Open tasks →
+            </Link>
           </div>
         </div>
       </div>
 
-      {done && <CompleteModal followUp={done} outcomes={data.outcomes} onClose={() => setDone(null)} onSaved={saved} />}
-      {schedule && (
-        <ScheduleModal
-          title={schedule.f ? 'Reschedule follow-up' : 'Schedule follow-up'}
-          lead={(() => {
-            const l = schedule.f?.leads ?? data.leads.find((x) => x.id === schedule.leadId)
-            return l ? { id: l.id, name: fullName(l), owner_id: l.owner_id } : undefined
-          })()}
-          members={data.members}
-          defaults={schedule.f ? { mode: schedule.f.mode, purpose: schedule.f.purpose ?? '', assigned_to: schedule.f.assigned_to ?? '' } : undefined}
-          onClose={() => setSchedule(null)}
-          onSaved={saved}
+      {done && (
+        <DoneDrawer
+          task={done}
+          kraCode={done.kra_id ? kraCode.get(done.kra_id) : undefined}
+          onClose={() => setDone(null)}
+          onSaved={(m) => {
+            setDone(null)
+            setNotice(m)
+            load()
+          }}
         />
       )}
     </>
