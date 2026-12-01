@@ -15,7 +15,7 @@ import { useTenant } from '@/tenant/useTenant'
 import { listZoomOptions, type ZoomOption } from '@/zoom/api'
 import { RecordingPanel } from '@/zoom/RecordingPanel'
 import { ZoomPanel } from '@/zoom/ZoomPanel'
-import { closeMeeting, deleteMeeting, meetingBusy, rescheduleMeeting, saveMeeting, type Busy, type MeetingInput } from './api'
+import { closeMeeting, deleteMeeting, MAX_SESSIONS, meetingBusy, rescheduleMeeting, saveMeeting, sessionDates, WEEKDAYS, type Busy, type MeetingInput, type SeriesScope } from './api'
 import { MemberPicker } from './MemberPicker'
 import { KIND_LABEL, MEETING_STATUS, MODE_LABEL, type MeetingKind, type MeetingMode, type MeetingRow } from './types'
 
@@ -96,7 +96,14 @@ export function MeetingDrawer({
     outcome_note: meeting?.outcome_note ?? '',
     members: meeting ? (meeting.members ?? []) : me ? [me] : [],
     zoom_account_id: meeting ? (meeting.zoom_account_id ?? '') : '',
+    needs_registration: meeting?.needs_registration ?? false,
+    recurring: false,
+    repeat_days: meeting?.repeat_days ?? [],
+    repeat_until: meeting?.repeat_until ?? '',
   }))
+  // a session of a recurring meeting: changes to this one, or to it and the later ones (as for a webinar series)
+  const [scope, setScope] = useState<SeriesScope>('one')
+  const dates = !meeting && f.recurring ? sessionDates(f.meeting_date, f.repeat_days, f.repeat_until) : []
   // Zoom accounts; a new meeting starts on the default one
   const [zooms, setZooms] = useState<ZoomOption[]>([])
   useEffect(() => {
@@ -165,7 +172,7 @@ export function MeetingDrawer({
         await rescheduleMeeting(meeting, membership?.id, nd.date, nd.start, nd.end, reason)
         onSaved(`${team ? `Team meeting “${name}”` : `Meeting with ${name}`} rescheduled to ${fmtDay(nd.date, { day: 'numeric', month: 'short' })}, ${clock(nd.start)}.${meeting.zoom_meeting_id ? ' Its Zoom meeting moves too.' : ''}`)
       } else {
-        await closeMeeting(meeting.id, act, note)
+        await closeMeeting(meeting, act, note, scope)
         const nextCat = cat || leadCat()
         if (!team && act === 'done' && nextCat && guest && nextCat !== guest.temperature) await setLeadCategory(tenant.id, membership?.id, guest.id, nextCat)
         onSaved(
@@ -210,6 +217,11 @@ export function MeetingDrawer({
     if (!team && (!f.lead_id || !f.business_id)) return setError('Pick the lead.')
     if (!f.members.length) return setError('Pick at least one team member.')
     if (!f.meeting_date) return setError('Pick the date.')
+    if (!meeting && f.recurring) {
+      if (!f.repeat_days.length) return setError('Pick the weekdays it repeats on.')
+      if (!f.repeat_until) return setError('Pick the end date.')
+      if (!dates.length) return setError('No session falls on the picked weekdays between the start and end dates.')
+    }
     if (!f.start_time || !f.end_time || minutesOf(f.end_time) <= minutesOf(f.start_time)) return setError('End time must be after the start time.')
     // a new meeting, or a new date / time, can't be in the past
     if ((!meeting || moved) && (f.meeting_date < today() || (f.meeting_date === today() && f.start_time < nowHm())))
@@ -217,13 +229,15 @@ export function MeetingDrawer({
     setBusy(true)
     setError(null)
     try {
-      await saveMeeting(tenant.id, membership?.id, meeting, f, reason)
+      const n = await saveMeeting(tenant.id, membership?.id, meeting, f, reason, scope)
       const name = guest ? fullName(guest) : 'the guest'
       const what = team ? `Team meeting “${f.title.trim()}”` : f.title.trim() ? `“${f.title.trim()}” with ${name}` : `Meeting with ${name}`
       const when = `${fmtDay(f.meeting_date, { day: 'numeric', month: 'short' })}, ${clock(f.start_time)}`
       onSaved(
         !meeting
-          ? `${what} on ${when}.${onZoom ? ' Its Zoom meeting is being created.' : ''}`
+          ? n > 1
+            ? `${what}: ${n} sessions, every ${f.repeat_days.map((d) => WEEKDAYS[d]).join(', ')} from ${when}.${onZoom ? ' Its Zoom recurring meeting is being created.' : ''}`
+            : `${what} on ${when}.${onZoom ? ' Its Zoom meeting is being created.' : ''}`
           : moved
             ? `Meeting rescheduled to ${when}.`
             : 'Meeting updated.',
@@ -238,7 +252,7 @@ export function MeetingDrawer({
     if (!meeting) return
     setBusy(true)
     try {
-      await deleteMeeting(meeting.id)
+      await deleteMeeting(meeting, scope)
       onSaved('Meeting deleted.')
     } catch (e) {
       setError((e as Error).message)
@@ -265,7 +279,7 @@ export function MeetingDrawer({
             open={confirmDel}
             icon={Trash2}
             danger
-            title="Delete this meeting?"
+            title={scope === 'series' && meeting?.series_id ? 'Delete this and the later sessions?' : 'Delete this meeting?'}
             message={`The ${team ? `team meeting${f.title ? ` “${f.title}”` : ''}` : `meeting${guest ? ` with ${fullName(guest)}` : ''}`} is removed for good${meeting?.zoom_meeting_id ? ', and its Zoom meeting too' : ''}. This can’t be undone.`}
             confirmLabel={busy ? 'Deleting…' : 'Delete'}
             busy={busy}
@@ -276,7 +290,7 @@ export function MeetingDrawer({
             open={confirmCancel}
             icon={Ban}
             danger
-            title="Cancel this meeting?"
+            title={scope === 'series' && meeting?.series_id ? 'Cancel this and the later sessions?' : 'Cancel this meeting?'}
             message={`The ${team ? `team meeting${f.title ? ` “${f.title}”` : ''}` : `meeting${guest ? ` with ${fullName(guest)}` : ''}`} is marked Cancelled (it stays in the history with your reason)${meeting?.zoom_meeting_id ? ', and its Zoom meeting is deleted — its link stops working' : ''}.`}
             confirmLabel={busy ? 'Cancelling…' : 'Cancel meeting'}
             busy={busy}
@@ -308,6 +322,22 @@ export function MeetingDrawer({
       }
     >
       <div className="stack">
+        {meeting?.series_id && canEdit && meeting.status === 'scheduled' && (
+          <div className="alert alert-info row-between">
+            <span>
+              This meeting repeats{meeting.repeat_days?.length ? ` every ${meeting.repeat_days.map((d) => WEEKDAYS[d]).join(', ')}` : ''}
+              {meeting.repeat_until ? ` until ${fmtDay(meeting.repeat_until, { day: 'numeric', month: 'short' })}` : ''}.
+            </span>
+            <span className="seg seg-sm">
+              <button type="button" className={scope === 'one' ? 'is-active' : ''} onClick={() => setScope('one')}>
+                This session
+              </button>
+              <button type="button" className={scope === 'series' ? 'is-active' : ''} onClick={() => setScope('series')}>
+                This and following
+              </button>
+            </span>
+          </div>
+        )}
         {meeting && history.length > 0 && (
           <div className="alert alert-info">
             Previously scheduled {fmtDay(history[history.length - 1].date, { day: 'numeric', month: 'short' })}, {clock(history[history.length - 1].start)}; rescheduled
@@ -372,9 +402,28 @@ export function MeetingDrawer({
                 <Hint>Also the Zoom meeting’s name.</Hint>
               </div>
             )}
+            {!meeting && (
+              <div className="span-2">
+                <Label>Happens</Label>
+                <div className="seg" role="radiogroup" aria-label="Happens">
+                  <button type="button" role="radio" aria-checked={!f.recurring} className={!f.recurring ? 'is-active' : ''} onClick={() => set('recurring', false)}>
+                    Once
+                  </button>
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={f.recurring}
+                    className={f.recurring ? 'is-active' : ''}
+                    onClick={() => setF((p) => ({ ...p, recurring: true, repeat_days: p.repeat_days.length ? p.repeat_days : [new Date(`${p.meeting_date}T00:00:00`).getDay()] }))}
+                  >
+                    Recurring
+                  </button>
+                </div>
+              </div>
+            )}
             <div className="span-2">
               <Label htmlFor="mt-date" required>
-                Date
+                {!meeting && f.recurring ? 'Starts on' : 'Date'}
               </Label>
               <TextInput id="mt-date" type="date" min={today()} value={f.meeting_date} onChange={(e) => set('meeting_date', e.target.value)} disabled={!canEdit || !!meeting} />
             </div>
@@ -390,6 +439,42 @@ export function MeetingDrawer({
               </Label>
               <TextInput id="mt-end" type="time" step={900} value={f.end_time} onChange={(e) => set('end_time', e.target.value)} disabled={!canEdit || !!meeting} />
             </div>
+            {!meeting && f.recurring && (
+              <>
+                <div className="span-2">
+                  <Label required>Every week on</Label>
+                  <div className="day-chips" role="group" aria-label="Weekdays">
+                    {WEEKDAYS.map((w, d) => {
+                      const on = f.repeat_days.includes(d)
+                      return (
+                        <button
+                          key={w}
+                          type="button"
+                          aria-pressed={on}
+                          className={on ? 'day-chip is-on' : 'day-chip'}
+                          onClick={() => set('repeat_days', on ? f.repeat_days.filter((x) => x !== d) : [...f.repeat_days, d].sort())}
+                        >
+                          {w}
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
+                <div className="span-2">
+                  <Label htmlFor="mt-until" required>
+                    Ends on
+                  </Label>
+                  <TextInput id="mt-until" type="date" min={f.meeting_date} value={f.repeat_until} onChange={(e) => set('repeat_until', e.target.value)} />
+                  {f.repeat_until && (
+                    <Hint>
+                      {dates.length} session{dates.length === 1 ? '' : 's'}
+                      {dates.length >= MAX_SESSIONS ? ` (the most at once — Zoom allows ${MAX_SESSIONS})` : ''}
+                      {dates.length ? `, ${fmtDay(dates[0], { day: 'numeric', month: 'short' })} to ${fmtDay(dates[dates.length - 1], { day: 'numeric', month: 'short' })}` : ''}. One Zoom link for all of them.
+                    </Hint>
+                  )}
+                </div>
+              </>
+            )}
             <div className="span-2">
               <Label htmlFor="mt-agenda">Agenda</Label>
               <TextArea id="mt-agenda" rows={2} placeholder="Optional — what the meeting is about, points to cover" value={f.agenda} onChange={(e) => set('agenda', e.target.value)} disabled={!canEdit} />
@@ -434,7 +519,16 @@ export function MeetingDrawer({
                 </>
               )}
               {f.mode === 'online' && onZoom ? (
-                <Hint>The Zoom meeting is created on save and moves when you reschedule; its link is saved here.</Hint>
+                <>
+                  <Hint>The Zoom meeting is created on save and moves when you reschedule; its link is saved here.</Hint>
+                  <label className="check" style={{ marginTop: 10 }}>
+                    <input type="checkbox" checked={f.needs_registration} disabled={!canEdit} onChange={(e) => set('needs_registration', e.target.checked)} />
+                    <span>
+                      <b>Needs registration</b>
+                      <small>Zoom shows its registration form first{f.recurring || meeting?.series_id ? ', for the session they pick' : ''}.</small>
+                    </span>
+                  </label>
+                </>
               ) : f.mode === 'online' ? (
                 <>
                   <Label htmlFor="mt-link">Meeting link</Label>
@@ -579,6 +673,9 @@ export function MeetingDrawer({
               topic={meeting.kind === 'team' ? (meeting.title ?? 'Team meeting') : meeting.title || `Meeting with ${guest ? fullName(guest) : 'us'}`}
               day={meeting.meeting_date}
               time={meeting.start_time}
+              endTime={meeting.end_time}
+              series={meeting.series_id ? { days: meeting.repeat_days ?? [], until: meeting.repeat_until } : null}
+              registrationUrl={meeting.needs_registration ? meeting.zoom_registration_url : null}
               ended={meeting.status !== 'scheduled' || new Date(`${meeting.meeting_date}T${(meeting.end_time || meeting.start_time).slice(0, 5)}:00+05:30`).getTime() < Date.now()}
             />
           </FormSection>

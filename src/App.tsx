@@ -90,6 +90,7 @@ import { ScorecardsPage } from '@/kra/ScorecardsPage'
 import { RequestsPage } from '@/kra/RequestsPage'
 import { TeamDashboardPage } from '@/kra/TeamDashboardPage'
 import { APP_BASE } from '@/lib/base'
+import { ZoomJoinPage } from '@/pages/ZoomJoin'
 
 export default function App() {
   return (
@@ -108,6 +109,7 @@ export default function App() {
             <Route path="/support" element={<SupportPage />} />
             {/* a Zoom meeting's recording, for anyone with the link: <app>/zoom/<meeting-id> */}
             <Route path="/zoom/:id" element={<ZoomWatchPage />} />
+            <Route path="/join/:id" element={<ZoomJoinPage />} />
             <Route path="/:code" element={<ShortLinkPage />} />
             <Route element={<RequireAuth />}>
               <Route

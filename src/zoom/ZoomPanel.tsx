@@ -30,6 +30,11 @@ export function ZoomPanel(props: {
   topic?: string
   day?: string | null
   time?: string | null
+  endTime?: string | null
+  /** a recurring meeting: its weekdays (0 = Sun) and end date */
+  series?: { days: number[]; until: string | null } | null
+  /** Zoom's registration form (when it needs registration) */
+  registrationUrl?: string | null
   /** the meeting is done / over: no Join or Copy invite */
   ended?: boolean
   onChanged?: () => void
@@ -80,6 +85,9 @@ function ZoomPanelInner({
   topic,
   day: inviteDay,
   time: inviteTime,
+  endTime,
+  series,
+  registrationUrl,
   ended,
   onChanged,
 }: {
@@ -94,9 +102,14 @@ function ZoomPanelInner({
   topic?: string
   day?: string | null
   time?: string | null
+  endTime?: string | null
+  series?: { days: number[]; until: string | null } | null
+  registrationUrl?: string | null
   ended?: boolean
   onChanged?: () => void
 }) {
+  // the common link: <app>/join/<meeting-id> opens the session that's on (or the next), or Zoom's registration form
+  const commonUrl = zoomId && target.kind === 'meeting' && series ? `${window.location.origin}${APP_BASE}join/${zoomId}` : null
   const [data, setData] = useState<{ attendees: ZoomAttendee[]; comments: ZoomComment[] } | null>(null)
   const [tab, setTab] = useState('Attendance')
   const [busy, setBusy] = useState<'pull' | 'retry' | 'join' | null>(null)
@@ -174,8 +187,8 @@ function ZoomPanelInner({
   const qa = data?.comments.filter((c) => c.kind === 'qa') ?? []
   const chat = data?.comments.filter((c) => c.kind === 'chat') ?? []
   // Copy invite (the invitation as Zoom words it)
-  const [copied, setCopied] = useState<'' | 'invite'>('')
-  const copy = (what: 'invite', text: string) =>
+  const [copied, setCopied] = useState<'' | 'invite' | 'link'>('')
+  const copy = (what: 'invite' | 'link', text: string) =>
     void navigator.clipboard.writeText(text).then(() => {
       setCopied(what)
       window.setTimeout(() => setCopied(''), 1500)
@@ -190,14 +203,23 @@ function ZoomPanelInner({
         year: 'numeric',
         ...(inviteTime ? { hour: 'numeric', minute: '2-digit' } : {}),
       })}${inviteTime ? ' India' : ''}`
+    const t12 = (t: string) => new Date(`2000-01-01T${t.slice(0, 5)}:00`).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })
+    const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+    // a recurring meeting: "Every Saturday, 11:00 am – 11:30 am India, from 6 Dec 2026 until 28 Mar 2027"
+    const repeat =
+      series && series.days.length
+        ? `Every ${series.days.map((d) => DAYS[d]).join(', ')}${inviteTime ? `, ${t12(inviteTime)}${endTime ? ` – ${t12(endTime)}` : ''} India` : ''}${
+            inviteDay ? `, from ${new Date(`${inviteDay.slice(0, 10)}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}` : ''
+          }${series.until ? ` until ${new Date(`${series.until}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}` : ''}`
+        : ''
     return [
       `${accountName || 'You are'} ${accountName ? 'is inviting you' : 'invited'} to a scheduled Zoom ${target.kind === 'event' ? 'webinar' : 'meeting'}.`,
       '',
       topic ? `Topic: ${topic}` : '',
-      when ? `Time: ${when}` : '',
+      repeat ? `Time: ${repeat}` : when ? `Time: ${when}` : '',
       '',
-      `Join Zoom ${target.kind === 'event' ? 'Webinar' : 'Meeting'}`,
-      joinUrl ?? '',
+      registrationUrl ? 'Register and join' : `Join Zoom ${target.kind === 'event' ? 'Webinar' : 'Meeting'}`,
+      commonUrl ?? registrationUrl ?? joinUrl ?? '',
       '',
       zoomId ? `Meeting ID: ${zoomId.replace(/(\d{3})(\d{4})(\d+)/, '$1 $2 $3')}` : '',
       password ? `Passcode: ${password}` : '',
@@ -247,6 +269,15 @@ function ZoomPanelInner({
           <CircleAlert size={14} /> {error}
         </div>
       )}
+      {commonUrl && !ended && (
+        <div className="zp-common">
+          <span className="muted small">Common link (every session{registrationUrl ? ', with registration' : ''}):</span>
+          <code>{commonUrl}</code>
+          <button type="button" className="link-btn small" onClick={() => copy('link', commonUrl)}>
+            {copied === 'link' ? <Check size={13} /> : <Copy size={13} />} {copied === 'link' ? 'Copied' : 'Copy link'}
+          </button>
+        </div>
+      )}
       {msg.error && <div className="alert alert-error small">{msg.error}</div>}
       {msg.ok && <div className="alert alert-info small">{msg.ok}</div>}
 
@@ -282,7 +313,7 @@ function ZoomPanelInner({
             ))}
           </div>
           {tab === 'Recording' ? (
-            <RecordingPanel key={recKey} target={target} onCount={setRecCount} addSignal={addRec} toolbar={false} shareUrl={zoomId ? `${window.location.origin}${APP_BASE}zoom/${zoomId}` : undefined} />
+            <RecordingPanel key={recKey} target={target} onCount={setRecCount} addSignal={addRec} toolbar={false} shareUrl={zoomId ? `${window.location.origin}${APP_BASE}zoom/${zoomId}${series && inviteDay ? `-${inviteDay.slice(0, 10).replace(/-/g, '')}` : ''}` : undefined} />
           ) : !data ? (
             <div className="muted small">Loading…</div>
           ) : tab === 'Attendance' ? (

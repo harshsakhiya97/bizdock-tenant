@@ -38,6 +38,14 @@ export type MeetingRow = {
   zoom_password: string | null
   zoom_error: string | null
   zoom_pulled_at: string | null
+  /** a recurring meeting: its sessions share series_id (one Zoom recurring meeting); weekdays 0 = Sun … 6 = Sat */
+  series_id: string | null
+  repeat_days: number[] | null
+  repeat_until: string | null
+  /** Zoom's own registration form before joining */
+  needs_registration: boolean
+  zoom_occurrence_id: string | null
+  zoom_registration_url: string | null
   created_by: string | null
   created_at: string
   updated_at: string

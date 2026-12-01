@@ -28,12 +28,34 @@ export type MeetingInput = {
   members: string[]
   /** '' = no Zoom (a pasted link) */
   zoom_account_id: string
+  /** Zoom's own registration form before joining */
+  needs_registration: boolean
+  /** a new meeting: once, or every week on these weekdays (0 = Sun … 6 = Sat) until a date */
+  recurring: boolean
+  repeat_days: number[]
+  repeat_until: string
 }
+
+/** the most sessions in one series (Zoom's limit for a recurring meeting is 50) */
+export const MAX_SESSIONS = 50
+/** the session dates: from the first date, every week on the picked weekdays, until the end date */
+export function sessionDates(first: string, days: number[], until: string): string[] {
+  const out: string[] = []
+  if (!first || !until || !days.length) return out
+  const d = new Date(`${first}T00:00:00`)
+  const end = new Date(`${until}T00:00:00`)
+  while (d <= end && out.length < MAX_SESSIONS) {
+    if (days.includes(d.getDay())) out.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`)
+    d.setDate(d.getDate() + 1)
+  }
+  return out
+}
+export const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 
 const clean = (v: string) => v.trim() || null
 
 /** Adds or updates a meeting. A changed date or time on a saved meeting is a reschedule: the old slot is kept in its history. */
-export async function saveMeeting(tenantId: string, memberId: string | undefined, existing: MeetingRow | null, input: MeetingInput, reason: string) {
+export async function saveMeeting(tenantId: string, memberId: string | undefined, existing: MeetingRow | null, input: MeetingInput, reason: string, scope: 'one' | 'series' = 'one') {
   const team = input.kind === 'team'
   const row = {
     kind: input.kind,
@@ -54,11 +76,24 @@ export async function saveMeeting(tenantId: string, memberId: string | undefined
     members: input.members,
     assigned_to: input.members[0] ?? null,
     zoom_account_id: input.mode === 'online' ? input.zoom_account_id || null : null,
+    needs_registration: input.mode === 'online' && !!input.zoom_account_id && input.needs_registration,
   }
   if (!existing) {
-    const { error } = await db().from('meetings').insert({ ...row, tenant_id: tenantId, created_by: memberId ?? null })
+    // recurring: one row per session, sharing a series id (one Zoom recurring meeting for all of them)
+    const dates = input.recurring ? sessionDates(input.meeting_date, input.repeat_days, input.repeat_until) : [input.meeting_date]
+    const series = input.recurring && dates.length > 0 ? crypto.randomUUID() : null
+    const rows = dates.map((d) => ({
+      ...row,
+      meeting_date: d,
+      series_id: series,
+      repeat_days: series ? input.repeat_days : null,
+      repeat_until: series ? input.repeat_until : null,
+      tenant_id: tenantId,
+      created_by: memberId ?? null,
+    }))
+    const { error } = await db().from('meetings').insert(rows)
     if (error) throw error
-    return
+    return rows.length
   }
   const moved =
     existing.meeting_date !== input.meeting_date || existing.start_time.slice(0, 5) !== input.start_time.slice(0, 5) || existing.end_time.slice(0, 5) !== input.end_time.slice(0, 5)
@@ -68,18 +103,41 @@ export async function saveMeeting(tenantId: string, memberId: string | undefined
         { date: existing.meeting_date, start: existing.start_time.slice(0, 5), end: existing.end_time.slice(0, 5), reason: clean(reason), at: new Date().toISOString(), by: memberId ?? null },
       ]
     : existing.reschedules
+  if (scope === 'series' && existing.series_id) {
+    // this session and the later ones of its series (their own dates, times and outcomes stay)
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    const { meeting_date, start_time, end_time, status, outcome_note, ...shared } = row
+    const { error: e2 } = await db()
+      .from('meetings')
+      .update(shared)
+      .eq('series_id', existing.series_id)
+      .gte('meeting_date', existing.meeting_date)
+      .eq('status', 'scheduled')
+      .neq('id', existing.id)
+    if (e2) throw e2
+  }
   const { error } = await db().from('meetings').update({ ...row, reschedules }).eq('id', existing.id)
   if (error) throw error
+  return 1
 }
 
-export async function deleteMeeting(id: string) {
-  const { error } = await db().from('meetings').delete().eq('id', id)
+/** this session, or it and the later ones of its series */
+export type SeriesScope = 'one' | 'series'
+
+export async function deleteMeeting(m: Pick<MeetingRow, 'id' | 'series_id' | 'meeting_date'>, scope: SeriesScope = 'one') {
+  const q = scope === 'series' && m.series_id ? db().from('meetings').delete().eq('series_id', m.series_id).gte('meeting_date', m.meeting_date) : db().from('meetings').delete().eq('id', m.id)
+  const { error } = await q
   if (error) throw error
 }
 
-/** Done (with a comment), No-show or Cancelled (with a reason): the note is the meeting's outcome note */
-export async function closeMeeting(id: string, status: 'done' | 'no_show' | 'cancelled', note: string) {
-  const { error } = await db().from('meetings').update({ status, outcome_note: note.trim() || null }).eq('id', id)
+/** Done (with a comment), No-show or Cancelled (with a reason): the note is the meeting's outcome note; a series can cancel its later sessions too */
+export async function closeMeeting(m: Pick<MeetingRow, 'id' | 'series_id' | 'meeting_date'>, status: 'done' | 'no_show' | 'cancelled', note: string, scope: SeriesScope = 'one') {
+  const patch = { status, outcome_note: note.trim() || null }
+  const q =
+    scope === 'series' && m.series_id && status === 'cancelled'
+      ? db().from('meetings').update(patch).eq('series_id', m.series_id).gte('meeting_date', m.meeting_date).eq('status', 'scheduled')
+      : db().from('meetings').update(patch).eq('id', m.id)
+  const { error } = await q
   if (error) throw error
 }
 
