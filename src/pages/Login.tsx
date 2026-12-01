@@ -8,6 +8,7 @@ import { TenantLogo } from '@/components/Logo'
 import { Splash } from '@/components/Splash'
 import { db } from '@/lib/supabase'
 import { useTenant } from '@/tenant/useTenant'
+import { APP_BASE } from '@/lib/base'
 
 type Mode = 'login' | 'forgot'
 
@@ -58,7 +59,7 @@ export function LoginPage() {
       if (error) setError(error.message)
     } else {
       const { error } = await db().auth.resetPasswordForEmail(email.trim(), {
-        redirectTo: `${window.location.origin}${import.meta.env.BASE_URL}profile?tab=password`,
+        redirectTo: `${window.location.origin}${APP_BASE}profile?tab=password`,
       })
       if (error) setError(error.message)
       else setNotice('If this email has an account, a reset link is on its way. Open it to set a new password.')
@@ -87,7 +88,7 @@ export function LoginPage() {
         <form className="auth-form" onSubmit={onSubmit}>
           {tenant.sidebar_style === 'manifest' ? (
             <div className="auth-logo auth-wordmark">
-              <img src={`${import.meta.env.BASE_URL}themes/manifest/logo.png`} alt={tenant.app_name} />
+              <img src={`${APP_BASE}themes/manifest/logo.png`} alt={tenant.app_name} />
               <small>Business OS · CRM</small>
             </div>
           ) : (

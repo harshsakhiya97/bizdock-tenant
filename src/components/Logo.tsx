@@ -1,5 +1,6 @@
 import { cn } from '@/lib/cn'
 import { useTenant } from '@/tenant/useTenant'
+import { APP_BASE } from '@/lib/base'
 
 /** The client's logo, or a letter badge in the client's colour when no logo is uploaded. */
 export function TenantLogo({ size = 34, className }: { size?: number; className?: string }) {
@@ -31,7 +32,7 @@ export function TenantLockup() {
   if (tenant.sidebar_style === 'manifest') {
     return (
       <div className="brand-lockup brand-wordmark">
-        <img src={`${import.meta.env.BASE_URL}themes/manifest/logo.png`} alt={tenant.app_name} />
+        <img src={`${APP_BASE}themes/manifest/logo.png`} alt={tenant.app_name} />
         <small>Business OS</small>
       </div>
     )

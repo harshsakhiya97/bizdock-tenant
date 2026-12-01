@@ -5,6 +5,10 @@ DirectoryIndex index.html
 <IfModule mod_rewrite.c>
   RewriteEngine On
 
+  # on the client's own domain this folder is the site root, but the built files still ask for /amiett-kumar/…:
+  # serve those from here
+  RewriteRule ^amiett-kumar/(.*)$ $1 [L]
+
   # landing page webhook: <app>/api/lead-webhook → api/lead-webhook.php (passes it on to Supabase)
   RewriteRule ^api/lead-webhook/?$ api/lead-webhook.php [L,QSA]
 

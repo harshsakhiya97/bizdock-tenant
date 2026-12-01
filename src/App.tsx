@@ -72,12 +72,13 @@ import { TasksPage } from '@/kra/TasksPage'
 import { ScorecardsPage } from '@/kra/ScorecardsPage'
 import { RequestsPage } from '@/kra/RequestsPage'
 import { TeamDashboardPage } from '@/kra/TeamDashboardPage'
+import { APP_BASE } from '@/lib/base'
 
 export default function App() {
   return (
     <TenantProvider>
       <AuthProvider>
-        <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, '')}>
+        <BrowserRouter basename={APP_BASE.replace(/\/$/, '')}>
           <Routes>
             <Route path="/login" element={<LoginPage />} />
             {/* short links made by workflows: <app>/<code> */}

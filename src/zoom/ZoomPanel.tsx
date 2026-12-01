@@ -7,6 +7,7 @@ import { listRecordings } from './recordings'
 import { db } from '@/lib/supabase'
 import { listZoomData, pullZoom, retryZoom, startZoom, type ZoomAttendee, type ZoomComment, type ZoomTarget } from './api'
 import { RecordingPanel } from './RecordingPanel'
+import { APP_BASE } from '@/lib/base'
 
 const time = (s: string | null) => (s ? new Date(s).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' }) : '—')
 const when = (s: string | null) => (s ? new Date(s).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '')
@@ -281,7 +282,7 @@ function ZoomPanelInner({
             ))}
           </div>
           {tab === 'Recording' ? (
-            <RecordingPanel key={recKey} target={target} onCount={setRecCount} addSignal={addRec} toolbar={false} shareUrl={zoomId ? `${window.location.origin}${import.meta.env.BASE_URL}zoom/${zoomId}` : undefined} />
+            <RecordingPanel key={recKey} target={target} onCount={setRecCount} addSignal={addRec} toolbar={false} shareUrl={zoomId ? `${window.location.origin}${APP_BASE}zoom/${zoomId}` : undefined} />
           ) : !data ? (
             <div className="muted small">Loading…</div>
           ) : tab === 'Attendance' ? (

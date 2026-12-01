@@ -1,6 +1,7 @@
 import { db } from '@/lib/supabase'
 import type { PartDraft } from '@/bookings/types'
 import type { InvoiceInput, InvoiceRow } from './types'
+import { APP_BASE } from '@/lib/base'
 
 const COLS = '*, invoice_payments(*), bookings(*, booking_items(*), booking_payments(*))'
 const num = (v: string) => (v.trim() ? Math.max(0, Number(v)) : 0)
@@ -105,7 +106,7 @@ export async function refreshInvoiceSeller(invoiceId: string) {
 /** the invoice's page in the app */
 export const invoicePath = (id: string) => `/invoices?open=${id}`
 /** the printable invoice, opened in a new tab */
-export const invoicePrintHref = (id: string) => `${import.meta.env.BASE_URL}invoices/${id}/print`
+export const invoicePrintHref = (id: string) => `${APP_BASE}invoices/${id}/print`
 
 /**
  * Reports that add up booking payments: an order's invoice payments are put on the invoice's first order

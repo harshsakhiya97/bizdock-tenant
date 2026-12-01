@@ -5,6 +5,7 @@ import { PageHead } from '@/components/ui'
 import { db } from '@/lib/supabase'
 import { cn } from '@/lib/cn'
 import { useAuth } from '@/auth/useAuth'
+import { APP_BASE } from '@/lib/base'
 
 /**
  * What's new → Git graph: the two repos' branches, commits of the last 30 days, merges and version tags, read live from
@@ -42,7 +43,7 @@ function useCurrentBranch() {
   const [b, setB] = useState(CURRENT)
   useEffect(() => {
     if (!import.meta.env.DEV) return
-    fetch(`${import.meta.env.BASE_URL}__git_branch`)
+    fetch(`${APP_BASE}__git_branch`)
       .then((r) => (r.ok ? r.text() : ''))
       .then((t) => {
         const v = t.trim()

@@ -1,5 +1,6 @@
 import { db } from '@/lib/supabase'
 import type { FunnelInput, FunnelRow, FunnelSheet, SheetInput, SkippedRow, LandingPage, LandingPageInput, StageDraft, SubmissionRow, UtmInput, UtmLink, FunnelWebhook, WebhookInput } from './types'
+import { APP_BASE } from '@/lib/base'
 
 export async function listFunnels(tenantId: string): Promise<FunnelRow[]> {
   const { data, error } = await db()
@@ -75,7 +76,7 @@ const clean = (v: string | null | undefined) => (v && v.trim() ? v.trim() : null
  * On this app's own address; the host passes it on to the Supabase function
  * (dev: vite.config.ts proxy; live: public/api/lead-webhook.php via .htaccess).
  */
-export const WEBHOOK_BASE = `${window.location.origin}${import.meta.env.BASE_URL}api/lead-webhook`
+export const WEBHOOK_BASE = `${window.location.origin}${APP_BASE}api/lead-webhook`
 export const webhookUrl = (key: string) => `${WEBHOOK_BASE}?key=${key}`
 
 /** the page link with the UTM values added, for ads and posts */

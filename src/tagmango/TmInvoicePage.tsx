@@ -4,6 +4,7 @@ import { Printer } from 'lucide-react'
 import { inWords } from '@/bookings/InvoicePage'
 import { db } from '@/lib/supabase'
 import type { BillingCompanyRow } from '@/masters/types'
+import { APP_BASE } from '@/lib/base'
 
 const amt = (n: number) => Number(n || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
@@ -29,7 +30,7 @@ type P = {
 }
 type Seller = Partial<Pick<BillingCompanyRow, 'address' | 'state' | 'state_code' | 'cin' | 'pan' | 'email' | 'bank_holder' | 'bank_name' | 'bank_account' | 'bank_branch' | 'bank_ifsc'>> & { name: string; gstin: string | null }
 
-export const tmInvoiceHref = (purchaseId: string) => `${import.meta.env.BASE_URL}tm-invoice/${purchaseId}`
+export const tmInvoiceHref = (purchaseId: string) => `${APP_BASE}tm-invoice/${purchaseId}`
 
 /** Printable invoice for one TagMango course purchase, in the same Tally layout as the workspace's invoices (Print → Save as PDF). */
 export function TmInvoicePage() {

@@ -1,4 +1,5 @@
 import { db } from '@/lib/supabase'
+import { APP_BASE } from '@/lib/base'
 
 /** a Zoom account the workspace has connected (names only — keys stay in System Connections) */
 export type ZoomOption = { id: string; name: string; is_default: boolean; status: string }
@@ -110,7 +111,7 @@ export function connectZoom(tenantId: string, integrationId?: string | null) {
     db()
       .functions.invoke('zoom-oauth', {
         // the popup ends on the app's own /zoom-connect page
-        body: { action: 'start', tenant_id: tenantId, integration_id: integrationId ?? null, back: `${window.location.origin}${import.meta.env.BASE_URL.replace(/\/$/, '')}/zoom-connect` },
+        body: { action: 'start', tenant_id: tenantId, integration_id: integrationId ?? null, back: `${window.location.origin}${APP_BASE.replace(/\/$/, '')}/zoom-connect` },
       })
       .then(async ({ data, error }) => {
         if (error || data?.error) {
