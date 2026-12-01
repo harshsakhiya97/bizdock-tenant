@@ -80,7 +80,8 @@ export function MeetingDrawer({
   const canDelete = !!meeting && ((!!me && meeting.created_by === me) || can('meetings', 'delete'))
   const [f, setF] = useState<MeetingInput>(() => ({
     kind: meeting?.kind ?? initialKind ?? 'lead',
-    title: meeting?.title ?? '',
+    // a lead meeting starts as "Meeting with <lead>" (changeable)
+    title: meeting?.title ?? (meeting?.kind !== 'team' && (initialKind ?? 'lead') !== 'team' && lead ? `Meeting with ${fullName(lead)}` : ''),
     agenda: meeting?.agenda ?? '',
     lead_id: meeting?.lead_id ?? lead?.id ?? '',
     business_id: meeting?.business_id ?? lead?.business_id ?? '',
@@ -191,11 +192,21 @@ export function MeetingDrawer({
 
   function pickLead(id: string | null) {
     const l = leads.find((x) => x.id === id)
-    setF((p) => ({ ...p, lead_id: l?.id ?? '', business_id: l?.business_id ?? '', sub_business_id: l?.sub_business_id ?? sub?.id ?? null }))
+    setF((p) => {
+      // the title follows the lead while it's still empty or the default "Meeting with …"
+      const was = leads.find((x) => x.id === p.lead_id)
+      const auto = !p.title.trim() || (was && p.title === `Meeting with ${fullName(was)}`)
+      return { ...p, lead_id: l?.id ?? '', business_id: l?.business_id ?? '', sub_business_id: l?.sub_business_id ?? sub?.id ?? null, title: auto && l ? `Meeting with ${fullName(l)}` : p.title }
+    })
   }
+  // an older lead meeting saved without a title: show the default
+  useEffect(() => {
+    if (meeting && meeting.kind !== 'team' && !meeting.title && guest) setF((p) => (p.title ? p : { ...p, title: `Meeting with ${fullName(guest)}` }))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [guest?.id])
 
   async function save() {
-    if (team && !f.title.trim()) return setError('Write the meeting’s title.')
+    if (!f.title.trim()) return setError('Write the meeting’s title.')
     if (!team && (!f.lead_id || !f.business_id)) return setError('Pick the lead.')
     if (!f.members.length) return setError('Pick at least one team member.')
     if (!f.meeting_date) return setError('Pick the date.')
@@ -348,7 +359,9 @@ export function MeetingDrawer({
             )}
             {!team && (
               <div className="span-2">
-                <Label htmlFor="mt-title2">Title</Label>
+                <Label htmlFor="mt-title2" required>
+                  Title
+                </Label>
                 <TextInput
                   id="mt-title2"
                   placeholder="e.g. Weekly sales review"
