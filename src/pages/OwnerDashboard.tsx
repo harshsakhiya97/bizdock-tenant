@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { AlertTriangle, ArrowDown, ArrowUp, Bell, CalendarClock, CheckCircle2, ChevronRight, CalendarDays, CircleAlert, IndianRupee, Lightbulb, TrendingUp, Users, Video } from 'lucide-react'
 import { DateRangePicker, presetRange, type Range } from '@/components/DateRange'
@@ -46,7 +46,6 @@ type Fun = { id: string; name: string; business: string; leads: number; contacte
 /** the leads behind a number (owner_dash_leads) */
 type LeadItem = { id: string; name: string | null; phone: string | null; created_at: string; temperature: string | null; stage: string | null; funnel: string | null; source: string | null; owner: string | null }
 type LeadQuery = { p_business?: string | null; p_funnel?: string; p_source?: string; p_campaign?: string; p_ad?: string; p_step?: string }
-type Ad = { name: string; adset: string | null; spend: number; leads: number }
 type Camp = { platform: 'meta' | 'google'; campaign_id: string; name: string; spend: number; leads: number }
 type Member = { id: string; name: string; role: string | null; fu_done: number; overdue: number; meetings: number; leads: number; closed: number }
 type Caller = { emp_number: string; name: string | null; calls: number; connected: number; talk_sec: number }
@@ -169,19 +168,6 @@ export function OwnerDashboard({ toggle }: { toggle?: React.ReactNode }) {
     },
     [tenant.id, range.from, range.to, selected?.id],
   )
-  // Top campaigns: the opened one's ads
-  const [openCamp, setOpenCamp] = useState<string | null>(null)
-  const [ads, setAds] = useState<Record<string, Ad[] | 'loading'>>({})
-  async function toggleCamp(c: Camp) {
-    const key = `${c.platform}${c.campaign_id}`
-    if (openCamp === key) return setOpenCamp(null)
-    setOpenCamp(key)
-    if (ads[key] && ads[key] !== 'loading') return
-    setAds((m) => ({ ...m, [key]: 'loading' }))
-    const { data: d } = await db().rpc('owner_campaign_ads', { p_tenant: tenant.id, p_platform: c.platform, p_campaign: c.campaign_id, p_from: range.from, p_to: range.to })
-    setAds((m) => ({ ...m, [key]: (d ?? []) as Ad[] }))
-  }
-  useEffect(() => setAds({}), [range.from, range.to])
   // Calls: the top callers (as many rows as the Team card), the rest on Show all
 
   const load = useCallback(() => {
@@ -212,13 +198,9 @@ export function OwnerDashboard({ toggle }: { toggle?: React.ReactNode }) {
 
   const k = data?.kpi
   const revenue = num(k?.revenue)
-  const spend = num(k?.ad_spend)
-  const expenses = num(k?.expenses)
-  const profit = revenue - spend - expenses
-  const profitPrev = num(k?.revenue_prev) - num(k?.ad_spend_prev) - num(k?.expenses_prev)
 
   const bizCard = (b: Biz, solo = false) => {
-    const p = num(b.revenue) - num(b.ad_spend) - num(b.expenses)
+    const p = num(b.revenue)
     return (
       <div key={b.id ?? 'none'} className={solo ? 'od-biz-solo' : 'od-biz-card'}>
         <div className="row-between">
@@ -229,18 +211,9 @@ export function OwnerDashboard({ toggle }: { toggle?: React.ReactNode }) {
         <div className="od-biz-rows">
           <span>Revenue</span>
           <b>{short(num(b.revenue))}</b>
-          <span>Ad spend</span>
-          <b>{short(num(b.ad_spend))}</b>
-          {num(b.expenses) > 0 && (
-            <>
-              <span>Expenses</span>
-              <b>{short(num(b.expenses))}</b>
-            </>
-          )}
           <span>Leads</span>
           <b>
             <N n={num(b.leads)} onClick={() => void openLeads(`Leads · ${b.name}`, { p_business: b.id })} />
-            {num(b.leads) > 0 && num(b.ad_spend) > 0 && <span className="muted"> · {short(num(b.ad_spend) / num(b.leads))}/lead</span>}
           </b>
           <span>Closed</span>
           <b>
@@ -276,27 +249,7 @@ export function OwnerDashboard({ toggle }: { toggle?: React.ReactNode }) {
           {/* 1. money */}
           <div className="adsd-kpis od-kpis">
             <Tile label="Revenue" value={short(revenue)} now={revenue} was={num(k!.revenue_prev)} good="up" tone={C.revenue} hint="collected" />
-            <Tile label="Ad spend" value={short(spend)} now={spend} was={num(k!.ad_spend_prev)} good="down" tone={C.spend} hint="with GST" />
-            <Tile
-              label="Expenses"
-              value={short(expenses)}
-              now={expenses}
-              was={num(k!.expenses_prev)}
-              good="down"
-              tone={C.expense}
-              hint={k!.expense_rows ? undefined : 'none entered'}
-              to={k!.expense_rows ? undefined : '/expenses'}
-            />
-            <Tile
-              label="Profit"
-              value={short(profit)}
-              now={profit}
-              was={profitPrev}
-              good="up"
-              tone={profit >= 0 ? C.profit : C.loss}
-              hint={revenue ? `${pct(profit, revenue)}% margin` : undefined}
-            />
-            <Tile label="Leads" value={num(k!.leads).toLocaleString('en-IN')} now={num(k!.leads)} was={num(k!.leads_prev)} good="up" tone={C.leads} hint={num(k!.leads) ? `${short(spend / num(k!.leads))} / lead` : undefined} onClick={() => void openLeads('Leads', {})} />
+            <Tile label="Leads" value={num(k!.leads).toLocaleString('en-IN')} now={num(k!.leads)} was={num(k!.leads_prev)} good="up" tone={C.leads} onClick={() => void openLeads('Leads', {})} />
             <Tile
               label="Money due"
               value={short(num(k!.due))}
@@ -308,15 +261,10 @@ export function OwnerDashboard({ toggle }: { toggle?: React.ReactNode }) {
               to="/invoices"
             />
           </div>
-          {!k!.expense_rows && (
-            <div className="muted small">
-              No expenses entered yet — profit is revenue minus ad spend. Add them in <Link to="/expenses">Expenses</Link>.
-            </div>
-          )}
 
           {/* 2. trend + businesses */}
           <div className="od-grid">
-            <Card title="Revenue, ad spend and leads" icon={IndianRupee}>
+            <Card title="Revenue and leads" icon={IndianRupee}>
               <DailyChart rows={data.daily} />
             </Card>
             <Card title="Needs attention" icon={AlertTriangle}>
@@ -381,7 +329,7 @@ export function OwnerDashboard({ toggle }: { toggle?: React.ReactNode }) {
               {data.businesses
                 .filter((b) => b.id === selected.id)
                 .map((b) => (
-                  <Card key="profit" title="Profit" icon={CalendarDays}>
+                  <Card key="profit" title="Revenue" icon={CalendarDays}>
                     {bizCard(b, true)}
                   </Card>
                 ))}
@@ -389,9 +337,8 @@ export function OwnerDashboard({ toggle }: { toggle?: React.ReactNode }) {
           )}
 
           {!selected && (
-            <Card title="Profit by business" icon={CalendarDays}>
+            <Card title="Revenue by business" icon={CalendarDays}>
               <div className="od-biz">{data.businesses.map((b) => bizCard(b))}</div>
-              <div className="muted small">Ad spend counts for the business of the funnel its campaign is linked to.</div>
             </Card>
           )}
 
@@ -400,78 +347,6 @@ export function OwnerDashboard({ toggle }: { toggle?: React.ReactNode }) {
             <Share rows={data.sources.map((s) => ({ name: s.name, v: num(s.n) }))} onOpen={(name) => void openLeads(`Leads · ${name}`, { p_source: name })} />
           </Card>
 
-          {/* 4. campaigns */}
-          <Card title="Top campaigns by spend" icon={IndianRupee}>
-            {data.campaigns.length ? (
-              <div className="table-wrap">
-                <table className="table table-compact">
-                  <thead>
-                    <tr>
-                      <th>Campaign</th>
-                      <th className="num">Spend</th>
-                      <th className="num">Leads</th>
-                      <th className="num">Per lead</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {data.campaigns.map((c) => {
-                      const key = `${c.platform}${c.campaign_id}`
-                      const open = openCamp === key
-                      const list = ads[key]
-                      return (
-                        <Fragment key={key}>
-                          <tr className="is-clickable" onClick={() => void toggleCamp(c)}>
-                            <td>
-                              <span className="od-camp">
-                                <ChevronRight size={14} className={`od-chev${open ? ' is-open' : ''}`} />
-                                <span className={`od-plat is-${c.platform}`}>{c.platform === 'meta' ? 'FB' : 'G'}</span>
-                                <span>{c.name}</span>
-                              </span>
-                            </td>
-                            <td className="num">{inr(num(c.spend))}</td>
-                            <td className="num" onClick={(e) => e.stopPropagation()}>
-                              <N n={num(c.leads)} onClick={() => void openLeads(`Leads · ${c.name}`, { p_campaign: c.name })} />
-                            </td>
-                            <td className="num">{num(c.leads) ? inr(num(c.spend) / num(c.leads)) : <span className="muted">—</span>}</td>
-                          </tr>
-                          {open &&
-                            (list === 'loading' || !list ? (
-                              <tr className="od-sub">
-                                <td colSpan={4} className="muted small">
-                                  Loading the ads…
-                                </td>
-                              </tr>
-                            ) : !list.length ? (
-                              <tr className="od-sub">
-                                <td colSpan={4} className="muted small">
-                                  No ad-level spend for this campaign.
-                                </td>
-                              </tr>
-                            ) : (
-                              list.map((a) => (
-                                <tr key={`${key}-${a.name}-${a.adset}`} className="od-sub">
-                                  <td>
-                                    {a.name}
-                                    {a.adset && <div className="muted small">{a.adset}</div>}
-                                  </td>
-                                  <td className="num">{inr(num(a.spend))}</td>
-                                  <td className="num">
-                                    <N n={num(a.leads)} onClick={() => void openLeads(`Leads · ${a.name}`, { p_ad: a.name })} />
-                                  </td>
-                                  <td className="num">{num(a.leads) ? inr(num(a.spend) / num(a.leads)) : <span className="muted">—</span>}</td>
-                                </tr>
-                              ))
-                            ))}
-                        </Fragment>
-                      )
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            ) : (
-              <div className="muted small">No ad spend in these dates.</div>
-            )}
-          </Card>
 
           {/* 5. team + callers */}
           <div>
@@ -729,7 +604,7 @@ function DailyChart({ rows }: { rows: Day[] }) {
   const [ref, W] = useWidth()
   const [hover, setHover] = useState<number | null>(null)
   // the legend turns each series on / off (the scale follows what is shown)
-  const [show, setShow] = useState({ revenue: true, spend: true, leads: true })
+  const [show, setShow] = useState({ revenue: true, spend: false, leads: true })
   const flip = (k: keyof typeof show) => setShow((v) => ({ ...v, [k]: !v[k] }))
   const H = 240
   const P = { l: 50, r: 34, t: 12, b: 26 }
@@ -748,9 +623,6 @@ function DailyChart({ rows }: { rows: Day[] }) {
       <div className="adsd-legend od-legend">
         <button type="button" className={show.revenue ? undefined : 'is-off'} aria-pressed={show.revenue} onClick={() => flip('revenue')}>
           <i style={{ background: C.revenue }} /> Revenue
-        </button>
-        <button type="button" className={show.spend ? undefined : 'is-off'} aria-pressed={show.spend} onClick={() => flip('spend')}>
-          <i style={{ background: C.spend }} /> Ad spend
         </button>
         <button type="button" className={show.leads ? undefined : 'is-off'} aria-pressed={show.leads} onClick={() => flip('leads')}>
           <i className="is-line" style={{ background: C.leads }} /> Leads
@@ -799,10 +671,8 @@ function DailyChart({ rows }: { rows: Day[] }) {
           <div className="adsd-tip" style={{ left: Math.min(W - 200, Math.max(0, x(hover!) - 100)), top: 4 }}>
             <b>{dayLabel(h.day)}</b>
             <span>Revenue {inr(num(h.revenue))}</span>
-            <span>Ad spend {inr(num(h.spend))}</span>
             <span>
               Leads {num(h.leads)}
-              {num(h.leads) ? ` · ${inr(num(h.spend) / num(h.leads))}/lead` : ''}
             </span>
           </div>
         )}
