@@ -138,6 +138,8 @@ export function MeetingDrawer({
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [confirmDel, setConfirmDel] = useState(false)
+  // delete a session of a recurring meeting: only this one, or all of them (as for a webinar)
+  const [delScope, setDelScope] = useState<'one' | 'all'>('one')
   const [confirmCancel, setConfirmCancel] = useState(false)
   // the upcoming meeting's action: Done / Reschedule / No-show
   const [act, setAct] = useState<'' | MeetingAction>(meeting?.status === 'scheduled' ? (initialAction ?? '') : '')
@@ -258,8 +260,8 @@ export function MeetingDrawer({
     if (!meeting) return
     setBusy(true)
     try {
-      await deleteMeeting(meeting, scope)
-      onSaved('Meeting deleted.')
+      await deleteMeeting(meeting, delScope)
+      onSaved(delScope === 'all' && meeting.series_id ? 'All upcoming sessions deleted.' : 'Meeting deleted.')
     } catch (e) {
       setError((e as Error).message)
       setBusy(false)
@@ -285,8 +287,28 @@ export function MeetingDrawer({
             open={confirmDel}
             icon={Trash2}
             danger
-            title={scope === 'series' && meeting?.series_id ? 'Delete this and the later sessions?' : 'Delete this meeting?'}
-            message={`The ${team ? `team meeting${f.title ? ` “${f.title}”` : ''}` : `meeting${guest ? ` with ${fullName(guest)}` : ''}`} is removed for good${meeting?.zoom_meeting_id ? ', and its Zoom meeting too' : ''}. This can’t be undone.`}
+            title={meeting?.series_id ? 'Delete recurring meeting?' : 'Delete this meeting?'}
+            message={
+              meeting?.series_id ? (
+                <span style={{ display: 'flex', flexDirection: 'column', textAlign: 'left', gap: 10 }}>
+                  <label className="radio-row">
+                    <input type="radio" checked={delScope === 'one'} onChange={() => setDelScope('one')} />
+                    <span>
+                      <b>Only this session</b> ({fmtDay(meeting.meeting_date, { day: 'numeric', month: 'short' })}): removed{meeting.zoom_meeting_id ? ', and from Zoom' : ''}; the other sessions stay.
+                    </span>
+                  </label>
+                  <label className="radio-row">
+                    <input type="radio" checked={delScope === 'all'} onChange={() => setDelScope('all')} />
+                    <span>
+                      <b>All sessions</b> of “{f.title}” not held yet{meeting.zoom_meeting_id ? ', and from Zoom' : ''}. Sessions already held stay, with their attendance and recordings.
+                    </span>
+                  </label>
+                  <span className="muted small">This can’t be undone.</span>
+                </span>
+              ) : (
+                `The ${team ? `team meeting${f.title ? ` “${f.title}”` : ''}` : `meeting${guest ? ` with ${fullName(guest)}` : ''}`} is removed for good${meeting?.zoom_meeting_id ? ', and its Zoom meeting too' : ''}. This can’t be undone.`
+              )
+            }
             confirmLabel={busy ? 'Deleting…' : 'Delete'}
             busy={busy}
             onCancel={() => setConfirmDel(false)}
