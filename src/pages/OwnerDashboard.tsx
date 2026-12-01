@@ -85,10 +85,7 @@ const clock = (t: string | null) => {
   const [h, m] = t.split(':').map(Number)
   return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`
 }
-const hours = (s: number) => (s >= 3600 ? `${Math.floor(s / 3600)}h ${Math.round((s % 3600) / 60)}m` : `${Math.round(s / 60)}m`)
 
-/** callers shown before Show all */
-const TOP = 6
 
 const C = { revenue: '#16a34a', spend: '#6366f1', expense: '#f59e0b', leads: '#0ea5e9', profit: '#16a34a', loss: '#dc2626' }
 
@@ -186,7 +183,6 @@ export function OwnerDashboard({ toggle }: { toggle?: React.ReactNode }) {
   }
   useEffect(() => setAds({}), [range.from, range.to])
   // Calls: the top callers (as many rows as the Team card), the rest on Show all
-  const [allCallers, setAllCallers] = useState(false)
 
   const load = useCallback(() => {
     setError(null)
@@ -400,14 +396,9 @@ export function OwnerDashboard({ toggle }: { toggle?: React.ReactNode }) {
           )}
 
           {/* 3. funnels + sources */}
-          <div className="od-grid">
-            <Card title="Funnels" icon={Users}>
-              {data.funnels.length ? <FunnelBars rows={data.funnels} onOpen={(f, step, label) => void openLeads(`${label} · ${f.name}`, { p_funnel: f.id, p_step: step })} /> : <div className="muted small">No leads in these dates.</div>}
-            </Card>
-            <Card title="Leads by source" icon={Users}>
-              <Share rows={data.sources.map((s) => ({ name: s.name, v: num(s.n) }))} onOpen={(name) => void openLeads(`Leads · ${name}`, { p_source: name })} />
-            </Card>
-          </div>
+          <Card title="Leads by source" icon={Users}>
+            <Share rows={data.sources.map((s) => ({ name: s.name, v: num(s.n) }))} onOpen={(name) => void openLeads(`Leads · ${name}`, { p_source: name })} />
+          </Card>
 
           {/* 4. campaigns */}
           <Card title="Top campaigns by spend" icon={IndianRupee}>
@@ -483,7 +474,7 @@ export function OwnerDashboard({ toggle }: { toggle?: React.ReactNode }) {
           </Card>
 
           {/* 5. team + callers */}
-          <div className="od-grid od-grid-even">
+          <div>
             <Card title="Team" icon={Users} link={{ to: '/reports/team', label: 'Team Report' }}>
               <div className="table-wrap">
                 <table className="table table-compact">
@@ -525,49 +516,10 @@ export function OwnerDashboard({ toggle }: { toggle?: React.ReactNode }) {
                 </table>
               </div>
             </Card>
-            <Card title="Calls (Callyzer)" icon={PhoneCall} link={{ to: '/callyzer/report', label: 'Callyzer report' }}>
-              {data.callers.length ? (
-                <div className="table-wrap">
-                  <table className="table table-compact">
-                    <thead>
-                      <tr>
-                        <th>Caller</th>
-                        <th className="num">Calls</th>
-                        <th className="num">Connected</th>
-                        <th className="num">Talk time</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {(allCallers ? data.callers : data.callers.slice(0, TOP)).map((c) => (
-                        <tr key={c.emp_number}>
-                          <td>{c.name || c.emp_number}</td>
-                          <td className="num">
-                            <N n={num(c.calls)} onClick={() => void openRecords(`Calls · ${c.name || c.emp_number}`, 'calls', { p_emp: c.emp_number })} />
-                          </td>
-                          <td className="num">
-                            <N n={num(c.connected)} onClick={() => void openRecords(`Connected · ${c.name || c.emp_number}`, 'connected', { p_emp: c.emp_number })} />{' '}
-                            <span className="muted small">{pct(num(c.connected), num(c.calls))}%</span>
-                          </td>
-                          <td className="num">{hours(num(c.talk_sec))}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              ) : null}
-              {data.callers.length > TOP && (
-                <button type="button" className="link-btn small od-more" onClick={() => setAllCallers((v) => !v)}>
-                  {allCallers ? 'Show fewer' : `Show all ${data.callers.length} callers`}
-                </button>
-              )}
-              {!data.callers.length && (
-                <div className="muted small">No calls in these dates.</div>
-              )}
-            </Card>
           </div>
 
           {/* 6. what's next */}
-          <div className="od-next">
+          <div className="od-next od-next-2">
             <Card title="Upcoming meetings" icon={Video} link={{ to: '/meetings', label: 'Meetings' }}>
               <NextList
                 empty="No meetings coming up."
@@ -577,17 +529,6 @@ export function OwnerDashboard({ toggle }: { toggle?: React.ReactNode }) {
                   what: m.who,
                   extra: m.zoom ? 'Zoom' : '',
                   to: m.lead_id ? `/leads/${m.lead_id}` : undefined,
-                }))}
-              />
-            </Card>
-            <Card title="Studio bookings" icon={CalendarClock} link={{ to: '/bookings', label: 'Schedule' }}>
-              <NextList
-                empty="No bookings coming up."
-                rows={data.next.bookings.map((b) => ({
-                  key: b.id,
-                  when: `${dayLabel(b.booking_date)}, ${clock(b.start_time)}`,
-                  what: b.who || 'Booking',
-                  extra: b.total_amount ? inr(num(b.total_amount)) : '',
                 }))}
               />
             </Card>
@@ -870,50 +811,6 @@ function DailyChart({ rows }: { rows: Day[] }) {
   )
 }
 
-/** each funnel: leads → contacted → meeting → closed (and not interested), as bars of the funnel's leads */
-function FunnelBars({ rows, onOpen }: { rows: Fun[]; onOpen: (f: Fun, step: string, label: string) => void }) {
-  const steps: { key: 'leads' | 'contacted' | 'met' | 'closed' | 'lost'; label: string; color: string }[] = [
-    { key: 'leads', label: 'Leads', color: '#94a3b8' },
-    { key: 'contacted', label: 'Contacted', color: '#0ea5e9' },
-    { key: 'met', label: 'Meeting', color: '#6366f1' },
-    { key: 'closed', label: 'Closed', color: '#16a34a' },
-    { key: 'lost', label: 'Not interested', color: '#dc2626' },
-  ]
-  return (
-    <div className="stack" style={{ gap: 14 }}>
-      {rows.map((f) => (
-        <div key={f.id} className="od-fun">
-          <div className="row-between">
-            <span className="row" style={{ gap: 8, alignItems: 'baseline' }}>
-              <b>{f.name}</b>
-              <span className="muted small">{f.business}</span>
-            </span>
-            <Link to={`/funnels/${f.id}`} className="small od-link">
-              View details <ChevronRight size={13} />
-            </Link>
-          </div>
-          {steps.map((s) => {
-            const v = num(f[s.key])
-            return (
-              <div key={s.key} className="od-fun-row">
-                <span className="small">{s.label}</span>
-                <span className="od-bar">
-                  <i style={{ width: `${pct(v, num(f.leads))}%`, background: s.color }} />
-                </span>
-                <span className="small num">
-                  <N n={v} onClick={() => onOpen(f, s.key === 'leads' ? '' : s.key, s.label)} />{' '}
-                  {s.key !== 'leads' && <span className="muted">{pct(v, num(f.leads))}%</span>}
-                </span>
-              </div>
-            )
-          })}
-        </div>
-      ))}
-    </div>
-  )
-}
-
-/** share of a total, as bars */
 function Share({ rows, onOpen }: { rows: { name: string; v: number }[]; onOpen?: (name: string) => void }) {
   const total = rows.reduce((s, r) => s + r.v, 0)
   if (!total) return <div className="muted small">No leads in these dates.</div>

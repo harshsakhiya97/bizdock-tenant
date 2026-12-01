@@ -2234,6 +2234,7 @@ audio.watch-media { background: none; }
 .od-tile-link:hover { border-color: color-mix(in oklab, var(--tone) 45%, var(--line)); }
 .od-grid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 16px; align-items: start; }
 .od-next { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.od-next.od-next-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 @media (max-width: 1000px) { .od-grid, .od-next { grid-template-columns: 1fr; } }
 .od-card { display: grid; gap: 12px; padding: 16px 18px; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow-card); min-width: 0; }
 .od-card-title { display: inline-flex; align-items: center; gap: 8px; margin: 0; font-size: 15px; }
