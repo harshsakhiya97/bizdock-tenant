@@ -240,11 +240,17 @@ export function OwnerDashboard({ toggle }: { toggle?: React.ReactNode }) {
 
   return (
     <div className="stack od">
-      <PageHead noExport title="Dashboard" subtitle={`Everything at a glance${selected ? ` · ${selected.name}` : ' · all businesses'}`} />
-      <div className="adsd-head">
-        {toggle ?? <span />}
-        <DateRangePicker value={range} onChange={setRange} />
-      </div>
+      <PageHead
+        noExport
+        title="Dashboard"
+        subtitle={`Everything at a glance${selected ? ` · ${selected.name}` : ' · all businesses'}`}
+        actions={
+          <>
+            {toggle}
+            <DateRangePicker value={range} onChange={setRange} />
+          </>
+        }
+      />
       {error && <div className="alert alert-error small">{error}</div>}
       {!data ? (
         !error && <div className="muted small">Loading…</div>
