@@ -1,6 +1,6 @@
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { AlertTriangle, ArrowDown, ArrowUp, Bell, CalendarClock, CheckCircle2, ChevronRight, CalendarDays, CircleAlert, IndianRupee, Lightbulb, PhoneCall, TrendingUp, Users, Video } from 'lucide-react'
+import { AlertTriangle, ArrowDown, ArrowUp, Bell, CalendarClock, CheckCircle2, ChevronRight, CalendarDays, CircleAlert, IndianRupee, Lightbulb, TrendingUp, Users, Video } from 'lucide-react'
 import { DateRangePicker, presetRange, type Range } from '@/components/DateRange'
 import { PageHead } from '@/components/ui'
 import { StatRecords, type StatShow } from '@/components/StatRecords'
@@ -879,8 +879,6 @@ function BusinessFocus({
   if (!f) return null
   const cats = TEMPERATURES.map((t) => ({ ...t, n: num(f.categories[t.value]) }))
   const totalLeads = cats.reduce((a, c) => a + c.n, 0)
-  const m = f.meetings
-  const showUp = m.done + m.no_show ? pct(m.done, m.done + m.no_show) : null
   const ft = f.first_touch
   const orders = Object.entries(f.orders ?? {})
   return (
@@ -925,79 +923,6 @@ function BusinessFocus({
             <span>contacted at all</span>
           </div>
         </div>
-      </Card>
-
-      <Card title="Call outcomes" icon={PhoneCall}>
-        <Share rows={f.outcomes.map((o) => ({ name: o.name, v: num(o.n) }))} />
-      </Card>
-
-      <Card title="Meetings" icon={Video}>
-        <div className="od-mini">
-          <div>
-            <b>{m.booked}</b>
-            <span>booked</span>
-          </div>
-          <div>
-            <b>{m.done}</b>
-            <span>held</span>
-          </div>
-          <div>
-            <b className={m.no_show ? 'od-bad' : undefined}>{m.no_show}</b>
-            <span>no-show</span>
-          </div>
-          <div>
-            <b>{showUp == null ? '—' : `${showUp}%`}</b>
-            <span>show-up rate</span>
-          </div>
-          {m.upcoming > 0 && (
-            <div>
-              <b>{m.upcoming}</b>
-              <span>still to come</span>
-            </div>
-          )}
-          {m.cancelled > 0 && (
-            <div>
-              <b>{m.cancelled}</b>
-              <span>cancelled</span>
-            </div>
-          )}
-        </div>
-      </Card>
-
-      <Card title="Billing" icon={IndianRupee}>
-        <div className="od-mini">
-          <div>
-            <b>{f.invoices.count}</b>
-            <span>invoices</span>
-          </div>
-          <div>
-            <b>{short(num(f.invoices.total))}</b>
-            <span>billed</span>
-          </div>
-          <div>
-            <b>{short(num(f.invoices.paid))}</b>
-            <span>collected</span>
-          </div>
-          <div>
-            <b className={num(f.invoices.total) - num(f.invoices.paid) > 0 ? 'od-bad' : undefined}>{short(num(f.invoices.total) - num(f.invoices.paid))}</b>
-            <span>pending</span>
-          </div>
-          <div>
-            <b>{f.invoices.count ? short(num(f.invoices.total) / f.invoices.count) : '—'}</b>
-            <span>average invoice</span>
-          </div>
-        </div>
-        {f.invoices.top.length > 0 && (
-          <ul className="od-next-list">
-            {f.invoices.top.map((t) => (
-              <li key={t.name}>
-                <span>{t.name}</span>
-                <span className="muted small">{num(t.paid) < num(t.total) ? `${short(num(t.paid))} paid` : 'paid'}</span>
-                <b>{inr(num(t.total))}</b>
-              </li>
-            ))}
-          </ul>
-        )}
       </Card>
 
       {(f.bookings.count > 0 || f.bookings.cancelled > 0) && (
