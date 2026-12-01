@@ -28,7 +28,7 @@ jobs:
       - run: npm ci
       - run: npm run build
       # the webhook pass-through needs the Supabase address
-      - run: sed -i "s#__SUPABASE_URL__#${VITE_SUPABASE_URL}#" dist/api/lead-webhook.php
+      - run: sed -i "s#__SUPABASE_URL__#${VITE_SUPABASE_URL}#" dist/api/*.php
       - uses: actions/upload-artifact@v4
         with:
           name: bizdock-pride

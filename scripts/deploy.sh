@@ -24,9 +24,9 @@ SUPABASE_URL="$(grep '^VITE_SUPABASE_URL=' .env.local | cut -d= -f2-)"
 echo "▸ Building for ${BASE_PATH} …"
 rm -rf dist
 VITE_TENANT_KEY="${TENANT_KEY:-}" VITE_BASE_PATH="$BASE_PATH" npx vite build --logLevel warn
-if [ -f dist/api/lead-webhook.php ]; then
-  sed -i.bak "s#__SUPABASE_URL__#${SUPABASE_URL}#" dist/api/lead-webhook.php && rm -f dist/api/lead-webhook.php.bak
-fi
+for f in dist/api/*.php; do
+  [ -f "$f" ] && sed -i.bak "s#__SUPABASE_URL__#${SUPABASE_URL}#" "$f" && rm -f "$f.bak"
+done
 
 SSL=()
 [ "${FTP_SECURE:-no}" = "yes" ] && SSL=(--ssl-reqd --ftp-ssl-control)
