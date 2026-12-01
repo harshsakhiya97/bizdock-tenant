@@ -43,13 +43,12 @@ export function KraSetupPage({ only }: { only?: string } = {}) {
   const shownSet = upcoming ?? set
   // the role's people's KRAs first, then the lead's ("For lead")
   const rows = shownSet ? w.kras.filter((k) => k.kra_set_id === shownSet.id).sort((a, b) => Number(!!a.for_lead) - Number(!!b.for_lead) || a.sort_order - b.sort_order) : []
-  const hasLead = rows.some((k) => k.for_lead)
-  const groups = hasLead
-    ? [
-        { label: 'Members', list: rows.filter((k) => !k.for_lead) },
-        { label: 'Lead', list: rows.filter((k) => k.for_lead) },
-      ]
-    : [{ label: '', list: rows }]
+  // Member / Lead tabs: the team's people's KRAs, and the lead's ("For lead"). No lead KRAs yet: the lead gets the member ones.
+  const [kraTab, setKraTab] = useState<'member' | 'lead'>('member')
+  const memberRows = rows.filter((k) => !k.for_lead)
+  const leadRows = rows.filter((k) => k.for_lead)
+  const shownRows = kraTab === 'lead' ? leadRows : memberRows
+  const shownTotal = shownRows.reduce((t, k) => t + Number(k.weight), 0)
   const people = (w.members ?? []).filter((m) => (role ? m.role_id === role.id : m.designation === des))
 
   // a role without KRAs yet: its first list (v1, from this month)
@@ -160,6 +159,14 @@ export function KraSetupPage({ only }: { only?: string } = {}) {
                 )}
               </div>
             </div>
+            <div className="seg seg-sm" style={{ margin: '0 16px 12px' }}>
+              <button type="button" className={kraTab === 'member' ? 'is-active' : undefined} onClick={() => setKraTab('member')}>
+                Member <span className="muted small">({memberRows.length})</span>
+              </button>
+              <button type="button" className={kraTab === 'lead' ? 'is-active' : undefined} onClick={() => setKraTab('lead')}>
+                Lead <span className="muted small">({leadRows.length})</span>
+              </button>
+            </div>
             {upcoming && <div className="alert alert-info" style={{ margin: '0 16px 12px' }}>Showing the new version that starts {fmtMonth(upcoming.effective_from)}. Until then v{set?.version} is used.</div>}
             <div className="table-wrap">
               <table className="table">
@@ -176,17 +183,19 @@ export function KraSetupPage({ only }: { only?: string } = {}) {
                   </tr>
                 </thead>
                 <tbody>
-                  {rows.map((k, i) => (
+                  {!shownRows.length && (
+                    <tr>
+                      <td colSpan={canEdit ? 8 : 7} className="muted center">
+                        {kraTab === 'lead' ? 'No lead KRAs yet — the lead gets the member KRAs. Add KRA here to give the lead their own.' : 'No member KRAs yet.'}
+                      </td>
+                    </tr>
+                  )}
+                  {shownRows.map((k, i) => (
                     <Fragment key={k.id}>
-                      {hasLead && !!k.for_lead !== !!rows[i - 1]?.for_lead && (
-                        <tr className="kra-sec">
-                          <td colSpan={canEdit ? 8 : 7}>{k.for_lead ? 'For lead' : 'For members'}</td>
-                        </tr>
-                      )}
-                      {k.section && k.section !== rows[i - 1]?.section && (
+                      {k.section && k.section !== shownRows[i - 1]?.section && (
                         <tr key={`s-${k.section}`} className="kra-sec">
                           <td colSpan={canEdit ? 8 : 7}>
-                            {k.section === 'A' ? 'A. Team performance' : 'B. Individual performance'} · {rows.filter((r) => r.section === k.section).reduce((t, r) => t + Number(r.weight), 0)}%
+                            {k.section === 'A' ? 'A. Team performance' : 'B. Individual performance'} · {shownRows.filter((r) => r.section === k.section).reduce((t, r) => t + Number(r.weight), 0)}%
                           </td>
                         </tr>
                       )}
@@ -196,7 +205,6 @@ export function KraSetupPage({ only }: { only?: string } = {}) {
                         </td>
                         <td>
                           {k.name}
-                          {k.for_lead && <span className="badge badge-brand" style={{ marginLeft: 6 }}>Lead</span>}
                         </td>
                         <td className="num">
                           <b>{Number(k.weight)}%</b>
@@ -218,19 +226,16 @@ export function KraSetupPage({ only }: { only?: string } = {}) {
                 </tbody>
               </table>
             </div>
-            {groups.map((g) => {
-              const total = g.list.reduce((t, k) => t + Number(k.weight), 0)
-              return (
-                <div key={g.label} className="kra-weight">
-                  <span>{g.label ? `Total weight · ${g.label}` : 'Total weight'}</span>
-                  <div className="kra-bar">
-                    <div style={{ width: `${Math.min(total, 100)}%`, background: total === 100 ? 'var(--success)' : 'var(--warning)' }} />
-                  </div>
-                  <b>{total}%</b>
-                  {total !== 100 && <span className="badge badge-warning">Should add up to 100%</span>}
+            {!!shownRows.length && (
+              <div className="kra-weight">
+                <span>Total weight · {kraTab === 'lead' ? 'Lead' : 'Member'}</span>
+                <div className="kra-bar">
+                  <div style={{ width: `${Math.min(shownTotal, 100)}%`, background: shownTotal === 100 ? 'var(--success)' : 'var(--warning)' }} />
                 </div>
-              )
-            })}
+                <b>{shownTotal}%</b>
+                {shownTotal !== 100 && <span className="badge badge-warning">Should add up to 100%</span>}
+              </div>
+            )}
           </section>
         </div>
       )}
@@ -239,6 +244,7 @@ export function KraSetupPage({ only }: { only?: string } = {}) {
         <KraDrawer
           kra={edit.kra}
           all={rows}
+          defaultLead={kraTab === 'lead'}
           upcoming={!!upcoming}
           version={shownSet.version}
           onClose={() => setEdit(null)}
@@ -270,7 +276,7 @@ export function KraSetupPage({ only }: { only?: string } = {}) {
 
 const hasLeadKras = (all: Kra[]) => all.some((k) => k.for_lead)
 
-function KraDrawer({ kra, all, upcoming, version, onClose, onSave }: { kra: Kra | null; all: Kra[]; upcoming: boolean; version: number; onClose: () => void; onSave: (next: Kra[], note: string) => void }) {
+function KraDrawer({ kra, all, defaultLead, upcoming, version, onClose, onSave }: { kra: Kra | null; all: Kra[]; defaultLead?: boolean; upcoming: boolean; version: number; onClose: () => void; onSave: (next: Kra[], note: string) => void }) {
   const [f, setF] = useState({
     code: kra?.code ?? '',
     name: kra?.name ?? '',
@@ -280,7 +286,7 @@ function KraDrawer({ kra, all, upcoming, version, onClose, onSave }: { kra: Kra 
     weekly_task: kra?.weekly_task ?? '',
     monthly_target: kra?.monthly_target ?? '',
     rated_by: (kra?.rated_by ?? 'team_lead') as RatedBy,
-    for_lead: !!kra?.for_lead,
+    for_lead: kra ? !!kra.for_lead : !!defaultLead,
   })
   const [error, setError] = useState<string | null>(null)
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((d) => ({ ...d, [k]: v }))
