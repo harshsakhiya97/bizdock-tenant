@@ -154,3 +154,9 @@ html[data-theme='manifest'] .sidebar .count-pill.is-alert { background: #e8574a;
 .oc-wrap .oc-card[draggable='true'] { cursor: grab; }
 .oc-card.is-dragging { opacity: .45; }
 .oc-card.is-drop { outline: 2px dashed var(--brand); outline-offset: 3px; }
+
+/* KRAs panel: Member / Lead tabs between the heading and the table */
+.kra-tabs { padding: 12px 16px; border-top: 1px solid var(--line); }
+.kra-tabs .seg button { gap: 6px; }
+.kra-tab-n { display: inline-grid; place-items: center; min-width: 20px; height: 18px; padding: 0 6px; border-radius: 999px; font-size: 11px; font-weight: 700; background: var(--line); color: var(--text-muted); }
+.kra-tabs .seg button.is-active .kra-tab-n { background: var(--brand); color: #fff; }

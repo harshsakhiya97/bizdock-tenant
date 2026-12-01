@@ -159,13 +159,15 @@ export function KraSetupPage({ only }: { only?: string } = {}) {
                 )}
               </div>
             </div>
-            <div className="seg seg-sm" style={{ margin: '0 16px 12px' }}>
-              <button type="button" className={kraTab === 'member' ? 'is-active' : undefined} onClick={() => setKraTab('member')}>
-                Member <span className="muted small">({memberRows.length})</span>
-              </button>
-              <button type="button" className={kraTab === 'lead' ? 'is-active' : undefined} onClick={() => setKraTab('lead')}>
-                Lead <span className="muted small">({leadRows.length})</span>
-              </button>
+            <div className="kra-tabs">
+              <div className="seg seg-sm">
+                <button type="button" className={kraTab === 'member' ? 'is-active' : undefined} onClick={() => setKraTab('member')}>
+                  Member <span className="kra-tab-n">{memberRows.length}</span>
+                </button>
+                <button type="button" className={kraTab === 'lead' ? 'is-active' : undefined} onClick={() => setKraTab('lead')}>
+                  Lead <span className="kra-tab-n">{leadRows.length}</span>
+                </button>
+              </div>
             </div>
             {upcoming && <div className="alert alert-info" style={{ margin: '0 16px 12px' }}>Showing the new version that starts {fmtMonth(upcoming.effective_from)}. Until then v{set?.version} is used.</div>}
             <div className="table-wrap">
