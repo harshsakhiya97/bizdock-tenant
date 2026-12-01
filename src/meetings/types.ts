@@ -7,6 +7,9 @@ export type MeetingMode = 'online' | 'in_person'
 /** an earlier slot of a rescheduled meeting */
 export type Reschedule = { date: string; start: string; end: string; reason: string | null; at: string; by: string | null }
 
+/** a registration question on Zoom: short text, or single choice from options */
+export type RegQuestion = { title: string; type: 'short' | 'single'; required: boolean; answers: string[] }
+
 export type MeetingRow = {
   id: string
   tenant_id: string
@@ -46,6 +49,8 @@ export type MeetingRow = {
   needs_registration: boolean
   zoom_occurrence_id: string | null
   zoom_registration_url: string | null
+  /** the registration form's questions (sent to Zoom) */
+  reg_questions: RegQuestion[]
   created_by: string | null
   created_at: string
   updated_at: string

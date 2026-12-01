@@ -1,5 +1,5 @@
 import { db } from '@/lib/supabase'
-import type { MeetingKind, MeetingMode, MeetingRow, MeetingStatus, Reschedule } from './types'
+import type { MeetingKind, MeetingMode, MeetingRow, MeetingStatus, RegQuestion, Reschedule } from './types'
 
 export async function listMeetings(tenantId: string, f: { leadId?: string } = {}): Promise<MeetingRow[]> {
   let q = db().from('meetings').select('*').eq('tenant_id', tenantId)
@@ -30,6 +30,8 @@ export type MeetingInput = {
   zoom_account_id: string
   /** Zoom's own registration form before joining */
   needs_registration: boolean
+  /** its questions (Zoom asks first name and email itself) */
+  reg_questions: RegQuestion[]
   /** a new meeting: once, or every week on these weekdays (0 = Sun … 6 = Sat) until a date */
   recurring: boolean
   repeat_days: number[]
@@ -77,6 +79,12 @@ export async function saveMeeting(tenantId: string, memberId: string | undefined
     assigned_to: input.members[0] ?? null,
     zoom_account_id: input.mode === 'online' ? input.zoom_account_id || null : null,
     needs_registration: input.mode === 'online' && !!input.zoom_account_id && input.needs_registration,
+    reg_questions:
+      input.mode === 'online' && !!input.zoom_account_id && input.needs_registration
+        ? input.reg_questions
+            .filter((q) => q.title.trim())
+            .map((q) => ({ title: q.title.trim(), type: q.type, required: q.required, answers: q.type === 'single' ? q.answers.map((a) => a.trim()).filter(Boolean) : [] }))
+        : [],
   }
   if (!existing) {
     // recurring: one row per session, sharing a series id (one Zoom recurring meeting for all of them)

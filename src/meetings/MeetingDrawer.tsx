@@ -17,6 +17,7 @@ import { RecordingPanel } from '@/zoom/RecordingPanel'
 import { ZoomPanel } from '@/zoom/ZoomPanel'
 import { closeMeeting, deleteMeeting, MAX_SESSIONS, meetingBusy, rescheduleMeeting, saveMeeting, sessionDates, WEEKDAYS, type Busy, type MeetingInput, type SeriesScope } from './api'
 import { MemberPicker } from './MemberPicker'
+import { RegQuestions } from './RegQuestions'
 import { KIND_LABEL, MEETING_STATUS, MODE_LABEL, type MeetingKind, type MeetingMode, type MeetingRow } from './types'
 
 const hm = (t: string | null | undefined) => (t ? t.slice(0, 5) : '')
@@ -97,6 +98,7 @@ export function MeetingDrawer({
     members: meeting ? (meeting.members ?? []) : me ? [me] : [],
     zoom_account_id: meeting ? (meeting.zoom_account_id ?? '') : '',
     needs_registration: meeting?.needs_registration ?? false,
+    reg_questions: meeting?.reg_questions ?? [],
     recurring: false,
     repeat_days: meeting?.repeat_days ?? [],
     repeat_until: meeting?.repeat_until ?? '',
@@ -217,6 +219,10 @@ export function MeetingDrawer({
     if (!team && (!f.lead_id || !f.business_id)) return setError('Pick the lead.')
     if (!f.members.length) return setError('Pick at least one team member.')
     if (!f.meeting_date) return setError('Pick the date.')
+    if (f.needs_registration && f.mode === 'online' && f.zoom_account_id) {
+      const bad = f.reg_questions.findIndex((q) => !q.title.trim() || (q.type === 'single' && q.answers.filter((a) => a.trim()).length < 2))
+      if (bad >= 0) return setError(`Question ${bad + 1}: ${f.reg_questions[bad].title.trim() ? 'give at least two options' : 'write the question'}.`)
+    }
     if (!meeting && f.recurring) {
       if (!f.repeat_days.length) return setError('Pick the weekdays it repeats on.')
       if (!f.repeat_until) return setError('Pick the end date.')
@@ -521,13 +527,6 @@ export function MeetingDrawer({
               {f.mode === 'online' && onZoom ? (
                 <>
                   <Hint>The Zoom meeting is created on save and moves when you reschedule; its link is saved here.</Hint>
-                  <label className="check" style={{ marginTop: 10 }}>
-                    <input type="checkbox" checked={f.needs_registration} disabled={!canEdit} onChange={(e) => set('needs_registration', e.target.checked)} />
-                    <span>
-                      <b>Needs registration</b>
-                      <small>Zoom shows its registration form first{f.recurring || meeting?.series_id ? ', for the session they pick' : ''}.</small>
-                    </span>
-                  </label>
                 </>
               ) : f.mode === 'online' ? (
                 <>
@@ -546,6 +545,24 @@ export function MeetingDrawer({
                 </>
               )}
             </div>
+            {onZoom && (
+              <div className="span-2">
+                <label className="check" style={{ marginTop: 10 }}>
+                  <input type="checkbox" checked={f.needs_registration} disabled={!canEdit} onChange={(e) => set('needs_registration', e.target.checked)} />
+                  <span>
+                    <b>Needs registration</b>
+                    <small>Zoom shows its registration form first{f.recurring || meeting?.series_id ? ', for the session they pick' : ''}.</small>
+                  </span>
+                </label>
+                {f.needs_registration && (
+                  <>
+                    <Label>Registration questions</Label>
+                    <Hint>Zoom always asks first name and email. Add yours: short text, or single choice from options.</Hint>
+                    <RegQuestions value={f.reg_questions} onChange={(v) => set('reg_questions', v)} disabled={!canEdit} />
+                  </>
+                )}
+              </div>
+            )}
           </div>
         </FormSection>
 
