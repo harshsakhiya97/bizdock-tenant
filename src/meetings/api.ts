@@ -132,8 +132,9 @@ export async function saveMeeting(tenantId: string, memberId: string | undefined
 /** this session, or it and the later ones of its series */
 export type SeriesScope = 'one' | 'series'
 
-export async function deleteMeeting(m: Pick<MeetingRow, 'id' | 'series_id' | 'meeting_date'>, scope: SeriesScope = 'one') {
-  const q = scope === 'series' && m.series_id ? db().from('meetings').delete().eq('series_id', m.series_id).gte('meeting_date', m.meeting_date) : db().from('meetings').delete().eq('id', m.id)
+/** delete one session, or every session of the series not held yet (done / no-show ones stay, with their attendance and recordings) */
+export async function deleteMeeting(m: Pick<MeetingRow, 'id' | 'series_id' | 'meeting_date'>, scope: 'one' | 'all' = 'one') {
+  const q = scope === 'all' && m.series_id ? db().from('meetings').delete().eq('series_id', m.series_id).in('status', ['scheduled', 'cancelled']) : db().from('meetings').delete().eq('id', m.id)
   const { error } = await q
   if (error) throw error
 }
