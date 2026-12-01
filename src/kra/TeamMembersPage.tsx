@@ -1,5 +1,5 @@
 import { useKept } from '@/lib/useKept'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Download, KeyRound, ShieldCheck, ListTree, Pencil, Plus, Rows3, Settings2, Target, Trash2, UserCheck, UserX, Users, Users2 } from 'lucide-react'
 import { Avatar } from '@/components/Avatar'
 import { Button } from '@/components/Button'
@@ -73,58 +73,64 @@ export function TeamMembersPage() {
   }
 
   const roleBadge = (r: WorkRole | null) =>
-    r ? (
-      <span className={`badge ${r.level <= 1 ? 'badge-ink' : r.is_admin ? 'badge-warning' : r.is_lead ? 'badge-brand' : 'badge-muted'}`}>{r.name}</span>
-    ) : (
-      <span className="muted">No team</span>
-    )
+    r ? <span className={`badge ${r.level <= 1 ? 'badge-ink' : r.is_admin ? 'badge-warning' : r.is_lead ? 'badge-brand' : 'badge-muted'}`}>{r.name}</span> : <span className="muted">No team</span>
 
   return (
     <>
       <PageHead
         title="Team Members"
         noExport={view === 'tree'}
-        subtitle={w.roleTeams ? 'Everyone with their team and who they report to. The team decides their KRAs and what they can open; its lead leads it and the teams under it.' : "Everyone with their role, teams and who they report to. The role decides their KRAs and what they can see; a team-lead role leads all its person's teams."}
+        subtitle={
+          w.roleTeams
+            ? 'Everyone with their team and who they report to. The team decides their KRAs and what they can open; its lead leads it and the teams under it.'
+            : "Everyone with their role, teams and who they report to. The role decides their KRAs and what they can see; a team-lead role leads all its person's teams."
+        }
         actions={
           <>
-          {view === 'tree' && (
-            <Button
-              variant="outline"
-              disabled={savingPng}
-              onClick={() => {
-                const el = document.querySelector<HTMLElement>('.oc-wrap .oc')
-                if (!el) return
-                setSavingPng(true)
-                downloadNodePng(el, `${tenant.app_name} organisation chart`, ['.oc-actions', '.oc-addrole', '.oc-icon'])
-                  .catch((e: Error) => setError(e.message))
-                  .finally(() => setSavingPng(false))
-              }}
-            >
-              <Download size={15} /> {savingPng ? 'Saving…' : 'Download PNG'}
-            </Button>
-          )}
-          {canManage && (
-            <>
-              {!w.roleTeams && (
-                <Button variant="outline" onClick={() => setTeamsOpen(true)}>
-                  <Users2 size={16} /> Teams
+            {view === 'tree' && (
+              <Button
+                variant="outline"
+                disabled={savingPng}
+                onClick={() => {
+                  const el = document.querySelector<HTMLElement>('.oc-wrap .oc')
+                  if (!el) return
+                  setSavingPng(true)
+                  downloadNodePng(el, `${tenant.app_name} organisation chart`, ['.oc-actions', '.oc-addrole', '.oc-icon'])
+                    .catch((e: Error) => setError(e.message))
+                    .finally(() => setSavingPng(false))
+                }}
+              >
+                <Download size={15} /> {savingPng ? 'Saving…' : 'Download PNG'}
+              </Button>
+            )}
+            {canManage && (
+              <>
+                {!w.roleTeams && (
+                  <Button variant="outline" onClick={() => setTeamsOpen(true)}>
+                    <Users2 size={16} /> Teams
+                  </Button>
+                )}
+                <Button variant="outline" onClick={() => setRoleForm({ role: null })}>
+                  <Plus size={16} /> Add team
                 </Button>
-              )}
-              <Button variant="outline" onClick={() => setRoleForm({ role: null })}>
-                <Plus size={16} /> Add team
-              </Button>
-              <Button onClick={() => setEdit({ member: null })}>
-                <Plus size={16} /> Add member
-              </Button>
-            </>
-          )}
+                <Button onClick={() => setEdit({ member: null })}>
+                  <Plus size={16} /> Add member
+                </Button>
+              </>
+            )}
           </>
         }
       />
       {(error || w.error) && <div className="alert alert-error">{error || w.error}</div>}
       <Flash msg={notice} dep={notice} />
       <div className="stat-grid">
-        <StatCard icon={Users} tone="brand" value={people.filter((m) => m.status === 'active').length} label="Team members" hint={`${w.roleTeams ? w.roles.filter((x) => x.level >= 2).length : w.teams.length} teams`} />
+        <StatCard
+          icon={Users}
+          tone="brand"
+          value={people.filter((m) => m.status === 'active').length}
+          label="Team members"
+          hint={`${w.roleTeams ? w.roles.filter((x) => x.level >= 2).length : w.teams.length} teams`}
+        />
         <StatCard icon={UserCheck} tone="info" value={leads} label="Team leads" />
         {w.roleTeams ? (
           <StatCard icon={UserX} tone="warning" value={w.roles.filter((x) => x.level >= 2 && !people.some((m) => m.role_id === x.id)).length} label="Vacant teams" />
@@ -153,14 +159,14 @@ export function TeamMembersPage() {
             )}
           </div>
           <div className="row" style={{ gap: 10 }}>
-          <div className="seg seg-sm">
-            <button type="button" className={view === 'tree' ? 'is-active' : undefined} onClick={() => setView('tree')}>
-              <ListTree size={15} /> Organisation chart
-            </button>
-            <button type="button" className={view === 'list' ? 'is-active' : undefined} onClick={() => setView('list')}>
-              <Rows3 size={15} /> List
-            </button>
-          </div>
+            <div className="seg seg-sm">
+              <button type="button" className={view === 'tree' ? 'is-active' : undefined} onClick={() => setView('tree')}>
+                <ListTree size={15} /> Organisation chart
+              </button>
+              <button type="button" className={view === 'list' ? 'is-active' : undefined} onClick={() => setView('list')}>
+                <Rows3 size={15} /> List
+              </button>
+            </div>
           </div>
         </div>
         {view === 'list' && listTab === 'role' ? (
@@ -179,6 +185,12 @@ export function TeamMembersPage() {
             onKras={(name) => setKraRole(name)}
             onRole={(r) => setRoleForm({ role: r })}
             onSubRole={(parent) => setRoleForm({ role: null, parent })}
+            onMove={async (roleId, parentId) => {
+              const { error: e } = await db().from('roles').update({ parent_role_id: parentId }).eq('id', roleId)
+              if (e) return setError(e.message)
+              setNotice(`${w.roles.find((x) => x.id === roleId)?.name} now sits under ${w.roles.find((x) => x.id === parentId)?.name}.`)
+              w.reload()
+            }}
           />
         ) : (
           <div className="table-wrap">
@@ -198,7 +210,11 @@ export function TeamMembersPage() {
                   <tr key={m.id} className={m.status === 'disabled' ? 'is-muted' : undefined}>
                     <td>
                       <b>{m.name}</b>
-                      {!w.roleTeams && m.is_team_lead && <span className="badge badge-brand" style={{ marginLeft: 6 }}>Lead</span>}
+                      {!w.roleTeams && m.is_team_lead && (
+                        <span className="badge badge-brand" style={{ marginLeft: 6 }}>
+                          Lead
+                        </span>
+                      )}
                       <div className="muted small">{[m.phone, m.email].filter(Boolean).join(' · ')}</div>
                     </td>
                     <td>
@@ -211,7 +227,14 @@ export function TeamMembersPage() {
                           ))
                         : roleBadge(w.roleOf(m.id))}
                     </td>
-                    {!w.roleTeams && <td className="small">{w.teamsOf(m.id).map((t) => w.teamName.get(t)).join(', ') || <span className="muted">—</span>}</td>}
+                    {!w.roleTeams && (
+                      <td className="small">
+                        {w
+                          .teamsOf(m.id)
+                          .map((t) => w.teamName.get(t))
+                          .join(', ') || <span className="muted">—</span>}
+                      </td>
+                    )}
                     <td>{m.reports_to ? w.nameOf(m.reports_to) : <span className="muted">—</span>}</td>
                     <td className="small">{m.status === 'disabled' ? <span className="badge badge-muted">Disabled</span> : m.last_login ? ago(m.last_login) : <span className="muted">Never</span>}</td>
                     {canManage && (
@@ -222,7 +245,12 @@ export function TeamMembersPage() {
                         <Button variant="ghost" size="sm" onClick={() => setConfirm({ kind: 'reset', m })} title="Reset password">
                           <KeyRound size={14} />
                         </Button>
-                        <Button variant="ghost" size="sm" onClick={() => setConfirm({ kind: m.status === 'disabled' ? 'enable' : 'disable', m })} title={m.status === 'disabled' ? 'Let log in again' : 'Disable login'}>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => setConfirm({ kind: m.status === 'disabled' ? 'enable' : 'disable', m })}
+                          title={m.status === 'disabled' ? 'Let log in again' : 'Disable login'}
+                        >
                           {m.status === 'disabled' ? <UserCheck size={14} /> : <UserX size={14} />}
                         </Button>
                       </td>
@@ -282,7 +310,13 @@ export function TeamMembersPage() {
           open
           danger={confirm.kind === 'disable'}
           title={confirm.kind === 'reset' ? `Reset ${confirm.m.name}'s password?` : confirm.kind === 'disable' ? `Disable ${confirm.m.name}?` : `Let ${confirm.m.name} log in again?`}
-          message={confirm.kind === 'reset' ? `It goes back to the workspace default${password ? ` (${password})` : ''}; they'll be asked to change it.` : confirm.kind === 'disable' ? 'They can no longer log in. Their tasks, scorecards and history stay.' : 'They can log in again with their password.'}
+          message={
+            confirm.kind === 'reset'
+              ? `It goes back to the workspace default${password ? ` (${password})` : ''}; they'll be asked to change it.`
+              : confirm.kind === 'disable'
+                ? 'They can no longer log in. Their tasks, scorecards and history stay.'
+                : 'They can log in again with their password.'
+          }
           confirmLabel={confirm.kind === 'reset' ? 'Reset password' : confirm.kind === 'disable' ? 'Disable' : 'Enable'}
           onConfirm={() => void act()}
           onCancel={() => setConfirm(null)}
@@ -292,7 +326,21 @@ export function TeamMembersPage() {
   )
 }
 
-function MemberDrawer({ member, presetRole, w, password, onClose, onSaved }: { member: MemberRow | null; presetRole?: string; w: ReturnType<typeof useWork>; password: string; onClose: () => void; onSaved: (msg: string) => void }) {
+function MemberDrawer({
+  member,
+  presetRole,
+  w,
+  password,
+  onClose,
+  onSaved,
+}: {
+  member: MemberRow | null
+  presetRole?: string
+  w: ReturnType<typeof useWork>
+  password: string
+  onClose: () => void
+  onSaved: (msg: string) => void
+}) {
   const tenant = useTenant()
   const [name, setName] = useState(member?.name ?? '')
   const [phone, setPhone] = useState(member?.phone ?? '')
@@ -348,16 +396,27 @@ function MemberDrawer({ member, presetRole, w, password, onClose, onSaved }: { m
       else id = (await addMember(tenant.id, input)).member_id
       // teams: the ticked ones; a lead leads them all
       if (id) {
-        const { error: l } = await db().from('tenant_members').update({ is_team_lead: w.roleTeams ? picked[0].lead : isLead }).eq('id', id)
+        const { error: l } = await db()
+          .from('tenant_members')
+          .update({ is_team_lead: w.roleTeams ? picked[0].lead : isLead })
+          .eq('id', id)
         if (l) throw l
         if (w.roleTeams) {
           // their teams, member or lead in each; a team taken off is kept as retired
           const { error: u } = await db()
             .from('work_team_members')
-            .upsert(picked.map((x) => ({ tenant_id: tenant.id, team_id: x.team as string, member_id: id, is_lead: x.lead, retired_at: null })), { onConflict: 'team_id,member_id' })
+            .upsert(
+              picked.map((x) => ({ tenant_id: tenant.id, team_id: x.team as string, member_id: id, is_lead: x.lead, retired_at: null })),
+              { onConflict: 'team_id,member_id' },
+            )
           if (u) throw u
           const keep = picked.map((x) => x.team as string)
-          const { error: o } = await db().from('work_team_members').update({ retired_at: new Date().toISOString() }).eq('member_id', id).is('retired_at', null).not('team_id', 'in', `(${keep.join(',')})`)
+          const { error: o } = await db()
+            .from('work_team_members')
+            .update({ retired_at: new Date().toISOString() })
+            .eq('member_id', id)
+            .is('retired_at', null)
+            .not('team_id', 'in', `(${keep.join(',')})`)
           if (o) throw o
           // in more than one team: all their teams' access merged
           await db().rpc('sync_team_access', { p_tenant: tenant.id })
@@ -414,12 +473,17 @@ function MemberDrawer({ member, presetRole, w, password, onClose, onSaved }: { m
         {!member && <p className="muted small">They log in with this email and the workspace's default password{password ? ` (${password})` : ''}, then set their own.</p>}
       </FormSection>
       {w.roleTeams ? (
-        <FormSection title="Teams" description="Member or lead in each. They get every team's KRAs (the “For lead” ones where they lead) and can open what any of their teams can. The first is their main team.">
+        <FormSection
+          title="Teams"
+          description="Member or lead in each. They get every team's KRAs (the “For lead” ones where they lead) and can open what any of their teams can. The first is their main team."
+        >
           <table className="table tm-teams" data-nosort>
             <thead>
               <tr>
                 <th>Team</th>
-                <th className="center" style={{ width: 70 }}>Lead</th>
+                <th className="center" style={{ width: 70 }}>
+                  Lead
+                </th>
                 <th style={{ width: 44 }} />
               </tr>
             </thead>
@@ -456,34 +520,41 @@ function MemberDrawer({ member, presetRole, w, password, onClose, onSaved }: { m
           </p>
         </FormSection>
       ) : (
-      <FormSection title="Team" description="Decides their KRAs, daily tasks, scorecard and what they can see.">
-        <SearchSelect
-          value={roleId || null}
-          onChange={(v) => setRoleId(v ?? '')}
-          placeholder="Pick a team"
-          options={roles.map((r) => ({ value: r.id, label: `${r.name}${r.is_admin ? ' · Admin' : r.is_lead ? ' · Team lead' : ''}` }))}
-        />
-        <Checkbox
-          id="tm-lead"
-          checked={isLead}
-          onChange={setIsLead}
-          label="Is lead"
-          description="Leads every team ticked below: sees their tasks, verifies them and rates their scorecards. Gets the role's “For lead” KRAs. Unticked: a normal member."
-        />
-      </FormSection>
+        <FormSection title="Team" description="Decides their KRAs, daily tasks, scorecard and what they can see.">
+          <SearchSelect
+            value={roleId || null}
+            onChange={(v) => setRoleId(v ?? '')}
+            placeholder="Pick a team"
+            options={roles.map((r) => ({ value: r.id, label: `${r.name}${r.is_admin ? ' · Admin' : r.is_lead ? ' · Team lead' : ''}` }))}
+          />
+          <Checkbox
+            id="tm-lead"
+            checked={isLead}
+            onChange={setIsLead}
+            label="Is lead"
+            description="Leads every team ticked below: sees their tasks, verifies them and rates their scorecards. Gets the role's “For lead” KRAs. Unticked: a normal member."
+          />
+        </FormSection>
       )}
-      {!w.roleTeams && <FormSection title="Teams" description="One person can be in several teams.">
-        <div className="kra-teamlist">
-          {w.teams.map((t) => (
-            <label key={t.id} className="kra-teamopt">
-              <input type="checkbox" checked={teams.includes(t.id)} onChange={(e) => setTeams(e.target.checked ? [...teams, t.id] : teams.filter((x) => x !== t.id))} />
-              <span>{t.name}</span>
-            </label>
-          ))}
-        </div>
-      </FormSection>}
+      {!w.roleTeams && (
+        <FormSection title="Teams" description="One person can be in several teams.">
+          <div className="kra-teamlist">
+            {w.teams.map((t) => (
+              <label key={t.id} className="kra-teamopt">
+                <input type="checkbox" checked={teams.includes(t.id)} onChange={(e) => setTeams(e.target.checked ? [...teams, t.id] : teams.filter((x) => x !== t.id))} />
+                <span>{t.name}</span>
+              </label>
+            ))}
+          </div>
+        </FormSection>
+      )}
       <FormSection title="Reports to">
-        <SearchSelect value={reportsTo} onChange={(v) => setReportsTo(v ?? null)} placeholder="Nobody (top)" options={others.map((m) => ({ value: m.id, label: `${m.name}${w.roleOf(m.id) ? ` · ${w.roleOf(m.id)!.name}` : ''}` }))} />
+        <SearchSelect
+          value={reportsTo}
+          onChange={(v) => setReportsTo(v ?? null)}
+          placeholder="Nobody (top)"
+          options={others.map((m) => ({ value: m.id, label: `${m.name}${w.roleOf(m.id) ? ` · ${w.roleOf(m.id)!.name}` : ''}` }))}
+        />
         <Label htmlFor="tm-joined">Joined on</Label>
         <TextInput id="tm-joined" type="date" value={joined} onChange={(e) => setJoined(e.target.value)} />
       </FormSection>
@@ -507,6 +578,7 @@ function RoleChart({
   onKras,
   onRole,
   onSubRole,
+  onMove,
 }: {
   w: ReturnType<typeof useWork>
   people: MemberRow[]
@@ -516,6 +588,7 @@ function RoleChart({
   onKras: (roleName: string) => void
   onRole: (r: WorkRole) => void
   onSubRole: (parentRoleId: string) => void
+  onMove: (roleId: string, parentRoleId: string) => void
 }) {
   const roles = w.roles.filter((r) => r.level >= 1)
   // role = team: a team's people are everyone in it (some are in several teams)
@@ -560,16 +633,72 @@ function RoleChart({
   const build = (r: WorkRole): RoleNode => ({
     role: r,
     people: ofRole(r),
-    kids: used.filter((x) => parentOf.get(x.id) === r.id).sort(order).map(build),
+    kids: used
+      .filter((x) => parentOf.get(x.id) === r.id)
+      .sort(order)
+      .map(build),
   })
-  const top = used.filter((r) => !parentOf.get(r.id)).sort(order).map(build)
+  const top = used
+    .filter((r) => !parentOf.get(r.id))
+    .sort(order)
+    .map(build)
   const open = roles.filter((r) => !used.includes(r) && r.level >= 2).sort(order)
   const kraCount = (r: WorkRole) => w.kras.filter((k) => k.kra_set_id === setFor(w.sets, r.name)?.id).length
 
+  // drag a team card onto another to put it under that team (not onto itself or a team below it)
+  // kept out of React state: a re-render while dragging would rebuild the cards and stop the drag
+  const drag = useRef<string | null>(null)
+  const below = (id: string, maybeChild: string) => {
+    let p = parentOf.get(maybeChild) ?? null
+    const seen = new Set<string>()
+    while (p && !seen.has(p)) {
+      if (p === id) return true
+      seen.add(p)
+      p = parentOf.get(p) ?? null
+    }
+    return false
+  }
+  const canDrop = (target: WorkRole) => {
+    const id = drag.current
+    return !!id && id !== target.id && !below(id, target.id) && parentOf.get(id) !== target.id
+  }
   const Card = ({ r, list }: { r: WorkRole; list: MemberRow[] }) => {
     const teams = [...new Set(list.flatMap((m) => w.teamsOf(m.id)))].map((t) => w.teamName.get(t)).filter(Boolean)
     return (
-      <div className={`oc-card${r.level <= 1 ? ' is-top' : r.is_admin ? ' is-admin' : r.is_lead || list.some((m) => leadHere(m, r)) ? ' is-lead' : ''}${list.length ? '' : ' is-open'}`}>
+      <div
+        className={`oc-card${r.level <= 1 ? ' is-top' : r.is_admin ? ' is-admin' : r.is_lead || list.some((m) => leadHere(m, r)) ? ' is-lead' : ''}${list.length ? '' : ' is-open'}`}
+        draggable={canManage && r.level >= 2}
+        title={canManage && r.level >= 2 ? 'Drag onto another team to move it under that team' : undefined}
+        onDragStart={(e) => {
+          e.dataTransfer.effectAllowed = 'move'
+          e.dataTransfer.setData('text/plain', r.id)
+          drag.current = r.id
+          const el = e.currentTarget
+          window.setTimeout(() => el.classList.add('is-dragging'), 0)
+        }}
+        onDragEnd={(e) => {
+          drag.current = null
+          e.currentTarget.classList.remove('is-dragging')
+          document.querySelectorAll('.oc-card.is-drop').forEach((x) => x.classList.remove('is-drop'))
+        }}
+        onDragOver={(e) => {
+          if (!canDrop(r)) return
+          e.preventDefault()
+          e.dataTransfer.dropEffect = 'move'
+          e.currentTarget.classList.add('is-drop')
+        }}
+        onDragLeave={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) e.currentTarget.classList.remove('is-drop')
+        }}
+        onDrop={(e) => {
+          e.preventDefault()
+          e.currentTarget.classList.remove('is-drop')
+          const id = drag.current
+          const ok = canDrop(r)
+          drag.current = null
+          if (id && ok) onMove(id, r.id)
+        }}
+      >
         <div className="oc-role">
           <b>{r.name}</b>
           {canManage && r.level >= 2 && (
@@ -585,13 +714,15 @@ function RoleChart({
         </div>
         <div className="oc-people">
           {list.length ? (
-            [...list].sort((a, b) => Number(leadHere(b, r)) - Number(leadHere(a, r))).map((m) => (
-              <button key={m.id} type="button" className={`oc-person${m.status === 'disabled' ? ' is-off' : ''}`} onClick={() => onPerson(m)} title={[m.phone, m.email].filter(Boolean).join(' · ')}>
-                <Avatar name={m.name} size={22} />
-                <span>{m.name}</span>
-                {leadHere(m, r) && <span className="badge badge-brand oc-lead">Lead</span>}
-              </button>
-            ))
+            [...list]
+              .sort((a, b) => Number(leadHere(b, r)) - Number(leadHere(a, r)))
+              .map((m) => (
+                <button key={m.id} type="button" className={`oc-person${m.status === 'disabled' ? ' is-off' : ''}`} onClick={() => onPerson(m)} title={[m.phone, m.email].filter(Boolean).join(' · ')}>
+                  <Avatar name={m.name} size={22} />
+                  <span>{m.name}</span>
+                  {leadHere(m, r) && <span className="badge badge-brand oc-lead">Lead</span>}
+                </button>
+              ))
           ) : (
             <span className="muted small">Vacant</span>
           )}
@@ -631,6 +762,31 @@ function RoleChart({
   return (
     <div
       className="oc-wrap"
+      // drag on the empty space to move around the chart
+      onMouseDown={(e) => {
+        const wrap = e.currentTarget
+        if (e.button !== 0 || (e.target as HTMLElement).closest('.oc-card, button, a, input')) return
+        const x0 = e.clientX
+        const y0 = e.clientY
+        const l0 = wrap.scrollLeft
+        const t0 = window.scrollY
+        const main = wrap.closest('main') as HTMLElement | null
+        const m0 = main?.scrollTop ?? 0
+        wrap.classList.add('is-panning')
+        const move = (ev: MouseEvent) => {
+          wrap.scrollLeft = l0 - (ev.clientX - x0)
+          if (main && main.scrollHeight > main.clientHeight) main.scrollTop = m0 - (ev.clientY - y0)
+          else window.scrollTo(window.scrollX, t0 - (ev.clientY - y0))
+        }
+        const up = () => {
+          wrap.classList.remove('is-panning')
+          window.removeEventListener('mousemove', move)
+          window.removeEventListener('mouseup', up)
+        }
+        window.addEventListener('mousemove', move)
+        window.addEventListener('mouseup', up)
+        e.preventDefault()
+      }}
       ref={(el) => {
         if (el && !el.dataset.centred && el.scrollWidth > el.clientWidth) {
           el.dataset.centred = '1'
@@ -801,7 +957,11 @@ function TeamAccess({ w, q, onKras, onSaved, onError }: { w: ReturnType<typeof u
                 <tr key={r.id}>
                   <td>
                     <b>{r.name}</b>
-                    {r.is_admin && <span className="badge badge-warning" style={{ marginLeft: 6 }}>Admin / HR</span>}
+                    {r.is_admin && (
+                      <span className="badge badge-warning" style={{ marginLeft: 6 }}>
+                        Admin / HR
+                      </span>
+                    )}
                   </td>
                   <td className="small">{leads.length ? leads.map((m) => m.name).join(', ') : <span className="muted">—</span>}</td>
                   <td className="num">{ppl.length}</td>

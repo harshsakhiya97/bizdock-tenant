@@ -146,3 +146,11 @@ html[data-theme='manifest'] .sidebar .count-pill.is-alert { background: #e8574a;
 .tm-teams th { padding: 6px 8px; }
 .tm-teams .center { text-align: center; }
 .tm-teams input[type='checkbox'] { width: 18px; height: 18px; accent-color: var(--brand); cursor: pointer; }
+
+/* organisation chart: drag empty space to move around; drag a card onto another team */
+.oc-wrap { cursor: grab; }
+.oc-wrap.is-panning { cursor: grabbing; user-select: none; }
+.oc-wrap .oc-card { cursor: default; }
+.oc-wrap .oc-card[draggable='true'] { cursor: grab; }
+.oc-card.is-dragging { opacity: .45; }
+.oc-card.is-drop { outline: 2px dashed var(--brand); outline-offset: 3px; }
