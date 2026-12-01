@@ -45,7 +45,7 @@ export function TeamMembersPage() {
   useEffect(() => {
     void getDefaultPassword(tenant.id).then(setPassword, () => setPassword(''))
   }, [tenant.id])
-  const canManage = w.isOwner || w.inHr
+  const canManage = w.canManageTeam
 
   const people = useMemo(() => (w.members ?? []).filter((m) => !m.is_support), [w.members])
   const shown = useMemo(() => {
@@ -952,7 +952,7 @@ function TeamAccess({ w, q, onKras, onSaved, onError }: { w: ReturnType<typeof u
               const leads = t ? ppl.filter((m) => w.leadsTeam(m.id, t)) : []
               const kras = w.kras.filter((k) => k.kra_set_id === setFor(w.sets, r.name)?.id).length
               const fixed = r.level <= 1
-              const editable = !fixed && r.level > level && can('access', 'edit')
+              const editable = !fixed && (w.flatLevels || r.level > level) && can('access', 'edit')
               return (
                 <tr key={r.id}>
                   <td>
@@ -989,7 +989,7 @@ function TeamAccess({ w, q, onKras, onSaved, onError }: { w: ReturnType<typeof u
       {open && (
         <AccessDrawer
           role={open}
-          editable={open.level > level && can('access', 'edit')}
+          editable={(w.flatLevels ? open.level > 1 : open.level > level) && can('access', 'edit')}
           onClose={() => setOpen(null)}
           onSaved={(m) => {
             setOpen(null)

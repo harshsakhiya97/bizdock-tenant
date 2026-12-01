@@ -123,6 +123,10 @@ export function useWork() {
   /** an admin role (Admin / HR) approves scorecards and requests and sees every team */
   const inHr = !!roleOf(me)?.is_admin
   const canApprove = isOwner || inHr || can('requests', 'approve')
+  /** may manage people, teams, KRAs and access: Owner, Admin / HR, or anyone given Team / Access edit */
+  const canManageTeam = isOwner || inHr || can('team', 'edit') || can('team', 'add') || can('access', 'edit')
+  /** 'flat-levels' workspaces: anyone with the access can change every team below the Owner, whatever their own level */
+  const flatLevels = !!tenant.extra_pages?.includes('flat-levels')
 
   /** members this user can see */
   const scope = useMemo(() => {
@@ -145,5 +149,5 @@ export function useWork() {
   /** the KRA list's name for a person: their role's name */
   const designationOf = useCallback((memberId: string) => roleOf(memberId)?.name ?? (members ?? []).find((x) => x.id === memberId)?.designation ?? null, [roleOf, members])
 
-  return { members, teams: shownTeams, links: shownLinks, roleTeams, sets, kras, roles, error, reload, me, isOwner, isLead, myLed, isLeadPerson, isTeamLead, leadsTeam, krasOf, inHr, canApprove, nameOf, teamName, teamsOf, ledBy, leadOf, homeTeam, scope, assignable, roleOf, designationOf }
+  return { members, teams: shownTeams, links: shownLinks, roleTeams, sets, kras, roles, error, reload, me, isOwner, isLead, myLed, isLeadPerson, isTeamLead, leadsTeam, krasOf, canManageTeam, flatLevels, inHr, canApprove, nameOf, teamName, teamsOf, ledBy, leadOf, homeTeam, scope, assignable, roleOf, designationOf }
 }

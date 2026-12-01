@@ -24,7 +24,7 @@ export function TeamsPage() {
   const [teamDrawer, setTeamDrawer] = useState<{ team: WorkTeam | null } | null>(null)
   const [memberDrawer, setMemberDrawer] = useState<{ memberId: string | null } | null>(null)
   const [removing, setRemoving] = useState<{ team_id: string; member_id: string } | null>(null)
-  const canEdit = w.isOwner || w.inHr
+  const canEdit = w.canManageTeam
   const team = w.teams.find((t) => t.id === (cur ?? w.teams[0]?.id))
   const inTeam = useMemo(() => (team ? w.links.filter((l) => l.team_id === team.id) : []), [team, w.links])
   const people = (w.members ?? []).filter((m) => !m.is_support)

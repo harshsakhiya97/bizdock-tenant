@@ -30,7 +30,7 @@ export function KraSetupPage({ only }: { only?: string } = {}) {
   const [history, setHistory] = useState(false)
   const [newDes, setNewDes] = useState(false)
   const [roleEdit, setRoleEdit] = useState(false)
-  const canEdit = w.isOwner || w.inHr
+  const canEdit = w.canManageTeam
   // the workspace's roles (Owner and Tech Support have no KRAs), leads first; plus any older KRA list without a role
   const designations = useMemo(() => {
     const named = w.roles.filter((r) => r.level >= 2).sort((a, b) => Number(b.is_admin) - Number(a.is_admin) || Number(b.is_lead) - Number(a.is_lead) || a.name.localeCompare(b.name)).map((r) => r.name)
@@ -457,7 +457,8 @@ export function RoleDrawer({
   // Access: what this role sees and does in each module (was Access Control)
   const [perms, setPerms] = useState<Permissions | null>(null)
   const [permsTouched, setPermsTouched] = useState(false)
-  const canAccess = can('access', 'edit') && (role ? role.level > myLevel : true)
+  const flat = !!tenant.extra_pages?.includes('flat-levels')
+  const canAccess = can('access', 'edit') && (role ? (flat ? role.level > 1 : role.level > myLevel) : true)
   useEffect(() => {
     if (permsTouched) return
     let q = db().from('roles').select('permissions').eq('tenant_id', tenant.id)
