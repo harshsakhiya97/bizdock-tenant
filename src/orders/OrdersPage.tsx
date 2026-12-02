@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useLeadsScope } from '@/business/useLeadsScope'
 import { freshRange, useKept } from '@/lib/useKept'
 import { Act, Acts } from '@/components/Acts'
 import { Link } from 'react-router'
@@ -54,6 +55,8 @@ const clientKey = (b: BookingRow) => b.customer_id ?? b.lead_id ?? `${b.client_n
  */
 export function OrdersPage({ bookings = false }: { bookings?: boolean }) {
   const tenant = useTenant()
+  // Dr. Amiett Kumar: only the picked business's leads
+  const scopeBiz = useLeadsScope()
   const { can, membership } = useAuth()
   const { selected, sub, inScope } = useBusiness()
   const refs = useBookingRefs()
@@ -88,7 +91,7 @@ export function OrdersPage({ bookings = false }: { bookings?: boolean }) {
   const [leads, setLeads] = useState<LeadRow[] | null>(null)
   function newOne() {
     setOpen({ booking: null })
-    if (!leads) listLeads(tenant.id, undefined, { cached: true }).then(setLeads, () => setLeads([]))
+    if (!leads) listLeads(tenant.id, undefined, { cached: true, business: scopeBiz }).then(setLeads, () => setLeads([]))
   }
 
   const load = useCallback(() => {

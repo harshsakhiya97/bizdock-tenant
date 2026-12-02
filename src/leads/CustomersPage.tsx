@@ -1,4 +1,5 @@
 import { withSrNo } from '../lib/csv'
+import { useLeadsScope } from '@/business/useLeadsScope'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { AlertTriangle, CalendarCheck, Download, KanbanSquare, List, Plus, Users, Wallet } from 'lucide-react'
@@ -57,6 +58,8 @@ type Sort = 'newest' | 'balance' | 'billed' | 'name'
 /** Customers: every lead whose category is Closed — since when, bookings / orders, last and next, billed, received and balance. */
 export function CustomersPage() {
   const tenant = useTenant()
+  // Dr. Amiett Kumar: only the picked business's leads
+  const scopeBiz = useLeadsScope()
   const navigate = useNavigate()
   const { can, scope, businesses } = useAuth()
   const { selected, sub, inScope } = useBusiness()
@@ -81,7 +84,7 @@ export function CustomersPage() {
   const [payOn, setPayOn] = useState<{ lead: LeadRow; booking: BookingRow } | null>(null)
 
   const load = useCallback(() => {
-    Promise.all([listLeads(tenant.id, undefined, { cached: leadsFirst.current }).finally(() => (leadsFirst.current = false)), listCustomerRevenue(tenant.id, businesses), listSources(tenant.id), listMemberOptions(tenant.id)])
+    Promise.all([listLeads(tenant.id, undefined, { cached: leadsFirst.current, business: scopeBiz }).finally(() => (leadsFirst.current = false)), listCustomerRevenue(tenant.id, businesses, scopeBiz), listSources(tenant.id), listMemberOptions(tenant.id)])
       .then(([l, r, s, m]) => {
         setLeads(l)
         setRevenue(r)
@@ -89,7 +92,7 @@ export function CustomersPage() {
         setMembers(m)
       })
       .catch((e: Error) => setError(e.message))
-  }, [tenant.id, businesses])
+  }, [tenant.id, businesses, scopeBiz])
   useEffect(load, [load])
 
   const typeOf = (l: Pick<LeadRow, 'business_id' | 'sub_business_id'>) => {

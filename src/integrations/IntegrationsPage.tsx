@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { hideVendor } from '@/lib/brand'
 import { Link } from 'react-router'
 import { CheckCircle2, CircleAlert, ExternalLink, PlugZap, ScrollText } from 'lucide-react'
 import { useAuth } from '@/auth/useAuth'
@@ -18,7 +19,19 @@ import { FormPromptTabs, PromptBox } from './PromptBox'
 import { waHook, waHookUrl } from './waLogs'
 import { disconnectIntegration, listIntegrations, saveIntegration, setIntegrationEnabled, setZoomDefault, type IntegrationRow } from './api'
 import { db } from '@/lib/supabase'
-import { PROVIDERS, claudeKeyPrompt, geminiKeyPrompt, hellorixKeyPrompt,googleAdsPrompts, razorpayKeysPrompt, WHATSAPP_VENDORS, watiPrompt, zoomKeysPrompt, type Provider, type WhatsAppVendor } from './providers'
+import {
+  PROVIDERS,
+  claudeKeyPrompt,
+  geminiKeyPrompt,
+  hellorixKeyPrompt,
+  googleAdsPrompts,
+  razorpayKeysPrompt,
+  WHATSAPP_VENDORS,
+  watiPrompt,
+  zoomKeysPrompt,
+  type Provider,
+  type WhatsAppVendor,
+} from './providers'
 import { Flash } from '@/components/Flash'
 import { Modal } from '@/components/Modal'
 import { connectZoom, testZoom } from '@/zoom/api'
@@ -93,8 +106,7 @@ export function IntegrationsPage() {
   }, [tenant.id])
   const waVendor = allow?.whatsapp?.allowed ? (allow.whatsapp.provider ?? null) : null
   /** WhatsApp: fields of the provider the admin picked */
-  const effective = (p: Provider): Provider =>
-    p.id === 'whatsapp' && waVendor ? { ...p, name: `WhatsApp · ${WHATSAPP_VENDORS[waVendor].label}`, fields: WHATSAPP_VENDORS[waVendor].fields } : p
+  const effective = (p: Provider): Provider => (p.id === 'whatsapp' && waVendor ? { ...p, name: `WhatsApp · ${WHATSAPP_VENDORS[waVendor].label}`, fields: WHATSAPP_VENDORS[waVendor].fields } : p)
   const blocked = (p: Provider) => (p.id === 'whatsapp' ? !waVendor : !allow?.[p.id]?.allowed)
   // only what BizDock has turned on for this workspace (plus anything still saved, so it can be disconnected)
   const visible = allow ? PROVIDERS.filter((p) => !blocked(p) || (rows ?? []).some((r) => r.provider === p.id)) : []
@@ -127,7 +139,12 @@ export function IntegrationsPage() {
       .then(({ data }) => {
         const rows = (data ?? []) as { placed_at: string; cost: number | null; talk_seconds: number | null }[]
         const m = rows.filter((x) => x.placed_at >= monthStart)
-        setHxMonth({ calls: m.length, answered: m.filter((x) => Number(x.talk_seconds) > 0).length, cost: m.reduce((t, x) => t + Number(x.cost ?? 0), 0), all: rows.reduce((t, x) => t + Number(x.cost ?? 0), 0) })
+        setHxMonth({
+          calls: m.length,
+          answered: m.filter((x) => Number(x.talk_seconds) > 0).length,
+          cost: m.reduce((t, x) => t + Number(x.cost ?? 0), 0),
+          all: rows.reduce((t, x) => t + Number(x.cost ?? 0), 0),
+        })
       })
   }, [tenant.id])
   useEffect(load, [load])
@@ -220,7 +237,10 @@ export function IntegrationsPage() {
   // Add with keys (a Zoom Server-to-Server app): only its three keys; recording on, default when it's the first
   const zoomKeys = (p: Provider): Provider => ({ ...p, fields: p.fields.filter((f) => ['account_id', 'client_id', 'client_secret'].includes(f.key)) })
   // Settings of a Zoom account: its keys (a Server-to-Server app) and the host key; connected with Zoom: just the host key
-  const zoomSettings = (p: Provider, oauth: boolean): Provider => ({ ...p, fields: p.fields.filter((f) => (oauth ? [] : ['account_id', 'client_id', 'client_secret']).concat('host_key').includes(f.key)) })
+  const zoomSettings = (p: Provider, oauth: boolean): Provider => ({
+    ...p,
+    fields: p.fields.filter((f) => (oauth ? [] : ['account_id', 'client_id', 'client_secret']).concat('host_key').includes(f.key)),
+  })
 
   // the Zoom account picked first for new meetings and workflow steps (only one)
   async function makeDefault(r: IntegrationRow) {
@@ -244,10 +264,7 @@ export function IntegrationsPage() {
 
   return (
     <>
-      <PageHead
-        title="System Connections"
-        subtitle={`Connect the third-party services BizDock works with. ${rows && allow ? `${connected} of ${visible.length} connected.` : ''}`}
-      />
+      <PageHead title="System Connections" subtitle={`Connect the third-party services BizDock works with. ${rows && allow ? `${connected} of ${visible.length} connected.` : ''}`} />
       {notice.error && <div className="alert alert-error">{notice.error}</div>}
       <Flash msg={notice.ok} dep={notice} />
 
@@ -318,100 +335,100 @@ export function IntegrationsPage() {
               )}
               {p.id === 'facebook_ads' && adAccounts.length > 0 && listFor === p.id && (
                 <Modal open onClose={() => setListFor(null)} width={640} title={`${p.name} · ${adAccounts.length} ad account${adAccounts.length === 1 ? '' : 's'}`}>
-                <div className="int-accounts">
-                  {adAccounts.map((x) => (
-                    <div key={x.id} className="int-account">
-                      <label className="switch" title={x.is_enabled ? 'Stop bringing in this account’s numbers' : 'Bring in this account’s numbers'}>
-                        <input type="checkbox" checked={x.is_enabled} disabled={off} onChange={() => void toggleAdAccount(x)} />
-                      </label>
-                      <div className="int-account-main">
-                        <b>
-                          {accounts.find((c) => c.id === x.integration_id)?.label ? `${accounts.find((c) => c.id === x.integration_id)?.label} - ` : ''}
-                          {x.name || x.act_id}
-                        </b>
-                        <span className="muted small">
-                          {x.act_id.replace(/^act_/, '')}
-                          {x.last_error
-                            ? ` · ${x.last_error}`
-                            : x.last_sync_at
-                              ? ''
-                              : x.synced_until
-                                ? ` · bringing in history (up to ${x.synced_until})`
-                                : ' · first pull in a minute'}
-                        </span>
-                        <FundsLine a={x} />
+                  <div className="int-accounts">
+                    {adAccounts.map((x) => (
+                      <div key={x.id} className="int-account">
+                        <label className="switch" title={x.is_enabled ? 'Stop bringing in this account’s numbers' : 'Bring in this account’s numbers'}>
+                          <input type="checkbox" checked={x.is_enabled} disabled={off} onChange={() => void toggleAdAccount(x)} />
+                        </label>
+                        <div className="int-account-main">
+                          <b>
+                            {accounts.find((c) => c.id === x.integration_id)?.label ? `${accounts.find((c) => c.id === x.integration_id)?.label} - ` : ''}
+                            {x.name || x.act_id}
+                          </b>
+                          <span className="muted small">
+                            {x.act_id.replace(/^act_/, '')}
+                            {x.last_error ? ` · ${x.last_error}` : x.last_sync_at ? '' : x.synced_until ? ` · bringing in history (up to ${x.synced_until})` : ' · first pull in a minute'}
+                          </span>
+                          <FundsLine a={x} />
+                        </div>
                       </div>
-                    </div>
-                  ))}
-                </div>
+                    ))}
+                  </div>
                 </Modal>
               )}
-              {p.id === 'claude' && r && !off && (() => {
-                const use = aiUse.filter((x) => /^claude/i.test(x.model))
-                const calls = use.reduce((t, x) => t + Number(x.calls), 0)
-                const k = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(2)}M` : n >= 1e3 ? `${(n / 1e3).toFixed(1)}K` : String(n))
-                return (
-                  <div className="int-summary" style={{ cursor: 'default', flexDirection: 'column', alignItems: 'stretch', gap: 6 }}>
-                    <span>
-                      Model <b>{r.config.model || '— pick one in Settings'}</b>
-                    </span>
-                    <span className="muted">
-                      This month: {calls} request{calls === 1 ? '' : 's'} · {k(use.reduce((t, x) => t + Number(x.input), 0))} in / {k(use.reduce((t, x) => t + Number(x.output), 0))} out tokens
-                    </span>
-                    <span className="row" style={{ gap: 12, flexWrap: 'wrap' }}>
-                      <a className="link-btn" href="https://console.anthropic.com/usage" target="_blank" rel="noopener noreferrer">
-                        Usage on Anthropic <ExternalLink size={12} />
-                      </a>
-                      <Link className="link-btn" to="/callyzer/logs">
-                        Sync transcripts
-                      </Link>
-                    </span>
-                  </div>
-                )
-              })()}
-              {p.id === 'gemini' && r && !off && (() => {
-                const gUse = aiUse.filter((x) => !/^claude/i.test(x.model))
-                const calls = gUse.reduce((t, x) => t + Number(x.calls), 0)
-                const tin = gUse.reduce((t, x) => t + Number(x.input), 0)
-                const tout = gUse.reduce((t, x) => t + Number(x.output), 0)
-                const k = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(2)}M` : n >= 1e3 ? `${(n / 1e3).toFixed(1)}K` : String(n))
-                return (
-                  <div className="int-summary" style={{ cursor: 'default', flexDirection: 'column', alignItems: 'stretch', gap: 6 }}>
-                    <span>
-                      Model <b>{r.config.model || '— pick one in Settings'}</b>
-                    </span>
-                    <span className="muted">
-                      This month: {calls} call{calls === 1 ? '' : 's'} · {k(tin)} in / {k(tout)} out tokens
-                    </span>
-                    {(() => {
-                      const cost = (tin * Number(r.config.price_in || 0) + tout * Number(r.config.price_out || 0)) / 1e6
-                      const limit = Number(r.config.monthly_limit || 0)
-                      return (
-                        <span>
-                          This month ≈ <b>₹{cost.toFixed(2)}</b>
-                          {limit > 0 ? (
-                            <>
-                              {' '}
-                              of <b>₹{limit.toLocaleString('en-IN')}</b> limit{cost >= limit && <span className="danger-text"> · used up: AI Insights is paused</span>}
-                            </>
-                          ) : (
-                            <span className="muted"> · no monthly limit</span>
-                          )}
-                          {!r.config.price_in && !r.config.price_out && <span className="muted"> (set the prices in Settings)</span>}
-                        </span>
-                      )
-                    })()}
-                    <span className="row" style={{ gap: 12, flexWrap: 'wrap' }}>
-                      <a className="link-btn" href="https://aistudio.google.com/usage" target="_blank" rel="noopener noreferrer">
-                        AI Studio usage <ExternalLink size={12} />
-                      </a>
-                      <a className="link-btn" href="https://console.cloud.google.com/billing" target="_blank" rel="noopener noreferrer">
-                        Billing / pay <ExternalLink size={12} />
-                      </a>
-                    </span>
-                  </div>
-                )
-              })()}
+              {p.id === 'claude' &&
+                r &&
+                !off &&
+                (() => {
+                  const use = aiUse.filter((x) => /^claude/i.test(x.model))
+                  const calls = use.reduce((t, x) => t + Number(x.calls), 0)
+                  const k = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(2)}M` : n >= 1e3 ? `${(n / 1e3).toFixed(1)}K` : String(n))
+                  return (
+                    <div className="int-summary" style={{ cursor: 'default', flexDirection: 'column', alignItems: 'stretch', gap: 6 }}>
+                      <span>
+                        Model <b>{r.config.model || '— pick one in Settings'}</b>
+                      </span>
+                      <span className="muted">
+                        This month: {calls} request{calls === 1 ? '' : 's'} · {k(use.reduce((t, x) => t + Number(x.input), 0))} in / {k(use.reduce((t, x) => t + Number(x.output), 0))} out tokens
+                      </span>
+                      <span className="row" style={{ gap: 12, flexWrap: 'wrap' }}>
+                        <a className="link-btn" href="https://console.anthropic.com/usage" target="_blank" rel="noopener noreferrer">
+                          Usage on Anthropic <ExternalLink size={12} />
+                        </a>
+                        <Link className="link-btn" to="/callyzer/logs">
+                          Sync transcripts
+                        </Link>
+                      </span>
+                    </div>
+                  )
+                })()}
+              {p.id === 'gemini' &&
+                r &&
+                !off &&
+                (() => {
+                  const gUse = aiUse.filter((x) => !/^claude/i.test(x.model))
+                  const calls = gUse.reduce((t, x) => t + Number(x.calls), 0)
+                  const tin = gUse.reduce((t, x) => t + Number(x.input), 0)
+                  const tout = gUse.reduce((t, x) => t + Number(x.output), 0)
+                  const k = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(2)}M` : n >= 1e3 ? `${(n / 1e3).toFixed(1)}K` : String(n))
+                  return (
+                    <div className="int-summary" style={{ cursor: 'default', flexDirection: 'column', alignItems: 'stretch', gap: 6 }}>
+                      <span>
+                        Model <b>{r.config.model || '— pick one in Settings'}</b>
+                      </span>
+                      <span className="muted">
+                        This month: {calls} call{calls === 1 ? '' : 's'} · {k(tin)} in / {k(tout)} out tokens
+                      </span>
+                      {(() => {
+                        const cost = (tin * Number(r.config.price_in || 0) + tout * Number(r.config.price_out || 0)) / 1e6
+                        const limit = Number(r.config.monthly_limit || 0)
+                        return (
+                          <span>
+                            This month ≈ <b>₹{cost.toFixed(2)}</b>
+                            {limit > 0 ? (
+                              <>
+                                {' '}
+                                of <b>₹{limit.toLocaleString('en-IN')}</b> limit{cost >= limit && <span className="danger-text"> · used up: AI Insights is paused</span>}
+                              </>
+                            ) : (
+                              <span className="muted"> · no monthly limit</span>
+                            )}
+                            {!r.config.price_in && !r.config.price_out && <span className="muted"> (set the prices in Settings)</span>}
+                          </span>
+                        )
+                      })()}
+                      <span className="row" style={{ gap: 12, flexWrap: 'wrap' }}>
+                        <a className="link-btn" href="https://aistudio.google.com/usage" target="_blank" rel="noopener noreferrer">
+                          AI Studio usage <ExternalLink size={12} />
+                        </a>
+                        <a className="link-btn" href="https://console.cloud.google.com/billing" target="_blank" rel="noopener noreferrer">
+                          Billing / pay <ExternalLink size={12} />
+                        </a>
+                      </span>
+                    </div>
+                  )
+                })()}
               {p.id === 'hellorix' && r && !off && (
                 <div className="int-summary" style={{ cursor: 'default', flexDirection: 'column', alignItems: 'stretch', gap: 6 }}>
                   <span>
@@ -430,32 +447,35 @@ export function IntegrationsPage() {
                     }
                     return (
                       <span className="muted">
-                        Calling number{nums.length === 1 ? '' : 's'}: {nums.length ? nums.map((n) => n.label || n.id).join(', ') : 'none linked on HelloRix yet'}
+                        Calling number{nums.length === 1 ? '' : 's'}: {nums.length ? nums.map((n) => n.label || n.id).join(', ') : 'none linked yet'}
                       </span>
                     )
                   })()}
                   <span className="row" style={{ gap: 12, flexWrap: 'wrap' }}>
                     <a className="link-btn" href="https://app.hellorix.ai" target="_blank" rel="noopener noreferrer">
-                      HelloRix wallet / recharge <ExternalLink size={12} />
+                      Wallet / recharge <ExternalLink size={12} />
                     </a>
                   </span>
                 </div>
               )}
-              {p.id === 'google_ads' && r && gAccounts.filter((x) => !x.is_manager).length > 0 && (() => {
-                const ga = gAccounts.filter((x) => !x.is_manager)
-                return (
-                  <button type="button" className="int-summary" onClick={() => setListFor(p.id)}>
-                    <span>
-                      <b>
-                        {ga.length} ad account{ga.length === 1 ? '' : 's'}
-                      </b>{' '}
-                      · {ga.filter((x) => x.is_enabled).length} bringing in numbers
-                      {ga.some((x) => x.last_error) && <span className="int-summary-err"> · {ga.filter((x) => x.last_error).length} with an error</span>}
-                    </span>
-                    <span className="int-summary-link">View accounts</span>
-                  </button>
-                )
-              })()}
+              {p.id === 'google_ads' &&
+                r &&
+                gAccounts.filter((x) => !x.is_manager).length > 0 &&
+                (() => {
+                  const ga = gAccounts.filter((x) => !x.is_manager)
+                  return (
+                    <button type="button" className="int-summary" onClick={() => setListFor(p.id)}>
+                      <span>
+                        <b>
+                          {ga.length} ad account{ga.length === 1 ? '' : 's'}
+                        </b>{' '}
+                        · {ga.filter((x) => x.is_enabled).length} bringing in numbers
+                        {ga.some((x) => x.last_error) && <span className="int-summary-err"> · {ga.filter((x) => x.last_error).length} with an error</span>}
+                      </span>
+                      <span className="int-summary-link">View accounts</span>
+                    </button>
+                  )
+                })()}
               {p.id === 'google_ads' && listFor === p.id && (
                 <Modal open onClose={() => setListFor(null)} width={640} title={`Google Ads · ${gAccounts.filter((x) => !x.is_manager).length} ad accounts`}>
                   <div className="int-accounts">
@@ -479,9 +499,7 @@ export function IntegrationsPage() {
                   </div>
                 </Modal>
               )}
-              {p.id === 'facebook_ads' && accounts.some((a) => a.status === 'error') && (
-                <div className="int-note">A Facebook connection needs attention: open Logs → Connections.</div>
-              )}
+              {p.id === 'facebook_ads' && accounts.some((a) => a.status === 'error') && <div className="int-note">A Facebook connection needs attention: open Logs → Connections.</div>}
               {p.id === 'facebook_ads' && metaWait && (
                 <div className="int-note row-between">
                   <span>Waiting for Facebook… log in, pick your business and ad accounts, and press Allow.</span>
@@ -504,62 +522,70 @@ export function IntegrationsPage() {
               )}
               {p.multiple && p.id !== 'facebook_ads' && accounts.length > 0 && listFor === p.id && (
                 <Modal open onClose={() => setListFor(null)} width={640} title={`${p.name} · ${accounts.length} account${accounts.length === 1 ? '' : 's'}`}>
-                <div className="int-accounts">
-                  {accounts.map((a) => (
-                    <div key={a.id} className="int-account">
-                      {p.id === 'zoom' ? (
-                        // Zoom: the radio picks the default account (picked first for new meetings and workflow steps)
-                        <label className="int-default" title={a.config.is_default === 'Yes' ? 'Default account' : 'Make this the default account'}>
-                          <input type="radio" name="zoom-default" checked={a.config.is_default === 'Yes'} disabled={off} onChange={() => void makeDefault(a)} />
-                        </label>
-                      ) : (
-                        <label className="switch" title={a.is_enabled ? 'Pause' : 'Turn on'}>
-                          <input type="checkbox" checked={a.is_enabled} disabled={off} onChange={() => void toggle(a)} />
-                        </label>
-                      )}
-                      <div className="int-account-main">
-                        <b>
-                          {a.label || (p.id === 'razorpay' ? 'Razorpay (no name yet)' : a.config.ad_account_id)}
-                          {p.id === 'zoom' && a.config.is_default === 'Yes' && <span className="badge badge-muted" style={{ marginLeft: 6 }}>Default</span>}
-                        </b>
-                        <span className="muted small">
-                          {p.id === 'zoom'
-                            ? a.config.auth === 'oauth'
-                              ? `${a.config.zoom_email || 'Zoom user'} · Connected with Zoom`
-                              : a.config.host_email || 'Connected with keys'
-                            : p.id === 'razorpay'
-                              ? `${String(a.config.key_id ?? '').slice(0, 9)}… · ${a.config.last_sync_at ? `checked ${ago(a.config.last_sync_at)}` : 'first check within 5 minutes'}${String(a.config.auto_capture ?? '').toLowerCase() === 'off' ? '' : ' · auto-capture on'}`
-                              : a.config.ad_account_id}
-                          {a.status === 'error' && a.last_error ? ` · ${a.last_error}` : ''}
-                        </span>
+                  <div className="int-accounts">
+                    {accounts.map((a) => (
+                      <div key={a.id} className="int-account">
+                        {p.id === 'zoom' ? (
+                          // Zoom: the radio picks the default account (picked first for new meetings and workflow steps)
+                          <label className="int-default" title={a.config.is_default === 'Yes' ? 'Default account' : 'Make this the default account'}>
+                            <input type="radio" name="zoom-default" checked={a.config.is_default === 'Yes'} disabled={off} onChange={() => void makeDefault(a)} />
+                          </label>
+                        ) : (
+                          <label className="switch" title={a.is_enabled ? 'Pause' : 'Turn on'}>
+                            <input type="checkbox" checked={a.is_enabled} disabled={off} onChange={() => void toggle(a)} />
+                          </label>
+                        )}
+                        <div className="int-account-main">
+                          <b>
+                            {a.label || (p.id === 'razorpay' ? 'Razorpay (no name yet)' : a.config.ad_account_id)}
+                            {p.id === 'zoom' && a.config.is_default === 'Yes' && (
+                              <span className="badge badge-muted" style={{ marginLeft: 6 }}>
+                                Default
+                              </span>
+                            )}
+                          </b>
+                          <span className="muted small">
+                            {p.id === 'zoom'
+                              ? a.config.auth === 'oauth'
+                                ? `${a.config.zoom_email || 'Zoom user'} · Connected with Zoom`
+                                : a.config.host_email || 'Connected with keys'
+                              : p.id === 'razorpay'
+                                ? `${String(a.config.key_id ?? '').slice(0, 9)}… · ${a.config.last_sync_at ? `checked ${ago(a.config.last_sync_at)}` : 'first check within 5 minutes'}${String(a.config.auto_capture ?? '').toLowerCase() === 'off' ? '' : ' · auto-capture on'}`
+                                : a.config.ad_account_id}
+                            {a.status === 'error' && a.last_error ? ` · ${a.last_error}` : ''}
+                          </span>
+                        </div>
+                        <div className="int-account-actions">
+                          {!off && p.id === 'zoom' && (a.config.auth !== 'oauth' || a.status === 'error') && (
+                            <button
+                              type="button"
+                              className={cn('btn btn-sm', a.status === 'error' ? 'btn-outline' : 'btn-ghost')}
+                              disabled={!!zoomWait}
+                              title={a.config.auth === 'oauth' ? 'Log in to Zoom again' : 'Replace this account’s keys with Connect with Zoom (same account, its meetings stay linked)'}
+                              onClick={() => connect(a.id)}
+                            >
+                              {a.config.auth === 'oauth' ? 'Reconnect' : 'Connect with Zoom'}
+                            </button>
+                          )}
+                          {!off && (
+                            <button
+                              type="button"
+                              className="btn btn-ghost btn-sm"
+                              onClick={() => {
+                                setListFor(null)
+                                setOpen({ p: p.id === 'zoom' ? zoomSettings(p, a.config.auth === 'oauth') : p, row: a })
+                              }}
+                            >
+                              Settings
+                            </button>
+                          )}
+                          <button type="button" className="btn btn-ghost btn-sm" onClick={() => setRemoving(a)}>
+                            Remove
+                          </button>
+                        </div>
                       </div>
-                      <div className="int-account-actions">
-                      {!off && p.id === 'zoom' && (a.config.auth !== 'oauth' || a.status === 'error') && (
-                        <button
-                          type="button"
-                          className={cn('btn btn-sm', a.status === 'error' ? 'btn-outline' : 'btn-ghost')}
-                          disabled={!!zoomWait}
-                          title={a.config.auth === 'oauth' ? 'Log in to Zoom again' : 'Replace this account’s keys with Connect with Zoom (same account, its meetings stay linked)'}
-                          onClick={() => connect(a.id)}
-                        >
-                          {a.config.auth === 'oauth' ? 'Reconnect' : 'Connect with Zoom'}
-                        </button>
-                      )}
-                      {!off && (
-                        <button type="button" className="btn btn-ghost btn-sm" onClick={() => {
-                          setListFor(null)
-                          setOpen({ p: p.id === 'zoom' ? zoomSettings(p, a.config.auth === 'oauth') : p, row: a })
-                        }}>
-                          Settings
-                        </button>
-                      )}
-                      <button type="button" className="btn btn-ghost btn-sm" onClick={() => setRemoving(a)}>
-                        Remove
-                      </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
+                    ))}
+                  </div>
                 </Modal>
               )}
               {p.id === 'zoom' && zoomWait && (
@@ -571,10 +597,14 @@ export function IntegrationsPage() {
                 </div>
               )}
               {off && allow && <div className="int-note">BizDock has turned {p.name} off for your workspace. Disconnect to remove the saved keys.</div>}
-              {stale && <div className="int-err"><CircleAlert size={14} /> Your WhatsApp provider is now {WHATSAPP_VENDORS[waVendor!].label}. Enter its keys again.</div>}
+              {stale && (
+                <div className="int-err">
+                  <CircleAlert size={14} /> Your WhatsApp provider is now {WHATSAPP_VENDORS[waVendor!].label}. Enter its keys again.
+                </div>
+              )}
               {r?.status === 'error' && r.last_error && (
                 <div className="int-err">
-                  <CircleAlert size={14} /> {r.last_error}
+                  <CircleAlert size={14} /> {hideVendor(r.last_error)}
                 </div>
               )}
               {p.id === 'razorpay' &&
@@ -591,22 +621,34 @@ export function IntegrationsPage() {
                   {p.id === 'tagmango' && r && !off
                     ? tmStatus(r)
                     : p.id === 'callyzer' && r && !off
-                    ? r.config.cursor
-                      ? 'Bringing in past calls…'
-                      : r.config.last_sync_at
-                        ? `Calls checked ${ago(r.config.last_sync_at)} · every 5 min`
-                        : 'Connected · first check in a minute'
-                    : (p.id === 'gemini' || p.id === 'hellorix' || p.id === 'claude') && r && !off
-                    ? r.config.checked_at
-                      ? `Key checked ${ago(r.config.checked_at)}`
-                      : 'Connected'
-                    : p.id === 'razorpay' && r && !off
-                    ? r.config.last_sync_at
-                      ? `Payments checked ${ago(r.config.last_sync_at)} · every 5 min${String(r.config.auto_capture ?? '').toLowerCase() === 'off' ? '' : ' · auto-capture on'}`
-                      : 'Connected · first check within 5 minutes'
-                    : (p.id === 'facebook_ads' && !off && accounts.length) || (p.id === 'google_ads' && !off && r && r.status === 'connected')
-                      ? 'Numbers every 3 hours · last 7 days again every night'
-                    : off ? 'Turned off by BizDock' : p.multiple ? (accounts.length ? (p.id === 'zoom' ? 'Add as many Zoom accounts as you use' : p.id === 'razorpay' ? 'Payments checked every 5 min · add as many accounts as you use' : 'Add as many ad accounts as you run') : 'Not set up yet') : r ? `Connected ${ago(r.connected_at)}${r.connected_by ? ` by ${members.find((m) => m.id === r.connected_by)?.name ?? 'someone'}` : ''}` : 'Not set up yet'}
+                      ? r.config.cursor
+                        ? 'Bringing in past calls…'
+                        : r.config.last_sync_at
+                          ? `Calls checked ${ago(r.config.last_sync_at)} · every 5 min`
+                          : 'Connected · first check in a minute'
+                      : (p.id === 'gemini' || p.id === 'hellorix' || p.id === 'claude') && r && !off
+                        ? r.config.checked_at
+                          ? `Key checked ${ago(r.config.checked_at)}`
+                          : 'Connected'
+                        : p.id === 'razorpay' && r && !off
+                          ? r.config.last_sync_at
+                            ? `Payments checked ${ago(r.config.last_sync_at)} · every 5 min${String(r.config.auto_capture ?? '').toLowerCase() === 'off' ? '' : ' · auto-capture on'}`
+                            : 'Connected · first check within 5 minutes'
+                          : (p.id === 'facebook_ads' && !off && accounts.length) || (p.id === 'google_ads' && !off && r && r.status === 'connected')
+                            ? 'Numbers every 3 hours · last 7 days again every night'
+                            : off
+                              ? 'Turned off by BizDock'
+                              : p.multiple
+                                ? accounts.length
+                                  ? p.id === 'zoom'
+                                    ? 'Add as many Zoom accounts as you use'
+                                    : p.id === 'razorpay'
+                                      ? 'Payments checked every 5 min · add as many accounts as you use'
+                                      : 'Add as many ad accounts as you run'
+                                  : 'Not set up yet'
+                                : r
+                                  ? `Connected ${ago(r.connected_at)}${r.connected_by ? ` by ${members.find((m) => m.id === r.connected_by)?.name ?? 'someone'}` : ''}`
+                                  : 'Not set up yet'}
                 </span>
                 <div className="row">
                   {p.id === 'zoom' && !off && (
@@ -676,7 +718,9 @@ export function IntegrationsPage() {
                   )}
                   {p.id === 'callyzer' && !off && (
                     <button type="button" className={cn('btn btn-sm', r ? 'btn-outline' : 'btn-primary')} onClick={() => setCzOpen({ reconnect: !!r, row: r ?? null })}>
-                      {r ? 'Settings' : (
+                      {r ? (
+                        'Settings'
+                      ) : (
                         <>
                           <PlugZap size={14} /> Connect
                         </>
@@ -684,13 +728,15 @@ export function IntegrationsPage() {
                     </button>
                   )}
                   {!off && !p.multiple && p.id !== 'callyzer' && (
-                  <button type="button" className={cn('btn btn-sm', r && !stale ? 'btn-outline' : 'btn-primary')} onClick={() => setOpen({ p: effective(p), row: r ?? null })}>
-                    {r && !stale ? 'Settings' : (
-                      <>
-                        <PlugZap size={14} /> {p.id === 'razorpay' || p.id === 'google_ads' || p.id === 'gemini' || p.id === 'hellorix' || p.id === 'claude' ? 'Add with keys' : 'Connect'}
-                      </>
-                    )}
-                  </button>
+                    <button type="button" className={cn('btn btn-sm', r && !stale ? 'btn-outline' : 'btn-primary')} onClick={() => setOpen({ p: effective(p), row: r ?? null })}>
+                      {r && !stale ? (
+                        'Settings'
+                      ) : (
+                        <>
+                          <PlugZap size={14} /> {p.id === 'razorpay' || p.id === 'google_ads' || p.id === 'gemini' || p.id === 'hellorix' || p.id === 'claude' ? 'Add with keys' : 'Connect'}
+                        </>
+                      )}
+                    </button>
                   )}
                 </div>
               </div>
@@ -701,7 +747,9 @@ export function IntegrationsPage() {
           <AiOrderCard conns={{ gemini: byProvider.get('gemini'), claude: byProvider.get('claude') }} canEdit={can('settings', 'edit')} />
         )}
       </div>
-      <Hint>Keys are visible only to people with “Settings & integrations” access. Sending messages and calls through these services is switched on module by module as each integration is built.</Hint>
+      <Hint>
+        Keys are visible only to people with “Settings & integrations” access. Sending messages and calls through these services is switched on module by module as each integration is built.
+      </Hint>
 
       {open && (
         <ConnectDrawer
@@ -800,7 +848,10 @@ function ConnectDrawer({
   const HX_DEFAULTS: Record<string, string> = { hours_start: '10:00', hours_end: '19:00', hours_days: '0,1,2,3,4,5,6' }
   const [values, setValues] = useState<Record<string, string>>(() =>
     Object.fromEntries(
-      provider.fields.map((f) => [f.key, f.secret ? '' : (existing?.config[f.key] ?? (provider.id === 'hellorix' && HX_DEFAULTS[f.key] !== undefined ? HX_DEFAULTS[f.key] : f.options ? f.options[0] : ''))]),
+      provider.fields.map((f) => [
+        f.key,
+        f.secret ? '' : (existing?.config[f.key] ?? (provider.id === 'hellorix' && HX_DEFAULTS[f.key] !== undefined ? HX_DEFAULTS[f.key] : f.options ? f.options[0] : '')),
+      ]),
     ),
   )
   const [label, setLabel] = useState(existing?.label ?? '')
@@ -867,7 +918,7 @@ function ConnectDrawer({
       const why = data?.error ?? (e ? await errText(e) : null)
       if (why) {
         setHxOpts(null)
-        setHxMsg(why)
+        setHxMsg(hideVendor(why))
         return
       }
       setHxOpts({ numbers: data?.numbers ?? [], voices: data?.voices ?? [], personas: data?.personas ?? [], templates: data?.templates ?? [] })
@@ -902,7 +953,11 @@ function ConnectDrawer({
       if (provider.id === 'tagmango' && id) {
         const { data, error: e } = await db().functions.invoke('tagmango', { body: { action: 'test', id } })
         const why = data?.error ?? (e ? await errText(e) : null)
-        onSaved(why ? `TagMango saved, but it refused: ${why}` : `TagMango connected (${data?.courses ?? 'its'} courses found). Students, enquiries, purchases and courses are coming in now; then it syncs every 15 minutes.`)
+        onSaved(
+          why
+            ? `TagMango saved, but it refused: ${why}`
+            : `TagMango connected (${data?.courses ?? 'its'} courses found). Students, enquiries, purchases and courses are coming in now; then it syncs every 15 minutes.`,
+        )
         return
       }
       // Razorpay keys: checked straight away
@@ -930,14 +985,16 @@ function ConnectDrawer({
       if (provider.id === 'hellorix' && id) {
         const { data, error: e } = await db().functions.invoke('hellorix', { body: { action: 'test', id } })
         const why = data?.error ?? (e ? await errText(e) : null)
-        onSaved(why ? `AI Calling saved, but HelloRix refused the key: ${why}` : 'AI Calling connected. Make your call scripts in AI Calling → Templates.')
+        onSaved(why ? `AI Calling saved, but the key was refused: ${hideVendor(why)}` : 'AI Calling connected. Make your call scripts in AI Calling → Templates.')
         return
       }
       // Google Ads keys: log in, list the ad accounts, start the first pull
       if (provider.id === 'google_ads' && id) {
         try {
           const g = await testGoogle(id)
-          onSaved(`Google Ads connected: ${g.saved} ad account${g.saved === 1 ? '' : 's'} found. The last 90 days come in over the next few minutes.${g.problems.length ? ` Not read: ${g.problems.join('; ')}` : ''}`)
+          onSaved(
+            `Google Ads connected: ${g.saved} ad account${g.saved === 1 ? '' : 's'} found. The last 90 days come in over the next few minutes.${g.problems.length ? ` Not read: ${g.problems.join('; ')}` : ''}`,
+          )
         } catch (e) {
           onSaved(`Google Ads saved, but Google refused: ${(e as Error).message}`)
         }
@@ -961,12 +1018,24 @@ function ConnectDrawer({
   }
 
   // Zoom keys, Razorpay and WATI: the form tab and a Prompt & steps tab (Claude in Chrome)
-  const tabbed = provider.id === 'zoom' || provider.id === 'razorpay' || provider.id === 'google_ads' || provider.id === 'gemini' || provider.id === 'hellorix' || provider.id === 'claude' || (provider.id === 'whatsapp' && vendor === 'wati')
+  // AI Calling's Prompt & steps names the calling service: only our support team sees it
+  const tabbed =
+    provider.id === 'zoom' ||
+    provider.id === 'razorpay' ||
+    provider.id === 'google_ads' ||
+    provider.id === 'gemini' ||
+    (provider.id === 'hellorix' && !!membership?.is_support) ||
+    provider.id === 'claude' ||
+    (provider.id === 'whatsapp' && vendor === 'wati')
   const [tab, setTab] = useState<'keys' | 'prompt'>('keys')
   const showForm = !tabbed || tab === 'keys'
   const [hookUrl, setHookUrl] = useState<string | null>(null)
   useEffect(() => {
-    if (provider.id === 'whatsapp' && vendor === 'wati') void waHook(tenant.id).then((h) => setHookUrl(waHookUrl(h.key)), () => setHookUrl(null))
+    if (provider.id === 'whatsapp' && vendor === 'wati')
+      void waHook(tenant.id).then(
+        (h) => setHookUrl(waHookUrl(h.key)),
+        () => setHookUrl(null),
+      )
   }, [provider.id, vendor, tenant.id])
   return (
     <Drawer
@@ -1000,15 +1069,15 @@ function ConnectDrawer({
       )}
       <div className="stack">
         {showForm && (
-        <div className="int-top">
-          <div className="int-icon" style={{ ['--c' as string]: provider.color }}>
-            <Icon size={20} />
+          <div className="int-top">
+            <div className="int-icon" style={{ ['--c' as string]: provider.color }}>
+              <Icon size={20} />
+            </div>
+            <div>
+              <b>{provider.name}</b>
+              <div className="muted small">{provider.description}</div>
+            </div>
           </div>
-          <div>
-            <b>{provider.name}</b>
-            <div className="muted small">{provider.description}</div>
-          </div>
-        </div>
         )}
         {tabbed && tab === 'prompt' && provider.id === 'zoom' && (
           <PromptBox
@@ -1020,7 +1089,8 @@ function ConnectDrawer({
         {tabbed && tab === 'prompt' && provider.id === 'google_ads' && (
           <>
             <p className="muted small" style={{ margin: 0 }}>
-              One BizDock manager (MCC) account reads every client’s Google Ads. Run these four prompts in Claude in Chrome, in order, each on the login it names. Steps 1–3 are per client; step 4 is once.
+              One BizDock manager (MCC) account reads every client’s Google Ads. Run these four prompts in Claude in Chrome, in order, each on the login it names. Steps 1–3 are per client; step 4 is
+              once.
             </p>
             {googleAdsPrompts().map((g) => (
               <PromptBox key={g.title} title={g.title} note={g.who} text={g.text} />
@@ -1043,7 +1113,7 @@ function ConnectDrawer({
         )}
         {tabbed && tab === 'prompt' && provider.id === 'hellorix' && (
           <PromptBox
-            title="Let Claude in Chrome make the HelloRix API key"
+            title="Let Claude in Chrome make the AI calling API key"
             note="Log in at app.hellorix.ai as the account’s owner or admin, open Claude in Chrome and paste this. It creates the key and tells you the linked numbers and wallet balance; you copy the key into the Keys tab yourself."
             text={hellorixKeyPrompt()}
           />
@@ -1113,45 +1183,46 @@ function ConnectDrawer({
             <Hint>Your own name for this account, to tell several apart.</Hint>
           </div>
         )}
-        {showForm && provider.fields.map((f) => (
-          <div key={f.key}>
-            <Label htmlFor={`int-${f.key}`} required={f.required && !(f.secret && existing?.config[f.key])}>
-              {f.label}
-            </Label>
-            {provider.id === 'hellorix' && f.key !== 'api_key' ? (
-              <HxField f={f.key} value={values[f.key] ?? ''} opts={hxOpts} msg={hxMsg} onChange={(v) => setValues((s) => ({ ...s, [f.key]: v }))} />
-            ) : (provider.id === 'gemini' || provider.id === 'claude') && f.key === 'model' ? (
-              <SearchSelect
-                id={`int-${f.key}`}
-                value={values[f.key] || null}
-                disabled={!gModels?.length}
-                placeholder={gModels?.length ? 'Select a model' : gModelsMsg}
-                searchPlaceholder="Search models…"
-                options={(gModels ?? []).map((m) => ({ value: m.id, label: m.name === m.id ? m.id : `${m.name} (${m.id})` }))}
-                onChange={(v) => setValues({ ...values, [f.key]: v ?? '' })}
-              />
-            ) : f.options ? (
-              <Select id={`int-${f.key}`} value={values[f.key]} onChange={(e) => setValues({ ...values, [f.key]: e.target.value })}>
-                {f.options.map((o) => (
-                  <option key={o}>{o}</option>
-                ))}
-              </Select>
-            ) : (
-              <>
-              {f.secret && existing && <SavedKey integrationId={existing.id} field={f.key} masked={existing.config[f.key]} />}
-              <TextInput
-                id={`int-${f.key}`}
-                type={f.secret ? 'password' : 'text'}
-                autoComplete="off"
-                placeholder={f.secret && existing?.config[f.key] ? 'Saved — paste a new one to replace it' : f.placeholder}
-                value={values[f.key]}
-                onChange={(e) => setValues({ ...values, [f.key]: e.target.value })}
-              />
-              </>
-            )}
-            {f.hint && <Hint>{f.hint}</Hint>}
-          </div>
-        ))}
+        {showForm &&
+          provider.fields.map((f) => (
+            <div key={f.key}>
+              <Label htmlFor={`int-${f.key}`} required={f.required && !(f.secret && existing?.config[f.key])}>
+                {f.label}
+              </Label>
+              {provider.id === 'hellorix' && f.key !== 'api_key' ? (
+                <HxField f={f.key} value={values[f.key] ?? ''} opts={hxOpts} msg={hxMsg} onChange={(v) => setValues((s) => ({ ...s, [f.key]: v }))} />
+              ) : (provider.id === 'gemini' || provider.id === 'claude') && f.key === 'model' ? (
+                <SearchSelect
+                  id={`int-${f.key}`}
+                  value={values[f.key] || null}
+                  disabled={!gModels?.length}
+                  placeholder={gModels?.length ? 'Select a model' : gModelsMsg}
+                  searchPlaceholder="Search models…"
+                  options={(gModels ?? []).map((m) => ({ value: m.id, label: m.name === m.id ? m.id : `${m.name} (${m.id})` }))}
+                  onChange={(v) => setValues({ ...values, [f.key]: v ?? '' })}
+                />
+              ) : f.options ? (
+                <Select id={`int-${f.key}`} value={values[f.key]} onChange={(e) => setValues({ ...values, [f.key]: e.target.value })}>
+                  {f.options.map((o) => (
+                    <option key={o}>{o}</option>
+                  ))}
+                </Select>
+              ) : (
+                <>
+                  {f.secret && existing && <SavedKey integrationId={existing.id} field={f.key} masked={existing.config[f.key]} />}
+                  <TextInput
+                    id={`int-${f.key}`}
+                    type={f.secret ? 'password' : 'text'}
+                    autoComplete="off"
+                    placeholder={f.secret && existing?.config[f.key] ? 'Saved — paste a new one to replace it' : f.placeholder}
+                    value={values[f.key]}
+                    onChange={(e) => setValues({ ...values, [f.key]: e.target.value })}
+                  />
+                </>
+              )}
+              {f.hint && <Hint>{f.hint}</Hint>}
+            </div>
+          ))}
         {showForm && existing && provider.id === 'whatsapp' && vendor === 'wati' && <WaWebhookBox />}
         {showForm && existing && (
           <div className="muted small row" style={{ gap: 6 }}>
@@ -1259,4 +1330,3 @@ function HxField({
     )
   return <TextInput id={`int-${f}`} value={value} onChange={(e) => onChange(e.target.value)} />
 }
-

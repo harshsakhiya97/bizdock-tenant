@@ -1,4 +1,5 @@
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
+import { MultiSelect } from '@/components/MultiSelect'
 import { Award, CheckCircle2, ClipboardList, Hourglass, RotateCcw, Send } from 'lucide-react'
 import { useAuth } from '@/auth/useAuth'
 import { Avatar } from '@/components/Avatar'
@@ -9,7 +10,22 @@ import { Flash } from '@/components/Flash'
 import { SearchSelect } from '@/components/SearchSelect'
 import { Empty, PageHead, Paged, StatCard } from '@/components/ui'
 import { useTenant } from '@/tenant/useTenant'
-import { fmtMonth, loadScorecards, loadTasks, monthStart, nextMonthStart, points, RATED_BY, saveScorecard, SCORE_STATUS, setFor, type Kra, type Scorecard, type ScoreStatus, type WorkTask } from './api'
+import {
+  fmtMonth,
+  loadScorecards,
+  loadTasks,
+  monthStart,
+  nextMonthStart,
+  points,
+  RATED_BY,
+  saveScorecard,
+  SCORE_STATUS,
+  setFor,
+  type Kra,
+  type Scorecard,
+  type ScoreStatus,
+  type WorkTask,
+} from './api'
 import { useWork } from './useWork'
 
 const months = () => {
@@ -28,7 +44,7 @@ export function ScorecardsPage({ embedded }: { embedded?: boolean } = {}) {
   const [cards, setCards] = useState<Scorecard[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string>()
-  const [st, setSt] = useState<string | null>(null)
+  const [st, setSt] = useState<string[]>([])
   const [open, setOpen] = useState<string | null>(null)
 
   const load = useCallback(() => {
@@ -45,7 +61,7 @@ export function ScorecardsPage({ embedded }: { embedded?: boolean } = {}) {
   const people = useMemo(() => w.scope.filter((m) => m.designation && (w.roleOf(m.id)?.level ?? 3) >= 2 && (w.isOwner || w.inHr || m.id !== w.me)), [w])
   const cardOf = useCallback((id: string) => cards?.find((c) => c.member_id === id), [cards])
   const statusOf = (id: string): ScoreStatus => cardOf(id)?.status ?? 'draft'
-  const list = people.filter((p) => !st || statusOf(p.id) === st)
+  const list = people.filter((p) => !st.length || st.includes(statusOf(p.id)))
   const c = (s: ScoreStatus) => people.filter((p) => statusOf(p.id) === s).length
   const isLeadOf = (id: string) => w.teamsOf(id).some((t) => w.leadOf(t) === id)
 
@@ -55,10 +71,10 @@ export function ScorecardsPage({ embedded }: { embedded?: boolean } = {}) {
       {(error || w.error) && <div className="alert alert-error">{error || w.error}</div>}
       <Flash msg={notice} dep={notice} />
       <div className="stat-grid">
-        <StatCard icon={ClipboardList} tone="ink" value={c('draft') + c('sent_back')} label="Waiting for team lead" onClick={() => setSt('draft')} />
-        <StatCard icon={Hourglass} tone="warning" value={c('submitted')} label="Waiting for approval" onClick={() => setSt('submitted')} />
-        <StatCard icon={CheckCircle2} tone="info" value={c('approved')} label="Approved" onClick={() => setSt('approved')} />
-        <StatCard icon={Award} tone="success" value={c('published')} label="Published" onClick={() => setSt('published')} />
+        <StatCard icon={ClipboardList} tone="ink" value={c('draft') + c('sent_back')} label="Waiting for team lead" onClick={() => setSt(['draft', 'sent_back'])} />
+        <StatCard icon={Hourglass} tone="warning" value={c('submitted')} label="Waiting for approval" onClick={() => setSt(['submitted'])} />
+        <StatCard icon={CheckCircle2} tone="info" value={c('approved')} label="Approved" onClick={() => setSt(['approved'])} />
+        <StatCard icon={Award} tone="success" value={c('published')} label="Published" onClick={() => setSt(['published'])} />
       </div>
       <section className="panel">
         <div className="panel-filters">
@@ -66,7 +82,7 @@ export function ScorecardsPage({ embedded }: { embedded?: boolean } = {}) {
             <SearchSelect value={month} onChange={(v) => setMonth(v ?? monthStart())} options={months().map((m) => ({ value: m, label: fmtMonth(m) }))} />
           </div>
           <div style={{ width: 200 }}>
-            <SearchSelect value={st} onChange={setSt} placeholder="Any status" options={Object.entries(SCORE_STATUS).map(([value, s]) => ({ value, label: s.label }))} />
+            <MultiSelect value={st} onChange={setSt} placeholder="Any status" noun="statuses" options={Object.entries(SCORE_STATUS).map(([value, s]) => ({ value, label: s.label }))} />
           </div>
         </div>
         {!cards || !w.members ? (

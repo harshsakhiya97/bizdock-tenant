@@ -1,9 +1,10 @@
 import { freshRange, useKept } from '@/lib/useKept'
+import { withRetry } from '@/lib/retry'
+import { MultiSelect } from '@/components/MultiSelect'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { BadgeIndianRupee, Gift, ShoppingBag, Users } from 'lucide-react'
 import { defaultRange, DateRangePicker, type Range } from '@/components/DateRange'
-import { SearchSelect } from '@/components/SearchSelect'
 import { SortTh, sortParam, type ServerSort } from '@/components/SortTh'
 import { Empty, PageFoot, PageHead, SearchInput, StatCard } from '@/components/ui'
 import { downloadCsv } from '@/lib/csv'
@@ -52,8 +53,8 @@ export function PurchasesPage() {
   const [q, setQ] = useKept(`purchases.${tenant.id}.q`, '')
   const [debounced, setDebounced] = useState(q)
   const [range, setRange] = useKept<Range>(`purchases.${tenant.id}.range`, defaultRange, freshRange)
-  const [source, setSource] = useKept<string | null>(`purchases.${tenant.id}.source`, null)
-  const [course, setCourse] = useKept<string | null>(`purchases.${tenant.id}.course`, null)
+  const [source, setSource] = useKept<string[]>(`purchases.${tenant.id}.sources`, [])
+  const [course, setCourse] = useKept<string[]>(`purchases.${tenant.id}.courses`, [])
   const [courses, setCourses] = useState<{ id: string; name: string }[]>([])
   const [sort, setSort] = useKept<ServerSort>(`purchases.${tenant.id}.sort`, null)
   const [page, setPage] = useKept(`purchases.${tenant.id}.page`, 1)
@@ -82,24 +83,25 @@ export function PurchasesPage() {
   }, [debounced, range, source, course, perPage, sort])
   const load = useCallback(() => {
     const id = ++req.current
-    void db()
-      .rpc('purchases_page', {
+    // a busy database (statement timeout): asked again before showing the error
+    void withRetry(() =>
+      db().rpc('purchases_page', {
         p_tenant: tenant.id,
         p_q: debounced || null,
-        p_source: source,
-        p_course: course,
+        p_sources: source.length ? source : null,
+        p_courses: course.length ? course : null,
         p_from: range.from || null,
         p_to: range.to || null,
         p_offset: (page - 1) * perPage,
         p_limit: perPage,
         p_sort: sortParam(sort),
-      })
-      .then(({ data: d, error: e }) => {
-        if (id !== req.current) return
-        if (e) return setError(e.message)
-        setError(null)
-        setData(d as Page)
-      })
+      }),
+    ).then(({ data: d, error: e }) => {
+      if (id !== req.current) return
+      if (e) return setError(e.message)
+      setError(null)
+      setData(d as Page)
+    })
   }, [tenant.id, debounced, source, course, range, page, perPage, sort])
   useEffect(load, [load])
   const s = data?.stats ?? {}
@@ -110,8 +112,8 @@ export function PurchasesPage() {
       const { data: d, error: e } = await db().rpc('purchases_page', {
         p_tenant: tenant.id,
         p_q: debounced || null,
-        p_source: source,
-        p_course: course,
+        p_sources: source.length ? source : null,
+        p_courses: course.length ? course : null,
         p_from: range.from || null,
         p_to: range.to || null,
         p_offset: off,
@@ -130,19 +132,32 @@ export function PurchasesPage() {
       {error && <div className="alert alert-error">{error}</div>}
       {data?.denied && <div className="alert alert-error">You don't have access to purchases. Ask the Owner or Admin / HR.</div>}
       <div className="stat-grid">
-        <StatCard icon={ShoppingBag} tone="brand" value={(s.count ?? 0).toLocaleString('en-IN')} label="Purchases" hint={`${(s.paid_count ?? 0).toLocaleString('en-IN')} paid · ${(s.manual ?? 0).toLocaleString('en-IN')} manually attached`} />
+        <StatCard
+          icon={ShoppingBag}
+          tone="brand"
+          value={(s.count ?? 0).toLocaleString('en-IN')}
+          label="Purchases"
+          hint={`${(s.paid_count ?? 0).toLocaleString('en-IN')} paid · ${(s.manual ?? 0).toLocaleString('en-IN')} manually attached`}
+        />
         <StatCard icon={Gift} tone="info" value={(s.manual ?? 0).toLocaleString('en-IN')} label="Manually attached" hint="on TagMango’s dashboard or from a lead" />
-        <StatCard icon={BadgeIndianRupee} tone="success" value={rs(s.paid)} label="Paid" hint={Number(s.billed ?? 0) - Number(s.paid ?? 0) > 0.01 ? `${rs(Number(s.billed) - Number(s.paid))} due` : 'nothing due'} />
+        <StatCard
+          icon={BadgeIndianRupee}
+          tone="success"
+          value={rs(s.paid)}
+          label="Paid"
+          hint={Number(s.billed ?? 0) - Number(s.paid ?? 0) > 0.01 ? `${rs(Number(s.billed) - Number(s.paid))} due` : 'nothing due'}
+        />
         <StatCard icon={Users} tone="warning" value={(s.students ?? 0).toLocaleString('en-IN')} label="Students" hint="with these purchases" />
       </div>
       <section className="panel">
         <div className="panel-filters">
           <SearchInput placeholder="Student, phone, email, course or TagMango ID" value={q} onChange={setQ} width={300} />
           <div style={{ width: 200 }}>
-            <SearchSelect
+            <MultiSelect
               value={source}
-              onChange={(v) => setSource(v)}
+              onChange={setSource}
               placeholder="All kinds"
+              noun="kinds"
               options={[
                 { value: 'paid', label: 'Paid' },
                 { value: 'manual', label: 'Manually attached' },
@@ -150,7 +165,7 @@ export function PurchasesPage() {
             />
           </div>
           <div style={{ width: 260 }}>
-            <SearchSelect value={course} onChange={(v) => setCourse(v)} placeholder="All courses" options={courses.map((c) => ({ value: c.id, label: c.name }))} />
+            <MultiSelect value={course} onChange={setCourse} placeholder="All courses" noun="courses" options={courses.map((c) => ({ value: c.id, label: c.name }))} />
           </div>
           <DateRangePicker value={range} onChange={setRange} allDates />
         </div>

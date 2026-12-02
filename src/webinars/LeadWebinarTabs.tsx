@@ -1,9 +1,15 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ShoppingBag, Trash2 } from 'lucide-react'
+import { Printer, ShoppingBag, Trash2 } from 'lucide-react'
+import { tmInvoiceHref } from '@/tagmango/TmInvoicePage'
 import { ConfirmModal, Empty, Paged } from '@/components/ui'
 import { money } from '@/leads/labels'
 import { categoryLook, deletePurchase, listRegistrations, listZoomData, type Attendance, type Purchase, type Registration, type ZoomComment, pushToTagMango } from './api'
 
+/** the time of a purchase: TagMango's order time, else when it was added here if that was the same day */
+const timeOf = (p: Purchase) => {
+  const at = p.purchased_at ?? (p.created_at && new Date(p.created_at).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }) === p.purchase_date ? p.created_at : null)
+  return at ? new Date(at).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true }) : ''
+}
 const fmtDay = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })
 const clock = (t: string | null) => (t ? new Date(2000, 0, 1, ...(t.slice(0, 5).split(':').map(Number) as [number, number])).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' }) : '')
 const at = (iso: string | null) => (iso ? new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', second: '2-digit' }) : '—')
@@ -50,12 +56,38 @@ export function LeadWebinarsTab({ leadId }: { leadId: string }) {
             </div>
             <div className="small">
               {!ended ? (
-                <>Coming up{r.short_link || r.join_url ? <> · joining link <a href={r.short_link || r.join_url || '#'} target="_blank" rel="noreferrer">{r.short_link || r.join_url}</a></> : null}</>
+                <>
+                  Coming up
+                  {r.short_link || r.join_url ? (
+                    <>
+                      {' '}
+                      · joining link{' '}
+                      <a href={r.short_link || r.join_url || '#'} target="_blank" rel="noreferrer">
+                        {r.short_link || r.join_url}
+                      </a>
+                    </>
+                  ) : null}
+                </>
               ) : z?.att.length ? (
                 <>
                   Attended <b>{mins} min</b>
-                  {z.att[0]?.join_time ? ` · joined ${at(z.att.map((a) => a.join_time).filter(Boolean).sort()[0] ?? null)}` : ''}
-                  {z.att[0]?.leave_time ? ` · left ${at(z.att.map((a) => a.leave_time).filter(Boolean).sort().at(-1) ?? null)}` : ''}
+                  {z.att[0]?.join_time
+                    ? ` · joined ${at(
+                        z.att
+                          .map((a) => a.join_time)
+                          .filter(Boolean)
+                          .sort()[0] ?? null,
+                      )}`
+                    : ''}
+                  {z.att[0]?.leave_time
+                    ? ` · left ${at(
+                        z.att
+                          .map((a) => a.leave_time)
+                          .filter(Boolean)
+                          .sort()
+                          .at(-1) ?? null,
+                      )}`
+                    : ''}
                 </>
               ) : (
                 <span className="muted">Didn’t join (or Zoom’s data isn’t in yet)</span>
@@ -95,6 +127,11 @@ export function PurchasesTab({
   const [removing, setRemoving] = useState<Purchase | null>(null)
   const [error, setError] = useState<string | null>(null)
   const live = (purchases ?? []).filter((p) => p.status === 'active')
+  // newest first, by date and time
+  const sortedPurchases = useMemo(
+    () => [...(purchases ?? [])].sort((a, b) => b.purchase_date.localeCompare(a.purchase_date) || (b.purchased_at ?? b.created_at ?? '').localeCompare(a.purchased_at ?? a.created_at ?? '')),
+    [purchases],
+  )
   const total = live.reduce((s, p) => s + Number(p.total_amount), 0)
   const paid = live.reduce((s, p) => s + Number(p.paid_amount), 0)
   return (
@@ -115,7 +152,7 @@ export function PurchasesTab({
       ) : !purchases.length ? (
         <div className="muted small">No purchases yet.</div>
       ) : (
-        <Paged rows={purchases}>
+        <Paged rows={sortedPurchases}>
           {(paged) => (
             <div className="table-wrap">
               <table className="table">
@@ -126,7 +163,7 @@ export function PurchasesTab({
                     <th style={{ textAlign: 'right' }}>Total</th>
                     <th style={{ textAlign: 'right' }}>Paid</th>
                     <th style={{ textAlign: 'right' }}>Balance</th>
-                    {canAdd && <th />}
+                    <th />
                   </tr>
                 </thead>
                 <tbody>
@@ -135,6 +172,21 @@ export function PurchasesTab({
                       <td>
                         <b>{p.name}</b>
                         {p.notes && <div className="muted small">{p.notes}</div>}
+                        {p.currency && p.currency !== 'INR' && p.fx_total != null && (
+                          <div className="muted small">
+                            Paid {p.currency} {Number(p.fx_total).toLocaleString('en-IN', { maximumFractionDigits: 2 })}
+                            {p.fx_rate ? ` · ₹${Number(p.fx_rate).toLocaleString('en-IN', { maximumFractionDigits: 2 })} per ${p.currency}` : ' · converting to rupees…'}
+                          </div>
+                        )}
+                        {(p.affiliate_link_id || p.utm_id) && (
+                          <div className="small">
+                            <span className="badge badge-brand">Through link {p.affiliate_links?.code ?? p.utm_id}</span>
+                            {!!p.affiliate_links?.tags?.length && <span className="muted"> {p.affiliate_links.tags.join(', ')}</span>}
+                          </div>
+                        )}
+                        {[p.utm_source, p.utm_medium, p.utm_campaign, p.utm_content, p.utm_term].some(Boolean) && (
+                          <div className="muted small">UTMs: {[p.utm_source, p.utm_medium, p.utm_campaign, p.utm_content, p.utm_term].filter(Boolean).join(' · ')}</div>
+                        )}
                         {p.tm_status && (
                           <div className="small" onClick={(e) => e.stopPropagation()}>
                             {p.tm_status === 'sent' ? (
@@ -166,17 +218,28 @@ export function PurchasesTab({
                       </td>
                       <td className="nowrap">
                         {fmtDay(p.purchase_date)}
+                        {timeOf(p) && <div className="muted small">{timeOf(p)}</div>}
                       </td>
-                      <td className="nowrap" style={{ textAlign: 'right' }}>{money(p.total_amount)}</td>
-                      <td className="nowrap" style={{ textAlign: 'right' }}>{money(p.paid_amount)}</td>
-                      <td className="nowrap" style={{ textAlign: 'right' }}>{money(Math.max(0, Number(p.total_amount) - Number(p.paid_amount)))}</td>
-                      {canAdd && (
-                        <td style={{ textAlign: 'right' }} onClick={(e) => e.stopPropagation()}>
+                      <td className="nowrap" style={{ textAlign: 'right' }}>
+                        {money(p.total_amount)}
+                      </td>
+                      <td className="nowrap" style={{ textAlign: 'right' }}>
+                        {money(p.paid_amount)}
+                      </td>
+                      <td className="nowrap" style={{ textAlign: 'right' }}>
+                        {money(Math.max(0, Number(p.total_amount) - Number(p.paid_amount)))}
+                      </td>
+                      <td className="nowrap" style={{ textAlign: 'right' }} onClick={(e) => e.stopPropagation()}>
+                        {/* the invoice, ready to print / save as PDF (new tab) */}
+                        <button type="button" className="btn btn-ghost btn-icon" title="Print invoice" aria-label="Print invoice" onClick={() => window.open(tmInvoiceHref(p.id), '_blank')}>
+                          <Printer size={15} />
+                        </button>
+                        {canAdd && (
                           <button type="button" className="btn btn-ghost btn-icon danger-text" title="Delete" onClick={() => setRemoving(p)}>
                             <Trash2 size={15} />
                           </button>
-                        </td>
-                      )}
+                        )}
+                      </td>
                     </tr>
                   ))}
                 </tbody>

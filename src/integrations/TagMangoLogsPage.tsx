@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { MultiSelect } from '@/components/MultiSelect'
 import { Link } from 'react-router'
 import { AlertTriangle, ArrowLeft, CheckCircle2, GraduationCap, RefreshCw, ShoppingCart, UserPlus } from 'lucide-react'
 import { Drawer } from '@/components/Drawer'
-import { SearchSelect } from '@/components/SearchSelect'
 import { Empty, PageHead, Paged, SearchInput, StatCard } from '@/components/ui'
 import { money } from '@/leads/labels'
 import { db } from '@/lib/supabase'
@@ -53,8 +53,8 @@ export function TagMangoLogsPage() {
   const [rows, setRows] = useState<Ev[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [q, setQ] = useState('')
-  const [kind, setKind] = useState('')
-  const [status, setStatus] = useState('')
+  const [kind, setKind] = useState<string[]>([])
+  const [status, setStatus] = useState<string[]>([])
   const [open, setOpen] = useState<Ev | null>(null)
 
   const load = useCallback(() => {
@@ -73,9 +73,7 @@ export function TagMangoLogsPage() {
     const t = q.trim().toLowerCase()
     return (rows ?? []).filter(
       (r) =>
-        (!kind || r.event === kind) &&
-        (!status || r.status === status) &&
-        (!t || [r.name, r.email, r.phone, r.course, r.order_id].some((x) => x?.toLowerCase().includes(t))),
+        (!kind.length || kind.includes(r.event)) && (!status.length || status.includes(r.status)) && (!t || [r.name, r.email, r.phone, r.course, r.order_id].some((x) => x?.toLowerCase().includes(t))),
     )
   }, [rows, q, kind, status])
   const all = rows ?? []
@@ -102,34 +100,38 @@ export function TagMangoLogsPage() {
         <StatCard icon={GraduationCap} tone="brand" value={all.length} label="Events received" hint={all[0] ? `last ${when(all[0].received_at)}` : 'none yet'} />
         <StatCard icon={ShoppingCart} tone="success" value={purchases.length} label="Purchases" hint={money(purchases.reduce((t, r) => t + Number(r.amount ?? 0), 0))} />
         <StatCard icon={UserPlus} tone="info" value={all.filter((r) => r.result?.startsWith('New ')).length} label="People added" hint="enquiries and students" />
-        <StatCard icon={AlertTriangle} tone="danger" value={all.filter((r) => r.status === 'error').length} label="Errors" onClick={() => setStatus(status === 'error' ? '' : 'error')} />
+        <StatCard
+          icon={AlertTriangle}
+          tone="danger"
+          value={all.filter((r) => r.status === 'error').length}
+          label="Errors"
+          onClick={() => setStatus(status.length === 1 && status[0] === 'error' ? [] : ['error'])}
+        />
       </div>
       <section className="panel">
         <div className="panel-filters row">
           <SearchInput placeholder="Search name, phone, email, course, order" value={q} onChange={setQ} width={320} />
           <div style={{ width: 200 }}>
-            <SearchSelect
-              placeholder="All events"
-              value={kind}
-              onChange={(v) => setKind(v ?? '')}
-              options={[{ value: '', label: 'All events' }, ...[...new Set(all.map((r) => r.event))].map((e) => ({ value: e, label: label(e) }))]}
-            />
+            <MultiSelect placeholder="All events" noun="events" value={kind} onChange={setKind} options={[...new Set(all.map((r) => r.event))].map((e) => ({ value: e, label: label(e) }))} />
           </div>
           <div style={{ width: 160 }}>
-            <SearchSelect
+            <MultiSelect
               placeholder="Any result"
+              noun="results"
               value={status}
-              onChange={(v) => setStatus(v ?? '')}
-              options={[{ value: '', label: 'Any result' }, { value: 'ok', label: 'Done' }, { value: 'skipped', label: 'Skipped' }, { value: 'error', label: 'Error' }]}
+              onChange={setStatus}
+              options={[
+                { value: 'ok', label: 'Done' },
+                { value: 'skipped', label: 'Skipped' },
+                { value: 'error', label: 'Error' },
+              ]}
             />
           </div>
         </div>
         {rows === null ? (
           <div className="empty">Loading…</div>
         ) : !list.length ? (
-          <Empty icon={GraduationCap}>
-            {all.length ? 'Nothing matches these filters.' : 'No events yet. They appear here as soon as someone signs up, buys or learns on your TagMango site.'}
-          </Empty>
+          <Empty icon={GraduationCap}>{all.length ? 'Nothing matches these filters.' : 'No events yet. They appear here as soon as someone signs up, buys or learns on your TagMango site.'}</Empty>
         ) : (
           <Paged rows={list} reset={[q, kind, status]}>
             {(paged) => (
@@ -151,7 +153,13 @@ export function TagMangoLogsPage() {
                         <td className="nowrap">{when(r.received_at)}</td>
                         <td>{label(r.event)}</td>
                         <td>
-                          {r.lead_id ? <Link to={`/leads/${r.lead_id}`} onClick={(e) => e.stopPropagation()}><b>{r.name ?? '—'}</b></Link> : <b>{r.name ?? '—'}</b>}
+                          {r.lead_id ? (
+                            <Link to={`/leads/${r.lead_id}`} onClick={(e) => e.stopPropagation()}>
+                              <b>{r.name ?? '—'}</b>
+                            </Link>
+                          ) : (
+                            <b>{r.name ?? '—'}</b>
+                          )}
                           <div className="muted small">{[r.phone, r.email].filter(Boolean).join(' · ')}</div>
                         </td>
                         <td>{r.course ?? '—'}</td>

@@ -50,7 +50,7 @@ export const MEETING_STATUS: Record<MeetingStatus, { label: string; tone: string
   cancelled: { label: 'Cancelled', tone: 'badge-muted', color: '#94a3b8' },
 }
 
-export const KIND_LABEL: Record<MeetingKind, string> = { lead: 'Lead meeting', team: 'Team meeting' }
+export const KIND_LABEL: Record<MeetingKind, string> = { lead: '1-1 consultation', team: 'Team meeting' }
 /** team meetings on the calendar */
 export const TEAM_COLOR = '#7c3aed'
 

@@ -32,6 +32,9 @@ export type WebinarRow = {
   wa_slug: string | null
   /** registration closes this many minutes before a date starts: new leads, the date widget and the WhatsApp group link move to the next date */
   reg_close_minutes: number
+  /** who it's for: anyone, or the students of some courses (they're registered on each date by themselves) */
+  audience?: 'anyone' | 'courses'
+  audience_courses?: string[]
   /** lead categories by minutes attended (Lead categories tab); min null = Not joined */
   categories: WebinarCategory[]
   /** dates moved on their own (Reschedule → only this date): made on their own date and time (from: the date it replaced) */
@@ -255,6 +258,8 @@ export type Purchase = {
   total_amount: number
   paid_amount: number
   purchase_date: string
+  /** the moment it was bought (TagMango orders) */
+  purchased_at?: string | null
   notes: string | null
   status: 'active' | 'cancelled'
   /** refunded back to them (0 = none) */
@@ -266,6 +271,20 @@ export type Purchase = {
   /** ordered on TagMango from the CRM: sending | sent | failed (null: not sent / not a TagMango course) */
   tm_status?: string | null
   tm_error?: string | null
+  /** the UTMs of the TagMango order it came from, and the affiliate link it came through (utm_id = the link's code) */
+  utm_source?: string | null
+  utm_medium?: string | null
+  utm_campaign?: string | null
+  utm_content?: string | null
+  utm_term?: string | null
+  utm_id?: string | null
+  affiliate_link_id?: string | null
+  affiliate_links?: { code: string; tags: string[] } | null
+  /** paid in another currency on TagMango: the original total, saved in rupees at that day's rate */
+  currency?: string | null
+  fx_total?: number | null
+  fx_rate?: number | null
+  fx_rate_day?: string | null
   created_at: string
   purchase_payments: PurchasePayment[]
 }
@@ -275,7 +294,8 @@ export async function listPurchases(filter: { leadId?: string; tenantId?: string
   if (filter.tenantId && !filter.leadId)
     return rpcAll<Purchase>((offset, limit) => db().rpc('list_purchases', { p_tenant: filter.tenantId, p_offset: offset, p_limit: limit }))
   const make = () => {
-    let q = db().from('purchases').select('*, purchase_payments(*)')
+    // one lead's: with the affiliate link a purchase came through
+    let q = db().from('purchases').select(filter.leadId ? '*, purchase_payments(*), affiliate_links(code, tags)' : '*, purchase_payments(*)')
     if (filter.leadId) q = q.eq('lead_id', filter.leadId)
     if (filter.tenantId) q = q.eq('tenant_id', filter.tenantId)
     return q.order('purchase_date', { ascending: false }).order('id') as never

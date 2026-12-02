@@ -1,10 +1,15 @@
+import { BT } from '@/auth/auth-context'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { withRetry } from '@/lib/retry'
 import { useNavigate } from 'react-router'
-import { BadgeIndianRupee, CalendarClock, Download, Flame, GraduationCap, Plus, ShoppingBag, Upload, Users, Wallet } from 'lucide-react'
+import { BadgeIndianRupee, CalendarClock, Download, Flame, GraduationCap, KanbanSquare, List, Plus, ShoppingBag, Upload, Users, Wallet } from 'lucide-react'
+import { useBoardView } from '@/components/Kanban'
+import { ServerBoard, type BoardCol } from './ServerBoard'
 import { useAuth } from '@/auth/useAuth'
 import { useBusiness } from '@/business/useBusiness'
 import { defaultRange, DateRangePicker, type Range } from '@/components/DateRange'
 import { Flash } from '@/components/Flash'
+import { MultiSelect } from '@/components/MultiSelect'
 import { Select } from '@/components/Field'
 import { Empty, PageFoot, PageHead, SearchInput, StatCard } from '@/components/ui'
 import { listFunnels } from '@/funnels/api'
@@ -132,10 +137,12 @@ export function ServerListPage({ mode, fixed }: { mode: Mode; fixed?: FixedCours
 
   const [q, setQ] = useState(String(kept.q ?? ''))
   const [debounced, setDebounced] = useState(q)
-  const [source, setSource] = useState(String(kept.source ?? ''))
-  const [owner, setOwner] = useState(String(kept.owner ?? ''))
-  const [temp, setTemp] = useState(String(kept.temp ?? ''))
-  const [course, setCourse] = useState(fixed ? fixed.courseId : String(kept.course ?? ''))
+  // filters take several values (none ticked = all); older saved filters were one value
+  const many = (v: unknown) => (Array.isArray(v) ? v.map(String) : v ? [String(v)] : [])
+  const [source, setSource] = useState<string[]>(many(kept.source))
+  const [owner, setOwner] = useState<string[]>(many(kept.owner))
+  const [temp, setTemp] = useState<string[]>(many(kept.temp))
+  const [course, setCourse] = useState<string[]>(fixed ? [fixed.courseId] : many(kept.course))
   const [range, setRange] = useState<Range>((kept.range as Range) ?? defaultRange())
   const [sort, setSort] = useState(String(kept.sort ?? SORTS[mode][0].value))
   const [page, setPage] = useState(Number(kept.page ?? 1))
@@ -152,6 +159,31 @@ export function ServerListPage({ mode, fixed }: { mode: Mode; fixed?: FixedCours
   const [importing, setImporting] = useState(false)
   const [exporting, setExporting] = useState(false)
   const reqId = useRef(0)
+  // Leads: List / Board (Lead → Follow-ups → Not interested), remembered in this browser
+  const [boardView, setView] = useBoardView(students ? 'srv-students' : 'srv-leads')
+  const canBoard = !fixed
+  const view = canBoard ? boardView : 'list'
+  // Students → Board: one column per course level (Masters → Courses), a student under their highest one
+  // each level and its courses (hover a column's title to see them)
+  const [levelCourses, setLevelCourses] = useState<Map<number, string[]>>(new Map([[0, []]]))
+  useEffect(() => {
+    if (!students || view !== 'board') return
+    void listProducts(tenant.id).then(
+      (p) => {
+        const m = new Map<number, string[]>([[0, []]])
+        for (const x of p.filter((c) => c.kind === 'product')) m.set(x.level ?? 0, [...(m.get(x.level ?? 0) ?? []), x.name])
+        setLevelCourses(m)
+      },
+      () => setLevelCourses(new Map([[0, []]])),
+    )
+  }, [students, view, tenant.id])
+  const levels = useMemo(() => [...levelCourses.keys()].sort((a, b) => a - b), [levelCourses])
+  const LEVEL_COLORS = ['#94a3b8', '#0ea5e9', '#8b5cf6', '#f59e0b', '#16a34a', '#ef4444', '#ec4899', '#14b8a6']
+  const levelCols: BoardCol[] = useMemo(
+    () => levels.map((n, i) => ({ key: `l${n}`, label: `Level ${n}`, color: LEVEL_COLORS[i % LEVEL_COLORS.length], arg: { p_level: n }, courses: levelCourses.get(n) ?? [] })),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [levels, levelCourses],
+  )
 
   // the lists the filters pick from
   useEffect(() => {
@@ -192,12 +224,12 @@ export function ServerListPage({ mode, fixed }: { mode: Mode; fixed?: FixedCours
       p_tenant: tenant.id,
       p_mode: mode,
       p_q: debounced.trim() || null,
-      p_source: source || null,
-      p_owner: owner || null,
-      p_temp: temp || null,
+      p_sources: source.length ? source : null,
+      p_owners: owner.length ? owner : null,
+      p_temps: temp.length ? temp : null,
       p_from: range.from || null,
       p_to: range.to || null,
-      p_course: course || null,
+      p_courses: course.length ? course : null,
       p_sort: sort,
       p_offset: offset,
       p_limit: limit,
@@ -211,14 +243,13 @@ export function ServerListPage({ mode, fixed }: { mode: Mode; fixed?: FixedCours
     const id = ++reqId.current
     setLoading(true)
     setError(null)
-    void db()
-      .rpc('leads_page', args((page - 1) * perPage, perPage))
-      .then(({ data: d, error: e }) => {
-        if (id !== reqId.current) return
-        setLoading(false)
-        if (e) setError(e.message)
-        else setData(d as Page)
-      })
+    // a busy database (statement timeout): asked again before showing the error
+    void withRetry(() => db().rpc('leads_page', args((page - 1) * perPage, perPage))).then(({ data: d, error: e }) => {
+      if (id !== reqId.current) return
+      setLoading(false)
+      if (e) setError(e.message)
+      else setData(d as Page)
+    })
   }, [args, page, perPage])
   useEffect(load, [load])
 
@@ -324,8 +355,8 @@ export function ServerListPage({ mode, fixed }: { mode: Mode; fixed?: FixedCours
           <>
             <StatCard icon={Users} tone="brand" value={n(st?.total)} label={term('Leads')} hint={`${n(st?.new_week)} new this week`} />
             <StatCard icon={CalendarClock} tone="warning" value={n(st?.due)} label="Follow-ups due" hint={`${n(st?.overdue)} overdue`} onClick={() => setSort('follow_up')} />
-            <StatCard icon={Flame} tone="danger" value={n(st?.hot)} label="Hot" hint={`${n(st?.warm)} warm`} onClick={() => setTemp(temp === 'hot' ? '' : 'hot')} />
-            <StatCard icon={Users} tone="info" value={n(st?.cold)} label="Cold" onClick={() => setTemp(temp === 'cold' ? '' : 'cold')} />
+            <StatCard icon={Flame} tone="danger" value={n(st?.hot)} label="Hot" hint={`${n(st?.warm)} warm`} onClick={() => setTemp(temp.length === 1 && temp[0] === 'hot' ? [] : ['hot'])} />
+            <StatCard icon={Users} tone="info" value={n(st?.cold)} label="Cold" onClick={() => setTemp(temp.length === 1 && temp[0] === 'cold' ? [] : ['cold'])} />
           </>
         )}
       </div>
@@ -334,52 +365,47 @@ export function ServerListPage({ mode, fixed }: { mode: Mode; fixed?: FixedCours
         <div className="panel-filters row" style={{ flexWrap: 'wrap', gap: 10 }}>
           <SearchInput placeholder={tmIds ? 'Name, phone, email, city or TagMango ID' : 'Name, phone, email or city'} value={q} onChange={setQ} width={300} />
           <div style={{ width: 170 }}>
-            <Select value={source} onChange={(e) => setSource(e.target.value)} aria-label="Source">
-              <option value="">All sources</option>
-              {sources.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
-            </Select>
+            <MultiSelect value={source} onChange={setSource} ariaLabel="Source" placeholder="All sources" noun="sources" options={sources.map((s) => ({ value: s.id, label: s.name }))} />
           </div>
           {!noOwner && (
             <div style={{ width: 170 }}>
-              <Select value={owner} onChange={(e) => setOwner(e.target.value)} aria-label="Owner">
-                <option value="">All owners</option>
-                {members.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.name}
-                  </option>
-                ))}
-              </Select>
+              <MultiSelect value={owner} onChange={setOwner} ariaLabel="Owner" placeholder="All owners" noun="owners" options={members.map((m) => ({ value: m.id, label: m.name }))} />
             </div>
           )}
           {fixed ? null : students ? (
             <div style={{ width: 240 }}>
-              <Select value={course} onChange={(e) => setCourse(e.target.value)} aria-label={term('Product')}>
-                <option value="">All {term('products')}</option>
-                {courses.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </Select>
+              <MultiSelect
+                value={course}
+                onChange={setCourse}
+                ariaLabel={term('Product')}
+                placeholder={`All ${term('products')}`}
+                noun={term('products')}
+                options={courses.map((c) => ({ value: c.id, label: c.name }))}
+              />
             </div>
           ) : (
             <div style={{ width: 160 }}>
-              <Select value={temp} onChange={(e) => setTemp(e.target.value)} aria-label="Category">
-                <option value="">All categories</option>
-                {TEMPERATURES.filter((t) => t.value !== 'closed').map((t) => (
-                  <option key={t.value} value={t.value}>
-                    {t.label}
-                  </option>
-                ))}
-                <option value="none">No category</option>
-              </Select>
+              <MultiSelect
+                value={temp}
+                onChange={setTemp}
+                ariaLabel="Category"
+                placeholder="All categories"
+                noun="categories"
+                options={[...TEMPERATURES.filter((t) => t.value !== 'closed').map((t) => ({ value: t.value, label: t.label })), { value: 'none', label: 'No category' }]}
+              />
             </div>
           )}
           <DateRangePicker value={range} onChange={setRange} allDates />
+          {canBoard && (
+            <div className="seg" role="group" aria-label="View">
+              <button type="button" className={view === 'list' ? 'is-active' : undefined} onClick={() => setView('list')} title="List">
+                <List size={15} /> List
+              </button>
+              <button type="button" className={view === 'board' ? 'is-active' : undefined} onClick={() => setView('board')} title="Board">
+                <KanbanSquare size={15} /> Board
+              </button>
+            </div>
+          )}
           <div style={{ width: 210 }}>
             <Select value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Sort">
               {SORTS[mode].map((s) => (
@@ -391,7 +417,17 @@ export function ServerListPage({ mode, fixed }: { mode: Mode; fixed?: FixedCours
           </div>
         </div>
 
-        {!data && loading ? (
+        {view === 'board' ? (
+          <ServerBoard
+            key={students ? `students-${levels.join('.')}` : 'leads'}
+            cols={students ? levelCols : undefined}
+            students={students}
+            args={args}
+            srcName={srcName}
+            onOpen={open}
+            onChanged={(msg) => setNotice({ ok: msg })}
+          />
+        ) : !data && loading ? (
           <div className="empty">Loading…</div>
         ) : !rows.length ? (
           <Empty icon={Users}>{filtered ? 'Nobody matches these filters.' : students ? 'No students yet.' : 'No enquiries yet.'}</Empty>
@@ -488,7 +524,7 @@ export function ServerListPage({ mode, fixed }: { mode: Mode; fixed?: FixedCours
             </table>
           </div>
         )}
-        {!!data?.total && <PageFoot total={data.total} page={page} perPage={perPage} onPage={setPage} onPerPage={setPerPage} />}
+        {view === 'list' && !!data?.total && <PageFoot total={data.total} page={page} perPage={perPage} onPage={setPage} onPerPage={setPerPage} />}
       </section>
 
       {adding && (
@@ -524,7 +560,10 @@ export function ServerListPage({ mode, fixed }: { mode: Mode; fixed?: FixedCours
 /** /leads and /customers: the server-side list in workspaces that turn it on (extra_pages 'server-lists'), else the usual page */
 export function ServerListSwitch({ mode, fallback }: { mode: Mode; fallback: React.ReactNode }) {
   const tenant = useTenant()
-  return (tenant.extra_pages ?? []).includes('server-lists') ? <ServerListPage key={mode} mode={mode} /> : <>{fallback}</>
+  const { selected } = useBusiness()
+  // a Paid Podcast business (Personal Branding) keeps the funnel lists, as in Pride
+  const server = (tenant.extra_pages ?? []).includes('server-lists') && selected?.type !== BT.PAID_PODCAST
+  return server ? <ServerListPage key={mode} mode={mode} /> : <>{fallback}</>
 }
 
 /** Inner Circle: the students who bought the "Inner Circle" course (found by name in the courses list) */

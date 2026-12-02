@@ -1,3 +1,4 @@
+import { hideVendor } from '@/lib/brand'
 import { useCallback, useEffect, useState } from 'react'
 import { PhoneOutgoing } from 'lucide-react'
 import { Drawer } from '@/components/Drawer'
@@ -72,7 +73,7 @@ export function LeadAiCalls({ leadId, members, refreshKey, onCount }: { leadId: 
                       </td>
                       <td className="small" style={{ maxWidth: 360 }}>
                         <div className="cell-clip" title={c.summary ?? ''}>
-                          {c.summary ?? c.error ?? <span className="muted">—</span>}
+                          {c.summary ?? (c.error ? hideVendor(c.error) : <span className="muted">—</span>)}
                         </div>
                       </td>
                       <td className="num">{secs(c.talk_seconds)}</td>

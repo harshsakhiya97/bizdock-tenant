@@ -154,7 +154,8 @@ export function BookingDrawer({
   const subs = useSubBusinesses(input.business_id)
   // Studio Rental and Paid Podcast bookings take a podcast studio: no two bookings of a studio at the same time
   const bizType = businesses.find((b) => b.id === input.business_id)?.type ?? null
-  const studio = isStudioType(input.sub_business_id ? subs.find((x) => x.id === input.sub_business_id)?.type : subs.length ? null : bizType)
+  // no studios in the workspace (Dr. Amiett Kumar's Personal Branding): no studio to pick or to clash on
+  const studio = (refs.studios?.length ?? 0) > 0 && isStudioType(input.sub_business_id ? subs.find((x) => x.id === input.sub_business_id)?.type : subs.length ? null : bizType)
   // the default studio until one is picked
   useEffect(() => {
     if (studio && !input.studio_id && refs.defaultStudio) setInput((p) => ({ ...p, studio_id: refs.defaultStudio }))

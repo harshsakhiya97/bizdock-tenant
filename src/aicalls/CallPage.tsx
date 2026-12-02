@@ -23,7 +23,10 @@ export function AiCallPage() {
   const [notice, setNotice] = useState<{ ok?: string; error?: string }>({})
   const load = useCallback(() => {
     const since = new Date(Date.now() - 7 * 86400_000).toISOString()
-    listAiCalls(tenant.id, { from: since }).then((c) => setCalls(c.filter((x) => x.member_id === membership?.id).slice(0, 15)), () => setCalls([]))
+    listAiCalls(tenant.id, { from: since }).then(
+      (c) => setCalls(c.filter((x) => x.member_id === membership?.id).slice(0, 15)),
+      () => setCalls([]),
+    )
   }, [tenant.id, membership?.id])
   useEffect(load, [load])
   useEffect(() => {
@@ -71,7 +74,8 @@ export function AiCallPage() {
                     <span>
                       <b>{c.to_name || c.to_phone}</b>
                       <small className="muted">
-                        {new Date(c.placed_at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })} · {c.objective_name ?? 'Template'} · {secs(c.talk_seconds)} · {rupees(c.cost)}
+                        {new Date(c.placed_at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })} · {c.objective_name ?? 'Template'} ·{' '}
+                        {secs(c.talk_seconds)} · {rupees(c.cost)}
                       </small>
                     </span>
                     <span className={cn('badge', r.tone)}>{r.label}</span>

@@ -312,7 +312,7 @@ export function MeetingDrawer({
                 <div className="seg" role="radiogroup" aria-label="Meeting with">
                   {(['lead', 'team'] as MeetingKind[]).map((k) => (
                     <button key={k} type="button" role="radio" aria-checked={f.kind === k} className={f.kind === k ? 'is-active' : ''} onClick={() => set('kind', k)}>
-                      {k === 'lead' ? 'Lead' : 'Team (internal)'}
+                      {k === 'lead' ? '1-1 consultation' : 'Team (internal)'}
                     </button>
                   ))}
                   {onWebinar && (
@@ -321,7 +321,7 @@ export function MeetingDrawer({
                     </button>
                   )}
                 </div>
-                <Hint>{team ? 'An internal meeting of the team, at company level (no lead, not tied to a business).' : 'A meeting with a lead of this business.'}</Hint>
+                <Hint>{team ? 'An internal meeting of the team, at company level (no lead, not tied to a business).' : 'A 1-1 consultation with a lead.'}</Hint>
               </div>
             )}
             {team ? (

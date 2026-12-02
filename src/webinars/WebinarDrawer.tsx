@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
+import { listProducts } from '@/masters/api'
+import { MultiSelect } from '@/components/MultiSelect'
 import { Check, Copy, Plus, X } from 'lucide-react'
 import { useAuth } from '@/auth/useAuth'
 import { Button } from '@/components/Button'
@@ -72,15 +74,25 @@ export function WebinarDrawer({
     end_time: webinar?.end_time ?? defaults?.end ?? '20:30',
     is_active: webinar?.is_active ?? true,
     reg_close_minutes: webinar?.reg_close_minutes ?? 15,
+    audience: webinar?.audience ?? 'anyone',
+    audience_courses: webinar?.audience_courses ?? [],
   }))
+  // courses to pick for a students-only webinar
+  const [courses, setCourses] = useState<{ id: string; name: string }[]>([])
+  useEffect(() => {
+    listProducts(tenant.id).then(
+      (p) => setCourses(p.filter((x) => x.kind === 'product' && (x.is_active || (webinar?.audience_courses ?? []).includes(x.id))).map((x) => ({ id: x.id, name: x.name }))),
+      () => setCourses([]),
+    )
+  }, [tenant.id, webinar?.audience_courses])
   const set = <K extends keyof WebinarInput>(k: K, v: WebinarInput[K]) => setF((d) => ({ ...d, [k]: v }))
   // the join link follows the title until it's typed in (a saved webinar keeps its link)
   const [slugTyped, setSlugTyped] = useState(!!webinar?.slug)
-  const slug = slugTyped ? f.slug ?? '' : slugify(f.title)
+  const slug = slugTyped ? (f.slug ?? '') : slugify(f.title)
   const [copied, setCopied] = useState<'' | 'join' | 'wa'>('')
   // the WhatsApp group link follows the join link (<join>-wa) until it's typed in
   const [waTyped, setWaTyped] = useState(!!webinar?.wa_slug)
-  const waSlug = waTyped ? f.wa_slug ?? '' : slug ? `${slugify(slug)}-wa` : ''
+  const waSlug = waTyped ? (f.wa_slug ?? '') : slug ? `${slugify(slug)}-wa` : ''
   const [tab, setTab] = useState<'details' | 'wa' | 'cats'>('details')
   // typed links: checked as you type (already used by another webinar → try another)
   const joinCheck = useLinkCheck(tenant.id, slug, webinar?.slug, webinar?.id ?? null, waSlug)
@@ -110,7 +122,6 @@ export function WebinarDrawer({
     )
   }, [tenant.id, webinar])
 
-
   async function save() {
     if (!f.business_id) return setError('Pick the business.')
     if (!f.title.trim()) return setError('Enter the webinar’s title.')
@@ -126,6 +137,7 @@ export function WebinarDrawer({
     }
     if (joinCheck === 'checking' || waCheck === 'checking') return setError('Checking the link… try again in a moment.')
     if (!f.host_member_id) return setError('Pick the host.')
+    if (f.audience === 'courses' && !(f.audience_courses ?? []).length) return setError('Pick the courses whose students this webinar is for.')
     if (!f.zoom_account_id) return setError('Pick the Zoom account the webinars are made on.')
     if (!/^\d{2}:\d{2}$/.test(f.start_time) || !/^\d{2}:\d{2}$/.test(f.end_time) || f.end_time <= f.start_time) return setError('The end time must be after the start time.')
     if (f.repeat === 'once' && !f.first_date) return setError('Pick the date.')
@@ -151,7 +163,17 @@ export function WebinarDrawer({
         // and the registration form's webhook in it: each post adds the lead, and the registration workflow starts from it
         webhookId = await addWebhook(tenant.id, funnelId, { name: `${f.title.trim()} – registration form`, action: 'create_lead', match_by: 'phone' })
       }
-      const input = { ...f, categories: cats, slug: slugify(slug) || null, wa_slug: slugify(waSlug) || null, funnel_id: funnelId, stop_date: f.repeat === 'weekly' && stops === 'on' ? f.stop_date : null, host_id: f.host_id || null, host_member_id: f.host_member_id || null, zoom_account_id: f.zoom_account_id || null }
+      const input = {
+        ...f,
+        categories: cats,
+        slug: slugify(slug) || null,
+        wa_slug: slugify(waSlug) || null,
+        funnel_id: funnelId,
+        stop_date: f.repeat === 'weekly' && stops === 'on' ? f.stop_date : null,
+        host_id: f.host_id || null,
+        host_member_id: f.host_member_id || null,
+        zoom_account_id: f.zoom_account_id || null,
+      }
       const id = await saveWebinar(tenant.id, membership?.id, webinar?.id ?? null, input)
       if (webinar && saveGroupsRef.current) await saveGroupsRef.current(id)
       // the after-webinar workflow's paths follow the categories
@@ -209,7 +231,7 @@ export function WebinarDrawer({
             <Label>Meeting with</Label>
             <div className="seg" role="radiogroup" aria-label="Meeting with">
               <button type="button" role="radio" aria-checked={false} onClick={() => onSwitch('lead')}>
-                Lead
+                1-1 consultation
               </button>
               <button type="button" role="radio" aria-checked={false} onClick={() => onSwitch('team')}>
                 Team (internal)
@@ -292,7 +314,15 @@ export function WebinarDrawer({
                 <Label htmlFor="wb-title" required>
                   Title
                 </Label>
-                <TextInput id="wb-title" value={f.title} maxLength={200} autoFocus={!webinar} disabled={!canEdit} placeholder="e.g. AI Income Masterclass" onChange={(e) => set('title', e.target.value)} />
+                <TextInput
+                  id="wb-title"
+                  value={f.title}
+                  maxLength={200}
+                  autoFocus={!webinar}
+                  disabled={!canEdit}
+                  placeholder="e.g. AI Income Masterclass"
+                  onChange={(e) => set('title', e.target.value)}
+                />
               </div>
               <div className="span-2">
                 <Label htmlFor="wb-slug">Join link</Label>
@@ -311,13 +341,7 @@ export function WebinarDrawer({
                     }}
                     onBlur={() => slugTyped && set('slug', slugify(f.slug ?? ''))}
                   />
-                  <button
-                    type="button"
-                    className="btn btn-ghost btn-icon btn-sm"
-                    title="Copy link"
-                    disabled={!slug}
-                    onClick={() => copy('join', joinLink(slugify(slug)))}
-                  >
+                  <button type="button" className="btn btn-ghost btn-icon btn-sm" title="Copy link" disabled={!slug} onClick={() => copy('join', joinLink(slugify(slug)))}>
                     {copied === 'join' ? <Check size={15} /> : <Copy size={15} />}
                   </button>
                 </div>
@@ -357,6 +381,46 @@ export function WebinarDrawer({
                 <Label htmlFor="wb-desc">Description</Label>
                 <TextArea id="wb-desc" rows={3} value={f.description ?? ''} disabled={!canEdit} onChange={(e) => set('description', e.target.value)} />
               </div>
+              <div className="span-2">
+                <Label>Who it's for</Label>
+                <div className="seg" role="radiogroup" aria-label="Who it's for">
+                  {(
+                    [
+                      ['anyone', 'Anyone'],
+                      ['courses', 'Students of some courses'],
+                    ] as const
+                  ).map(([v, l]) => (
+                    <button
+                      key={v}
+                      type="button"
+                      role="radio"
+                      aria-checked={f.audience === v}
+                      className={f.audience === v ? 'is-active' : undefined}
+                      disabled={!canEdit}
+                      onClick={() => set('audience', v)}
+                    >
+                      {l}
+                    </button>
+                  ))}
+                </div>
+                {f.audience === 'courses' && (
+                  <div style={{ marginTop: 10 }}>
+                    <MultiSelect
+                      value={f.audience_courses ?? []}
+                      onChange={(v) => set('audience_courses', v)}
+                      placeholder="Pick the courses"
+                      noun="courses"
+                      ariaLabel="Courses"
+                      options={courses.map((c) => ({ value: c.id, label: c.name }))}
+                    />
+                  </div>
+                )}
+                <Hint>
+                  {f.audience === 'courses'
+                    ? 'Everyone who has one of these courses is registered on each date by themselves, with their own Zoom link; new buyers are added as they come in (about 25 people a minute).'
+                    : 'Anyone who registers (through its form or workflow).'}
+                </Hint>
+              </div>
             </div>
           </FormSection>
 
@@ -388,7 +452,16 @@ export function WebinarDrawer({
                         <span key={d} className="pf-chip">
                           {day(d)}
                           {canEdit && (
-                            <button type="button" aria-label={`Remove ${d}`} onClick={() => set('dates', f.dates.filter((x) => x !== d))}>
+                            <button
+                              type="button"
+                              aria-label={`Remove ${d}`}
+                              onClick={() =>
+                                set(
+                                  'dates',
+                                  f.dates.filter((x) => x !== d),
+                                )
+                              }
+                            >
                               <X size={12} />
                             </button>
                           )}
@@ -488,19 +561,16 @@ export function WebinarDrawer({
                 />
                 <span className="muted small">minutes</span>
               </div>
-              <Hint>From then on, new leads are registered for the next date, and the date widget and the WhatsApp group link show the next date. The join link keeps opening the date that’s on until it ends.</Hint>
+              <Hint>
+                From then on, new leads are registered for the next date, and the date widget and the WhatsApp group link show the next date. The join link keeps opening the date that’s on until it
+                ends.
+              </Hint>
             </div>
           </FormSection>
 
           {webinar && (
             <div className="check-box">
-              <Checkbox
-                id="wb-active"
-                checked={f.is_active}
-                onChange={(v) => set('is_active', v)}
-                label="Active"
-                description="Off: no new dates are made (a date already coming up stays)."
-              />
+              <Checkbox id="wb-active" checked={f.is_active} onChange={(v) => set('is_active', v)} label="Active" description="Off: no new dates are made (a date already coming up stays)." />
             </div>
           )}
         </div>
@@ -514,13 +584,7 @@ function LinkStatus({ state }: { state: LinkCheck }) {
   if (state === 'idle') return null
   return (
     <div className={cn('link-status', state === 'ok' && 'is-ok', (state === 'taken' || state === 'short') && 'is-bad')}>
-      {state === 'checking'
-        ? 'Checking…'
-        : state === 'ok'
-          ? '✓ Available'
-          : state === 'short'
-            ? 'Too short: use at least 3 letters or numbers.'
-            : '✗ This link is already used. Try something else.'}
+      {state === 'checking' ? 'Checking…' : state === 'ok' ? '✓ Available' : state === 'short' ? 'Too short: use at least 3 letters or numbers.' : '✗ This link is already used. Try something else.'}
     </div>
   )
 }

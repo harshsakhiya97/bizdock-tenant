@@ -1,10 +1,11 @@
+import { hideVendor } from '@/lib/brand'
 import { db } from '@/lib/supabase'
 
-/** the hellorix function: AI Calling through HelloRix (the key stays on the server) */
+/** the AI Calling server function (the key stays on the server); its messages never name the calling service */
 export async function hx<T = Record<string, unknown>>(tenantId: string, body: Record<string, unknown>): Promise<T> {
   const { data, error } = await db().functions.invoke('hellorix', { body: { tenant_id: tenantId, ...body } })
   const why = data?.error ?? (error ? await errText(error) : null)
-  if (why) throw new Error(String(why))
+  if (why) throw new Error(hideVendor(String(why)))
   return data as T
 }
 
@@ -12,10 +13,10 @@ export async function hx<T = Record<string, unknown>>(tenantId: string, body: Re
 export async function errText(error: unknown) {
   const ctx = (error as { context?: unknown } | null)?.context
   const payload = ctx && typeof (ctx as Response).json === 'function' ? await (ctx as Response).json().catch(() => null) : null
-  if (payload?.error) return String(payload.error)
+  if (payload?.error) return hideVendor(String(payload.error))
   const name = (error as { name?: string } | null)?.name
   if (name === 'FunctionsFetchError' || name === 'FunctionsRelayError') return 'AI Calling’s server function isn’t reachable (not deployed yet?). Try again in a minute.'
-  return String((error as Error | null)?.message ?? 'Something went wrong')
+  return hideVendor(String((error as Error | null)?.message ?? 'Something went wrong'))
 }
 
 export type CollectField = { field: string; type: string; required?: boolean; how_to_ask?: string; options?: string | string[] }
@@ -35,7 +36,16 @@ export type TemplateForm = {
   fixed_opening: boolean
   lang_step: boolean
 }
-export type TemplateRow = { id: string; name: string; kind: string | null; version: number | null; status: string | null; purpose: string | null; prompt_mode: string | null; collect: CollectField[] | null }
+export type TemplateRow = {
+  id: string
+  name: string
+  kind: string | null
+  version: number | null
+  status: string | null
+  purpose: string | null
+  prompt_mode: string | null
+  collect: CollectField[] | null
+}
 
 export const KINDS: [string, string][] = [
   ['qualify', 'Qualify a lead'],
@@ -134,7 +144,22 @@ export const fieldLabel = (k: string) => k.replace(/_/g, ' ').replace(/^\w/, (c)
 /** ready-made templates (from Rohan), filled with the business name; checked in the editor before saving */
 export function readyMade(co: string) {
   const push = `If they ask the price or fees: say our team will share the exact details and offers on call or WhatsApp; never quote a price yourself. If they say "send details on WhatsApp": agree, confirm this is their WhatsApp number, and say the ${co} team will send it today. If they are busy: ask for a good time to call back.`
-  const t = (f: Partial<TemplateForm>): TemplateForm => ({ name: '', kind: 'qualify', purpose: '', ask: '', scenario: '', collect: [], if_they_push_back: push, closing: '', give_up: 'Thank them politely and end the call.', voice_id: '', persona_id: '', fixed_opening: true, lang_step: true, ...f })
+  const t = (f: Partial<TemplateForm>): TemplateForm => ({
+    name: '',
+    kind: 'qualify',
+    purpose: '',
+    ask: '',
+    scenario: '',
+    collect: [],
+    if_they_push_back: push,
+    closing: '',
+    give_up: 'Thank them politely and end the call.',
+    voice_id: '',
+    persona_id: '',
+    fixed_opening: true,
+    lang_step: true,
+    ...f,
+  })
   return [
     {
       id: 'qualify',

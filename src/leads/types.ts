@@ -39,9 +39,14 @@ export type LeadRow = {
   utm_campaign: string | null
   utm_term: string | null
   utm_content: string | null
+  /** the latest purchase's utm_id (an affiliate link's code) and when that purchase was */
+  utm_id?: string | null
+  utm_at?: string | null
   /** extra form fields (company, purpose…) */
   extra: Record<string, string>
   purpose: string | null
+  /** Inbound / Outbound (Personal Branding) */
+  lead_direction?: 'inbound' | 'outbound' | null
   /** the date (and hours) the lead needs the service / slot */
   required_on: string | null
   required_hours: number | null
@@ -90,6 +95,8 @@ export type LeadInput = {
   notes: string
   next_follow_up_at: string
   purpose: string
+  /** Inbound / Outbound: only sent when the form asks it (Personal Branding) */
+  direction?: string
   required_on: string
   required_hours: string
   sub_business_id: string

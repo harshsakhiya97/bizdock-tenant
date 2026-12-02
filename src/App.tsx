@@ -66,6 +66,7 @@ import { TmPaymentsPage } from '@/tagmango/TmPaymentsPage'
 import { TmInvoicePage } from '@/tagmango/TmInvoicePage'
 import { TmPaymentRowsPage } from '@/tagmango/TmPaymentRowsPage'
 import { PurchasesPage } from '@/tagmango/PurchasesPage'
+import { AffiliateLinksPage } from '@/affiliates/AffiliateLinksPage'
 import { TeamsRolesPage } from '@/kra/TeamsRolesPage'
 import { KraSetupPage } from '@/kra/KraSetupPage'
 import { TasksPage } from '@/kra/TasksPage'
@@ -146,8 +147,10 @@ export default function App() {
                 <Route path="/inner-circle" element={<InnerCirclePage />} />
                 <Route path="/tm-payment-rows" element={<TmPaymentRowsPage />} />
                 <Route path="/all-purchases" element={<PurchasesPage />} />
+                <Route path="/affiliate-links" element={<RequirePermission module="affiliates"><AffiliateLinksPage /></RequirePermission>} />
                 <Route path="/teams-roles" element={<TeamsRolesPage />} />
                 <Route path="/webinars" element={<MeetingsPage webinars />} />
+                <Route path="/consultations" element={<RequirePermission module="calendar"><MeetingsPage key="consultations" consultations /></RequirePermission>} />
                 <Route path="/expenses" element={<RequirePermission module="expenses"><ExpensesPage /></RequirePermission>} />
                 <Route path="/follow-ups" element={<RequirePermission area="leads"><FollowUpsPage /></RequirePermission>} />
                 <Route

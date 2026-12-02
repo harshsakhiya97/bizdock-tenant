@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { Plus, Trash2 } from 'lucide-react'
+import { Plus, Printer, Trash2 } from 'lucide-react'
+import { tmInvoiceHref } from '@/tagmango/TmInvoicePage'
 import { useAuth } from '@/auth/useAuth'
 import { partState } from '@/bookings/types'
 import type { BookingRefs } from '@/bookings/useBookingRefs'
@@ -254,6 +255,11 @@ export function PurchaseDrawer({
           </Button>
           <div className="foot-end">
             {error && <p className="err-text">{error}</p>}
+            {purchase && (
+              <Button variant="outline" onClick={() => window.open(tmInvoiceHref(purchase.id), '_blank')}>
+                <Printer size={15} /> Print invoice
+              </Button>
+            )}
             {canEdit && (
               <Button onClick={() => void save()} disabled={busy}>
                 {busy ? 'Saving…' : purchase ? 'Save purchase' : 'Add purchase'}
@@ -471,29 +477,12 @@ export function PurchaseDrawer({
           </div>
         </FormSection>
 
-        {purchase && (
-          <FormSection title="Refund" description="Money given back. Leave the amount empty when there is no refund.">
-            <div className="form-grid">
-              <div>
-                <Label htmlFor="pu-ref-amt">Refund amount (₹)</Label>
-                <TextInput id="pu-ref-amt" type="number" min={0} step="0.01" value={f.refund_amount} disabled={!canEdit} onChange={(e) => set('refund_amount', e.target.value)} />
-              </div>
-              <div>
-                <Label htmlFor="pu-ref-on">Refunded on</Label>
-                <TextInput id="pu-ref-on" type="date" value={f.refunded_on} disabled={!canEdit || !num(f.refund_amount)} onChange={(e) => set('refunded_on', e.target.value)} />
-              </div>
-              <div className="span-2">
-                <Label htmlFor="pu-ref-why" required={num(f.refund_amount) > 0}>
-                  Reason
-                </Label>
-                <TextInput
-                  id="pu-ref-why"
-                  value={f.refund_reason}
-                  disabled={!canEdit || !num(f.refund_amount)}
-                  placeholder="e.g. couldn’t attend the batch"
-                  onChange={(e) => set('refund_reason', e.target.value)}
-                />
-              </div>
+        {/* refunds come from TagMango with the sync (none is sent to TagMango from here): shown, not edited */}
+        {purchase && Number(purchase.refund_amount) > 0 && (
+          <FormSection title="Refund" description="Refunded on TagMango; it comes in with the sync.">
+            <div className="note">
+              {money(Number(purchase.refund_amount))} refunded{purchase.refunded_on ? ` on ${new Date(`${purchase.refunded_on}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}` : ''}
+              {purchase.refund_reason ? ` · ${purchase.refund_reason}` : ''}
             </div>
           </FormSection>
         )}

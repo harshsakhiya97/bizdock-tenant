@@ -218,7 +218,8 @@ export function LeadPage() {
   const sourceName = refs.sources.find((s) => s.id === lead.source_id)?.name
   const ownerName = members.find((m) => m.id === lead.owner_id)?.name ?? null
   const noOwner = !!tenant.extra_pages?.includes('no-lead-owner')
-  const oneBiz = !!tenant.extra_pages?.includes('single-business')
+  // Dr. Amiett Kumar's course screens; a Personal Branding (Paid Podcast) lead shows as in Pride
+  const oneBiz = !!tenant.extra_pages?.includes('single-business') && leadType !== BT.PAID_PODCAST
 
   const vars = {
     first_name: lead.first_name,
@@ -260,6 +261,14 @@ export function LeadPage() {
     ...(lead.required_on ? ([['Required on', fmtDay(lead.required_on)]] as [string, React.ReactNode][]) : []),
     ...(lead.referred_by ? ([['Referred by', lead.referred_by]] as [string, React.ReactNode][]) : []),
     ...(lead.whatsapp && lead.whatsapp !== lead.phone ? ([['WhatsApp', lead.whatsapp]] as [string, React.ReactNode][]) : []),
+    // the latest UTMs (from their latest purchase that had them: an affiliate link or any UTM link)
+    ...(lead.utm_id ? ([['Affiliate link', lead.utm_id]] as [string, React.ReactNode][]) : []),
+    ...(lead.utm_source ? ([['UTM source', lead.utm_source]] as [string, React.ReactNode][]) : []),
+    ...(lead.utm_medium ? ([['UTM medium', lead.utm_medium]] as [string, React.ReactNode][]) : []),
+    ...(lead.utm_campaign ? ([['UTM campaign', lead.utm_campaign]] as [string, React.ReactNode][]) : []),
+    ...(lead.utm_content ? ([['UTM content', lead.utm_content]] as [string, React.ReactNode][]) : []),
+    ...(lead.utm_term ? ([['UTM term', lead.utm_term]] as [string, React.ReactNode][]) : []),
+    ...(lead.utm_at && (lead.utm_source || lead.utm_id) ? ([['UTMs from', `purchase on ${new Date(lead.utm_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}`]] as [string, React.ReactNode][]) : []),
   ]
   // always shown: where the lead saw the ad
   const adInfo: [string, React.ReactNode][] = [

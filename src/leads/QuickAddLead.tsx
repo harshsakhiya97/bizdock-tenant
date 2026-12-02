@@ -11,6 +11,9 @@ import { useTenant } from '@/tenant/useTenant'
 import { createLead } from './api'
 import type { LeadInput, Option } from './types'
 import { SubBusinessSelect, subOf, useSubBusinesses } from '@/business/SubBusinessSelect'
+import { BT } from '@/auth/auth-context'
+import { SearchSelect } from '@/components/SearchSelect'
+import { DIRECTIONS } from './directions'
 
 /** Add lead: name, phone, city, source, purpose and sub-business. */
 export function QuickAddLead({
@@ -37,6 +40,7 @@ export function QuickAddLead({
   const [phone, setPhone] = useState('')
   const [source, setSource] = useState('')
   const [purpose, setPurpose] = useState('')
+  const [direction, setDirection] = useState('')
   const [city, setCity] = useState('')
   const [tags, setTags] = useState<string[]>([])
   const [subId, setSubId] = useState(sub?.id ?? '')
@@ -45,6 +49,8 @@ export function QuickAddLead({
   const funnel = funnels.find((f) => f.id === funnelId)
   const bizId = funnel?.business_id ?? businessId
   const subs = useSubBusinesses(bizId)
+  // Paid Podcast business (Personal Branding): Inbound / Outbound
+  const podcast = businesses.find((b) => b.id === bizId)?.type === BT.PAID_PODCAST
 
   async function save() {
     if (!bizId) return setError('Pick the business.')
@@ -73,6 +79,7 @@ export function QuickAddLead({
         notes: '',
         next_follow_up_at: '',
         purpose,
+        ...(podcast ? { direction } : {}),
         required_on: '',
         required_hours: '',
         sub_business_id: subOf(subs, subId),
@@ -114,9 +121,7 @@ export function QuickAddLead({
             <TextInput id="q-name" value={name} onChange={(e) => setName(e.target.value)} autoFocus />
           </div>
           <div>
-            <Label htmlFor="q-phone">
-              Phone
-            </Label>
+            <Label htmlFor="q-phone">Phone</Label>
             <PhoneInput id="q-phone" value={phone} onChange={setPhone} />
           </div>
           <div>
@@ -138,6 +143,12 @@ export function QuickAddLead({
             <Label htmlFor="q-purpose">Purpose</Label>
             <TextInput id="q-purpose" placeholder="e.g. Podcast, Product shoot" value={purpose} onChange={(e) => setPurpose(e.target.value)} />
           </div>
+          {podcast && (
+            <div>
+              <Label htmlFor="q-direction">Inbound / Outbound</Label>
+              <SearchSelect id="q-direction" value={direction || null} onChange={(v) => setDirection(v ?? '')} placeholder="— select —" options={DIRECTIONS} />
+            </div>
+          )}
           <SubBusinessSelect id="q-sub" businessId={bizId} value={subId} onChange={setSubId} />
           <div className="span-2">
             <Label htmlFor="q-tags">Tags</Label>

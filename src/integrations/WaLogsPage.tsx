@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { MultiSelect } from '@/components/MultiSelect'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { Check, CheckCheck, MessageCircle, RefreshCw, Send, X } from 'lucide-react'
-import { Hint, Label, TextInput, Select } from '@/components/Field'
+import { Hint, Label, TextInput } from '@/components/Field'
 import { SearchSelect } from '@/components/SearchSelect'
 import { Empty, PageHead, Paged, SearchInput } from '@/components/ui'
 import { cn } from '@/lib/cn'
@@ -59,32 +60,20 @@ export function WaLogsPage({ view }: { view: 'logs' | 'chats' }) {
   )
 }
 
-function LogsTab({
-  rows,
-  range,
-  setRange,
-  reload,
-  openChat,
-}: {
-  rows: WaLog[] | null
-  range: Range
-  setRange: (r: Range) => void
-  reload: () => void
-  openChat: (phone: string) => void
-}) {
+function LogsTab({ rows, range, setRange, reload, openChat }: { rows: WaLog[] | null; range: Range; setRange: (r: Range) => void; reload: () => void; openChat: (phone: string) => void }) {
   const [q, setQ] = useState('')
-  const [status, setStatus] = useState<'' | WaLogStatus>('')
-  const [source, setSource] = useState('')
-  const [template, setTemplate] = useState('')
+  const [status, setStatus] = useState<string[]>([])
+  const [source, setSource] = useState<string[]>([])
+  const [template, setTemplate] = useState<string[]>([])
   const templates = useMemo(() => [...new Set((rows ?? []).map((r) => r.template).filter(Boolean) as string[])].sort(), [rows])
   const shown = useMemo(() => {
     const s = q.trim().toLowerCase()
     const digits = s.replace(/\D/g, '')
     return (rows ?? []).filter(
       (r) =>
-        (!status || r.status === status) &&
-        (!source || r.source === source) &&
-        (!template || r.template === template) &&
+        (!status.length || status.includes(r.status)) &&
+        (!source.length || source.includes(r.source ?? '')) &&
+        (!template.length || template.includes(r.template ?? '')) &&
         (!s || `${leadName(r)} ${r.template ?? ''} ${r.body ?? ''} ${r.workflows?.name ?? ''}`.toLowerCase().includes(s) || (digits.length >= 3 && r.phone.includes(digits))),
     )
   }, [rows, q, status, source, template])
@@ -94,39 +83,48 @@ function LogsTab({
     <section className="panel">
       <div className="panel-filters">
         <SearchInput placeholder="Name, number or template" value={q} onChange={setQ} width={240} />
-        <Select className="input input-sm filter-select" aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value as '' | WaLogStatus)}>
-          <option value="">All statuses</option>
-          {(Object.keys(STATUS_META) as WaLogStatus[]).map((k) => (
-            <option key={k} value={k}>
-              {STATUS_META[k].label} ({count(k)})
-            </option>
-          ))}
-        </Select>
-        <Select className="input input-sm filter-select" aria-label="Source" value={source} onChange={(e) => setSource(e.target.value)}>
-          <option value="">All sources</option>
-          <option value="workflow">Workflows</option>
-          <option value="campaign">Campaigns</option>
-          <option value="app">Chats</option>
-          <option value="reply">Replies</option>
-        </Select>
-        <Select className="input input-sm filter-select" aria-label="Template" value={template} onChange={(e) => setTemplate(e.target.value)}>
-          <option value="">All templates</option>
-          {templates.map((t) => (
-            <option key={t} value={t}>
-              {t}
-            </option>
-          ))}
-        </Select>
+        <MultiSelect
+          className="input-sm filter-select"
+          ariaLabel="Status"
+          value={status}
+          onChange={setStatus}
+          placeholder="All statuses"
+          noun="statuses"
+          options={(Object.keys(STATUS_META) as WaLogStatus[]).map((k) => ({ value: k, label: `${STATUS_META[k].label} (${count(k)})` }))}
+        />
+        <MultiSelect
+          className="input-sm filter-select"
+          ariaLabel="Source"
+          value={source}
+          onChange={setSource}
+          placeholder="All sources"
+          noun="sources"
+          options={[
+            { value: 'workflow', label: 'Workflows' },
+            { value: 'campaign', label: 'Campaigns' },
+            { value: 'app', label: 'Chats' },
+            { value: 'reply', label: 'Replies' },
+          ]}
+        />
+        <MultiSelect
+          className="input-sm filter-select"
+          ariaLabel="Template"
+          value={template}
+          onChange={setTemplate}
+          placeholder="All templates"
+          noun="templates"
+          options={templates.map((t) => ({ value: t, label: t }))}
+        />
         <DateRangePicker value={range} onChange={setRange} />
-        {(q || status || source || template) && (
+        {!!(q || status.length || source.length || template.length) && (
           <button
             type="button"
             className="clear-btn"
             onClick={() => {
               setQ('')
-              setStatus('')
-              setSource('')
-              setTemplate('')
+              setStatus([])
+              setSource([])
+              setTemplate([])
             }}
           >
             Reset
@@ -168,7 +166,17 @@ function LogsTab({
                         {r.template && <code>{r.template}</code>}
                         {r.body && <div className="muted small wa-log-body">{r.body}</div>}
                       </td>
-                      <td className="small">{r.source === 'workflow' ? r.workflows?.name ?? 'Workflow' : r.source === 'reply' ? 'Reply' : r.source === 'campaign' ? (r.wa_campaigns?.name ? `Campaign · ${r.wa_campaigns.name}` : 'Campaign') : 'Chat'}</td>
+                      <td className="small">
+                        {r.source === 'workflow'
+                          ? (r.workflows?.name ?? 'Workflow')
+                          : r.source === 'reply'
+                            ? 'Reply'
+                            : r.source === 'campaign'
+                              ? r.wa_campaigns?.name
+                                ? `Campaign · ${r.wa_campaigns.name}`
+                                : 'Campaign'
+                              : 'Chat'}
+                      </td>
                       <td>
                         <span className={cn('badge', STATUS_META[r.status].cls)} title={r.error ?? undefined}>
                           {STATUS_META[r.status].label}
@@ -234,7 +242,11 @@ function ChatsTab({ from, to, phone, pick }: { from: string; to: string; phone: 
         <div style={{ padding: 10 }}>
           <SearchInput placeholder="Search chats" value={q} onChange={setQ} />
         </div>
-        {error && <div className="alert alert-error" style={{ margin: 10 }}>{error}</div>}
+        {error && (
+          <div className="alert alert-error" style={{ margin: 10 }}>
+            {error}
+          </div>
+        )}
         {!chats ? (
           <div className="muted small" style={{ padding: 12 }}>
             Loading…
@@ -268,9 +280,7 @@ function ChatsTab({ from, to, phone, pick }: { from: string; to: string; phone: 
           </div>
         )}
       </aside>
-      <section className="wa-chat-pane">
-        {active ? <Conversation key={active} tenantId={tenant.id} phone={active} onSent={reload} /> : <Empty icon={MessageCircle}>Pick a chat.</Empty>}
-      </section>
+      <section className="wa-chat-pane">{active ? <Conversation key={active} tenantId={tenant.id} phone={active} onSent={reload} /> : <Empty icon={MessageCircle}>Pick a chat.</Empty>}</section>
     </div>
   )
 }
@@ -318,7 +328,23 @@ export function Conversation({
       [
         ...logs,
         ...(extra ?? []).map(
-          (x) => ({ id: `x${x.id}`, direction: 'out', phone, lead_id: fixedLead ?? null, template: x.title, body: x.body, source: 'chat', workflow_id: null, status: 'sent', error: null, sent_at: x.at, delivered_at: null, read_at: null, by: x.by }) as unknown as WaLog & { by?: string | null },
+          (x) =>
+            ({
+              id: `x${x.id}`,
+              direction: 'out',
+              phone,
+              lead_id: fixedLead ?? null,
+              template: x.title,
+              body: x.body,
+              source: 'chat',
+              workflow_id: null,
+              status: 'sent',
+              error: null,
+              sent_at: x.at,
+              delivered_at: null,
+              read_at: null,
+              by: x.by,
+            }) as unknown as WaLog & { by?: string | null },
         ),
       ].sort((a, b) => a.sent_at.localeCompare(b.sent_at)),
     [logs, extra, phone, fixedLead],
@@ -332,7 +358,13 @@ export function Conversation({
   }, [msgs])
 
   const name = msgs?.map(leadName).find(Boolean) ?? ''
-  const leadId = fixedLead ?? msgs?.map((m) => m.lead_id).filter(Boolean).at(-1) ?? null
+  const leadId =
+    fixedLead ??
+    msgs
+      ?.map((m) => m.lead_id)
+      .filter(Boolean)
+      .at(-1) ??
+    null
   const approved = useMemo(() => (list ?? []).filter((t) => (t.status ?? '').toUpperCase() === 'APPROVED'), [list])
   const picked = approved.find((t) => `${t.elementName}|${t.language?.value ?? ''}` === pickedKey) ?? null
   const vars = picked ? watiVars(picked).vars : []
@@ -357,24 +389,26 @@ export function Conversation({
   return (
     <>
       {!hideHead && (
-      <header className="wa-chat-head">
-        <span className="wa-avatar">{(name || '#').slice(0, 1).toUpperCase()}</span>
-        <div>
-          <b>{name || nicePhone(phone)}</b>
-          <div className="muted small">{nicePhone(phone)}</div>
-        </div>
-        {leadId && (
-          <Link to={`/leads/${leadId}`} className="btn btn-outline btn-sm" style={{ marginLeft: 'auto' }}>
-            Open lead
-          </Link>
-        )}
-      </header>
+        <header className="wa-chat-head">
+          <span className="wa-avatar">{(name || '#').slice(0, 1).toUpperCase()}</span>
+          <div>
+            <b>{name || nicePhone(phone)}</b>
+            <div className="muted small">{nicePhone(phone)}</div>
+          </div>
+          {leadId && (
+            <Link to={`/leads/${leadId}`} className="btn btn-outline btn-sm" style={{ marginLeft: 'auto' }}>
+              Open lead
+            </Link>
+          )}
+        </header>
       )}
       <div className="wa-chat-body">
         {!msgs ? (
           <div className="muted small">Loading…</div>
         ) : !msgs.length ? (
-          <div className="muted small" style={{ margin: 'auto' }}>No WhatsApp messages yet.</div>
+          <div className="muted small" style={{ margin: 'auto' }}>
+            No WhatsApp messages yet.
+          </div>
         ) : (
           msgs.map((m) => (
             <div key={m.id} className={cn('wa-msg', m.direction === 'in' ? 'is-in' : 'is-out', m.status === 'failed' && 'is-failed')}>
@@ -393,9 +427,7 @@ export function Conversation({
                     <Check size={14} aria-label="Sent" />
                   ))}
               </div>
-              {m.direction === 'out' && (m.read_at || m.delivered_at) && (
-                <div className="wa-msg-meta">{m.read_at ? `Read ${at(m.read_at)}` : `Delivered ${at(m.delivered_at)}`}</div>
-              )}
+              {m.direction === 'out' && (m.read_at || m.delivered_at) && <div className="wa-msg-meta">{m.read_at ? `Read ${at(m.read_at)}` : `Delivered ${at(m.delivered_at)}`}</div>}
               {m.error && <div className="wa-msg-meta danger-text">{m.error}</div>}
             </div>
           ))

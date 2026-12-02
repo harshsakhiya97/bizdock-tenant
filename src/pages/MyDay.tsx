@@ -9,7 +9,7 @@ import { Flash } from '@/components/Flash'
 import { Button } from '@/components/Button'
 import { useTenant } from '@/tenant/useTenant'
 import { useWork } from '@/kra/useWork'
-import { ensureKraTasks, fmtDay, isOverdue, loadTasks, TASK_STATUS, today as todayIso, type WorkTask } from '@/kra/api'
+import { fmtDay, isOverdue, loadTasks, TASK_STATUS, today as todayIso, type WorkTask } from '@/kra/api'
 import { DoneDrawer } from '@/kra/TasksPage'
 
 function greeting() {
@@ -43,16 +43,7 @@ export function MyDayPage() {
   }, [tenant.id, d])
   useEffect(load, [load])
 
-  // today's KRA tasks are created on their own (once a day), as on Tasks
-  const [ensured, setEnsured] = useState(false)
-  useEffect(() => {
-    if (ensured || !rows || !w.members || !w.sets.length) return
-    setEnsured(true)
-    const people = w.members.filter((m) => !m.is_support && m.designation)
-    ensureKraTasks(tenant.id, people, w.krasOf, w.homeTeam, rows)
-      .then((n) => n && load())
-      .catch(() => undefined)
-  }, [ensured, rows, w.members, w.sets, w.krasOf, w.homeTeam, tenant.id, load])
+  // no automatic daily KRA tasks (Amiett): tasks are the ones people give
 
   const me = w.me
   const scopeIds = useMemo(() => new Set(w.scope.map((m) => m.id)), [w.scope])

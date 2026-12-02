@@ -3,7 +3,7 @@ import { db } from '@/lib/supabase'
 import type { ActivityRow, LeadInput, LeadRow, MemberOption, Option, Temperature } from './types'
 
 const COLS =
-  'id, tenant_id, business_id, sub_business_id, funnel_id, stage_id, first_name, last_name, phone, whatsapp, email, city, source_id, referred_by, temperature, estimated_amount, owner_id, tags, notes, next_follow_up_at, lost_reason_id, is_archived, archive_reason, stage_changed_at, created_at, updated_at, landing_page_id, webhook_id, sheet_id, utm_source, utm_medium, utm_campaign, utm_term, utm_content, extra, purpose, required_on, required_hours, webinar_category, ad_campaign, ad_adset, ad_name, fbclid, gclid'
+  'id, tenant_id, business_id, sub_business_id, funnel_id, stage_id, first_name, last_name, phone, whatsapp, email, city, source_id, referred_by, temperature, estimated_amount, owner_id, tags, notes, next_follow_up_at, lost_reason_id, is_archived, archive_reason, stage_changed_at, created_at, updated_at, landing_page_id, webhook_id, sheet_id, utm_source, utm_medium, utm_campaign, utm_term, utm_content, utm_id, utm_at, extra, purpose, lead_direction, required_on, required_hours, webinar_category, ad_campaign, ad_adset, ad_name, fbclid, gclid'
 
 /** every field of a lead that can be empty, as null (list_leads_lite leaves empty fields out) */
 const LEAD_NULLS = Object.fromEntries(
@@ -27,53 +27,54 @@ const loading = new Map<string, { promise: Promise<LeadRow[]>; partial: Set<(row
  * Every lead of the workspace, newest first. `onPartial` gets the newest ones as they arrive (the first 3,000 in well
  * under a second), so a list can show them while the rest load.
  */
-export function listLeads(tenantId: string, onPartial?: (rows: LeadRow[]) => void, opts?: { cached?: boolean }): Promise<LeadRow[]> {
+export function listLeads(tenantId: string, onPartial?: (rows: LeadRow[]) => void, opts?: { cached?: boolean; business?: string | null }): Promise<LeadRow[]> {
+  // one business only (opts.business): only its leads are read, not the whole workspace's
+  const business = opts?.business ?? null
+  const key = business ? `${tenantId}|${business}` : tenantId
   // opened again within a minute (another page, or back to this one): the list just loaded, unless something changed
-  const hit = cached.get(tenantId)
+  const hit = cached.get(key)
   if (opts?.cached && hit && Date.now() - hit.at < CACHE_MS) return Promise.resolve(hit.rows)
-  const running = loading.get(tenantId)
+  const running = loading.get(key)
   if (running) {
     if (onPartial) running.partial.add(onPartial)
     return running.promise
   }
   const partial = new Set<(rows: LeadRow[]) => void>(onPartial ? [onPartial] : [])
-  const promise = loadLeads(tenantId, (rows) => partial.forEach((f) => f(rows)))
+  const promise = loadLeads(tenantId, business, (rows) => partial.forEach((f) => f(rows)))
     .then((rows) => {
-      cached.set(tenantId, { at: Date.now(), rows })
+      cached.set(key, { at: Date.now(), rows })
       return rows
     })
-    .finally(() => loading.delete(tenantId))
-  loading.set(tenantId, { promise, partial })
+    .finally(() => loading.delete(key))
+  loading.set(key, { promise, partial })
   return promise
 }
 
-async function loadLeads(tenantId: string, onPartial: (rows: LeadRow[]) => void): Promise<LeadRow[]> {
+async function loadLeads(tenantId: string, business: string | null, onPartial: (rows: LeadRow[]) => void): Promise<LeadRow[]> {
   // all of them, past the 1,000-rows-per-request cap (a workspace can hold tens of thousands)
   // list_leads_lite: the same access rule as the table, checked once per call (fast with 20,000+ leads); a lighter row
   // (only the extra fields the lists read, empty fields left out and filled back in here as null)
   const fill = (rows: Partial<LeadRow>[]) => rows.map((r) => ({ ...LEAD_NULLS, ...r }) as LeadRow)
-  const rows = await rpcAll<Partial<LeadRow>>((offset, limit) => db().rpc('list_leads_lite', { p_tenant: tenantId, p_offset: offset, p_limit: limit }), 1000, 3, (soFar) => onPartial(fill(soFar)))
+  const rows = await rpcAll<Partial<LeadRow>>(
+    (offset, limit) =>
+      business
+        ? db().rpc('list_leads_lite_biz', { p_tenant: tenantId, p_business: business, p_offset: offset, p_limit: limit })
+        : db().rpc('list_leads_lite', { p_tenant: tenantId, p_offset: offset, p_limit: limit }),
+    1000,
+    3,
+    (soFar) => onPartial(fill(soFar)),
+  )
   return fill(rows)
 }
 
 export async function listFunnelLeads(funnelId: string): Promise<LeadRow[]> {
-  const { data, error } = await db()
-    .from('leads')
-    .select(COLS)
-    .eq('funnel_id', funnelId)
-    .eq('is_archived', false)
-    .order('created_at', { ascending: false })
+  const { data, error } = await db().from('leads').select(COLS).eq('funnel_id', funnelId).eq('is_archived', false).order('created_at', { ascending: false })
   if (error) throw error
   return (data ?? []) as LeadRow[]
 }
 
 /** CSV rows → leads in a funnel, or in a business without a funnel (same phone = update). */
-export async function importLeads(
-  target: { businessId: string; funnelId: string | null },
-  pageId: string | null,
-  fromFunnel: boolean,
-  rows: Record<string, string>[],
-) {
+export async function importLeads(target: { businessId: string; funnelId: string | null }, pageId: string | null, fromFunnel: boolean, rows: Record<string, string>[]) {
   clearLeadsCache()
   const { data, error } = await db().rpc('import_leads', {
     p_business: target.businessId,
@@ -107,11 +108,7 @@ export async function phoneExists(businessId: string, phone: string, except?: st
 }
 
 export async function listActivities(leadId: string): Promise<ActivityRow[]> {
-  const { data, error } = await db()
-    .from('lead_activities')
-    .select('id, kind, from_stage_id, to_stage_id, note, member_id, created_at')
-    .eq('lead_id', leadId)
-    .order('created_at', { ascending: false })
+  const { data, error } = await db().from('lead_activities').select('id, kind, from_stage_id, to_stage_id, note, member_id, created_at').eq('lead_id', leadId).order('created_at', { ascending: false })
   if (error) throw error
   return (data ?? []) as ActivityRow[]
 }
@@ -148,6 +145,7 @@ function toRow(input: LeadInput) {
       .filter(Boolean),
     notes: clean(input.notes),
     purpose: clean(input.purpose),
+    ...(input.direction !== undefined ? { lead_direction: input.direction || null } : {}),
     required_on: input.required_on || null,
     required_hours: input.required_hours.trim() ? Number(input.required_hours) : null,
     sub_business_id: input.sub_business_id || null,
@@ -172,13 +170,7 @@ export async function createLead(tenantId: string, businessId: string, memberId:
   return data.id as string
 }
 
-export async function updateLead(
-  tenantId: string,
-  memberId: string | undefined,
-  lead: LeadRow,
-  input: LeadInput,
-  stageNote: { note: string; lost_reason_id: string | null },
-) {
+export async function updateLead(tenantId: string, memberId: string | undefined, lead: LeadRow, input: LeadInput, stageNote: { note: string; lost_reason_id: string | null }) {
   clearLeadsCache()
   const row = toRow(input)
   const { error } = await db()
@@ -186,8 +178,7 @@ export async function updateLead(
     .update({ ...row, lost_reason_id: row.stage_id !== lead.stage_id ? stageNote.lost_reason_id : lead.lost_reason_id })
     .eq('id', lead.id)
   if (error) throw error
-  if (row.stage_id !== lead.stage_id && row.stage_id && !lead.stage_id)
-    await logActivity(tenantId, memberId, [lead.id], { kind: 'note', note: 'Added to a funnel', to_stage_id: row.stage_id })
+  if (row.stage_id !== lead.stage_id && row.stage_id && !lead.stage_id) await logActivity(tenantId, memberId, [lead.id], { kind: 'note', note: 'Added to a funnel', to_stage_id: row.stage_id })
   else if (row.stage_id !== lead.stage_id)
     await logActivity(tenantId, memberId, [lead.id], {
       kind: 'stage',
@@ -195,8 +186,7 @@ export async function updateLead(
       to_stage_id: row.stage_id,
       note: stageNote.note.trim() || null,
     })
-  if ((row.owner_id ?? null) !== (lead.owner_id ?? null))
-    await logActivity(tenantId, memberId, [lead.id], { kind: 'assigned', note: null })
+  if ((row.owner_id ?? null) !== (lead.owner_id ?? null)) await logActivity(tenantId, memberId, [lead.id], { kind: 'assigned', note: null })
 }
 
 /** Same change for many leads (bulk bar, board drag). */
@@ -229,8 +219,10 @@ export type LeadExtras = {
 }
 /** last comment, follow-ups done, connected calls and meeting per lead (subId null: every lead the caller can see;
  *  funnelId: only that funnel's leads) */
-export async function listLeadExtras(tenantId: string, subId: string | null, funnelId: string | null = null): Promise<Map<string, LeadExtras>> {
-  const { data, error } = await db().rpc('lead_list_extras_v3', { p_tenant: tenantId, p_sub: subId, p_funnel: funnelId })
+export async function listLeadExtras(tenantId: string, subId: string | null, funnelId: string | null = null, business: string | null = null): Promise<Map<string, LeadExtras>> {
+  const { data, error } = business
+    ? await db().rpc('lead_list_extras_biz', { p_tenant: tenantId, p_business: business, p_sub: subId, p_funnel: funnelId })
+    : await db().rpc('lead_list_extras_v3', { p_tenant: tenantId, p_sub: subId, p_funnel: funnelId })
   if (error) throw new Error(error.message)
   return new Map(((data ?? []) as LeadExtras[]).map((r) => [r.lead_id, r]))
 }

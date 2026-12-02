@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { Loader2, TriangleAlert } from 'lucide-react'
+import { TriangleAlert } from 'lucide-react'
 import { registry, selectTenantDatabase } from '@/lib/supabase'
 import { applyBranding } from './branding'
 import { setShortBase } from '@/workflows/api'
@@ -53,8 +53,9 @@ export function TenantProvider({ children }: { children: ReactNode }) {
 
   if (state.status === 'loading') {
     return (
+      // the same logo as the page shows before the app loads and while signing in (one loader, not two)
       <div className="center-screen">
-        <Loader2 size={28} className="spin muted" />
+        <img src={`${import.meta.env.BASE_URL}themes/manifest/icon-512.png`} alt="Manifest Anything" className="splash-logo logo-img" style={{ width: 72, height: 72 }} />
       </div>
     )
   }

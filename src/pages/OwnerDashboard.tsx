@@ -1,3 +1,4 @@
+import { BT } from '@/auth/auth-context'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { AlertTriangle, ArrowDown, ArrowUp, Bell, CalendarClock, CheckCircle2, ChevronRight, CalendarDays, CircleAlert, IndianRupee, Lightbulb, TrendingUp, Users, Video } from 'lucide-react'
@@ -8,6 +9,7 @@ import { TEMPERATURES, tempOf } from '@/leads/labels'
 import type { Temperature } from '@/leads/types'
 import { useBusiness } from '@/business/useBusiness'
 import { db } from '@/lib/supabase'
+import { withRetry } from '@/lib/retry'
 import { freshRange, useKept } from '@/lib/useKept'
 import { useTenant } from '@/tenant/useTenant'
 
@@ -44,7 +46,17 @@ type Biz = {
 type Day = { day: string; revenue: number; spend: number; leads: number; students?: number }
 type Fun = { id: string; name: string; business: string; leads: number; contacted: number; met: number; closed: number; lost: number; leads_prev: number }
 /** the leads behind a number (owner_dash_leads) */
-type LeadItem = { id: string; name: string | null; phone: string | null; created_at: string; temperature: string | null; stage: string | null; funnel: string | null; source: string | null; owner: string | null }
+type LeadItem = {
+  id: string
+  name: string | null
+  phone: string | null
+  created_at: string
+  temperature: string | null
+  stage: string | null
+  funnel: string | null
+  source: string | null
+  owner: string | null
+}
 type LeadQuery = { p_business?: string | null; p_funnel?: string; p_source?: string; p_campaign?: string; p_ad?: string; p_step?: string }
 type Camp = { platform: 'meta' | 'google'; campaign_id: string; name: string; spend: number; leads: number }
 type Member = { id: string; name: string; role: string | null; fu_done: number; overdue: number; meetings: number; leads: number; closed: number }
@@ -84,7 +96,6 @@ const clock = (t: string | null) => {
   const [h, m] = t.split(':').map(Number)
   return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`
 }
-
 
 const C = { revenue: '#16a34a', spend: '#6366f1', expense: '#f59e0b', leads: '#0ea5e9', students: '#9b2c5a', profit: '#16a34a', loss: '#dc2626' }
 
@@ -170,19 +181,29 @@ export function OwnerDashboard({ toggle }: { toggle?: React.ReactNode }) {
   )
   // Calls: the top callers (as many rows as the Team card), the rest on Show all
 
+  // a busy database (statement timeout): keep loading and ask again, instead of showing the error
+  const [slow, setSlow] = useState(false)
+  const req = useRef(0)
   const load = useCallback(() => {
+    const id = ++req.current
     setError(null)
-    db()
-      .rpc('owner_dashboard', { p_tenant: tenant.id, p_from: range.from, p_to: range.to, p_business: selected?.id ?? null })
-      .then(async ({ data: d, error: e }) => {
-        if (e) return setError(e.message)
-        if (!d) return setError('Only the owner and admins can see this dashboard.')
-        // new students per day (first purchase), for the chart
-        const { data: st } = await db().rpc('dash_new_students', { p_tenant: tenant.id, p_from: range.from, p_to: range.to })
-        const byDay = new Map(((st ?? []) as { day: string; n: number }[]).map((x) => [x.day, x.n]))
-        const dd = d as Data
-        setData({ ...dd, daily: dd.daily.map((x) => ({ ...x, students: byDay.get(x.day.slice(0, 10)) ?? 0 })) })
-      })
+    setSlow(false)
+    void withRetry(
+      () => db().rpc('owner_dashboard', { p_tenant: tenant.id, p_from: range.from, p_to: range.to, p_business: selected?.id ?? null }),
+      () => id === req.current && setSlow(true),
+    ).then(async ({ data: d, error: e }) => {
+      if (id !== req.current) return
+      setSlow(false)
+      if (e) return setError(e.message)
+      if (!d) return setError('Only the owner and admins can see this dashboard.')
+      // new students per day (first purchase), for the chart; none in a Paid Podcast business (Personal Branding)
+      const { data: st } =
+        selected?.type === BT.PAID_PODCAST ? { data: [] } : await withRetry(() => db().rpc('dash_new_students', { p_tenant: tenant.id, p_from: range.from, p_to: range.to }))
+      if (id !== req.current) return
+      const byDay = new Map(((st ?? []) as { day: string; n: number }[]).map((x) => [x.day, x.n]))
+      const dd = d as Data
+      setData({ ...dd, daily: dd.daily.map((x) => ({ ...x, students: byDay.get(x.day.slice(0, 10)) ?? 0 })) })
+    })
   }, [tenant.id, range.from, range.to, selected?.id])
   useEffect(load, [load])
 
@@ -253,7 +274,7 @@ export function OwnerDashboard({ toggle }: { toggle?: React.ReactNode }) {
       />
       {error && <div className="alert alert-error small">{error}</div>}
       {!data ? (
-        !error && <div className="muted small">Loading…</div>
+        !error && <div className="muted small">{slow ? 'Loading… taking a little longer than usual' : 'Loading…'}</div>
       ) : (
         <>
           {/* 1. money */}
@@ -282,12 +303,7 @@ export function OwnerDashboard({ toggle }: { toggle?: React.ReactNode }) {
                 <Attn n={data.attention.overdue_fu} label="Overdue follow-ups" tone="bad" onClick={() => void openRecords('Overdue follow-ups', 'overdue')} />
                 <Attn n={data.attention.due_today} label="Follow-ups due today" onClick={() => void openRecords('Follow-ups due today', 'due_today')} />
                 <Attn n={data.attention.first_call_pending} label="First call pending" tone="warn" onClick={() => void openRecords('First call pending', 'first_call_pending')} />
-                <Attn
-                  n={data.attention.no_follow_up}
-                  label="Open leads with no follow-up date"
-                  tone="warn"
-                  onClick={() => void openRecords('No follow-up date', 'no_follow_up')}
-                />
+                <Attn n={data.attention.no_follow_up} label="Open leads with no follow-up date" tone="warn" onClick={() => void openRecords('No follow-up date', 'no_follow_up')} />
                 <Attn
                   n={num(k!.overdue_parts)}
                   label={`Overdue payments${num(k!.overdue) ? ` · ${inr(num(k!.overdue))}` : ''}`}
@@ -356,7 +372,6 @@ export function OwnerDashboard({ toggle }: { toggle?: React.ReactNode }) {
           <Card title="Leads by source" icon={Users}>
             <Share rows={data.sources.map((s) => ({ name: s.name, v: num(s.n) }))} onOpen={(name) => void openLeads(`Leads · ${name}`, { p_source: name })} />
           </Card>
-
 
           {/* 5. team + callers */}
           <div>
@@ -470,8 +485,7 @@ const recCols = (kind: string): StatShow<Rec>['cols'] => [
     ),
   },
   {
-    label:
-      kind === 'fu_done' ? 'Outcome' : kind === 'calls' || kind === 'connected' ? 'Call' : kind === 'overdue_payments' ? 'Invoice' : kind === 'meetings' ? 'Meeting' : 'Stage',
+    label: kind === 'fu_done' ? 'Outcome' : kind === 'calls' || kind === 'connected' ? 'Call' : kind === 'overdue_payments' ? 'Invoice' : kind === 'meetings' ? 'Meeting' : 'Stage',
     render: (r) => r.what ?? <span className="muted">—</span>,
   },
   ...(kind === 'fu_done' || kind === 'meetings'
@@ -484,7 +498,16 @@ const recCols = (kind: string): StatShow<Rec>['cols'] => [
           ? [{ label: 'Category', render: (r: Rec) => tempOf(r.extra as Temperature)?.label ?? <span className="muted">—</span> }]
           : [{ label: kind === 'overdue' || kind === 'due_today' ? 'Assigned to' : 'Owner', render: (r: Rec) => r.extra ?? <span className="muted">—</span> }]),
   {
-    label: kind === 'fu_done' ? 'Logged' : kind === 'overdue' || kind === 'due_today' || kind === 'overdue_payments' ? 'Due' : kind === 'meetings' ? 'When' : kind === 'calls' || kind === 'connected' ? 'When' : 'Came in',
+    label:
+      kind === 'fu_done'
+        ? 'Logged'
+        : kind === 'overdue' || kind === 'due_today' || kind === 'overdue_payments'
+          ? 'Due'
+          : kind === 'meetings'
+            ? 'When'
+            : kind === 'calls' || kind === 'connected'
+              ? 'When'
+              : 'Came in',
     render: (r) => (r.at ? <span className="nowrap">{when(r.at)}</span> : ''),
   },
 ]
@@ -660,12 +683,8 @@ function DailyChart({ rows }: { rows: Day[] }) {
           ))}
           {rows.map((r, i) => (
             <g key={r.day} opacity={hover == null || hover === i ? 1 : 0.4}>
-              {show.revenue && (
-                <rect x={show.spend ? x(i) - bar - 1 : x(i) - bar / 2} y={yM(num(r.revenue))} width={bar} height={Math.max(0, H - P.b - yM(num(r.revenue)))} rx={2} fill={C.revenue} />
-              )}
-              {show.spend && (
-                <rect x={show.revenue ? x(i) + 1 : x(i) - bar / 2} y={yM(num(r.spend))} width={bar} height={Math.max(0, H - P.b - yM(num(r.spend)))} rx={2} fill={C.spend} />
-              )}
+              {show.revenue && <rect x={show.spend ? x(i) - bar - 1 : x(i) - bar / 2} y={yM(num(r.revenue))} width={bar} height={Math.max(0, H - P.b - yM(num(r.revenue)))} rx={2} fill={C.revenue} />}
+              {show.spend && <rect x={show.revenue ? x(i) + 1 : x(i) - bar / 2} y={yM(num(r.spend))} width={bar} height={Math.max(0, H - P.b - yM(num(r.spend)))} rx={2} fill={C.spend} />}
             </g>
           ))}
           {show.leads && <path d={rows.map((r, i) => `${i ? 'L' : 'M'}${x(i)},${yL(num(r.leads))}`).join(' ')} fill="none" stroke={C.leads} strokeWidth={2} />}
@@ -782,8 +801,7 @@ function BusinessFocus({
                 .filter((c) => c.n)
                 .map((c) => (
                   <span key={c.value} className="od-chip">
-                    <i style={{ background: TEMP_COLOR[c.value] }} /> {c.label}{' '}
-                    <N n={c.n} onClick={() => void onLeads(`${c.label} leads`, { p_business: businessId, p_step: `temp:${c.value}` })} />
+                    <i style={{ background: TEMP_COLOR[c.value] }} /> {c.label} <N n={c.n} onClick={() => void onLeads(`${c.label} leads`, { p_business: businessId, p_step: `temp:${c.value}` })} />
                     <span className="muted">{pct(c.n, totalLeads)}%</span>
                   </span>
                 ))}
@@ -876,7 +894,8 @@ function makeOwnerInsights(d: Data, f: Focus | null, all: boolean): Insight[] {
     out.push({ tone: roas >= 1 ? 'good' : 'bad', text: `Every ₹1 on ads brought back ₹${roas.toFixed(2)} in revenue.` })
   }
   const rc = change(rev, num(k.revenue_prev))
-  if (rc != null && Math.abs(rc) >= 10) out.push({ tone: rc > 0 ? 'good' : 'bad', text: `Revenue ${rc > 0 ? 'up' : 'down'} ${Math.abs(rc)}% on the period before (${short(num(k.revenue_prev))} → ${short(rev)}).` })
+  if (rc != null && Math.abs(rc) >= 10)
+    out.push({ tone: rc > 0 ? 'good' : 'bad', text: `Revenue ${rc > 0 ? 'up' : 'down'} ${Math.abs(rc)}% on the period before (${short(num(k.revenue_prev))} → ${short(rev)}).` })
   if (prevProfit < 0 && profit >= 0 && (rev || spend)) out.push({ tone: 'good', text: `Back in profit — the period before was a loss of ${short(-prevProfit)}.` })
 
   // leads and their cost
@@ -885,7 +904,11 @@ function makeOwnerInsights(d: Data, f: Focus | null, all: boolean): Insight[] {
   const cplPrev = pl ? num(k.ad_spend_prev) / pl : 0
   if (cpl && cplPrev) {
     const c = change(cpl, cplPrev)!
-    if (Math.abs(c) >= 10) out.push({ tone: c < 0 ? 'good' : 'bad', text: `Cost per lead ${c < 0 ? 'down' : 'up'} ${Math.abs(c)}% (${inr(cplPrev)} → ${inr(cpl)}): leads ${pl ? `${change(leads, pl)! >= 0 ? '+' : ''}${change(leads, pl)}%` : '—'}.` })
+    if (Math.abs(c) >= 10)
+      out.push({
+        tone: c < 0 ? 'good' : 'bad',
+        text: `Cost per lead ${c < 0 ? 'down' : 'up'} ${Math.abs(c)}% (${inr(cplPrev)} → ${inr(cpl)}): leads ${pl ? `${change(leads, pl)! >= 0 ? '+' : ''}${change(leads, pl)}%` : '—'}.`,
+      })
   }
   if (leads >= 20 && !num(k.closed)) out.push({ tone: 'info', text: `No closed leads yet from ${leads} leads in these dates.` })
   else if (num(k.closed) && spend) out.push({ tone: 'good', text: `${num(k.closed)} closed — ${short(spend / num(k.closed))} of ad spend per closed lead.` })

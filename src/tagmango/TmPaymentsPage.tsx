@@ -1,4 +1,6 @@
 import { freshRange, useKept } from '@/lib/useKept'
+import { withRetry } from '@/lib/retry'
+import { MultiSelect } from '@/components/MultiSelect'
 import { withSrNo } from '../lib/csv'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
@@ -6,7 +8,6 @@ import { BadgeIndianRupee, Download, FileText, Printer, ReceiptText, RotateCcw, 
 import { Button } from '@/components/Button'
 import { defaultRange, DateRangePicker, type Range } from '@/components/DateRange'
 import { Drawer } from '@/components/Drawer'
-import { Select } from '@/components/Field'
 import { SortTh, sortParam, type ServerSort } from '@/components/SortTh'
 import { Empty, PageFoot, PageHead, SearchInput, StatCard } from '@/components/ui'
 import { db } from '@/lib/supabase'
@@ -53,8 +54,9 @@ export function TmPaymentsPage() {
   const [q, setQ] = useKept(`invoices-tm.${tenant.id}.q`, '')
   const [debounced, setDebounced] = useState(q)
   const [range, setRange] = useKept<Range>(`invoices-tm.${tenant.id}.range`, defaultRange, freshRange)
-  const [course, setCourse] = useKept(`invoices-tm.${tenant.id}.course`, '')
-  const [status, setStatus] = useKept(`invoices-tm.${tenant.id}.status`, '')
+  // several can be ticked (none = all)
+  const [course, setCourse] = useKept<string[]>(`invoices-tm.${tenant.id}.courses`, [])
+  const [status, setStatus] = useKept<string[]>(`invoices-tm.${tenant.id}.statuses`, [])
   const [page, setPage] = useKept(`invoices-tm.${tenant.id}.page`, 1)
   const [perPage, setPerPage] = useKept(`invoices-tm.${tenant.id}.perPage`, 20)
   const [data, setData] = useState<Page | null>(null)
@@ -92,8 +94,8 @@ export function TmPaymentsPage() {
       p_q: debounced || null,
       p_from: range.from || null,
       p_to: range.to || null,
-      p_course: course || null,
-      p_status: status || null,
+      p_courses: course.length ? course : null,
+      p_statuses: status.length ? status : null,
       p_offset: offset,
       p_limit: limit,
       p_sort: sortParam(sort),
@@ -103,15 +105,14 @@ export function TmPaymentsPage() {
   useEffect(() => {
     const id = ++req.current
     setLoading(true)
-    void db()
-      .rpc('tm_payments_page', args((page - 1) * perPage, perPage))
-      .then(({ data: d, error: e }) => {
-        if (id !== req.current) return
-        setLoading(false)
-        if (e) return setError(e.message)
-        setError(null)
-        setData(d as Page)
-      })
+    // a busy database (statement timeout): asked again before showing the error
+    void withRetry(() => db().rpc('tm_payments_page', args((page - 1) * perPage, perPage))).then(({ data: d, error: e }) => {
+      if (id !== req.current) return
+      setLoading(false)
+      if (e) return setError(e.message)
+      setError(null)
+      setData(d as Page)
+    })
   }, [args, page, perPage])
 
   async function exportCsv() {
@@ -182,19 +183,22 @@ export function TmPaymentsPage() {
       <section className="panel">
         <div className="panel-filters">
           <SearchInput placeholder="Student, phone, email, course or order no." value={q} onChange={setQ} width={300} />
-          <Select value={course} onChange={(e) => setCourse(e.target.value)} aria-label="Course" style={{ maxWidth: 260 }}>
-            <option value="">All courses</option>
-            {courses.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </Select>
-          <Select value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Status">
-            <option value="">Paid & refunded</option>
-            <option value="paid">Paid</option>
-            <option value="refunded">Refunded</option>
-          </Select>
+          <div style={{ width: 260 }}>
+            <MultiSelect value={course} onChange={setCourse} ariaLabel="Course" placeholder="All courses" noun="courses" options={courses.map((c) => ({ value: c.id, label: c.name }))} />
+          </div>
+          <div style={{ width: 190 }}>
+            <MultiSelect
+              value={status}
+              onChange={setStatus}
+              ariaLabel="Status"
+              placeholder="Paid & refunded"
+              noun="statuses"
+              options={[
+                { value: 'paid', label: 'Paid' },
+                { value: 'refunded', label: 'Refunded' },
+              ]}
+            />
+          </div>
           <DateRangePicker value={range} onChange={setRange} allDates />
           {loading && <span className="muted small">Loading…</span>}
         </div>

@@ -1,4 +1,6 @@
+import { hideVendor } from '@/lib/brand'
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { MultiSelect } from '@/components/MultiSelect'
 import { CheckCircle2, Clock3, IndianRupee, MessageSquare, Phone, PhoneOutgoing, RefreshCw, Star } from 'lucide-react'
 import { DateRangePicker, presetRange, type Range } from '@/components/DateRange'
 import { Flash } from '@/components/Flash'
@@ -10,7 +12,6 @@ import { cn } from '@/lib/cn'
 import { useTenant } from '@/tenant/useTenant'
 import { fieldLabel, hx, listAiCalls, OUTCOME, resultOf, rupees, secs, type AiCall } from './api'
 import { CallDrawer } from './CallDrawer'
-import { Select } from '@/components/Field'
 
 const ist = (iso: string) => new Date(iso).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })
 const when = (iso: string) => new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' })
@@ -21,9 +22,9 @@ export function AiHistoryPage() {
   const [range, setRange] = useState<Range>(() => presetRange('thisMonth'))
   const [calls, setCalls] = useState<AiCall[] | null>(null)
   const [members, setMembers] = useState<MemberOption[]>([])
-  const [outcomeF, setOutcomeF] = useState('')
-  const [tplF, setTplF] = useState('')
-  const [memberF, setMemberF] = useState('')
+  const [outcomeF, setOutcomeF] = useState<string[]>([])
+  const [tplF, setTplF] = useState<string[]>([])
+  const [memberF, setMemberF] = useState<string[]>([])
   const [q, setQ] = useState('')
   const [open, setOpen] = useState<AiCall | null>(null)
   const [busy, setBusy] = useState(false)
@@ -42,9 +43,9 @@ export function AiHistoryPage() {
     return (calls ?? []).filter((c) => {
       const d = ist(c.placed_at)
       if (d < range.from || d > range.to) return false
-      if (outcomeF && resultOf(c).key !== outcomeF) return false
-      if (tplF && c.objective_id !== tplF) return false
-      if (memberF === 'workflow' ? c.via !== 'workflow' : memberF && c.member_id !== memberF) return false
+      if (outcomeF.length && !outcomeF.includes(resultOf(c).key)) return false
+      if (tplF.length && !tplF.includes(c.objective_id ?? '')) return false
+      if (memberF.length && !memberF.some((m) => (m === 'workflow' ? c.via === 'workflow' : c.member_id === m))) return false
       if (s && !`${c.to_name ?? ''} ${c.to_phone} ${c.summary ?? ''}`.toLowerCase().includes(s)) return false
       return true
     })
@@ -120,7 +121,7 @@ export function AiHistoryPage() {
     <>
       <PageHead
         title="Call history"
-        subtitle="Every AI call with its result and cost (HelloRix’s price). Results come in by themselves after each call ends."
+        subtitle="Every AI call with its result and cost. Results come in by themselves after each call ends."
         actions={
           <button type="button" className="btn btn-outline" onClick={() => void refresh()} disabled={busy}>
             <RefreshCw size={15} className={busy ? 'spin' : undefined} /> Refresh
@@ -136,7 +137,13 @@ export function AiHistoryPage() {
 
       <div className="stat-grid ac-stats">
         <StatCard icon={Phone} tone="brand" value={st.total} label="Total calls" onClick={list('Total calls', () => true)} />
-        <StatCard icon={CheckCircle2} tone="success" value={`${st.answered}${st.total ? ` (${Math.round((st.answered / st.total) * 100)}%)` : ''}`} label="Answered" onClick={list('Answered', answeredOf)} />
+        <StatCard
+          icon={CheckCircle2}
+          tone="success"
+          value={`${st.answered}${st.total ? ` (${Math.round((st.answered / st.total) * 100)}%)` : ''}`}
+          label="Answered"
+          onClick={list('Answered', answeredOf)}
+        />
         <StatCard icon={Star} tone="warning" value={st.interested} label="Interested" onClick={list('Interested', (c) => c.outcome === 'interested')} />
         <StatCard icon={Clock3} tone="info" value={secs(st.avg)} label="Avg talk time" onClick={list('Answered', answeredOf)} />
         <StatCard icon={MessageSquare} tone="info" value={st.minutes.toFixed(1)} label="Talk minutes" onClick={list('Answered', answeredOf)} />
@@ -156,7 +163,7 @@ export function AiHistoryPage() {
               {outcomes.map(([k, n]) => {
                 const o = k === 'live' ? { label: 'Calling now', color: '#7c3aed' } : OUTCOME[k]
                 return (
-                  <button key={k} type="button" className="db-src ac-bar" onClick={() => setOutcomeF(outcomeF === k ? '' : k)} title="Show only these">
+                  <button key={k} type="button" className="db-src ac-bar" onClick={() => setOutcomeF(outcomeF.length === 1 && outcomeF[0] === k ? [] : [k])} title="Show only these">
                     <span className="small">{o?.label ?? k}</span>
                     <div className="db-bar">
                       <span style={{ width: `${(n / maxOut) * 100}%`, background: o?.color }} />
@@ -215,32 +222,33 @@ export function AiHistoryPage() {
           <b>Calls</b>
           <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
             <input className="input input-sm" style={{ width: 200 }} placeholder="Name, phone or summary" value={q} onChange={(e) => setQ(e.target.value)} />
-            <Select className="input input-sm filter-select" value={outcomeF} onChange={(e) => setOutcomeF(e.target.value)} aria-label="Result">
-              <option value="">All results</option>
-              <option value="live">Calling now</option>
-              {Object.entries(OUTCOME).map(([k, o]) => (
-                <option key={k} value={k}>
-                  {o.label}
-                </option>
-              ))}
-            </Select>
-            <Select className="input input-sm filter-select" value={tplF} onChange={(e) => setTplF(e.target.value)} aria-label="Template">
-              <option value="">All templates</option>
-              {templates.map(([id, name]) => (
-                <option key={id} value={id}>
-                  {name}
-                </option>
-              ))}
-            </Select>
-            <Select className="input input-sm filter-select" value={memberF} onChange={(e) => setMemberF(e.target.value)} aria-label="Team member">
-              <option value="">Everyone</option>
-              <option value="workflow">Workflows</option>
-              {members.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.name}
-                </option>
-              ))}
-            </Select>
+            <MultiSelect
+              className="input-sm filter-select"
+              value={outcomeF}
+              onChange={setOutcomeF}
+              ariaLabel="Result"
+              placeholder="All results"
+              noun="results"
+              options={[{ value: 'live', label: 'Calling now' }, ...Object.entries(OUTCOME).map(([k, o]) => ({ value: k, label: o.label }))]}
+            />
+            <MultiSelect
+              className="input-sm filter-select"
+              value={tplF}
+              onChange={setTplF}
+              ariaLabel="Template"
+              placeholder="All templates"
+              noun="templates"
+              options={templates.map(([id, name]) => ({ value: id, label: name }))}
+            />
+            <MultiSelect
+              className="input-sm filter-select"
+              value={memberF}
+              onChange={setMemberF}
+              ariaLabel="Team member"
+              placeholder="Everyone"
+              noun="people"
+              options={[{ value: 'workflow', label: 'Workflows' }, ...members.map((m) => ({ value: m.id, label: m.name }))]}
+            />
           </div>
         </div>
         {!calls ? (
@@ -279,8 +287,8 @@ export function AiHistoryPage() {
                             <span className={cn('badge', r.tone)}>{r.label}</span>
                           </td>
                           <td className="small" style={{ maxWidth: 360 }}>
-                            <div className="cell-clip" title={c.summary ?? c.error ?? ''}>
-                              {c.summary ?? c.error ?? <span className="muted">—</span>}
+                            <div className="cell-clip" title={c.summary ?? hideVendor(c.error)}>
+                              {c.summary ?? (c.error ? hideVendor(c.error) : <span className="muted">—</span>)}
                             </div>
                           </td>
                           <td className="num">{secs(c.talk_seconds)}</td>

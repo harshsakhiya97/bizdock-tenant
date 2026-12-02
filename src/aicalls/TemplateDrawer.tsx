@@ -8,7 +8,21 @@ import { useTenant } from '@/tenant/useTenant'
 import { FIELD_TYPES, hx, KINDS, type CollectField, type TemplateForm } from './api'
 
 type Opt = { id: string; label: string }
-export const emptyForm = (): TemplateForm => ({ name: '', kind: 'qualify', purpose: '', ask: '', scenario: '', collect: [], if_they_push_back: '', closing: '', give_up: '', voice_id: '', persona_id: '', fixed_opening: true, lang_step: true })
+export const emptyForm = (): TemplateForm => ({
+  name: '',
+  kind: 'qualify',
+  purpose: '',
+  ask: '',
+  scenario: '',
+  collect: [],
+  if_they_push_back: '',
+  closing: '',
+  give_up: '',
+  voice_id: '',
+  persona_id: '',
+  fixed_opening: true,
+  lang_step: true,
+})
 
 /**
  * Add / edit an AI calling template (a HelloRix script): Guided form (opening & purpose, what to ask, the information
@@ -226,11 +240,25 @@ export function TemplateDrawer({
           <div className="form-grid">
             <div>
               <Label htmlFor="at-voice">Voice</Label>
-              <SearchSelect id="at-voice" value={f.voice_id || null} onChange={(v) => set('voice_id', v ?? '')} options={[{ value: '', label: 'Default' }, ...voices.map((v) => ({ value: v.id, label: v.label }))]} placeholder="Default" searchPlaceholder="Search voices…" />
+              <SearchSelect
+                id="at-voice"
+                value={f.voice_id || null}
+                onChange={(v) => set('voice_id', v ?? '')}
+                options={[{ value: '', label: 'Default' }, ...voices.map((v) => ({ value: v.id, label: v.label }))]}
+                placeholder="Default"
+                searchPlaceholder="Search voices…"
+              />
             </div>
             <div>
               <Label htmlFor="at-persona">Persona</Label>
-              <SearchSelect id="at-persona" value={f.persona_id || null} onChange={(v) => set('persona_id', v ?? '')} options={[{ value: '', label: 'Default' }, ...personas.map((v) => ({ value: v.id, label: v.label }))]} placeholder="Default" searchPlaceholder="Search personas…" />
+              <SearchSelect
+                id="at-persona"
+                value={f.persona_id || null}
+                onChange={(v) => set('persona_id', v ?? '')}
+                options={[{ value: '', label: 'Default' }, ...personas.map((v) => ({ value: v.id, label: v.label }))]}
+                placeholder="Default"
+                searchPlaceholder="Search personas…"
+              />
             </div>
           </div>
         </FormSection>

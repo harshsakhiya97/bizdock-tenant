@@ -4,9 +4,33 @@ import { db } from '@/lib/supabase'
 import { useTenant } from '@/tenant/useTenant'
 
 /**
- * <app>/<code>: opens the URL of a link made by a workflow's Generate link step (no login);
+ * <app>/<code>: opens the URL of a link made by a workflow's Generate link step, or an affiliate link (no login);
  * <app>/<webinar-link>: a webinar's common join link → the Zoom meeting of its current date (on now, else the next one).
  */
+/** one affiliate click per page load and code */
+const affOpening = new Map<string, Promise<unknown>>()
+/** this browser's visitor id (kept), to tell a new visitor from a repeat one */
+function visitorId() {
+  try {
+    let v = localStorage.getItem('aff.visitor')
+    if (!v) {
+      v = crypto.randomUUID?.() ?? `${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`
+      localStorage.setItem('aff.visitor', v)
+    }
+    return v
+  } catch {
+    return null
+  }
+}
+function affiliateOpen(code: string) {
+  let p = affOpening.get(code)
+  if (!p) {
+    p = Promise.resolve(db().rpc('affiliate_link_open', { p_code: code, p_ua: navigator.userAgent, p_ref: document.referrer || null, p_visitor: visitorId() })).then(({ data }) => data)
+    affOpening.set(code, p)
+  }
+  return p
+}
+
 export function ShortLinkPage() {
   const tenant = useTenant()
   const { code = '' } = useParams()
@@ -22,8 +46,14 @@ export function ShortLinkPage() {
         if (isCode) {
           const { data } = await db().rpc('short_link_open', { p_code: code })
           if (go(data)) return
+          // an affiliate link (Billing → Affiliate links): counts the click, opens the TagMango checkout with its UTMs
+          // (asked once per page load, so the click is counted once even if the page sets up twice)
+          const aff = await affiliateOpen(code)
+          if (go(aff)) return
         }
         if (isSlug) {
+          // an affiliate link with its own code (e.g. diwali-offer)
+          if (!isCode && go(await affiliateOpen(code))) return
           const { data } = await db().rpc('webinar_link_open', { p_tenant: tenant.id, p_slug: code })
           if (go(data)) return
           setMissing('This link isn’t ready yet. Please check again a little later.')

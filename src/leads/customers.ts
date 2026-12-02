@@ -43,14 +43,17 @@ export const empty = (): Revenue => ({ count: 0, billed: 0, paid: 0, last: '', f
 const mins = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5))
 
 /** Customers (see makesCustomer) and what they were billed and paid. */
-export async function listCustomerRevenue(tenantId: string, businesses: Business[]): Promise<Map<string, Revenue>> {
+export async function listCustomerRevenue(tenantId: string, businesses: Business[], business: string | null = null): Promise<Map<string, Revenue>> {
   const isPodcast = podcastCheck(businesses)
-  const { data, error } = await db()
+  let q = db()
     .from('bookings')
     .select('lead_id, total_amount, gst_amount, paid_amount, booking_date, start_time, end_time, status, business_id, sub_business_id')
     .eq('tenant_id', tenantId)
     .neq('status', 'cancelled')
     .not('lead_id', 'is', null)
+  // one business only: its bookings (Dr. Amiett Kumar's Personal Branding)
+  if (business) q = q.eq('business_id', business)
+  const { data, error } = await q
   if (error) throw error
   const today = new Date().toLocaleDateString('en-CA')
   const m = new Map<string, Revenue>()
@@ -73,6 +76,8 @@ export async function listCustomerRevenue(tenantId: string, businesses: Business
     m.set(b.lead_id, r)
   }
   // a lead who paid (part of) a purchase is a customer too (Webinar businesses)
+  // course purchases (every one of the workspace): not for a Paid Podcast business on its own, which has none
+  if (business && businesses.find((b) => b.id === business)?.type === BT.PAID_PODCAST) return m
   const bought = await purchaseTotals(tenantId).catch(() => new Map<string, { count: number; billed: number; paid: number; last: string }>())
   for (const [lead, p] of bought) {
     const r = m.get(lead) ?? empty()

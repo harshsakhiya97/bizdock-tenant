@@ -48,6 +48,7 @@ export function ProductDrawer({
     validity_months: product?.validity_months ? String(product.validity_months) : '',
     is_active: product?.is_active ?? true,
     sort_order: String(product?.sort_order ?? nextOrder),
+    level: String(product?.level ?? 0),
     gst_name: product?.gst_name ?? '',
     hsn_code: product?.hsn_code ?? '',
   })
@@ -86,6 +87,7 @@ export function ProductDrawer({
       validity_months: f.lifetime || !f.validity_months ? null : Number(f.validity_months),
       is_active: f.is_active,
       sort_order: Number(f.sort_order) || 0,
+      ...(isProduct ? { level: Math.max(0, Math.floor(Number(f.level) || 0)) } : {}),
       kind: product?.kind ?? kind,
       gst_name: f.gst_name.trim() || null,
       hsn_code: f.hsn_code.trim() || null,
@@ -147,6 +149,13 @@ export function ProductDrawer({
                 <Label htmlFor="p-order">Order in the ladder</Label>
                 <TextInput id="p-order" type="number" min={0} value={f.sort_order} onChange={(e) => set('sort_order', e.target.value)} />
                 <Hint>1 = the first {word} people buy, then 2, 3… Upsell follows this order.</Hint>
+              </div>
+            )}
+            {isProduct && (
+              <div>
+                <Label htmlFor="p-level">Level</Label>
+                <TextInput id="p-level" type="number" min={0} step={1} value={f.level} onChange={(e) => set('level', e.target.value)} />
+                <Hint>0 by default. A student shows under the highest level they’ve bought (Students → Board).</Hint>
               </div>
             )}
             <div className="span-2">

@@ -16,6 +16,9 @@ import { PodcastStudiosTab } from './PodcastStudiosTab'
 import { isStudioType } from '@/business/activeType'
 import { BT } from '@/auth/auth-context'
 import { ProductDrawer } from './ProductDrawer'
+import { Drawer } from '@/components/Drawer'
+import { Button } from '@/components/Button'
+import { FormSection, Hint, Label, TextInput } from '@/components/Field'
 import { SimpleList } from './SimpleList'
 import { TemplatesTab } from './TemplatesTab'
 import type { ProductRow, SimpleTable } from './types'
@@ -56,12 +59,14 @@ export function MastersPage() {
   const webinar = businesses.some((b) => b.type === BT.WEBINAR || b.subs.some((x) => x.type === BT.WEBINAR))
   // Brand deal steps: only with a Brand Deals business
   const brandDeals = businesses.some((b) => b.type === BT.BRAND_DEALS || b.subs.some((x) => x.type === BT.BRAND_DEALS))
-  // Podcast Studios: only with a Paid Podcast / Studio Rental business
-  const studios = businesses.some((b) => isStudioType(b.type))
   const term = useTerm()
   // a one-business workspace (e.g. Dr. Amiett Kumar): no business types, services or WhatsApp messages tabs
   const single = !!useTenant().extra_pages?.includes('single-business')
-  const tabs = TABS.map((t) => (t.id === 'goods' ? { ...t, label: term(t.label) } : t)).filter((t) => (webinar || !WEBINAR_TABS.includes(t.id)) && (brandDeals || t.id !== 'deal_steps') && (studios || t.id !== 'podcast_studios') && !(single && SINGLE_HIDDEN.includes(t.id)))
+  // Podcast Studios: only with a Paid Podcast / Studio Rental business (Dr. Amiett Kumar's Personal Branding has no studio)
+  const studios = !single && businesses.some((b) => isStudioType(b.type))
+  // its Paid Podcast business sells services (podcast packages)
+  const podcast = businesses.some((b) => b.type === BT.PAID_PODCAST)
+  const tabs = TABS.map((t) => (t.id === 'goods' ? { ...t, label: term(t.label) } : t)).filter((t) => (webinar || !WEBINAR_TABS.includes(t.id)) && (brandDeals || t.id !== 'deal_steps') && (studios || t.id !== 'podcast_studios') && !(single && SINGLE_HIDDEN.includes(t.id) && !(podcast && t.id === 'products')))
   const tab = (tabs.find((t) => t.id === params.get('tab'))?.id ?? 'overview') as Tab
   const [notice, setNotice] = useState<{ ok?: string; error?: string }>({})
   const go = (t: Tab) => {
@@ -124,9 +129,10 @@ function Overview({ go, webinar, brandDeals, studios }: { go: (t: Tab) => void; 
   const tenant = useTenant()
   const term = useTerm()
   const single = !!tenant.extra_pages?.includes('single-business')
+  const podcast = useAuth().businesses.some((b) => b.type === BT.PAID_PODCAST)
   const [counts, setCounts] = useState<Record<string, number>>({})
   // the same lists, in the same order, as the tabs
-  const rows = TABS.filter((t) => t.id !== 'overview' && (webinar || !WEBINAR_TABS.includes(t.id)) && (brandDeals || t.id !== 'deal_steps') && (studios || t.id !== 'podcast_studios') && !(single && SINGLE_HIDDEN.includes(t.id)) && ABOUT[t.id]).map((t) => ({ tab: t.id, label: t.id === 'goods' ? term(t.label) : t.label, ...ABOUT[t.id]! }))
+  const rows = TABS.filter((t) => t.id !== 'overview' && (webinar || !WEBINAR_TABS.includes(t.id)) && (brandDeals || t.id !== 'deal_steps') && (studios || t.id !== 'podcast_studios') && !(single && SINGLE_HIDDEN.includes(t.id) && !(podcast && t.id === 'products')) && ABOUT[t.id]).map((t) => ({ tab: t.id, label: t.id === 'goods' ? term(t.label) : t.label, ...ABOUT[t.id]! }))
   useEffect(() => {
     void Promise.all(
       Object.values(ABOUT).map(({ table: t }) => {
@@ -199,6 +205,9 @@ function ProductsTab({ canEdit, onNotice, kind = 'service' }: { canEdit: boolean
   // workspaces whose courses come only from TagMango: no adding here, synced courses can't be edited
   const fromTagMango = kind === 'product' && (tenant.extra_pages ?? []).includes('courses-from-tagmango')
   const locked = (p: ProductRow) => p.source === 'tagmango'
+  // a TagMango course: only its level is set here
+  const [levelFor, setLevelFor] = useState<ProductRow | null>(null)
+  const courses = kind === 'product'
 
   const load = useCallback(() => {
     listProducts(tenant.id)
@@ -258,6 +267,7 @@ function ProductsTab({ canEdit, onNotice, kind = 'service' }: { canEdit: boolean
                 <th className="right">Price</th>
                 <th>GST</th>
                 <th className="right">With GST</th>
+                {courses && <th className="right">Level</th>}
                 <th>Status</th>
                 {canEdit && <th />}
               </tr>
@@ -266,7 +276,11 @@ function ProductsTab({ canEdit, onNotice, kind = 'service' }: { canEdit: boolean
               {paged.map((p) => {
                 const total = Number(p.price) * (1 + (p.gst_applicable ? Number(p.gst_rate) : 0) / 100)
                 return (
-                  <tr key={p.id} className={canEdit && !locked(p) ? 'is-clickable' : undefined} onClick={() => canEdit && !locked(p) && setDrawer({ product: p })}>
+                  <tr
+                    key={p.id}
+                    className={canEdit && (!locked(p) || courses) ? 'is-clickable' : undefined}
+                    onClick={() => canEdit && (locked(p) ? courses && setLevelFor(p) : setDrawer({ product: p }))}
+                  >
                     <td>
                       <b>{p.name}</b>
                       {locked(p) && <span className="badge badge-warning" style={{ marginLeft: 8 }}>TagMango</span>}
@@ -276,12 +290,13 @@ function ProductsTab({ canEdit, onNotice, kind = 'service' }: { canEdit: boolean
                     <td className="right nowrap">{money(p.price)}</td>
                     <td>{p.gst_applicable ? `${Number(p.gst_rate)}%` : <span className="muted">No GST</span>}</td>
                     <td className="right nowrap">{money(total)}</td>
+                    {courses && <td className="right">L{p.level ?? 0}</td>}
                     <td>
                       <span className={cn('badge', p.is_active ? 'badge-success' : 'badge-muted')}>{p.is_active ? 'Active' : 'Inactive'}</span>
                     </td>
                     {canEdit && (
                       <td className="right">
-                        {!locked(p) && <button type="button" className="btn btn-ghost btn-icon btn-sm" aria-label={`Edit ${p.name}`}>
+                        {(!locked(p) || courses) && <button type="button" className="btn btn-ghost btn-icon btn-sm" aria-label={`Edit ${p.name}`}>
                           <Pencil size={15} />
                         </button>}
                       </td>
@@ -294,6 +309,17 @@ function ProductsTab({ canEdit, onNotice, kind = 'service' }: { canEdit: boolean
         </div>
 )}
 </Paged>
+      )}
+      {levelFor && (
+        <LevelDrawer
+          course={levelFor}
+          onClose={() => setLevelFor(null)}
+          onSaved={(msg) => {
+            setLevelFor(null)
+            onNotice({ ok: msg })
+            load()
+          }}
+        />
       )}
       {drawer && (
         <ProductDrawer
@@ -311,5 +337,51 @@ function ProductsTab({ canEdit, onNotice, kind = 'service' }: { canEdit: boolean
         />
       )}
     </>
+  )
+}
+
+/** A TagMango course's level (its other details come from TagMango and stay read only here) */
+function LevelDrawer({ course, onClose, onSaved }: { course: ProductRow; onClose: () => void; onSaved: (msg: string) => void }) {
+  const [level, setLevel] = useState(String(course.level ?? 0))
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  async function save() {
+    const n = Number(level)
+    if (level.trim() === '' || !Number.isInteger(n) || n < 0) return setError('Enter a whole number, 0 or more.')
+    setBusy(true)
+    setError(null)
+    const { error: e } = await db().from('products').update({ level: n }).eq('id', course.id)
+    if (e) {
+      setBusy(false)
+      return setError(e.message)
+    }
+    onSaved(`${course.name}: level ${n}.`)
+  }
+  return (
+    <Drawer
+      open
+      width={480}
+      onClose={onClose}
+      title={`Level · ${course.name}`}
+      footer={
+        <>
+          <Button variant="outline" onClick={onClose}>
+            Cancel
+          </Button>
+          <div className="foot-end">
+            {error && <p className="err-text">{error}</p>}
+            <Button disabled={busy} onClick={() => void save()}>
+              {busy ? 'Saving…' : 'Save'}
+            </Button>
+          </div>
+        </>
+      }
+    >
+      <FormSection title="Course level" description="This course comes from TagMango: its name and price are set there. Only its level is set here.">
+        <Label htmlFor="c-level">Level</Label>
+        <TextInput id="c-level" type="number" min={0} step={1} value={level} onChange={(e) => setLevel(e.target.value)} autoFocus />
+        <Hint>0 by default. A student shows under the highest level they’ve bought (Students → Board).</Hint>
+      </FormSection>
+    </Drawer>
   )
 }

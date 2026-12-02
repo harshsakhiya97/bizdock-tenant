@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { MultiSelect } from '@/components/MultiSelect'
 import { useKept } from '@/lib/useKept'
 import { Link } from 'react-router'
 import { Ban, CheckCheck, Eye, Megaphone, MessageCircleReply, Plus, RefreshCw, Send, XCircle } from 'lucide-react'
@@ -27,7 +28,6 @@ import {
   type PersonState,
 } from './api'
 import { NewCampaignDrawer } from './NewCampaignDrawer'
-import { Select } from '@/components/Field'
 
 const EMPTY_STATS = (c: Campaign): CampaignStats => ({ campaign_id: c.id, total: c.total, queued: 0, sent: 0, delivered: 0, seen: 0, replied: 0, failed: 0, cancelled: 0 })
 
@@ -39,7 +39,7 @@ export function CampaignsPage() {
   const [members, setMembers] = useState<MemberOption[]>([])
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
-  const [f, setF] = useKept(`wa-campaigns.${tenant.id}`, { q: '', status: '' })
+  const [f, setF] = useKept<{ q: string; statuses: string[] }>(`wa-campaigns.${tenant.id}.m`, { q: '', statuses: [] })
   const [adding, setAdding] = useState(false)
   const [open, setOpen] = useState<Campaign | null>(null)
   const [cancelling, setCancelling] = useState<Campaign | null>(null)
@@ -50,7 +50,12 @@ export function CampaignsPage() {
     listCampaigns(tenant.id)
       .then(async (list) => {
         setRows(list)
-        setStats(await campaignStats(tenant.id, list.map((c) => c.id)))
+        setStats(
+          await campaignStats(
+            tenant.id,
+            list.map((c) => c.id),
+          ),
+        )
       })
       .catch((e: Error) => setError(e.message))
   }, [tenant.id])
@@ -68,7 +73,7 @@ export function CampaignsPage() {
 
   const visible = useMemo(() => {
     const q = f.q.trim().toLowerCase()
-    return (rows ?? []).filter((c) => (!f.status || c.status === f.status) && (!q || `${c.name} ${c.template}`.toLowerCase().includes(q)))
+    return (rows ?? []).filter((c) => (!f.statuses.length || f.statuses.includes(c.status)) && (!q || `${c.name} ${c.template}`.toLowerCase().includes(q)))
   }, [rows, f])
 
   const totals = useMemo(() => {
@@ -155,16 +160,17 @@ export function CampaignsPage() {
       <div className="panel">
         <div className="panel-filters">
           <SearchInput placeholder="Campaign or template" value={f.q} onChange={(v) => setF((x) => ({ ...x, q: v }))} width={240} />
-          <Select className="input input-sm filter-select" value={f.status} onChange={(e) => setF((x) => ({ ...x, status: e.target.value }))} aria-label="Status">
-            <option value="">All statuses</option>
-            {Object.entries(CAMPAIGN_STATUS).map(([k, v]) => (
-              <option key={k} value={k}>
-                {v.label}
-              </option>
-            ))}
-          </Select>
-          {(f.q || f.status) && (
-            <button type="button" className="clear-btn" onClick={() => setF({ q: '', status: '' })}>
+          <MultiSelect
+            className="input-sm filter-select"
+            value={f.statuses}
+            onChange={(v) => setF((x) => ({ ...x, statuses: v }))}
+            ariaLabel="Status"
+            placeholder="All statuses"
+            noun="statuses"
+            options={Object.entries(CAMPAIGN_STATUS).map(([k, v]) => ({ value: k, label: v.label }))}
+          />
+          {!!(f.q || f.statuses.length) && (
+            <button type="button" className="clear-btn" onClick={() => setF({ q: '', statuses: [] })}>
               Reset
             </button>
           )}
@@ -295,8 +301,7 @@ function CampaignReport({ campaign: c, stats: s, by, onClose }: { campaign: Camp
   }, [tenant.id, c.id])
 
   const match = (p: CampaignPerson, x: Filter) =>
-    !x ||
-    (x === 'replied' ? !!p.replied_at : x === 'notdelivered' ? p.state === 'sent' : x === 'delivered' ? p.state === 'delivered' || p.state === 'read' : p.state === x)
+    !x || (x === 'replied' ? !!p.replied_at : x === 'notdelivered' ? p.state === 'sent' : x === 'delivered' ? p.state === 'delivered' || p.state === 'read' : p.state === x)
   const count = (x: Filter) => (people ?? []).filter((p) => match(p, x)).length
   const shown = useMemo(() => {
     const t = q.trim().toLowerCase()

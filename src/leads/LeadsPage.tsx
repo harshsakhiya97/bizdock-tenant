@@ -1,4 +1,5 @@
 import { withSrNo } from '../lib/csv'
+import { useLeadsScope } from '@/business/useLeadsScope'
 import { BT } from '@/auth/auth-context'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
@@ -17,6 +18,8 @@ import { Act, Acts } from '@/components/Acts'
 import { useAiRows } from '@/ai/insights'
 import { ConfirmModal, Empty, PageFoot, PageHead, SearchInput, StatCard } from '@/components/ui'
 import { SearchSelect } from '@/components/SearchSelect'
+import { MultiSelect } from '@/components/MultiSelect'
+import { DIRECTIONS } from './directions'
 import { listFunnels, listTenantSheets } from '@/funnels/api'
 import type { FunnelRow, StageRow } from '@/funnels/types'
 import { cn } from '@/lib/cn'
@@ -35,7 +38,21 @@ import { defaultRange, DateRangePicker, isoDay, type Range } from '@/components/
 import { listCustomerRevenue, type Revenue } from './customers'
 import { Select } from '@/components/Field'
 
-type Filters = { q: string; funnel: string; sheet: string; source: string; temp: string; owner: string; followUp: string; form: string; step: string; archived: boolean; sort: string; range: Range }
+type Filters = {
+  direction?: string[]
+  q: string
+  funnel: string
+  sheet: string
+  source: string
+  temp: string
+  owner: string
+  followUp: string
+  form: string
+  step: string
+  archived: boolean
+  sort: string
+  range: Range
+}
 /** Paid Podcast → Leads board */
 const POD_COLS: KanbanCol[] = [
   { key: 'leads', label: 'Leads', color: '#94a3b8' },
@@ -46,7 +63,7 @@ const POD_COLS: KanbanCol[] = [
 ]
 /** Creative Studio → Leads board: no meetings */
 const STUDIO_COLS: KanbanCol[] = POD_COLS.filter((c) => c.key !== 'meetings')
-const EMPTY: Filters = { q: '', funnel: '', sheet: '', source: '', temp: '', owner: '', followUp: '', form: '', step: '', archived: false, sort: 'newest', range: defaultRange() }
+const EMPTY: Filters = { direction: [], q: '', funnel: '', sheet: '', source: '', temp: '', owner: '', followUp: '', form: '', step: '', archived: false, sort: 'newest', range: defaultRange() }
 // the lead's creation date in the picked range
 const inRange = (iso: string, r: Range) => r.key === 'all' || ((d) => d >= r.from && d <= r.to)(isoDay(new Date(iso)))
 
@@ -59,7 +76,13 @@ const NO_FUNNEL_LOST = { id: '', funnel_id: '', name: 'Lost', kind: 'lost', note
 
 /** an extra form field by name (any case / spacing) */
 const extraOf = (l: LeadRow, key: string) => {
-  const hit = Object.entries(l.extra ?? {}).find(([k]) => k.trim().toLowerCase().replace(/[^a-z0-9]+/g, '_') === key)
+  const hit = Object.entries(l.extra ?? {}).find(
+    ([k]) =>
+      k
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '_') === key,
+  )
   return hit && hit[1] != null ? String(hit[1]).trim() : ''
 }
 /** when the form was sent (its "submitted" field), else when the lead was added: "30 Oct 2026, 10:59 am" */
@@ -81,12 +104,15 @@ const FORM_STEPS = [
   { value: 'meeting', label: 'Meeting scheduled' },
 ] as const
 /** how far the lead got through the forms */
-const formStep = (l: LeadRow, x: LeadExtras | undefined): 'optin' | 'vsl' | 'meeting' =>
-  x?.meeting_status ? 'meeting' : l.extra?.vsl_form_at || l.extra?.call_booked_at ? 'vsl' : 'optin'
+const formStep = (l: LeadRow, x: LeadExtras | undefined): 'optin' | 'vsl' | 'meeting' => (x?.meeting_status ? 'meeting' : l.extra?.vsl_form_at || l.extra?.call_booked_at ? 'vsl' : 'optin')
 
 /** Leads, or (customers) leads with a confirmed / completed booking and their revenue. */
 export function LeadsPage({ customers = false }: { customers?: boolean }) {
   const tenant = useTenant()
+  // Dr. Amiett Kumar: only the picked business's leads
+  const scopeBiz = useLeadsScope()
+  // Dr. Amiett Kumar (Personal Branding): no Funnel / Funnel step filters
+  const noFunnelFilters = !!tenant.extra_pages?.includes('single-business')
   const { can, scope, membership, businesses } = useAuth()
   const { selected, sub, inScope } = useBusiness()
   const me = membership?.id
@@ -152,7 +178,14 @@ export function LeadsPage({ customers = false }: { customers?: boolean }) {
     const wasFirst = first.current
     first.current = false
     setAllLoaded(false)
-    Promise.all([listLeads(tenant.id, (part) => !done && setLeads(part), { cached: wasFirst }).finally(() => (done = true)), listFunnels(tenant.id), listSources(tenant.id), listLostReasons(tenant.id), listMemberOptions(tenant.id), listCustomerRevenue(tenant.id, businesses)])
+    Promise.all([
+      listLeads(tenant.id, (part) => !done && setLeads(part), { cached: wasFirst, business: scopeBiz }).finally(() => (done = true)),
+      listFunnels(tenant.id),
+      listSources(tenant.id),
+      listLostReasons(tenant.id),
+      listMemberOptions(tenant.id),
+      listCustomerRevenue(tenant.id, businesses, scopeBiz),
+    ])
       .then(([l, f, s, r, m, rv]) => {
         setLeads(l)
         setAllLoaded(true)
@@ -163,7 +196,7 @@ export function LeadsPage({ customers = false }: { customers?: boolean }) {
         setMembers(m)
       })
       .catch((e: Error) => setNotice({ error: e.message }))
-  }, [tenant.id, businesses])
+  }, [tenant.id, businesses, scopeBiz])
   useEffect(load, [load])
   useEffect(() => {
     listTenantSheets(tenant.id).then(setSheets, () => setSheets([]))
@@ -180,11 +213,11 @@ export function LeadsPage({ customers = false }: { customers?: boolean }) {
   const loadExtras = useCallback(() => {
     if (customers) return
     // the extra columns load after the leads: a slow moment is tried again once, and never blocks the list
-    retryOnce(() => listLeadExtras(tenant.id, sub?.id ?? null))
+    retryOnce(() => listLeadExtras(tenant.id, sub?.id ?? null, null, scopeBiz))
       .then(setExtras)
       .catch(() => setNotice({ error: 'Some columns (last comment, follow-ups done) couldn’t load just now — reload to try again.' }))
     listOutcomes(tenant.id).then(setOutcomes)
-  }, [customers, sub, tenant.id])
+  }, [customers, sub, tenant.id, scopeBiz])
   useEffect(loadExtras, [loadExtras])
   // Paid Podcast: each lead's VSL form / meetings, for the Funnel step filter
   const [podFacts, setPodFacts] = useState<Map<string, PodFacts>>(new Map())
@@ -205,10 +238,7 @@ export function LeadsPage({ customers = false }: { customers?: boolean }) {
       () => setFuDone(new Set()),
     )
   }, [stepped, pod, tenant.id])
-  const factsOf = useCallback(
-    (id: string): PodFacts | undefined => (pod ? podFacts.get(id) : { vsl: false, booked: false, done: false, noshow: false, fu: fuDone.has(id) }),
-    [pod, podFacts, fuDone],
-  )
+  const factsOf = useCallback((id: string): PodFacts | undefined => (pod ? podFacts.get(id) : { vsl: false, booked: false, done: false, noshow: false, fu: fuDone.has(id) }), [pod, podFacts, fuDone])
 
   /** the row's Follow-up button: mark the pending follow-up done (or record one done now) */
   async function openLogFollowUp(l: LeadRow) {
@@ -229,13 +259,23 @@ export function LeadsPage({ customers = false }: { customers?: boolean }) {
         completed_at: null,
         completed_by: null,
         created_at: new Date().toISOString(),
-        leads: { id: l.id, first_name: l.first_name, last_name: l.last_name, phone: l.phone, whatsapp: l.whatsapp, business_id: l.business_id, sub_business_id: l.sub_business_id, funnel_id: l.funnel_id ?? '', stage_id: l.stage_id ?? '', owner_id: l.owner_id },
+        leads: {
+          id: l.id,
+          first_name: l.first_name,
+          last_name: l.last_name,
+          phone: l.phone,
+          whatsapp: l.whatsapp,
+          business_id: l.business_id,
+          sub_business_id: l.sub_business_id,
+          funnel_id: l.funnel_id ?? '',
+          stage_id: l.stage_id ?? '',
+          owner_id: l.owner_id,
+        },
       },
     )
   }
   // ✕ = Lost: the funnel's Lost stage; a lead in no funnel (e.g. Brand Deal) is marked lost with a reason instead
-  const lostStageOf = (l: LeadRow): StageRow | null =>
-    l.funnel_id ? (funnels.find((f) => f.id === l.funnel_id)?.funnel_stages.find((s) => s.kind === 'lost') ?? null) : NO_FUNNEL_LOST
+  const lostStageOf = (l: LeadRow): StageRow | null => (l.funnel_id ? (funnels.find((f) => f.id === l.funnel_id)?.funnel_stages.find((s) => s.kind === 'lost') ?? null) : NO_FUNNEL_LOST)
 
   // /leads?open=<id> (from Follow-ups / My Day) opens that lead once the list is loaded
   const [importing, setImporting] = useState(false)
@@ -250,10 +290,7 @@ export function LeadsPage({ customers = false }: { customers?: boolean }) {
   }, [openId, navigate])
 
   // funnels of the business picked in the top bar (or all businesses)
-  const scopedFunnels = useMemo(
-    () => funnels.filter((f) => !selected || (f.business_id === selected.id && (!sub || f.sub_business_id === sub.id))),
-    [funnels, selected, sub],
-  )
+  const scopedFunnels = useMemo(() => funnels.filter((f) => !selected || (f.business_id === selected.id && (!sub || f.sub_business_id === sub.id))), [funnels, selected, sub])
   // no Funnel / Source filter in any business: all funnels (Studio Rental with one funnel: that one)
   const funnel = studio && scopedFunnels.length === 1 ? scopedFunnels[0] : null
   // the Sheet filter: the sheets of the funnels in view (one funnel open: its sheets)
@@ -282,56 +319,59 @@ export function LeadsPage({ customers = false }: { customers?: boolean }) {
     const scopedIds = new Set(funnels.filter((f) => !selected || f.business_id === selected.id).map((f) => f.id))
     // a lead of a funnel that's turned off (not in the list) still counts in its own business, as in the cards
     const known = new Set(funnels.map((f) => f.id))
-    return (leads ?? [])
-      .filter((l) => l.is_archived === filters.archived)
-      // leads imported without a funnel: in "All funnels" (their business) and "No funnel"
-      .filter((l) =>
-        noFunnel
-          ? !l.funnel_id && (!selected || l.business_id === selected.id)
-          : funnel
-            ? l.funnel_id === funnel.id
-            : l.funnel_id && known.has(l.funnel_id)
-              ? scopedIds.has(l.funnel_id)
-              : !selected || l.business_id === selected.id,
-      )
-      // a sub-business picked in the top bar narrows to its leads
-      .filter((l) => !sub || inScope(l.business_id, l.sub_business_id))
-      .filter(
-        (l) =>
-          !q ||
-          fullName(l).toLowerCase().includes(q) ||
-          l.phone.replace(/\D/g, '').includes(q.replace(/\D/g, '') || '¤') ||
-          (l.email ?? '').toLowerCase().includes(q) ||
-          (l.city ?? '').toLowerCase().includes(q),
-      )
-      .filter((l) => !filters.funnel || (filters.funnel === 'none' ? !l.funnel_id : l.funnel_id === filters.funnel))
-      .filter((l) => studio || !filters.source || l.source_id === filters.source)
-      .filter((l) => !filters.sheet || (filters.sheet === 'none' ? !l.sheet_id : l.sheet_id === filters.sheet))
-      .filter((l) => !filters.temp || l.temperature === filters.temp)
-      .filter((l) => inRange(l.created_at, filters.range))
-      .filter((l) => !pp || !filters.form || formStep(l, extras.get(l.id)) === filters.form)
-      .filter((l) => !filters.owner || (filters.owner === 'none' ? !l.owner_id : l.owner_id === filters.owner))
-      .filter((l) => {
-        if (!stepped || !filters.step) return true
-        const st = STEPS.find((x) => x.key === filters.step)
-        return !st || st.pick(l, factsOf(l.id), wonStages)
-      })
-      .filter((l) => {
-        if (stepped || !filters.followUp) return true
-        const d = l.next_follow_up_at ? new Date(l.next_follow_up_at) : null
-        if (filters.followUp === 'none') return !d
-        if (!d) return false
-        if (filters.followUp === 'overdue') return d < now
-        if (filters.followUp === 'today') return d >= now && d < endToday
-        return d >= endToday
-      })
-      .sort((a, b) => {
-        if (filters.sort === 'name') return fullName(a).localeCompare(fullName(b))
-        if (filters.sort === 'updated') return b.updated_at.localeCompare(a.updated_at)
-        if (filters.sort === 'follow_up')
-          return (a.next_follow_up_at ?? '9999').localeCompare(b.next_follow_up_at ?? '9999')
-        return b.created_at.localeCompare(a.created_at)
-      })
+    return (
+      (leads ?? [])
+        .filter((l) => l.is_archived === filters.archived)
+        // leads imported without a funnel: in "All funnels" (their business) and "No funnel"
+        .filter((l) =>
+          noFunnel
+            ? !l.funnel_id && (!selected || l.business_id === selected.id)
+            : funnel
+              ? l.funnel_id === funnel.id
+              : l.funnel_id && known.has(l.funnel_id)
+                ? scopedIds.has(l.funnel_id)
+                : !selected || l.business_id === selected.id,
+        )
+        // a sub-business picked in the top bar narrows to its leads
+        .filter((l) => !sub || inScope(l.business_id, l.sub_business_id))
+        .filter(
+          (l) =>
+            !q ||
+            fullName(l).toLowerCase().includes(q) ||
+            l.phone.replace(/\D/g, '').includes(q.replace(/\D/g, '') || '¤') ||
+            (l.email ?? '').toLowerCase().includes(q) ||
+            (l.city ?? '').toLowerCase().includes(q),
+        )
+        .filter((l) => noFunnelFilters || !filters.funnel || (filters.funnel === 'none' ? !l.funnel_id : l.funnel_id === filters.funnel))
+        .filter((l) => studio || !filters.source || l.source_id === filters.source)
+        .filter((l) => !filters.sheet || (filters.sheet === 'none' ? !l.sheet_id : l.sheet_id === filters.sheet))
+        .filter((l) => !filters.temp || l.temperature === filters.temp)
+        // Inbound / Outbound (Personal Branding); 'none' = not picked
+        .filter((l) => !pod || !filters.direction?.length || filters.direction.includes(l.lead_direction ?? 'none'))
+        .filter((l) => inRange(l.created_at, filters.range))
+        .filter((l) => !pp || !filters.form || formStep(l, extras.get(l.id)) === filters.form)
+        .filter((l) => !filters.owner || (filters.owner === 'none' ? !l.owner_id : l.owner_id === filters.owner))
+        .filter((l) => {
+          if (noFunnelFilters || !stepped || !filters.step) return true
+          const st = STEPS.find((x) => x.key === filters.step)
+          return !st || st.pick(l, factsOf(l.id), wonStages)
+        })
+        .filter((l) => {
+          if (stepped || !filters.followUp) return true
+          const d = l.next_follow_up_at ? new Date(l.next_follow_up_at) : null
+          if (filters.followUp === 'none') return !d
+          if (!d) return false
+          if (filters.followUp === 'overdue') return d < now
+          if (filters.followUp === 'today') return d >= now && d < endToday
+          return d >= endToday
+        })
+        .sort((a, b) => {
+          if (filters.sort === 'name') return fullName(a).localeCompare(fullName(b))
+          if (filters.sort === 'updated') return b.updated_at.localeCompare(a.updated_at)
+          if (filters.sort === 'follow_up') return (a.next_follow_up_at ?? '9999').localeCompare(b.next_follow_up_at ?? '9999')
+          return b.created_at.localeCompare(a.created_at)
+        })
+    )
   }, [leads, filters, funnel, funnels, noFunnel, selected, sub, inScope, pp, extras, stepped, STEPS, factsOf, wonStages])
 
   // Step column: the furthest step the lead has reached (Paid Podcast / Creative Studio)
@@ -358,12 +398,7 @@ export function LeadsPage({ customers = false }: { customers?: boolean }) {
     return m
   }, [stepped, STEPS, leads, selected, sub, inScope, factsOf, wonStages])
   const kindOf = (l: LeadRow) => stageById.get(l.stage_id ?? '')?.kind ?? 'open'
-  const visible =
-    stageTab === 'all'
-      ? base
-      : funnel
-        ? base.filter((l) => l.stage_id === stageTab)
-        : base.filter((l) => kindOf(l) === stageTab)
+  const visible = stageTab === 'all' ? base : funnel ? base.filter((l) => l.stage_id === stageTab) : base.filter((l) => kindOf(l) === stageTab)
   useEffect(() => {
     if (!stepped || view !== 'board') return
     let live = true
@@ -437,7 +472,10 @@ export function LeadsPage({ customers = false }: { customers?: boolean }) {
       // per category (the Category filter's numbers)
       temps: Object.fromEntries(TEMPERATURES.map((t) => [t.value, base.filter((l) => l.temperature === t.value).length])) as Record<string, number>,
       // every category's count (the Leads card)
-      cats: [...TEMPERATURES.map((t) => `${base.filter((l) => l.temperature === t.value).length} ${t.label.toLowerCase()}`), ...(base.some((l) => !l.temperature) ? [`${base.filter((l) => !l.temperature).length} no category`] : [])].join(' · '),
+      cats: [
+        ...TEMPERATURES.map((t) => `${base.filter((l) => l.temperature === t.value).length} ${t.label.toLowerCase()}`),
+        ...(base.some((l) => !l.temperature) ? [`${base.filter((l) => !l.temperature).length} no category`] : []),
+      ].join(' · '),
       won: base.filter((l) => kindOf(l) === 'won').length,
       bookings: base.reduce((n, l) => n + (revenue?.get(l.id)?.count ?? 0), 0),
       billed: base.reduce((n, l) => n + (revenue?.get(l.id)?.billed ?? 0), 0),
@@ -509,17 +547,22 @@ export function LeadsPage({ customers = false }: { customers?: boolean }) {
     if (stage === NO_FUNNEL_LOST) {
       // no funnel: the lost reason, category Not interested, and a note in its activity
       const why = lostReasons.find((r) => r.id === lostReasonId)?.name
-      await run(async () => {
-        await updateLeads(ids, { lost_reason_id: lostReasonId, temperature: 'not_interested' })
-        await logActivity(tenant.id, me, ids, { kind: 'note', note: ['Marked lost', why, note.trim()].filter(Boolean).join(' · ') })
-      }, `${ids.length === 1 ? Word : `${ids.length} ${word}s`} marked lost.`)
+      await run(
+        async () => {
+          await updateLeads(ids, { lost_reason_id: lostReasonId, temperature: 'not_interested' })
+          await logActivity(tenant.id, me, ids, { kind: 'note', note: ['Marked lost', why, note.trim()].filter(Boolean).join(' · ') })
+        },
+        `${ids.length === 1 ? Word : `${ids.length} ${word}s`} marked lost.`,
+      )
       return
     }
-    await run(async () => {
-      await updateLeads(ids, { stage_id: stage.id, lost_reason_id: stage.kind === 'lost' ? lostReasonId : null })
-      for (const id of ids)
-        await logActivity(tenant.id, me, [id], { kind: 'stage', from_stage_id: from.get(id) ?? null, to_stage_id: stage.id, note: note.trim() || null })
-    }, `${ids.length === 1 ? Word : `${ids.length} ${word}s`} moved to ${stage.name}.`)
+    await run(
+      async () => {
+        await updateLeads(ids, { stage_id: stage.id, lost_reason_id: stage.kind === 'lost' ? lostReasonId : null })
+        for (const id of ids) await logActivity(tenant.id, me, [id], { kind: 'stage', from_stage_id: from.get(id) ?? null, to_stage_id: stage.id, note: note.trim() || null })
+      },
+      `${ids.length === 1 ? Word : `${ids.length} ${word}s`} moved to ${stage.name}.`,
+    )
   }
 
   function exportCsv() {
@@ -542,7 +585,9 @@ export function LeadsPage({ customers = false }: { customers?: boolean }) {
         new Date(l.created_at).toLocaleDateString('en-IN'),
       ]),
     ]
-    const csv = withSrNo(rows).map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n')
+    const csv = withSrNo(rows)
+      .map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(','))
+      .join('\n')
     const a = document.createElement('a')
     a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }))
     a.download = `${word}s${funnel ? ` - ${funnel.name}` : ''}.csv`
@@ -550,7 +595,7 @@ export function LeadsPage({ customers = false }: { customers?: boolean }) {
     URL.revokeObjectURL(a.href)
   }
 
-  const setF = (k: keyof Filters, v: string | boolean | Range) => {
+  const setF = (k: keyof Filters, v: string | string[] | boolean | Range) => {
     setFilters((f) => ({ ...f, [k]: v }))
     setPicked(new Set())
   }
@@ -570,20 +615,12 @@ export function LeadsPage({ customers = false }: { customers?: boolean }) {
               </button>
             )}
             {can('leads', 'add') && !customers && (
-              <button
-                type="button"
-                className="btn btn-outline"
-                onClick={() => setImporting(true)}
-              >
+              <button type="button" className="btn btn-outline" onClick={() => setImporting(true)}>
                 <Upload size={15} /> Import
               </button>
             )}
             {can('leads', 'add') && !customers && (
-              <button
-                type="button"
-                className="btn btn-primary"
-                onClick={() => setAdding(true)}
-              >
+              <button type="button" className="btn btn-primary" onClick={() => setAdding(true)}>
                 <Plus size={16} /> Add lead
               </button>
             )}
@@ -598,30 +635,59 @@ export function LeadsPage({ customers = false }: { customers?: boolean }) {
           <StatCard icon={Users} tone="brand" value={stats.total} label="Customers" hint={`${stats.newWeek} new this week`} onClick={showLeads('Customers', () => true)} />
           <StatCard icon={CalendarCheck} tone="info" value={stats.bookings} label="Bookings" hint="Confirmed & completed" onClick={showLeads('With bookings', (l) => !!revenue?.get(l.id)?.count)} />
           <StatCard icon={BadgeIndianRupee} tone="success" value={money(stats.billed)} label="Revenue" hint="Billed, with GST" onClick={showLeads('Revenue', (l) => !!revenue?.get(l.id)?.billed)} />
-          <StatCard icon={Wallet} tone="warning" value={money(stats.paid)} label="Received" hint={`${money(Math.max(0, stats.billed - stats.paid))} balance`} onClick={showLeads('Received', (l) => !!revenue?.get(l.id)?.paid)} />
+          <StatCard
+            icon={Wallet}
+            tone="warning"
+            value={money(stats.paid)}
+            label="Received"
+            hint={`${money(Math.max(0, stats.billed - stats.paid))} balance`}
+            onClick={showLeads('Received', (l) => !!revenue?.get(l.id)?.paid)}
+          />
         </div>
       ) : (
-      <div className="stat-grid">
-        <StatCard icon={Users} tone="brand" value={cards.total} label="Leads" hint={cards.cats} onClick={showLeads('Leads', () => true)} />
-        <StatCard icon={UserPlus} tone="info" value={cards.newWeek} label="New this week" onClick={showLeads('New this week', (l) => l.created_at >= new Date(Date.now() - 7 * 864e5).toISOString())} />
-        <StatCard icon={CalendarClock} tone="warning" value={cards.due} label="Follow-ups due today" hint={cards.overdue ? `${cards.overdue} overdue` : undefined} onClick={showLeads('Follow-ups due today', (l) => !!l.next_follow_up_at && new Date(l.next_follow_up_at) < new Date(new Date().setHours(24, 0, 0, 0)))} />
-        <StatCard icon={Trophy} tone="success" value={cards.won} label="Won" hint={cards.total ? `${Math.round((cards.won / cards.total) * 100)}% conversion` : undefined} onClick={showLeads('Won', (l) => kindOf(l) === 'won')} />
-      </div>
+        <div className="stat-grid">
+          <StatCard icon={Users} tone="brand" value={cards.total} label="Leads" hint={cards.cats} onClick={showLeads('Leads', () => true)} />
+          <StatCard
+            icon={UserPlus}
+            tone="info"
+            value={cards.newWeek}
+            label="New this week"
+            onClick={showLeads('New this week', (l) => l.created_at >= new Date(Date.now() - 7 * 864e5).toISOString())}
+          />
+          <StatCard
+            icon={CalendarClock}
+            tone="warning"
+            value={cards.due}
+            label="Follow-ups due today"
+            hint={cards.overdue ? `${cards.overdue} overdue` : undefined}
+            onClick={showLeads('Follow-ups due today', (l) => !!l.next_follow_up_at && new Date(l.next_follow_up_at) < new Date(new Date().setHours(24, 0, 0, 0)))}
+          />
+          <StatCard
+            icon={Trophy}
+            tone="success"
+            value={cards.won}
+            label="Won"
+            hint={cards.total ? `${Math.round((cards.won / cards.total) * 100)}% conversion` : undefined}
+            onClick={showLeads('Won', (l) => kindOf(l) === 'won')}
+          />
+        </div>
       )}
       <StatRecords show={statShow} onClose={() => setStatShow(null)} rowKey={(l) => l.id} onRow={(l) => openRow(l.id)} />
 
       <div className="panel">
         <div className="panel-filters">
           <SearchInput placeholder="Name, phone, email or city" value={filters.q} onChange={(v) => setF('q', v)} width={230} />
-          <div className="filter-ss">
-            <SearchSelect
-              value={filters.funnel || null}
-              onChange={(v) => setF('funnel', v ?? '')}
-              options={[{ value: '', label: 'All funnels' }, ...scopedFunnels.map((f) => ({ value: f.id, label: f.name })), { value: 'none', label: 'No funnel' }]}
-              placeholder="Funnel"
-              searchPlaceholder="Search funnels…"
-            />
-          </div>
+          {!noFunnelFilters && (
+            <div className="filter-ss">
+              <SearchSelect
+                value={filters.funnel || null}
+                onChange={(v) => setF('funnel', v ?? '')}
+                options={[{ value: '', label: 'All funnels' }, ...scopedFunnels.map((f) => ({ value: f.id, label: f.name })), { value: 'none', label: 'No funnel' }]}
+                placeholder="Funnel"
+                searchPlaceholder="Search funnels…"
+              />
+            </div>
+          )}
           {sheetOpts.length > 0 && (
             <div className="filter-ss">
               <SearchSelect
@@ -643,16 +709,27 @@ export function LeadsPage({ customers = false }: { customers?: boolean }) {
               </option>
             ))}
           </Select>
+          {pod && (
+            <MultiSelect
+              className="input-sm filter-select"
+              value={filters.direction ?? []}
+              onChange={(v) => setF('direction', v)}
+              ariaLabel="Inbound / Outbound"
+              placeholder="Inbound / Outbound"
+              noun="types"
+              options={[...DIRECTIONS, { value: 'none', label: 'Not set' }]}
+            />
+          )}
           {/* customers are always Closed: no Category filter there */}
           {!customers && (
-          <Select className="input input-sm filter-select" value={filters.temp} onChange={(e) => setF('temp', e.target.value)} aria-label="Category">
-            <option value="">Category</option>
-            {TEMPERATURES.map((t) => (
-              <option key={t.value} value={t.value}>
-                {t.label} ({(cards.temps[t.value] ?? 0).toLocaleString('en-IN')})
-              </option>
-            ))}
-          </Select>
+            <Select className="input input-sm filter-select" value={filters.temp} onChange={(e) => setF('temp', e.target.value)} aria-label="Category">
+              <option value="">Category</option>
+              {TEMPERATURES.map((t) => (
+                <option key={t.value} value={t.value}>
+                  {t.label} ({(cards.temps[t.value] ?? 0).toLocaleString('en-IN')})
+                </option>
+              ))}
+            </Select>
           )}
           {pp && (
             <Select className="input input-sm filter-select" value={filters.form} onChange={(e) => setF('form', e.target.value)} aria-label="Form">
@@ -665,14 +742,16 @@ export function LeadsPage({ customers = false }: { customers?: boolean }) {
             </Select>
           )}
           {stepped ? (
-            <Select className="input input-sm filter-select" value={filters.step} onChange={(e) => setF('step', e.target.value)} aria-label="Funnel step">
-              <option value="">Funnel step</option>
-              {STEPS.filter((x) => x.key !== 'optin').map((x) => (
-                <option key={x.key} value={x.key}>
-                  {x.label} ({(stepCounts.get(x.key) ?? 0).toLocaleString('en-IN')})
-                </option>
-              ))}
-            </Select>
+            !noFunnelFilters && (
+              <Select className="input input-sm filter-select" value={filters.step} onChange={(e) => setF('step', e.target.value)} aria-label="Funnel step">
+                <option value="">Funnel step</option>
+                {STEPS.filter((x) => x.key !== 'optin').map((x) => (
+                  <option key={x.key} value={x.key}>
+                    {x.label} ({(stepCounts.get(x.key) ?? 0).toLocaleString('en-IN')})
+                  </option>
+                ))}
+              </Select>
+            )
           ) : (
             <Select className="input input-sm filter-select" value={filters.followUp} onChange={(e) => setF('followUp', e.target.value)} aria-label="Follow-up">
               <option value="">Follow-up</option>
@@ -699,7 +778,7 @@ export function LeadsPage({ customers = false }: { customers?: boolean }) {
               </button>
             </div>
           )}
-          {JSON.stringify({ ...filters, sort: 'newest' }) !== JSON.stringify(EMPTY) && (
+          {JSON.stringify({ ...EMPTY, ...filters, direction: filters.direction ?? [], sort: 'newest' }) !== JSON.stringify(EMPTY) && (
             <button type="button" className="clear-btn" onClick={() => setFilters(EMPTY)}>
               Reset
             </button>
@@ -836,7 +915,13 @@ export function LeadsPage({ customers = false }: { customers?: boolean }) {
         ) : scope('leads') === 'none' ? (
           <Empty icon={Users}>Your access doesn’t include {word}s.</Empty>
         ) : visible.length === 0 ? (
-          <Empty icon={Users}>{filters.archived ? `No archived ${word}s.` : customers ? 'No customers yet. A lead becomes a customer once a booking is confirmed (Paid Podcast: once a payment is received).' : 'No leads here yet.'}</Empty>
+          <Empty icon={Users}>
+            {filters.archived
+              ? `No archived ${word}s.`
+              : customers
+                ? 'No customers yet. A lead becomes a customer once a booking is confirmed (Paid Podcast: once a payment is received).'
+                : 'No leads here yet.'}
+          </Empty>
         ) : stepped && view === 'board' ? (
           !board ? (
             <div className="empty">Loading the board…</div>
@@ -932,127 +1017,117 @@ export function LeadsPage({ customers = false }: { customers?: boolean }) {
           )
         ) : (
           <>
-          <div className="table-wrap">
-            <table className="table">
-              <thead>
-                <tr>
-                  <th style={{ width: 36 }}>
-                    <input
-                      type="checkbox"
-                      className="am-check"
-                      aria-label="Select all"
-                      checked={allPicked}
-                      onChange={() => setPicked(allPicked ? new Set() : new Set(visible.map((l) => l.id)))}
-                    />
-                  </th>
-                  <th>{Word}</th>
-                  {!customers ? (
-                    // the same columns in every business, plus Form (Paid Podcast) or Purpose / Time (Studio Rental)
-                    <>
-                      <th>Category</th>
-                      <th>Source</th>
-                      <th>Funnel</th>
-                      <th>{stepped ? 'Step' : 'Owner'}</th>
-                      {pp && <th>Form</th>}
-                      {studio && (
-                        <>
-                          <th>Purpose</th>
-                          <th>Time</th>
-                        </>
-                      )}
-                      <th>Last comment</th>
-                      <th>Follow-ups done</th>
-                      <th>Next follow-up</th>
-                      <th>Lead date</th>
-                      <th />
-                    </>
-                  ) : (
-                  <>
-                  <th>Source</th>
-                  {!funnel && !studio && <th>Funnel</th>}
-                  <th>Owner</th>
-                  <th>Next follow-up</th>
-                  <th style={{ textAlign: 'right' }}>Bookings</th>
-                  <th style={{ textAlign: 'right' }}>Revenue</th>
-                  <th style={{ textAlign: 'right' }}>Balance</th>
-                  <th>{studio ? 'Lead date' : 'Created'}</th>
-                  </>
-                  )}
-                </tr>
-              </thead>
-              <tbody>
-                {pageRows.map((l) => {
-                  const fu = followUp(l.next_follow_up_at)
-                  return (
-                    <tr key={l.id} className="is-clickable" onClick={() => openRow(l.id)}>
-                      <td onClick={(e) => e.stopPropagation()}>
-                        <input type="checkbox" className="am-check" aria-label={`Select ${fullName(l)}`} checked={picked.has(l.id)} onChange={() => toggle(l.id)} />
-                      </td>
-                      <td>
-                        <span className="strong">{fullName(l)}</span>
-                        <div className="muted small">
-                          {l.phone}
-                          {l.city ? ` · ${l.city}` : ''}
-                        </div>
-                        {l.tags.length > 0 && (
-                          <div className="row" style={{ gap: 4, flexWrap: 'wrap', marginTop: 3 }}>
-                            {l.tags.map((t) => (
-                              <span key={t} className="tag-chip tag-chip-sm">
-                                {t}
-                              </span>
-                            ))}
-                          </div>
-                        )}
-                      </td>
-                      {!customers ? (
-                        <LeadCells
-                          kind={pp ? 'pp' : studio ? 'studio' : 'default'}
-                          l={l}
-                          x={extras.get(l.id)}
-                          source={sourceOf(l)}
-                          funnel={funnelName(l.funnel_id)}
-                          owner={ownerName(l.owner_id)}
-                          funnelStep={stepped ? stepOf(l) : undefined}
-                          stage={stageById.get(l.stage_id ?? '') ?? null}
-                          fu={fu}
-                          canFollowUp={can('follow_ups', 'add') || can('leads', 'edit')}
-                          canMeet={pp && can('meetings', 'add')}
-                          canLose={can('leads', 'edit') && !!lostStageOf(l)}
-                          onFollowUp={() => void openLogFollowUp(l)}
-                          onMeeting={() => setMeetFor(l)}
-                          onLose={() => {
-                            const st = lostStageOf(l)
-                            if (st) requestMove([l.id], st)
-                          }}
-                        />
-                      ) : (
+            <div className="table-wrap">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th style={{ width: 36 }}>
+                      <input type="checkbox" className="am-check" aria-label="Select all" checked={allPicked} onChange={() => setPicked(allPicked ? new Set() : new Set(visible.map((l) => l.id)))} />
+                    </th>
+                    <th>{Word}</th>
+                    {!customers ? (
+                      // the same columns in every business, plus Form (Paid Podcast) or Purpose / Time (Studio Rental)
                       <>
-                      <td>{sourceOf(l) ?? <span className="muted">—</span>}</td>
-                      {!funnel && !studio && <td className="muted">{funnelName(l.funnel_id)}</td>}
-                      <td className="nowrap">{ownerName(l.owner_id) ?? <span className="muted">Unassigned</span>}</td>
-                      <td className={cn('nowrap', `fu-${fu.state}`)}>{fu.text}</td>
-                      <td className="num" style={{ textAlign: 'right' }}>
-                        {revenue?.get(l.id)?.count ?? 0}
-                      </td>
-                      <td className="num nowrap" style={{ textAlign: 'right' }}>
-                        {money(revenue?.get(l.id)?.billed ?? 0)}
-                      </td>
-                      <td className="num nowrap" style={{ textAlign: 'right' }}>
-                        {money(Math.max(0, (revenue?.get(l.id)?.billed ?? 0) - (revenue?.get(l.id)?.paid ?? 0)))}
-                      </td>
-                      <td className="muted nowrap">
-                        {studio
-                          ? leadDate(l)
-                          : new Date(l.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
-                      </td>
+                        <th>Category</th>
+                        <th>Source</th>
+                        <th>Funnel</th>
+                        <th>{stepped ? 'Step' : 'Owner'}</th>
+                        {pp && <th>Form</th>}
+                        {studio && (
+                          <>
+                            <th>Purpose</th>
+                            <th>Time</th>
+                          </>
+                        )}
+                        <th>Last comment</th>
+                        <th>Follow-ups done</th>
+                        <th>Next follow-up</th>
+                        <th>Lead date</th>
+                        <th />
                       </>
-                      )}
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          </div>
+                    ) : (
+                      <>
+                        <th>Source</th>
+                        {!funnel && !studio && <th>Funnel</th>}
+                        <th>Owner</th>
+                        <th>Next follow-up</th>
+                        <th style={{ textAlign: 'right' }}>Bookings</th>
+                        <th style={{ textAlign: 'right' }}>Revenue</th>
+                        <th style={{ textAlign: 'right' }}>Balance</th>
+                        <th>{studio ? 'Lead date' : 'Created'}</th>
+                      </>
+                    )}
+                  </tr>
+                </thead>
+                <tbody>
+                  {pageRows.map((l) => {
+                    const fu = followUp(l.next_follow_up_at)
+                    return (
+                      <tr key={l.id} className="is-clickable" onClick={() => openRow(l.id)}>
+                        <td onClick={(e) => e.stopPropagation()}>
+                          <input type="checkbox" className="am-check" aria-label={`Select ${fullName(l)}`} checked={picked.has(l.id)} onChange={() => toggle(l.id)} />
+                        </td>
+                        <td>
+                          <span className="strong">{fullName(l)}</span>
+                          <div className="muted small">
+                            {l.phone}
+                            {l.city ? ` · ${l.city}` : ''}
+                          </div>
+                          {l.tags.length > 0 && (
+                            <div className="row" style={{ gap: 4, flexWrap: 'wrap', marginTop: 3 }}>
+                              {l.tags.map((t) => (
+                                <span key={t} className="tag-chip tag-chip-sm">
+                                  {t}
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                        </td>
+                        {!customers ? (
+                          <LeadCells
+                            kind={pp ? 'pp' : studio ? 'studio' : 'default'}
+                            l={l}
+                            x={extras.get(l.id)}
+                            source={sourceOf(l)}
+                            funnel={funnelName(l.funnel_id)}
+                            owner={ownerName(l.owner_id)}
+                            funnelStep={stepped ? stepOf(l) : undefined}
+                            stage={stageById.get(l.stage_id ?? '') ?? null}
+                            fu={fu}
+                            canFollowUp={can('follow_ups', 'add') || can('leads', 'edit')}
+                            canMeet={pp && can('meetings', 'add')}
+                            canLose={can('leads', 'edit') && !!lostStageOf(l)}
+                            onFollowUp={() => void openLogFollowUp(l)}
+                            onMeeting={() => setMeetFor(l)}
+                            onLose={() => {
+                              const st = lostStageOf(l)
+                              if (st) requestMove([l.id], st)
+                            }}
+                          />
+                        ) : (
+                          <>
+                            <td>{sourceOf(l) ?? <span className="muted">—</span>}</td>
+                            {!funnel && !studio && <td className="muted">{funnelName(l.funnel_id)}</td>}
+                            <td className="nowrap">{ownerName(l.owner_id) ?? <span className="muted">Unassigned</span>}</td>
+                            <td className={cn('nowrap', `fu-${fu.state}`)}>{fu.text}</td>
+                            <td className="num" style={{ textAlign: 'right' }}>
+                              {revenue?.get(l.id)?.count ?? 0}
+                            </td>
+                            <td className="num nowrap" style={{ textAlign: 'right' }}>
+                              {money(revenue?.get(l.id)?.billed ?? 0)}
+                            </td>
+                            <td className="num nowrap" style={{ textAlign: 'right' }}>
+                              {money(Math.max(0, (revenue?.get(l.id)?.billed ?? 0) - (revenue?.get(l.id)?.paid ?? 0)))}
+                            </td>
+                            <td className="muted nowrap">{studio ? leadDate(l) : new Date(l.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</td>
+                          </>
+                        )}
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
             <PageFoot
               total={visible.length}
               page={current}
@@ -1142,10 +1217,13 @@ export function LeadsPage({ customers = false }: { customers?: boolean }) {
           const l = closing
           setClosing(null)
           if (l)
-            void run(async () => {
-              await updateLeads([l.id], { temperature: 'closed' })
-              await logActivity(tenant.id, me, [l.id], { kind: 'temperature', note: tempOf('closed')?.label })
-            }, `${fullName(l)} marked Closed.`)
+            void run(
+              async () => {
+                await updateLeads([l.id], { temperature: 'closed' })
+                await logActivity(tenant.id, me, [l.id], { kind: 'temperature', note: tempOf('closed')?.label })
+              },
+              `${fullName(l)} marked Closed.`,
+            )
         }}
       />
       <ConfirmModal
@@ -1228,22 +1306,24 @@ export function LeadCells({
           <td className="nowrap">{extraOf(l, 'time') || <span className="muted">—</span>}</td>
         </>
       )}
-      {kind === 'pp' && <td className="nowrap">
-        {m ? (
-          <span className="row" style={{ gap: 4 }}>
-            <span className={cn('badge', m.tone)}>{m.label}</span>
-            {x?.meeting_status === 'scheduled' && x.meeting_link && (
-              <a href={x.meeting_link} target="_blank" rel="noreferrer" onClick={stop} title="Open the meeting link" aria-label="Open the meeting link">
-                <Link2 size={14} />
-              </a>
-            )}
-          </span>
-        ) : step === 'vsl' ? (
-          <span className="badge badge-warning">VSL form filled</span>
-        ) : (
-          <span className="badge badge-muted">Opt-in form</span>
-        )}
-      </td>}
+      {kind === 'pp' && (
+        <td className="nowrap">
+          {m ? (
+            <span className="row" style={{ gap: 4 }}>
+              <span className={cn('badge', m.tone)}>{m.label}</span>
+              {x?.meeting_status === 'scheduled' && x.meeting_link && (
+                <a href={x.meeting_link} target="_blank" rel="noreferrer" onClick={stop} title="Open the meeting link" aria-label="Open the meeting link">
+                  <Link2 size={14} />
+                </a>
+              )}
+            </span>
+          ) : step === 'vsl' ? (
+            <span className="badge badge-warning">VSL form filled</span>
+          ) : (
+            <span className="badge badge-muted">Opt-in form</span>
+          )}
+        </td>
+      )}
       <td style={{ maxWidth: 220 }}>
         {comment ? (
           <span className="clamp-2" title={comment}>

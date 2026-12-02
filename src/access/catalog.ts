@@ -91,6 +91,16 @@ export const MODULE_SECTIONS: { title: string; modules: ModuleDef[] }[] = [
       { key: 'invoices', label: 'Invoices', open: { kind: 'with', note: 'With Studio Schedule' }, actions: [] },
       { key: 'invoice_payments', label: 'Payments', open: { kind: 'with', note: 'With Studio Schedule' }, actions: [] },
       {
+        key: 'affiliates',
+        label: 'Affiliate links',
+        open: { kind: 'action', module: 'affiliates', action: 'view', hint: 'Links for a course and the purchases they brought' },
+        actions: [
+          { module: 'affiliates', action: 'add', label: 'Create links' },
+          { module: 'affiliates', action: 'edit', label: 'Edit links' },
+          { module: 'affiliates', action: 'delete', label: 'Delete links' },
+        ],
+      },
+      {
         key: 'payments',
         label: 'Razorpay',
         open: { kind: 'action', module: 'payments', action: 'view', hint: 'Payments → Razorpay: the Razorpay payments' },
@@ -166,7 +176,7 @@ export const MODULE_SECTIONS: { title: string; modules: ModuleDef[] }[] = [
       {
         key: 'ai_calling',
         label: 'AI Calling',
-        open: { kind: 'action', module: 'ai_calling', action: 'view', hint: 'Individual call, Call from AI on a lead (HelloRix)' },
+        open: { kind: 'action', module: 'ai_calling', action: 'view', hint: 'Individual call, Call from AI on a lead' },
         extraScopes: [{ area: 'ai_calls', label: 'Call history', hint: 'Whose AI calls they see in Call history (Own: the calls they placed)' }],
         actions: [{ module: 'ai_calling', action: 'templates', label: 'Manage templates', hint: 'Make, edit and delete the call scripts (also Write with AI)' }],
       },
@@ -283,10 +293,12 @@ export const scopeTone: Record<Scope, string> = {
  */
 const LOOK_SECTIONS: Record<string, { title: string; modules: [key: string, label?: string][] }[]> = {
   manifest: [
-    { title: 'Overview', modules: [['dashboards', 'Dashboard'], ['my_day'], ['calendar', 'Calendar & webinars']] },
+    { title: 'Overview', modules: [['dashboards', 'Dashboard'], ['my_day'], ['calendar', 'Calendar, webinars & 1-1 consultations']] },
     { title: 'Students', modules: [['leads', 'Leads'], ['customers', 'Students & Inner Circle'], ['follow_ups']] },
-    { title: 'Billing', modules: [['invoices', 'Invoices & Purchases'], ['invoice_payments', 'Payments'], ['payments', 'Razorpay']] },
+    { title: 'Billing', modules: [['invoices', 'Invoices & Purchases'], ['invoice_payments', 'Payments'], ['affiliates', 'Affiliate links'], ['payments', 'Razorpay']] },
     { title: 'Team', modules: [['access', 'Team Members (people, teams & access)'], ['team_report', 'Performance → Follow-ups'], ['attendance']] },
+    // Personal Branding (only Owner, Admin / HR and PR / Collaboration open it): podcasts, their invoices and payments
+    { title: 'Personal Branding', modules: [['bookings', 'Podcasts, invoices & payments'], ['booking_list', 'Podcasts list']] },
     { title: 'Growth', modules: [['funnels'], ['workflows'], ['whatsapp'], ['ai_calling']] },
     { title: 'Settings', modules: [['masters'], ['integrations']] },
     { title: 'On every page', modules: [['ai_insights']] },

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { gstInfo } from '@/lib/gst'
 import { Building2, Pencil, Plus } from 'lucide-react'
 import { Button } from '@/components/Button'
 import { Drawer } from '@/components/Drawer'
@@ -24,7 +25,9 @@ export function CompaniesTab({ canEdit, onNotice }: { canEdit: boolean; onNotice
       <div className="panel-bar">
         <div>
           <b>Company Master</b>
-          <div className="muted small">The companies invoices are issued from: address, GSTIN, state, CIN, PAN, bank details and their own invoice numbers. Pick them on each business (Businesses → edit).</div>
+          <div className="muted small">
+            The companies invoices are issued from: address, GSTIN, state, CIN, PAN, bank details and their own invoice numbers. Pick them on each business (Businesses → edit).
+          </div>
         </div>
         {canEdit && (
           <button type="button" className="btn btn-primary" onClick={() => setOpen({ c: null })}>
@@ -61,7 +64,9 @@ export function CompaniesTab({ canEdit, onNotice }: { canEdit: boolean; onNotice
                       </td>
                       <td className="nowrap">{c.gst_number || <span className="muted">—</span>}</td>
                       <td className="nowrap">{c.state ? `${c.state}${c.state_code ? ` (${c.state_code})` : ''}` : <span className="muted">—</span>}</td>
-                      <td className="nowrap">{c.bank_name ? `${c.bank_name}${c.bank_account ? ` · ${c.bank_account.slice(-4).padStart(c.bank_account.length > 4 ? 6 : 4, '•')}` : ''}` : <span className="muted">—</span>}</td>
+                      <td className="nowrap">
+                        {c.bank_name ? `${c.bank_name}${c.bank_account ? ` · ${c.bank_account.slice(-4).padStart(c.bank_account.length > 4 ? 6 : 4, '•')}` : ''}` : <span className="muted">—</span>}
+                      </td>
                       <td className="nowrap">
                         <b>{formatInvoiceNo(c.number_format, c.invoice_prefix, c.next_no)}</b>
                       </td>
@@ -145,7 +150,9 @@ function CompanyDrawer({ company, nextOrder, onClose, onSaved }: { company: Bill
     e.preventDefault()
     if (!f.name.trim()) return setError('Enter the company name.')
     if (!(Number(f.next_no) >= 1)) return setError('The next invoice number must be 1 or more.')
-    if (f.state_code.trim() && !/^\d{1,2}$/.test(f.state_code.trim())) return setError('State code is a number, e.g. 27 for Maharashtra.')
+    // the GSTIN gives the state, state code and PAN
+    const g = gstInfo(f.gst_number)
+    if (g && !g.ok) return setError(g.error)
     setBusy(true)
     setError(null)
     const input: BillingCompanyInput = {
@@ -153,11 +160,12 @@ function CompanyDrawer({ company, nextOrder, onClose, onSaved }: { company: Bill
       legal_name: t(f.legal_name),
       address: t(f.address),
       email: t(f.email),
-      gst_number: t(f.gst_number.toUpperCase()),
-      state: t(f.state),
-      state_code: t(f.state_code),
+      gst_number: g?.ok ? g.gstin : null,
+      // from the GSTIN; a company without one keeps what it had
+      state: g?.ok ? g.state : t(f.state),
+      state_code: g?.ok ? g.stateCode : t(f.state_code),
       cin: t(f.cin.toUpperCase()),
-      pan: t(f.pan.toUpperCase()),
+      pan: g?.ok ? g.pan : t(f.pan.toUpperCase()),
       bank_holder: t(f.bank_holder),
       bank_name: t(f.bank_name),
       bank_account: t(f.bank_account),
@@ -221,23 +229,25 @@ function CompanyDrawer({ company, nextOrder, onClose, onSaved }: { company: Bill
             </div>
             <div>
               <Label htmlFor="co-gst">GSTIN</Label>
-              <TextInput id="co-gst" placeholder="27AAKCP3792M1ZN" value={f.gst_number} onChange={(e) => set('gst_number', e.target.value)} />
-            </div>
-            <div>
-              <Label htmlFor="co-state">State name</Label>
-              <TextInput id="co-state" placeholder="Maharashtra" value={f.state} onChange={(e) => set('state', e.target.value)} />
-            </div>
-            <div>
-              <Label htmlFor="co-sc">State code</Label>
-              <TextInput id="co-sc" placeholder="27" value={f.state_code} onChange={(e) => set('state_code', e.target.value)} />
+              <TextInput id="co-gst" placeholder="27AAKCP3792M1ZN" value={f.gst_number} onChange={(e) => set('gst_number', e.target.value.toUpperCase())} />
+              {(() => {
+                const g = gstInfo(f.gst_number)
+                return g ? (
+                  g.ok ? (
+                    <Hint>
+                      {g.state} ({g.stateCode}) · PAN {g.pan}
+                    </Hint>
+                  ) : (
+                    <p className="err-text small">{g.error}</p>
+                  )
+                ) : (
+                  <Hint>State and PAN are taken from it.</Hint>
+                )
+              })()}
             </div>
             <div>
               <Label htmlFor="co-cin">CIN</Label>
               <TextInput id="co-cin" value={f.cin} onChange={(e) => set('cin', e.target.value)} />
-            </div>
-            <div>
-              <Label htmlFor="co-pan">PAN</Label>
-              <TextInput id="co-pan" value={f.pan} onChange={(e) => set('pan', e.target.value)} />
             </div>
           </div>
         </FormSection>
@@ -290,7 +300,10 @@ function CompanyDrawer({ company, nextOrder, onClose, onSaved }: { company: Bill
               <b>{formatInvoiceNo(f.number_format, f.invoice_prefix || null, next)}</b>
             </div>
             <div className="span-2">
-              <Hint>Type the fixed parts (like / or -) and insert the fields where you want them. E.g. Number, “/pride/”, Financial year → 8/pride/26-27, or just Number → 58. Change the next number to continue from another series.</Hint>
+              <Hint>
+                Type the fixed parts (like / or -) and insert the fields where you want them. E.g. Number, “/pride/”, Financial year → 8/pride/26-27, or just Number → 58. Change the next number to
+                continue from another series.
+              </Hint>
             </div>
           </div>
         </FormSection>

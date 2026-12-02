@@ -14,6 +14,10 @@ import { toLocalInput } from './labels'
 import { LeadOrigin } from './LeadOrigin'
 import type { ActivityRow, LeadInput, LeadRow, MemberOption, Option } from './types'
 import { SubBusinessSelect, subOf, useSubBusinesses } from '@/business/SubBusinessSelect'
+import { useOneBiz } from '@/business/useOneBiz'
+import { BT } from '@/auth/auth-context'
+import { SearchSelect } from '@/components/SearchSelect'
+import { DIRECTIONS } from './directions'
 
 
 export function LeadDrawer({
@@ -37,7 +41,8 @@ export function LeadDrawer({
   onSaved: (msg: string, wonLeadId?: string) => void
 }) {
   const tenant = useTenant()
-  const { can, membership } = useAuth()
+  const oneBiz = useOneBiz()
+  const { can, membership, businesses } = useAuth()
   const me = membership?.id
   // a lead imported without a funnel can stay without one, or be put into a funnel of its business
   const noFunnelLead = !!lead && !lead.funnel_id
@@ -58,6 +63,7 @@ export function LeadDrawer({
     referred_by: lead?.referred_by ?? '',
     temperature: lead?.temperature ?? '',
     estimated_amount: lead?.estimated_amount != null ? String(lead.estimated_amount) : '',
+    direction: lead?.lead_direction ?? '',
     owner_id: lead ? (lead.owner_id ?? '') : !tenant.extra_pages?.includes('no-lead-owner') && me && members.some((m) => m.id === me) ? me : '',
     tags: (lead?.tags ?? []).join(', '),
     notes: lead?.notes ?? '',
@@ -83,6 +89,8 @@ export function LeadDrawer({
   const stage = funnel?.funnel_stages.find((s) => s.id === input.stage_id)
   const bizId = funnel?.business_id ?? lead?.business_id
   const subs = useSubBusinesses(bizId)
+  // Paid Podcast business (Personal Branding): Inbound / Outbound
+  const podcast = businesses.find((b) => b.id === bizId)?.type === BT.PAID_PODCAST
   const stageChanged = !!lead && !!lead.stage_id && input.stage_id !== lead.stage_id
   const needsNote = stageChanged && !!stage && (stage.note_required || stage.kind === 'lost')
   const stageName = useMemo(() => {
@@ -118,7 +126,7 @@ export function LeadDrawer({
     try {
       const businessId = funnel?.business_id ?? lead!.business_id
       // a sub-business only stays when it belongs to the lead's business
-      const clean = { ...input, phone: input.phone.trim() ? (intl ? input.phone.trim().replace(/\s+/g, ' ') : fullPhone(input.phone)) : '', sub_business_id: subOf(subs, input.sub_business_id) }
+      const clean = { ...input, phone: input.phone.trim() ? (intl ? input.phone.trim().replace(/\s+/g, ' ') : fullPhone(input.phone)) : '', sub_business_id: subOf(subs, input.sub_business_id), direction: podcast ? input.direction : undefined }
       const leadId = lead
         ? (await updateLead(tenant.id, me, lead, clean, { note: stageNote, lost_reason_id: lostReason || null }), lead.id)
         : await createLead(tenant.id, businessId, me, clean)
@@ -240,10 +248,23 @@ export function LeadDrawer({
                 ))}
               </Select>
             </div>
-            {!tenant.extra_pages?.includes('single-business') && (
+            {!oneBiz && (
               <div>
                 <Label htmlFor="l-purpose">Purpose</Label>
                 <TextInput id="l-purpose" placeholder="e.g. Podcast" value={input.purpose} onChange={set('purpose')} disabled={!canEdit} />
+              </div>
+            )}
+            {podcast && (
+              <div>
+                <Label htmlFor="l-direction">Inbound / Outbound</Label>
+                <SearchSelect
+                  id="l-direction"
+                  value={input.direction || null}
+                  onChange={(v) => setInput((d) => ({ ...d, direction: v ?? '' }))}
+                  placeholder="— select —"
+                  options={DIRECTIONS}
+                  disabled={!canEdit}
+                />
               </div>
             )}
             <SubBusinessSelect id="l-sub" businessId={bizId} value={input.sub_business_id} onChange={(v) => setInput((d) => ({ ...d, sub_business_id: v }))} disabled={!canEdit} />
@@ -263,7 +284,7 @@ export function LeadDrawer({
           </div>
         </FormSection>
 
-        {lead && !tenant.extra_pages?.includes('single-business') && <LeadOrigin lead={lead} />}
+        {lead && !oneBiz && <LeadOrigin lead={lead} />}
 
         {lead && (
           <FormSection title="Activity">

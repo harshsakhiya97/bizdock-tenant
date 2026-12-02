@@ -137,17 +137,59 @@ export function useWork() {
     return all.filter((m) => ids.has(m.id))
   }, [members, isOwner, inHr, shownLinks, myLed, me])
 
-  /** people this user can give an add-on task to: their own teams (Owner: anyone) */
+  /** in an Admin / HR team (their main team or any other team they're in) */
+  const inAdminTeam = useMemo(() => {
+    if (inHr) return true
+    const adminTeams = new Set(shownTeams.filter((t) => roles.some((r) => r.id === t.role_id && r.is_admin)).map((t) => t.id))
+    return !!me && teamsOf(me).some((t) => adminTeams.has(t))
+  }, [inHr, shownTeams, roles, me, teamsOf])
+  /** may give a task to anyone: the Owner, our support team and Admin / HR */
+  const assignAnyone = isOwner || inAdminTeam
+  /** people this user can give an add-on task to: anyone (Owner, support, Admin / HR), else themselves and their team mates */
   const assignable = useMemo(() => {
     const all = (members ?? []).filter((m) => !m.is_support)
-    if (isOwner) return all
+    if (assignAnyone) return all
     const mine = me ? teamsOf(me) : []
     const ids = new Set(shownLinks.filter((l) => mine.includes(l.team_id)).map((l) => l.member_id))
+    if (me) ids.add(me)
     return all.filter((m) => ids.has(m.id))
-  }, [members, isOwner, me, teamsOf, shownLinks])
+  }, [members, assignAnyone, me, teamsOf, shownLinks])
 
   /** the KRA list's name for a person: their role's name */
   const designationOf = useCallback((memberId: string) => roleOf(memberId)?.name ?? (members ?? []).find((x) => x.id === memberId)?.designation ?? null, [roleOf, members])
 
-  return { members, teams: shownTeams, links: shownLinks, roleTeams, sets, kras, roles, error, reload, me, isOwner, isLead, myLed, isLeadPerson, isTeamLead, leadsTeam, krasOf, canManageTeam, flatLevels, inHr, canApprove, nameOf, teamName, teamsOf, ledBy, leadOf, homeTeam, scope, assignable, roleOf, designationOf }
+  return {
+    members,
+    teams: shownTeams,
+    links: shownLinks,
+    roleTeams,
+    sets,
+    kras,
+    roles,
+    error,
+    reload,
+    me,
+    isOwner,
+    isLead,
+    myLed,
+    isLeadPerson,
+    isTeamLead,
+    leadsTeam,
+    krasOf,
+    canManageTeam,
+    flatLevels,
+    inHr,
+    assignAnyone,
+    canApprove,
+    nameOf,
+    teamName,
+    teamsOf,
+    ledBy,
+    leadOf,
+    homeTeam,
+    scope,
+    assignable,
+    roleOf,
+    designationOf,
+  }
 }

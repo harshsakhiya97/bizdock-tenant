@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useLeadsScope } from '@/business/useLeadsScope'
 import { useKept } from '@/lib/useKept'
 import { Link } from 'react-router'
 import { CalendarClock, CircleCheck, Handshake, Pencil, Plus, Presentation, Trash2, UserX } from 'lucide-react'
@@ -9,7 +10,7 @@ import { useBookingRefs } from '@/bookings/useBookingRefs'
 import { useBusiness } from '@/business/useBusiness'
 import { Flash } from '@/components/Flash'
 import { SlotCalendar, clock, fmtDay, isoDay } from '@/components/SlotCalendar'
-import { ConfirmModal, Empty, PageHead, Paged, StatCard } from '@/components/ui'
+import { ConfirmModal, Empty, PageHead, Paged, SearchInput, StatCard } from '@/components/ui'
 import { StatRecords, type StatShow } from '@/components/StatRecords'
 import { listLeads, listMemberOptions } from '@/leads/api'
 import { fullName, TEMPERATURES } from '@/leads/labels'
@@ -24,7 +25,7 @@ import { WebinarDrawer } from '@/webinars/WebinarDrawer'
 import { listMeetings } from './api'
 import { MeetingDrawer } from './MeetingDrawer'
 import { KIND_LABEL, MEETING_STATUS, MODE_LABEL, TEAM_COLOR, type MeetingKind, type MeetingRow, type MeetingStatus } from './types'
-import { Select } from '@/components/Field'
+import { MultiSelect } from '@/components/MultiSelect'
 
 const WEBINAR_COLOR = '#8b5cf6'
 type TypeF = '' | MeetingKind | 'webinar'
@@ -36,9 +37,12 @@ type Entry = { id: string; date: string; start: string; title: string; type: str
  * meetings) and the webinars they host. People who may see others pick a team member (or all). Schedule (or drag over
  * free time) adds a Lead / Team (internal) meeting or a Webinar.
  */
-/** `webinars`: the Webinars page — only webinars (every host), as a list or on the calendar */
-export function MeetingsPage({ webinars: webinarsOnly = false }: { webinars?: boolean } = {}) {
+/** `webinars`: the Webinars page — only webinars (every host), as a list or on the calendar ·
+ *  `consultations`: the 1-1 Consultations page — only meetings with leads (every team member) */
+export function MeetingsPage({ webinars: webinarsOnly = false, consultations: consultOnly = false }: { webinars?: boolean; consultations?: boolean } = {}) {
   const tenant = useTenant()
+  // Dr. Amiett Kumar: only the picked business's leads
+  const scopeBiz = useLeadsScope()
   const { membership, can, businesses } = useAuth()
   // the business picked on top only presets a new webinar's business; meetings go by team member
   const { selected } = useBusiness()
@@ -57,13 +61,18 @@ export function MeetingsPage({ webinars: webinarsOnly = false }: { webinars?: bo
   const [members, setMembers] = useState<MemberOption[]>([])
   // filters: team member (me; '' = all team members) → type → category (lead meetings) → status
   // kept for this tab: back from a lead, the same filters
-  const kk = `meetings.${tenant.id}${webinarsOnly ? '.webinars' : ''}`
-  const [memberF, setMemberF] = useKept(`${kk}.member`, webinarsOnly ? '' : me)
-  const [typeF, setTypeF] = useKept<TypeF>(`${kk}.type`, webinarsOnly ? 'webinar' : '')
+  const kk = `meetings.${tenant.id}${webinarsOnly ? '.webinars' : consultOnly ? '.consult' : ''}`
+  // several can be ticked; none = all
+  const [memberF, setMemberF] = useKept<string[]>(`${kk}.members`, webinarsOnly || consultOnly || !me ? [] : [me])
+  // types ticked (none = all); the Webinars / 1-1 Consultations pages have theirs fixed
+  const [typesKept, setTypes] = useKept<string[]>(`${kk}.types`, [])
+  const types: string[] = webinarsOnly ? ['webinar'] : consultOnly ? ['lead'] : typesKept
+  // one type ticked: that type (its own statuses, a new item of that kind); else ''
+  const typeF: TypeF = types.length === 1 ? (types[0] as TypeF) : ''
   const [wView, setWView] = useKept<'list' | 'calendar'>(`${kk}.view`, 'list')
-  const showCal = !webinarsOnly || wView === 'calendar'
-  const [catF, setCatF] = useKept(`${kk}.cat`, '')
-  const [status, setStatus] = useKept<'' | MeetingStatus>(`${kk}.status`, '')
+  const showCal = (!webinarsOnly && !consultOnly) || wView === 'calendar'
+  const [catF, setCatF] = useKept<string[]>(`${kk}.cats`, [])
+  const [status, setStatus] = useKept<MeetingStatus[]>(`${kk}.statuses`, [])
   const [drawer, setDrawer] = useState<{ meeting: MeetingRow | null; date?: string; start?: string; end?: string; kind?: MeetingKind } | null>(null)
   const [book, setBook] = useState<LeadRow | null>(null)
   const [notice, setNotice] = useState<{ ok?: string; error?: string }>({})
@@ -96,9 +105,9 @@ export function MeetingsPage({ webinars: webinarsOnly = false }: { webinars?: bo
   }, [tenant.id])
   useEffect(load, [load])
   useEffect(() => {
-    void listLeads(tenant.id, undefined, { cached: true }).then(setLeads, () => setLeads([]))
+    void listLeads(tenant.id, undefined, { cached: true, business: scopeBiz }).then(setLeads, () => setLeads([]))
     void listMemberOptions(tenant.id).then(setMembers, () => setMembers([]))
-  }, [tenant.id])
+  }, [tenant.id, scopeBiz])
 
   const leadById = useMemo(() => new Map(leads.map((l) => [l.id, l])), [leads])
   const name = useCallback(
@@ -110,7 +119,7 @@ export function MeetingsPage({ webinars: webinarsOnly = false }: { webinars?: bo
     [leadById],
   )
   // whose calendar: mine, unless this person may pick another team member (or all)
-  const who = canSeeOthers ? memberF : me
+  const who: string[] = canSeeOthers ? memberF : me ? [me] : []
   const memberName = (id: string | null | undefined) => members.find((x) => x.id === id)?.name
 
   // ---- meetings ----
@@ -121,32 +130,51 @@ export function MeetingsPage({ webinars: webinarsOnly = false }: { webinars?: bo
         : (meetings ?? []).filter(
             (m) =>
               !!me &&
-              (!who || m.members.includes(who) || m.created_by === who) &&
-              (!typeF || m.kind === typeF) &&
-              (typeF !== 'lead' || !catF || (!!m.lead_id && leadById.get(m.lead_id)?.temperature === catF)) &&
-              (!status || m.status === status),
+              (!who.length || who.some((w) => m.members.includes(w) || m.created_by === w)) &&
+              (!types.length || types.includes(m.kind)) &&
+              (m.kind !== 'lead' || !catF.length || (!!m.lead_id && catF.includes(leadById.get(m.lead_id)?.temperature ?? ''))) &&
+              (!status.length || status.includes(m.status)),
           ),
-    [meetings, me, who, typeF, catF, leadById, status],
+    [meetings, me, who, typeF, types, catF, leadById, status],
   )
 
+  // ---- 1-1 Consultations as a list: searched, upcoming first (soonest), then past (latest) ----
+  const [cq, setCq] = useKept(`${kk}.q`, '')
+  const consultRows = useMemo(() => {
+    if (!consultOnly) return []
+    const t = cq.trim().toLowerCase()
+    const hit = (m: MeetingRow) => {
+      if (!t) return true
+      const l = m.lead_id ? leadById.get(m.lead_id) : null
+      return [name(m), l?.phone, l?.email, ...m.members.map((id) => members.find((x) => x.id === id)?.name)].some((v) =>
+        String(v ?? '')
+          .toLowerCase()
+          .includes(t),
+      )
+    }
+    const at = (m: MeetingRow) => `${m.meeting_date} ${m.start_time}`
+    const now = `${today} 00:00`
+    const rows = visible.filter(hit)
+    const next = rows.filter((m) => at(m) >= now).sort((a, b) => at(a).localeCompare(at(b)))
+    const past = rows.filter((m) => at(m) < now).sort((a, b) => at(b).localeCompare(at(a)))
+    return [...next, ...past]
+  }, [consultOnly, cq, visible, leadById, name, members, today])
+
   // ---- webinars: the ones this team member hosts (all, for All team members) ----
-  const myWebinars = useMemo(
-    () => (webinars ?? []).filter((w) => !who || w.host_member_id === who),
-    [webinars, who],
-  )
+  const myWebinars = useMemo(() => (webinars ?? []).filter((w) => !who.length || who.includes(w.host_member_id ?? '')), [webinars, who])
   const byId = useMemo(() => new Map((webinars ?? []).map((w) => [w.id, w])), [webinars])
-  const showWebinars = typeF === '' || typeF === 'webinar'
+  const showWebinars = !types.length || types.includes('webinar')
   const dateStatus = (d: WebinarDate): MeetingStatus => {
     const end = (d.end_time ?? d.start_time).slice(0, 5)
     return Date.parse(`${d.event_date}T${end}:00+05:30`) < Date.now() ? 'done' : 'scheduled'
   }
   const myDates = useMemo(
-    () => (showWebinars ? dates.filter((d) => myWebinars.some((w) => w.id === d.webinar_id)).filter((d) => !status || dateStatus(d) === status) : []),
+    () => (showWebinars ? dates.filter((d) => myWebinars.some((w) => w.id === d.webinar_id)).filter((d) => !status.length || status.includes(dateStatus(d))) : []),
     [showWebinars, dates, myWebinars, status],
   )
   const plannedList = useMemo(
     () =>
-      showWebinars && (!status || status === 'scheduled')
+      showWebinars && (!status.length || status.includes('scheduled'))
         ? myWebinars.flatMap((w) =>
             plannedSlots(
               w,
@@ -235,7 +263,15 @@ export function MeetingsPage({ webinars: webinarsOnly = false }: { webinars?: bo
     () => [
       ...visible.map((m) => ({ id: m.id, date: m.meeting_date, start: m.start_time, title: name(m), type: KIND_LABEL[m.kind], status: m.status, open: () => setDrawer({ meeting: m }) })),
       ...myDates.map((d) => ({ id: `w:${d.id}`, date: d.event_date, start: d.start_time, title: d.title, type: 'Webinar', status: dateStatus(d), open: () => setOpened(d) })),
-      ...plannedList.map(({ w, s }) => ({ id: `planned:${w.id}:${s.date}`, date: s.date, start: s.start, title: w.title, type: 'Webinar', status: 'scheduled' as MeetingStatus, open: () => setPlanned({ webinar: w, slot: s }) })),
+      ...plannedList.map(({ w, s }) => ({
+        id: `planned:${w.id}:${s.date}`,
+        date: s.date,
+        start: s.start,
+        title: w.title,
+        type: 'Webinar',
+        status: 'scheduled' as MeetingStatus,
+        open: () => setPlanned({ webinar: w, slot: s }),
+      })),
     ],
     [visible, myDates, plannedList, name],
   )
@@ -275,18 +311,83 @@ export function MeetingsPage({ webinars: webinarsOnly = false }: { webinars?: bo
   }
 
   const statusOptions: MeetingStatus[] = typeF === 'webinar' ? ['scheduled', 'done'] : typeF === 'team' ? ['scheduled', 'done', 'cancelled'] : ['scheduled', 'done', 'no_show', 'cancelled']
-  const hostFor = who || me
+  const hostFor = who.length === 1 ? who[0] : me
   const schedule = (d: { date?: string; start?: string; end?: string }) =>
-    typeF === 'webinar' && canWebinar && webinarBiz.length ? setWDrawer({ webinar: null, ...d, schedule: true }) : setDrawer({ meeting: null, ...d, kind: typeF === 'team' ? 'team' : undefined })
+    typeF === 'webinar' && canWebinar && webinarBiz.length
+      ? setWDrawer({ webinar: null, ...d, schedule: true })
+      : setDrawer({ meeting: null, ...d, kind: typeF === 'team' ? 'team' : consultOnly ? 'lead' : undefined })
+
+  // the filters (on the calendar, and above the 1-1 Consultations list)
+  const filterEls = (
+    <>
+      {canSeeOthers && (
+        <MultiSelect
+          className="input-sm filter-select cal-filter"
+          value={memberF}
+          onChange={setMemberF}
+          placeholder="All team members"
+          noun="team members"
+          searchPlaceholder="Search a team member…"
+          ariaLabel="Team member"
+          options={[...(me ? [{ value: me, label: 'Me' }] : []), ...members.filter((m) => m.id !== me).map((m) => ({ value: m.id, label: m.name }))]}
+        />
+      )}
+      {!webinarsOnly && !consultOnly && (
+        <MultiSelect
+          className="input-sm filter-select cal-filter"
+          value={typesKept}
+          onChange={(v) => {
+            setTypes(v)
+            if (!v.includes('lead')) setCatF([])
+            setStatus([])
+          }}
+          ariaLabel="Type"
+          placeholder="All types"
+          noun="types"
+          options={[
+            { value: 'lead', label: '1-1 consultations' },
+            { value: 'team', label: 'Team meetings' },
+            { value: 'webinar', label: 'Webinars' },
+          ]}
+        />
+      )}
+      {types.includes('lead') && (
+        <MultiSelect
+          className="input-sm filter-select cal-filter"
+          value={catF}
+          onChange={setCatF}
+          placeholder="All categories"
+          noun="categories"
+          ariaLabel="Lead category"
+          options={TEMPERATURES.map((t) => ({ value: t.value, label: t.label }))}
+        />
+      )}
+      <MultiSelect
+        className="input-sm filter-select cal-filter"
+        value={status}
+        onChange={(v) => setStatus(v as MeetingStatus[])}
+        placeholder="All statuses"
+        noun="statuses"
+        ariaLabel="Status"
+        options={statusOptions.map((x) => ({ value: x, label: MEETING_STATUS[x].label }))}
+      />
+    </>
+  )
 
   return (
     <>
       <PageHead
-        title={webinarsOnly ? 'Webinars' : 'My Calendar'}
-        subtitle={webinarsOnly ? 'Every webinar with its dates. See them as a list or on the calendar.' : 'Meetings with leads, team (internal) meetings and the webinars hosted. Schedule, or drag over free time, to add a meeting or a webinar.'}
+        title={webinarsOnly ? 'Webinars' : consultOnly ? '1-1 Consultations' : 'My Calendar'}
+        subtitle={
+          webinarsOnly
+            ? 'Every webinar with its dates. See them as a list or on the calendar.'
+            : consultOnly
+              ? 'Every 1-1 consultation with a lead. Schedule, or drag over free time, to add one.'
+              : '1-1 consultations with leads, team (internal) meetings and the webinars hosted. Schedule, or drag over free time, to add a meeting or a webinar.'
+        }
         actions={
           <>
-            {webinarsOnly && (
+            {(webinarsOnly || consultOnly) && (
               <div className="seg" role="group" aria-label="View">
                 <button type="button" className={wView === 'list' ? 'is-active' : undefined} onClick={() => setWView('list')}>
                   List
@@ -298,7 +399,7 @@ export function MeetingsPage({ webinars: webinarsOnly = false }: { webinars?: bo
             )}
             {(!webinarsOnly || (canWebinar && webinarBiz.length > 0)) && (
               <button type="button" className="btn btn-primary" onClick={() => schedule({ date: anchor >= today ? anchor : today })}>
-                <Plus size={16} /> {webinarsOnly ? 'New webinar' : 'Schedule'}
+                <Plus size={16} /> {webinarsOnly ? 'New webinar' : consultOnly ? 'New consultation' : 'Schedule'}
               </button>
             )}
           </>
@@ -307,106 +408,156 @@ export function MeetingsPage({ webinars: webinarsOnly = false }: { webinars?: bo
       {notice.error && <div className="alert alert-error">{notice.error}</div>}
       <Flash msg={notice.ok} dep={notice} />
 
-      {!webinarsOnly && <div className="stat-grid">
-        <StatCard icon={Handshake} tone="brand" value={stats.count} label={`In ${mon}`} onClick={showList(`In ${mon}`, (e) => e.date.slice(0, 7) === month)} />
-        <StatCard icon={CalendarClock} tone="info" value={stats.upcoming} label="Upcoming" hint={`${stats.todays} today`} onClick={showList('Upcoming', (e) => e.status === 'scheduled' && e.date >= today)} />
-        <StatCard icon={CircleCheck} tone="success" value={stats.done} label="Done" hint={stats.done + stats.noShow ? `${stats.rate}% showed up` : undefined} onClick={showList('Done', (e) => e.date.slice(0, 7) === month && e.status === 'done')} />
-        <StatCard icon={UserX} tone="danger" value={stats.noShow} label="No-show" onClick={showList('No-show', (e) => e.date.slice(0, 7) === month && e.status === 'no_show')} />
-      </div>}
+      {!webinarsOnly && (
+        <div className="stat-grid">
+          <StatCard icon={Handshake} tone="brand" value={stats.count} label={`In ${mon}`} onClick={showList(`In ${mon}`, (e) => e.date.slice(0, 7) === month)} />
+          <StatCard
+            icon={CalendarClock}
+            tone="info"
+            value={stats.upcoming}
+            label="Upcoming"
+            hint={`${stats.todays} today`}
+            onClick={showList('Upcoming', (e) => e.status === 'scheduled' && e.date >= today)}
+          />
+          <StatCard
+            icon={CircleCheck}
+            tone="success"
+            value={stats.done}
+            label="Done"
+            hint={stats.done + stats.noShow ? `${stats.rate}% showed up` : undefined}
+            onClick={showList('Done', (e) => e.date.slice(0, 7) === month && e.status === 'done')}
+          />
+          <StatCard icon={UserX} tone="danger" value={stats.noShow} label="No-show" onClick={showList('No-show', (e) => e.date.slice(0, 7) === month && e.status === 'no_show')} />
+        </div>
+      )}
       <StatRecords show={statShow} onClose={() => setStatShow(null)} rowKey={(e) => e.id} onRow={(e) => e.open()} />
 
-      {showCal && <SlotCalendar
-        items={items}
-        anchor={anchor}
-        setAnchor={setAnchor}
-        storageKey="meetings.view"
-        canAdd
-        noun="meetings"
-        filtersRow
-        onCreate={(x) => schedule({ date: x.date, start: x.start, end: x.end })}
-        onOpen={(id) => {
-          if (id.startsWith('planned:')) {
-            const [, wid, date] = id.split(':')
-            const hit = plannedList.find((p) => p.w.id === wid && p.s.date === date)
-            if (hit) setPlanned({ webinar: hit.w, slot: hit.s })
-          } else if (id.startsWith('w:')) setOpened(dates.find((d) => d.id === id.slice(2)) ?? null)
-          else {
-            const m = meetings?.find((x) => x.id === id)
-            if (m) setDrawer({ meeting: m })
-          }
-        }}
-        filters={
-          <>
-            {canSeeOthers && (
-              <Select className="input input-sm filter-select cal-filter" value={memberF} onChange={(e) => setMemberF(e.target.value)} aria-label="Team member">
-                <option value={me}>My calendar</option>
-                <option value="">All team members</option>
-                {members
-                  .filter((m) => m.id !== me)
-                  .map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.name}
-                    </option>
-                  ))}
-              </Select>
-            )}
-            {!webinarsOnly && <Select
-              className="input input-sm filter-select cal-filter"
-              value={typeF}
-              onChange={(e) => {
-                setTypeF(e.target.value as TypeF)
-                setCatF('')
-                setStatus('')
-              }}
-              aria-label="Type"
-            >
-              <option value="">All types</option>
-              <option value="lead">Lead meetings</option>
-              <option value="team">Team meetings</option>
-              <option value="webinar">Webinars</option>
-            </Select>}
-            {typeF === 'lead' && (
-              <Select className="input input-sm filter-select cal-filter" value={catF} onChange={(e) => setCatF(e.target.value)} aria-label="Lead category">
-                <option value="">All categories</option>
-                {TEMPERATURES.map((t) => (
-                  <option key={t.value} value={t.value}>
-                    {t.label}
-                  </option>
-                ))}
-              </Select>
-            )}
-            <Select className="input input-sm filter-select cal-filter" value={status} onChange={(e) => setStatus(e.target.value as MeetingStatus | '')} aria-label="Status">
-              <option value="">All statuses</option>
-              {statusOptions.map((s) => (
-                <option key={s} value={s}>
-                  {MEETING_STATUS[s].label}
-                </option>
-              ))}
-            </Select>
-          </>
-        }
-      />}
+      {showCal && (
+        <SlotCalendar
+          items={items}
+          anchor={anchor}
+          setAnchor={setAnchor}
+          storageKey="meetings.view"
+          canAdd
+          noun="meetings"
+          filtersRow
+          onCreate={(x) => schedule({ date: x.date, start: x.start, end: x.end })}
+          onOpen={(id) => {
+            if (id.startsWith('planned:')) {
+              const [, wid, date] = id.split(':')
+              const hit = plannedList.find((p) => p.w.id === wid && p.s.date === date)
+              if (hit) setPlanned({ webinar: hit.w, slot: hit.s })
+            } else if (id.startsWith('w:')) setOpened(dates.find((d) => d.id === id.slice(2)) ?? null)
+            else {
+              const m = meetings?.find((x) => x.id === id)
+              if (m) setDrawer({ meeting: m })
+            }
+          }}
+          filters={filterEls}
+        />
+      )}
 
-      {showCal && <div className="cal-legend">
-        {(Object.keys(MEETING_STATUS) as MeetingStatus[]).map((s) => (
-          <span key={s} className="stage-pill" style={{ ['--c' as string]: MEETING_STATUS[s].color }}>
-            {MEETING_STATUS[s].label}
+      {showCal && (
+        <div className="cal-legend">
+          {(Object.keys(MEETING_STATUS) as MeetingStatus[]).map((s) => (
+            <span key={s} className="stage-pill" style={{ ['--c' as string]: MEETING_STATUS[s].color }}>
+              {MEETING_STATUS[s].label}
+            </span>
+          ))}
+          <span className="stage-pill" style={{ ['--c' as string]: TEAM_COLOR }}>
+            Team meeting (upcoming)
           </span>
-        ))}
-        <span className="stage-pill" style={{ ['--c' as string]: TEAM_COLOR }}>
-          Team meeting (upcoming)
-        </span>
-        <span className="stage-pill" style={{ ['--c' as string]: WEBINAR_COLOR }}>
-          Webinar
-        </span>
-      </div>}
+          <span className="stage-pill" style={{ ['--c' as string]: WEBINAR_COLOR }}>
+            Webinar
+          </span>
+        </div>
+      )}
+
+      {consultOnly && wView === 'list' && (
+        <section className="panel">
+          <div className="panel-filters">
+            <SearchInput placeholder="Lead, phone or team member" value={cq} onChange={setCq} width={260} />
+            {filterEls}
+          </div>
+          {!meetings ? (
+            <div className="empty">Loading…</div>
+          ) : !consultRows.length ? (
+            <Empty icon={Handshake}>{visible.length ? 'No consultations match this search.' : 'No 1-1 consultations yet. Add one with New consultation.'}</Empty>
+          ) : (
+            <Paged rows={consultRows} reset={[cq, memberF, catF, status]}>
+              {(paged) => (
+                <div className="table-wrap">
+                  <table className="table">
+                    <thead>
+                      <tr>
+                        <th>When</th>
+                        <th>Lead</th>
+                        <th>Team members</th>
+                        <th>Where</th>
+                        <th>Status</th>
+                        <th />
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {paged.map((m) => {
+                        const l = m.lead_id ? leadById.get(m.lead_id) : null
+                        const st = MEETING_STATUS[m.status]
+                        return (
+                          <tr key={m.id} className="is-clickable" onClick={() => setDrawer({ meeting: m })}>
+                            <td className="nowrap">
+                              {fmtDay(m.meeting_date, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}
+                              <div className="muted small">
+                                {clock(m.start_time)} – {clock(m.end_time)}
+                              </div>
+                            </td>
+                            <td>
+                              <b>{name(m)}</b>
+                              {l?.phone && <div className="muted small">{l.phone}</div>}
+                            </td>
+                            <td className="small">
+                              {m.members
+                                .map((id) => memberName(id))
+                                .filter(Boolean)
+                                .join(', ') || <span className="muted">—</span>}
+                            </td>
+                            <td className="small">{m.mode === 'online' ? MODE_LABEL.online : m.location ? `In person · ${m.location}` : MODE_LABEL.in_person}</td>
+                            <td>
+                              <span className="stage-pill" style={{ ['--c' as string]: st.color }}>
+                                {st.label}
+                              </span>
+                              {!!(m.reschedules ?? []).length && <div className="muted small">rescheduled {(m.reschedules ?? []).length}×</div>}
+                            </td>
+                            <td className="nowrap" style={{ textAlign: 'right' }} onClick={(e) => e.stopPropagation()}>
+                              {m.mode === 'online' && m.link?.startsWith('http') && (
+                                <a className="btn btn-outline btn-sm" href={m.link} target="_blank" rel="noreferrer">
+                                  Join
+                                </a>
+                              )}{' '}
+                              <button type="button" className="btn btn-outline btn-sm" onClick={() => setDrawer({ meeting: m })}>
+                                {m.status === 'scheduled' ? 'Done / Reschedule / No-show' : 'Open'}
+                              </button>
+                            </td>
+                          </tr>
+                        )
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </Paged>
+          )}
+        </section>
+      )}
 
       {typeF === 'webinar' && (!webinarsOnly || wView === 'list') && (
         <section className="panel" style={{ marginTop: webinarsOnly ? 0 : 16 }}>
           <div className="panel-bar">
             <div>
               <b>Webinars</b>
-              <div className="muted small">{who ? `Hosted by ${who === me ? 'me' : memberName(who) ?? 'this team member'}.` : 'Every host.'} Click one to edit it; its next date is made when the one before ends.</div>
+              <div className="muted small">
+                {who.length === 1 ? `Hosted by ${who[0] === me ? 'me' : (memberName(who[0]) ?? 'this team member')}.` : who.length ? 'Hosted by the team members picked.' : 'Every host.'} Click one to
+                edit it; its next date is made when the one before ends.
+              </div>
             </div>
           </div>
           {!webinars ? (
@@ -597,7 +748,11 @@ export function MeetingsPage({ webinars: webinarsOnly = false }: { webinars?: bo
         icon={Trash2}
         danger
         title="Delete this webinar?"
-        message={removing ? `“${removing.title}”: its coming dates are called off (and removed from Zoom), and its 3 workflows and its funnel are deleted too. Past dates, registrations and Zoom data stay on the leads.` : ''}
+        message={
+          removing
+            ? `“${removing.title}”: its coming dates are called off (and removed from Zoom), and its 3 workflows and its funnel are deleted too. Past dates, registrations and Zoom data stay on the leads.`
+            : ''
+        }
         confirmLabel="Delete"
         onCancel={() => setRemoving(null)}
         onConfirm={async () => {

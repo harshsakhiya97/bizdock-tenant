@@ -40,7 +40,7 @@ export function AppLayout() {
 
 function Shell() {
   const { pathname } = useLocation()
-  const { profile, user, can, scope } = useAuth()
+  const { profile, user, can, scope, businesses } = useAuth()
   const tenant = useTenant()
   const term = useTerm()
   const [collapsed, setCollapsed] = useState(readCollapsed)
@@ -67,7 +67,8 @@ function Shell() {
     (!i.onlyType || !type || [i.onlyType].flat().includes(type)) &&
     (i.area ? scope(i.area) !== 'none' : true) &&
     (!i.module || can(i.module, i.action ?? 'view') || Boolean(i.or && can(i.or.module, i.or.action)))
-  const sections = menuFor(tenant.sidebar_style)
+  // "All businesses" can have its own menu in a look ('<look>:all')
+  const sections = menuFor(tenant.sidebar_style, selected ? type : 'all')
     .map((s) => ({
       ...s,
       items: s.items
@@ -217,7 +218,7 @@ function Shell() {
               <small>{term(meta.crumb)}</small>
             </div>
             <div className="topbar-right">
-              {!tenant.extra_pages?.includes('single-business') && <BusinessSwitcher />}
+              {(!tenant.extra_pages?.includes('single-business') || businesses.length > 1) && <BusinessSwitcher />}
               <NotificationBell />
             </div>
           </header>

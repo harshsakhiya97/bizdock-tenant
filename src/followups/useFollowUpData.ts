@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useLeadsScope } from '@/business/useLeadsScope'
 import { listFunnels } from '@/funnels/api'
 import type { FunnelRow, StageRow } from '@/funnels/types'
 import { listLeads, listMemberOptions } from '@/leads/api'
@@ -11,6 +12,8 @@ import type { FollowUpRow } from './types'
 /** Everything the Follow-ups and My Day pages read, filtered to the business (and sub-business) picked in the top bar. */
 export function useFollowUpData() {
   const tenant = useTenant()
+  // Dr. Amiett Kumar: only the picked business's leads
+  const scopeBiz = useLeadsScope()
   const { inScope } = useBusiness()
   const [followUps, setFollowUps] = useState<FollowUpRow[] | null>(null)
   const [leads, setLeads] = useState<LeadRow[]>([])
@@ -22,7 +25,7 @@ export function useFollowUpData() {
   const [error, setError] = useState<string | null>(null)
 
   const load = useCallback(() => {
-    Promise.all([listFollowUps(tenant.id), listLeads(tenant.id, undefined, { cached: leadsFirst.current }).finally(() => (leadsFirst.current = false)), listFunnels(tenant.id), listMemberOptions(tenant.id), listOutcomes(tenant.id)])
+    Promise.all([listFollowUps(tenant.id), listLeads(tenant.id, undefined, { cached: leadsFirst.current, business: scopeBiz }).finally(() => (leadsFirst.current = false)), listFunnels(tenant.id), listMemberOptions(tenant.id), listOutcomes(tenant.id)])
       .then(([f, l, fn, m, o]) => {
         setFollowUps(f)
         setLeads(l)
@@ -31,7 +34,7 @@ export function useFollowUpData() {
         setOutcomes(o)
       })
       .catch((e: Error) => setError(e.message))
-  }, [tenant.id])
+  }, [tenant.id, scopeBiz])
   useEffect(load, [load])
 
   const stageById = useMemo(() => {

@@ -1,3 +1,4 @@
+import { hideVendor } from '@/lib/brand'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { RefreshCw } from 'lucide-react'
@@ -10,7 +11,17 @@ import { fieldLabel, hx, resultOf, rupees, secs, type AiCall } from './api'
 type Turn = { at?: string; speaker?: string; text?: string }
 
 /** one AI call: result, recording, summary, the answers it collected and the conversation (fresh from HelloRix) */
-export function CallDrawer({ call: initial, memberName, onClose, onChanged }: { call: AiCall; memberName?: (id: string | null) => string | undefined; onClose: () => void; onChanged?: (c: AiCall) => void }) {
+export function CallDrawer({
+  call: initial,
+  memberName,
+  onClose,
+  onChanged,
+}: {
+  call: AiCall
+  memberName?: (id: string | null) => string | undefined
+  onClose: () => void
+  onChanged?: (c: AiCall) => void
+}) {
   const tenant = useTenant()
   const [call, setCall] = useState(initial)
   const [turns, setTurns] = useState<Turn[] | null>(null)
@@ -75,7 +86,7 @@ export function CallDrawer({ call: initial, memberName, onClose, onChanged }: { 
           )}
         </div>
         {error && <div className="alert alert-error">{error}</div>}
-        {call.error && <div className="alert alert-error">{call.error}</div>}
+        {call.error && <div className="alert alert-error">{hideVendor(call.error)}</div>}
 
         {call.recording_url && (
           <div>

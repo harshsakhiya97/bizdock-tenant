@@ -69,7 +69,7 @@ export function AiTemplatesPage() {
     <>
       <PageHead
         title="Templates"
-        subtitle="The call scripts the AI follows: who it is, what it asks and the answers it collects. Saved on HelloRix."
+        subtitle="The call scripts the AI follows: who it is, what it asks and the answers it collects."
         actions={
           canEdit && (
             <button type="button" className="btn btn-primary" onClick={() => setDrawer({ id: null, form: emptyForm() })}>
@@ -160,7 +160,7 @@ export function AiTemplatesPage() {
         icon={Trash2}
         danger
         title="Delete this template?"
-        message={deleting ? `“${deleting.name}” is archived on HelloRix and can’t be used for new calls. Calls already made keep their results.` : ''}
+        message={deleting ? `“${deleting.name}” is archived and can’t be used for new calls. Calls already made keep their results.` : ''}
         confirmLabel="Delete"
         onCancel={() => setDeleting(null)}
         onConfirm={async () => {

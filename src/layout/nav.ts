@@ -1,4 +1,4 @@
-import { ShoppingBag, Presentation, Crown, Award, ClipboardCheck, FileCheck2, Gauge, Target, BarChart3, BadgeIndianRupee, Zap, Blocks, GraduationCap, TrendingUp, Wallet, Building2, CalendarCheck, CalendarClock, Clock3, Contact, CreditCard, Database, FileText, Handshake, LayoutGrid, Megaphone, MessageCircle, MessageSquareText, MessagesSquare, Network, PackageCheck, Phone, PhoneCall, PhoneOutgoing, Plug, ScrollText, ShieldCheck, Sparkles, Sun, User, Users, Users2, Workflow, type LucideIcon } from 'lucide-react'
+import { ShoppingBag, Link2, Presentation, Crown, Award, ClipboardCheck, FileCheck2, Gauge, Target, BarChart3, BadgeIndianRupee, Zap, Blocks, GraduationCap, TrendingUp, Wallet, Building2, CalendarCheck, CalendarClock, Clock3, Contact, CreditCard, Database, FileText, Handshake, LayoutGrid, Megaphone, MessageCircle, MessageSquareText, MessagesSquare, Network, PackageCheck, Phone, PhoneCall, PhoneOutgoing, Plug, ScrollText, ShieldCheck, Sparkles, Sun, User, Users, Users2, Workflow, type LucideIcon } from 'lucide-react'
 import { type SubBusinessType } from '@/auth/auth-context'
 
 /** `module` (+ `action`, default view): only shown to people with that permission */
@@ -109,8 +109,10 @@ export const navSections: { title: string; /** no heading shown in the side menu
       { to: '/tm-payments', label: 'Invoices & Payments', icon: BadgeIndianRupee, optIn: true },
       { to: '/inner-circle', label: 'Inner Circle', icon: Crown, area: 'leads', optIn: true },
       { to: '/webinars', label: 'Webinars', icon: Presentation, module: 'calendar', optIn: true },
+      { to: '/consultations', label: '1-1 Consultations', icon: Handshake, module: 'calendar', optIn: true },
       { to: '/tm-payment-rows', label: 'Payments', icon: Wallet, optIn: true },
       { to: '/all-purchases', label: 'Purchases', icon: ShoppingBag, optIn: true },
+      { to: '/affiliate-links', label: 'Affiliate links', icon: Link2, module: 'affiliates', optIn: true },
       { to: '/teams-roles', label: 'Teams & Roles', icon: Users2, optIn: true },
       { to: '/tasks', label: 'Tasks', icon: ClipboardCheck, optIn: true },
       { to: '/requests', label: 'Requests', icon: FileCheck2, optIn: true },
@@ -151,20 +153,40 @@ export type LayoutItem = string | { to: string; label?: string; icon?: LucideIco
 export const menuLayouts: Record<string, { title: string; items: LayoutItem[] }[]> = {
   manifest: [
     { title: 'Overview', items: ['/dashboard', '/my-day', { to: '/meetings', label: 'Calendar' }] },
-    { title: 'Students', items: ['/leads', '/customers', '/inner-circle', '/webinars', '/follow-ups'] },
-    { title: 'Billing', items: [{ to: '/tm-payments', label: 'Invoices', icon: FileText }, '/tm-payment-rows', '/all-purchases', { to: '/payments/logs', label: 'Razorpay' }] },
+    { title: 'Students', items: ['/leads', '/customers', '/inner-circle', '/webinars', '/consultations', '/follow-ups'] },
+    { title: 'Billing', items: [{ to: '/tm-payments', label: 'Invoices', icon: FileText }, '/tm-payment-rows', '/all-purchases', '/affiliate-links', { to: '/payments/logs', label: 'Razorpay' }] },
     { title: 'Team', items: [{ to: '/performance', label: 'Performance' }, '/team-members', '/tasks', '/requests', '/attendance'] },
     // Automation as in Pride: Funnels and Workflows under it
     { title: 'Growth', items: ['/automation', '/whatsapp', '/ai-calling'] },
     // Teams & Roles and Access Control are inside Team Members (Teams button, role settings → Access)
     { title: 'Settings', items: ['/masters', '/integrations'] },
   ],
+  // All businesses (Manifest Anything + Personal Branding): Manifest Anything's menu, and Personal Branding's podcasts
+  'manifest:all': [
+    { title: 'Overview', items: ['/dashboard', '/my-day', { to: '/meetings', label: 'Calendar' }] },
+    { title: 'Students', items: ['/leads', '/customers', '/inner-circle', '/webinars', '/consultations', '/follow-ups'] },
+    { title: 'Billing', items: [{ to: '/tm-payments', label: 'Invoices', icon: FileText }, '/tm-payment-rows', '/all-purchases', '/affiliate-links', { to: '/payments/logs', label: 'Razorpay' }] },
+    { title: 'Personal Branding', items: [{ to: '/booking-list', label: 'Podcasts' }, { to: '/invoices', label: 'Podcast invoices' }, { to: '/invoice-payments', label: 'Podcast payments' }] },
+    { title: 'Team', items: [{ to: '/performance', label: 'Performance' }, '/team-members', '/tasks', '/requests', '/attendance'] },
+    { title: 'Growth', items: ['/automation', '/whatsapp', '/ai-calling'] },
+    { title: 'Settings', items: ['/masters', '/integrations'] },
+  ],
+  // Personal Branding (Paid Podcast business): Pride's Paid Podcast pages, without the Studio Schedule
+  'manifest:PAID-PODCAST': [
+    { title: 'Overview', items: ['/dashboard', '/my-day', { to: '/meetings', label: 'Calendar' }] },
+    { title: 'Leads', items: ['/leads', '/customers', '/follow-ups'] },
+    { title: 'Billing', items: [{ to: '/booking-list', label: 'Podcasts' }, '/invoices', '/invoice-payments'] },
+    { title: 'Team', items: [{ to: '/performance', label: 'Performance' }, '/team-members', '/tasks', '/requests', '/attendance'] },
+    { title: 'Growth', items: ['/automation', '/whatsapp', '/ai-calling'] },
+    { title: 'Settings', items: ['/masters', '/integrations'] },
+  ],
 }
 
 /** The menu for a workspace: its look's own layout when it has one, else the standard sections.
  *  A layout can lift a sub-page to the top level and rename it. */
-export function menuFor(look?: string | null) {
-  const layout = look ? menuLayouts[look] : undefined
+export function menuFor(look?: string | null, type?: string | null) {
+  // a look can have its own menu for one type of business ('<look>:<type>')
+  const layout = look ? (menuLayouts[`${look}:${type}`] ?? menuLayouts[look]) : undefined
   if (!layout) return navSections
   const top = navSections.flatMap((s) => s.items)
   const all = [...top, ...top.flatMap((i) => i.children ?? [])]
@@ -191,8 +213,10 @@ export const pageMeta: Record<string, { title: string; crumb: string; icon: Luci
   '/kra-setup': { title: 'Roles & KRAs', crumb: 'Roles, KRAs, weights & versions', icon: Target },
   '/performance': { title: 'Performance', crumb: 'Tasks, KPI scores, scorecards & follow-ups', icon: TrendingUp },
   '/webinars': { title: 'Webinars', crumb: 'Webinars & their dates', icon: Presentation },
+  '/consultations': { title: '1-1 Consultations', crumb: 'Meetings with leads', icon: Handshake },
   '/tm-payment-rows': { title: 'Payments', crumb: 'Payments received', icon: Wallet },
   '/all-purchases': { title: 'Purchases', crumb: 'Paid, given free and added in the CRM', icon: ShoppingBag },
+  '/affiliate-links': { title: 'Affiliate links', crumb: 'Links for a course, and the purchases they brought', icon: Link2 },
   '/teams-roles': { title: 'Teams & Roles', crumb: 'Teams, roles & KRAs', icon: Users2 },
   '/inner-circle': { title: 'Inner Circle', crumb: 'Inner Circle members', icon: Crown },
   '/tm-payments': { title: 'Invoices', crumb: 'Course purchases, TagMango & CRM', icon: FileText },

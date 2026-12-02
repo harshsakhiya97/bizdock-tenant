@@ -1,6 +1,7 @@
 import { useKept } from '@/lib/useKept'
+import { MultiSelect } from '@/components/MultiSelect'
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { CheckCircle2, ClipboardCheck, Clock, Paperclip, Plus, RefreshCw, RotateCcw, Send } from 'lucide-react'
+import { CheckCircle2, ClipboardCheck, Clock, Paperclip, Plus, RefreshCw, RotateCcw, Send, Trash2 } from 'lucide-react'
 import { useAuth } from '@/auth/useAuth'
 import { Avatar } from '@/components/Avatar'
 import { Button } from '@/components/Button'
@@ -8,10 +9,10 @@ import { Drawer } from '@/components/Drawer'
 import { FormSection, Label, TextArea, TextInput } from '@/components/Field'
 import { Flash } from '@/components/Flash'
 import { SearchSelect } from '@/components/SearchSelect'
-import { Empty, PageHead, Paged, SearchInput, StatCard } from '@/components/ui'
+import { ConfirmModal, Empty, PageHead, Paged, SearchInput, StatCard } from '@/components/ui'
 import { db } from '@/lib/supabase'
 import { useTenant } from '@/tenant/useTenant'
-import { ensureKraTasks, fmtDay, isOverdue, loadTasks, proofUrl, TASK_STATUS, today, uploadProof, type TaskStatus, type WorkTask } from './api'
+import { fmtDay, isOverdue, loadTasks, proofUrl, TASK_STATUS, today, uploadProof, type TaskStatus, type WorkTask } from './api'
 import { useWork } from './useWork'
 
 const daysAgo = (n: number) => {
@@ -21,7 +22,7 @@ const daysAgo = (n: number) => {
 }
 
 /**
- * Tasks: KRA tasks (created on their own from KRA Setup) and add-on tasks (given by anyone to someone in their team).
+ * Tasks: tasks given by people (no automatic daily KRA tasks); older KRA tasks still show.
  * Done = proof submitted → the team lead verifies or sends it back. Only verified tasks count as evidence.
  */
 export function TasksPage() {
@@ -31,12 +32,28 @@ export function TasksPage() {
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string>()
   const [q, setQ] = useKept(`tasks.${tenant.id}.q`, '')
-  const [type, setType] = useKept<string | null>(`tasks.${tenant.id}.type`, null)
-  const [status, setStatus] = useKept<string | null>(`tasks.${tenant.id}.status`, null)
-  const [who, setWho] = useKept<string | null>(`tasks.${tenant.id}.who`, null)
+  // several can be ticked (none = all)
+  // the KRA a task counts under ('none' = no KRA picked)
+  const [kraF, setKraF] = useKept<string[]>(`tasks.${tenant.id}.kras`, [])
+  const [status, setStatus] = useKept<string[]>(`tasks.${tenant.id}.statuses`, [])
+  const [who, setWho] = useKept<string[]>(`tasks.${tenant.id}.whos`, [])
   const [addOn, setAddOn] = useState(false)
   const [done, setDone] = useState<WorkTask | null>(null)
   const [review, setReview] = useState<WorkTask | null>(null)
+  // delete: the person who gave the task, or the Owner / Admin / support (who can give tasks to anyone)
+  const [removing, setRemoving] = useState<WorkTask | null>(null)
+  const [deleting, setDeleting] = useState(false)
+  const canDelete = (t: WorkTask) => (!!t.assigned_by && t.assigned_by === w.me) || w.assignAnyone
+  async function removeTask() {
+    if (!removing) return
+    setDeleting(true)
+    const { error: e } = await db().from('work_tasks').delete().eq('id', removing.id)
+    setDeleting(false)
+    if (e) return setError(e.message)
+    setNotice(`Task “${removing.title}” deleted.`)
+    setRemoving(null)
+    load()
+  }
 
   const load = useCallback(() => {
     setError(null)
@@ -49,31 +66,22 @@ export function TasksPage() {
   }, [tenant.id])
   useEffect(load, [load])
 
-  // KRA tasks repeat on their own: create today's for everyone (once a day; existing ones are skipped)
-  const [ensured, setEnsured] = useState(false)
-  useEffect(() => {
-    if (ensured || !rows || !w.members || !w.sets.length) return
-    setEnsured(true)
-    const people = w.members.filter((m) => !m.is_support && m.designation)
-    ensureKraTasks(tenant.id, people, w.krasOf, w.homeTeam, rows)
-      .then((n) => n && load())
-      .catch(() => undefined)
-  }, [ensured, rows, w.members, w.sets, w.krasOf, w.homeTeam, tenant.id, load])
+  // no automatic daily KRA tasks (Amiett): tasks are the ones people give
 
   const scopeIds = useMemo(() => new Set(w.scope.map((m) => m.id)), [w.scope])
   const mineOnly = !w.isOwner && !w.isLead && !w.inHr
   const visible = useMemo(() => (rows ?? []).filter((t) => scopeIds.has(t.assigned_to)), [rows, scopeIds])
-  const kraCode = useMemo(() => new Map(w.kras.map((k) => [k.id, k.code])), [w.kras])
+  const kraById = useMemo(() => new Map(w.kras.map((k) => [k.id, k])), [w.kras])
   const shown = useMemo(() => {
     const s = q.trim().toLowerCase()
     return visible.filter(
       (t) =>
-        (!type || t.kind === type) &&
-        (!status || (status === 'overdue' ? isOverdue(t) : t.status === status)) &&
-        (!who || t.assigned_to === who) &&
+        (!kraF.length || kraF.includes(t.kra_id ?? 'none')) &&
+        (!status.length || status.some((x) => (x === 'overdue' ? isOverdue(t) : t.status === x))) &&
+        (!who.length || who.includes(t.assigned_to)) &&
         (!s || `${t.title} ${w.nameOf(t.assigned_to)}`.toLowerCase().includes(s)),
     )
-  }, [visible, q, type, status, who, w])
+  }, [visible, q, kraF, status, who, w])
   const count = (s: TaskStatus) => visible.filter((t) => t.status === s).length
   const overdue = visible.filter(isOverdue).length
   const canReview = (t: WorkTask) => t.assigned_to !== w.me && (w.isOwner || (t.team_id ? w.myLed.includes(t.team_id) : w.isLead))
@@ -84,7 +92,7 @@ export function TasksPage() {
         title={w.isOwner || w.inHr ? 'Tasks' : w.isLead ? 'Team Tasks' : 'My Tasks'}
         subtitle={
           w.isOwner || w.inHr
-            ? 'Every task across all teams. KRA tasks are created on their own; add-on tasks are given by people.'
+            ? 'Every task across all teams, given by people.'
             : w.isLead
               ? 'Tasks of everyone in your team. Review the proof they submit.'
               : 'Your tasks. Mark done with proof; your team lead verifies it.'
@@ -98,42 +106,57 @@ export function TasksPage() {
       {(error || w.error) && <div className="alert alert-error">{error || w.error}</div>}
       <Flash msg={notice} dep={notice} />
       <div className="stat-grid">
-        <StatCard icon={ClipboardCheck} tone="brand" value={visible.length} label="Tasks · last 31 days" hint={`${visible.filter((t) => t.kind === 'kra').length} KRA · ${visible.filter((t) => t.kind === 'addon').length} add-on`} />
-        <StatCard icon={Send} tone="info" value={count('submitted')} label="Waiting for review" onClick={() => setStatus('submitted')} />
-        <StatCard icon={Clock} tone="danger" value={overdue + count('sent_back')} label="Overdue / sent back" onClick={() => setStatus('overdue')} />
-        <StatCard icon={CheckCircle2} tone="success" value={count('verified')} label="Verified" hint="count in the scorecard" onClick={() => setStatus('verified')} />
+        <StatCard
+          icon={ClipboardCheck}
+          tone="brand"
+          value={visible.length}
+          label="Tasks · last 31 days"
+          hint={`${visible.filter((t) => t.kra_id).length} under a KRA`}
+        />
+        <StatCard icon={Send} tone="info" value={count('submitted')} label="Waiting for review" onClick={() => setStatus(['submitted'])} />
+        <StatCard icon={Clock} tone="danger" value={overdue + count('sent_back')} label="Overdue / sent back" onClick={() => setStatus(['overdue', 'sent_back'])} />
+        <StatCard icon={CheckCircle2} tone="success" value={count('verified')} label="Verified" hint="count in the scorecard" onClick={() => setStatus(['verified'])} />
       </div>
       <section className="panel">
         <div className="panel-filters">
           <SearchInput placeholder="Task or person" value={q} onChange={setQ} width={220} />
-          <div style={{ width: 160 }}>
-            <SearchSelect
-              value={type}
-              onChange={setType}
-              placeholder="All types"
+          <div style={{ width: 240 }}>
+            <MultiSelect
+              value={kraF}
+              onChange={setKraF}
+              placeholder="All KRAs"
+              noun="KRAs"
               options={[
-                { value: 'kra', label: '↻ KRA tasks' },
-                { value: 'addon', label: '+ Add-on tasks' },
+                ...[...new Map(visible.filter((t) => t.kra_id && kraById.has(t.kra_id)).map((t) => [t.kra_id!, kraById.get(t.kra_id!)!])).values()]
+                  .sort((a, b) => a.code.localeCompare(b.code))
+                  .map((k) => ({ value: k.id, label: `${k.code} · ${k.name}` })),
+                { value: 'none', label: 'No KRA' },
               ]}
             />
           </div>
           <div style={{ width: 180 }}>
-            <SearchSelect value={status} onChange={setStatus} placeholder="Any status" options={[...Object.entries(TASK_STATUS).map(([value, s]) => ({ value, label: s.label })), { value: 'overdue', label: 'Overdue' }]} />
+            <MultiSelect
+              value={status}
+              onChange={setStatus}
+              placeholder="Any status"
+              noun="statuses"
+              options={[...Object.entries(TASK_STATUS).map(([value, s]) => ({ value, label: s.label })), { value: 'overdue', label: 'Overdue' }]}
+            />
           </div>
           {!mineOnly && (
             <div style={{ width: 200 }}>
-              <SearchSelect value={who} onChange={setWho} placeholder="Everyone" options={w.scope.map((m) => ({ value: m.id, label: m.name }))} />
+              <MultiSelect value={who} onChange={setWho} placeholder="Everyone" noun="people" options={w.scope.map((m) => ({ value: m.id, label: m.name }))} />
             </div>
           )}
-          {(q || type || status || who) && (
+          {!!(q || kraF.length || status.length || who.length) && (
             <button
               type="button"
               className="clear-btn"
               onClick={() => {
                 setQ('')
-                setType(null)
-                setStatus(null)
-                setWho(null)
+                setKraF([])
+                setStatus([])
+                setWho([])
               }}
             >
               Reset
@@ -148,14 +171,14 @@ export function TasksPage() {
         ) : !shown.length ? (
           <Empty icon={ClipboardCheck}>{visible.length ? 'No tasks for these filters.' : 'No tasks yet. KRA tasks appear here once people have a designation with KRAs (Teams → designation).'}</Empty>
         ) : (
-          <Paged rows={shown} reset={[q, type, status, who]}>
+          <Paged rows={shown} reset={[q, kraF, status, who]}>
             {(paged) => (
               <div className="table-wrap">
                 <table className="table">
                   <thead>
                     <tr>
                       <th>Task</th>
-                      <th>Type</th>
+                      <th>KRA</th>
                       {!mineOnly && <th>Assigned to</th>}
                       <th>Given by</th>
                       <th>Team</th>
@@ -175,13 +198,15 @@ export function TasksPage() {
                             {(t.proof_value || t.proof_file_name) && t.status !== 'open' && <div className="muted small">📎 {[t.proof_file_name, t.proof_value].filter(Boolean).join(' · ')}</div>}
                             {t.status === 'sent_back' && t.review_note && <div className="danger-text small">↩ {t.review_note}</div>}
                           </td>
-                          <td className="nowrap">
-                            {t.kind === 'kra' ? (
-                              <span className="badge badge-brand">
-                                ↻ {(t.kra_id && kraCode.get(t.kra_id)) || 'KRA'} · {t.frequency}
-                              </span>
+                          <td>
+                            {/* the KRA the task counts under */}
+                            {t.kra_id && kraById.get(t.kra_id) ? (
+                              <>
+                                <span className="badge badge-brand">{kraById.get(t.kra_id)!.code}</span>
+                                <div className="muted small">{kraById.get(t.kra_id)!.name}</div>
+                              </>
                             ) : (
-                              <span className="badge badge-warning">+ Add-on{t.kra_id && kraCode.get(t.kra_id) ? ` · ${kraCode.get(t.kra_id)}` : ''}</span>
+                              <span className="muted">—</span>
                             )}
                           </td>
                           {!mineOnly && (
@@ -196,7 +221,9 @@ export function TasksPage() {
                           <td className="small">{t.team_id ? w.teamName.get(t.team_id) : '—'}</td>
                           <td className={`nowrap small${late ? ' danger-text' : ''}`}>{t.due_on === today() ? 'Today' : fmtDay(t.due_on)}</td>
                           <td>
-                            <span className={`badge ${late ? 'badge-danger' : TASK_STATUS[t.status].badge}`}>{late ? (t.status === 'sent_back' ? 'Sent back · overdue' : 'Overdue') : TASK_STATUS[t.status].label}</span>
+                            <span className={`badge ${late ? 'badge-danger' : TASK_STATUS[t.status].badge}`}>
+                              {late ? (t.status === 'sent_back' ? 'Sent back · overdue' : 'Overdue') : TASK_STATUS[t.status].label}
+                            </span>
                           </td>
                           <td className="right nowrap">
                             {t.status === 'submitted' && canReview(t) ? (
@@ -212,6 +239,11 @@ export function TasksPage() {
                                 View proof
                               </Button>
                             ) : null}
+                            {canDelete(t) && (
+                              <button type="button" className="btn btn-ghost btn-icon btn-sm" title="Delete task" aria-label="Delete task" onClick={() => setRemoving(t)} style={{ marginLeft: 6 }}>
+                                <Trash2 size={15} />
+                              </button>
+                            )}
                           </td>
                         </tr>
                       )
@@ -224,6 +256,17 @@ export function TasksPage() {
         )}
       </section>
 
+      <ConfirmModal
+        open={!!removing}
+        icon={Trash2}
+        danger
+        busy={deleting}
+        title="Delete this task?"
+        message={removing ? `“${removing.title}” for ${w.nameOf(removing.assigned_to)} is deleted, with any proof submitted on it. This can’t be undone.` : ''}
+        confirmLabel="Delete"
+        onConfirm={() => void removeTask()}
+        onCancel={() => setRemoving(null)}
+      />
       {addOn && (
         <AddOnDrawer
           onClose={() => setAddOn(false)}
@@ -237,7 +280,7 @@ export function TasksPage() {
       {done && (
         <DoneDrawer
           task={done}
-          kraCode={done.kra_id ? kraCode.get(done.kra_id) : undefined}
+          kraCode={done.kra_id ? kraById.get(done.kra_id)?.code : undefined}
           onClose={() => setDone(null)}
           onSaved={(m) => {
             setDone(null)
@@ -281,7 +324,17 @@ export function AddOnDrawer({ onClose, onSaved }: { onClose: () => void; onSaved
     const team = w.isOwner ? w.homeTeam(f.to) : (w.teamsOf(f.to).find((t) => myTeams.includes(t)) ?? null)
     const { error: e } = await db()
       .from('work_tasks')
-      .insert({ tenant_id: tenant.id, title: f.title.trim() + (f.note.trim() ? ` — ${f.note.trim()}` : ''), kind: 'addon', kra_id: f.kra || null, team_id: team, assigned_to: f.to, assigned_by: membership?.id ?? null, due_on: f.due || today(), priority: f.priority })
+      .insert({
+        tenant_id: tenant.id,
+        title: f.title.trim() + (f.note.trim() ? ` — ${f.note.trim()}` : ''),
+        kind: 'addon',
+        kra_id: f.kra || null,
+        team_id: team,
+        assigned_to: f.to,
+        assigned_by: membership?.id ?? null,
+        due_on: f.due || today(),
+        priority: f.priority,
+      })
     setBusy(false)
     if (e) return setError(e.message)
     onSaved(`Task given to ${w.nameOf(f.to)}.`)
@@ -306,7 +359,11 @@ export function AddOnDrawer({ onClose, onSaved }: { onClose: () => void; onSaved
       }
     >
       <p className="muted small" style={{ marginTop: 0 }}>
-        {w.isOwner ? 'You can give a task to anyone.' : myTeams.length ? `You can give tasks to people in ${myTeams.map((t) => w.teamName.get(t)).join(', ')}.` : 'You are not in a team yet, so you can only give tasks to yourself.'}
+        {w.assignAnyone
+          ? 'You can give a task to anyone.'
+          : myTeams.length
+            ? `You can give tasks to yourself and people in ${myTeams.map((t) => w.teamName.get(t)).join(', ')}.`
+            : 'You are not in a team yet, so you can only give tasks to yourself.'}
       </p>
       <FormSection title="Task">
         <div className="form-grid">
@@ -423,7 +480,7 @@ export function DoneDrawer({ task, kraCode, onClose, onSaved }: { task: WorkTask
       <div className="kra-taskhead">
         <b>{task.title}</b>
         <span>
-          {task.kind === 'kra' ? `KRA ${kraCode ?? ''} · ${task.frequency}` : `Add-on task${kraCode ? ` · counts under ${kraCode}` : ''}`} · due {fmtDay(task.due_on)}
+          {kraCode ? `Counts under ${kraCode}` : 'Task'} · due {fmtDay(task.due_on)}
         </span>
       </div>
       {task.status === 'sent_back' && task.review_note && <div className="alert alert-error">Sent back: {task.review_note}</div>}
@@ -514,7 +571,15 @@ function ReviewDrawer({ task, canReview, name, onClose, onSaved }: { task: WorkT
           </div>
         )}
         {(task.proof_value || !task.proof_file) && (
-          <div className="kra-proof">{link ? <a href={task.proof_value!} target="_blank" rel="noreferrer">{task.proof_value}</a> : task.proof_value || <span className="muted">No proof attached</span>}</div>
+          <div className="kra-proof">
+            {link ? (
+              <a href={task.proof_value!} target="_blank" rel="noreferrer">
+                {task.proof_value}
+              </a>
+            ) : (
+              task.proof_value || <span className="muted">No proof attached</span>
+            )}
+          </div>
         )}
         {task.proof_note && <p className="small">{task.proof_note}</p>}
       </FormSection>

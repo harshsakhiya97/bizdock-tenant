@@ -34,6 +34,8 @@ export type ProductRow = {
   /** where it came from: null = added here, 'tagmango' = synced from TagMango (read only here) */
   source?: string | null
   external_ref?: string | null
+  /** course level (Dr. Amiett Kumar: L0, L1, L2…; a student's level is their highest course's) */
+  level?: number
 }
 
 export type BillingCompanyRow = {
