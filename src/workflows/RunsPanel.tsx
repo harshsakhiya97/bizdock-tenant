@@ -305,7 +305,12 @@ export function RunsList({ workflow }: { workflow: WorkflowRow }) {
                         <Track run={r} path={path} states={ss} />
                         {(r.branches ?? []).map((b) => {
                           // its first step (older branches: the first step in its log after the branch line)
-                          const bp = stepPath(workflow, b.state?.start ?? b.log.find((l, k) => k > 0 && l.node_id !== b.log[0]?.node_id)?.node_id ?? undefined)
+                          const first = b.state?.start ?? b.log.find((l, k) => k > 0 && l.node_id !== b.log[0]?.node_id)?.node_id
+                          // that step taken off the workflow since: the steps it ran, from its log
+                          const bp =
+                            first && workflow.nodes.some((n) => n.id === first)
+                              ? stepPath(workflow, first)
+                              : [...new Map(b.log.slice(1).map((l) => [l.node_id, { id: l.node_id, type: l.kind, data: {} } as unknown as StepNode])).values()]
                           // the branch starts under the step after the one it branched from
                           const from = b.log[0]?.node_id
                           const at = from === 'trigger' ? 0 : path.findIndex((n) => n.id === from) + 1
