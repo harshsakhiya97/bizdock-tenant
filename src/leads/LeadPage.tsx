@@ -355,7 +355,8 @@ export function LeadPage() {
             {sourceName && <span>{sourceName}</span>}
             {lead.purpose && <span>{lead.purpose}</span>}
             <span className="rec-sub-time">
-              <Clock3 size={13} /> Received {ago(lead.created_at)}
+              <Clock3 size={13} /> {new Date(lead.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })},{' '}
+              {new Date(lead.created_at).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true })} ({ago(lead.created_at).replace(/^(\d+) (min|h|d) ago$/, '$1$2 ago')})
             </span>
           </div>
         </div>

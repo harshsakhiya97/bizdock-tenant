@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { PlayRecording } from '@/callyzer/PlayRecording'
 import { TranscriptCell, type TranscriptStatus } from '@/callyzer/CallTranscript'
 import { Paged } from '@/components/ui'
-import { Bot, MessageCircle, PhoneCall, PhoneIncoming, PhoneOutgoing, X } from 'lucide-react'
+import { Bot, MessageCircle, PhoneCall, PhoneOutgoing, X } from 'lucide-react'
 import { useAuth } from '@/auth/useAuth'
 import { Hint, Label, Select } from '@/components/Field'
 import { clearLeadFollowUps, listOutcomes, scheduleFollowUp, type Outcome } from '@/followups/api'
@@ -197,9 +197,7 @@ export function FollowUpsTab({
           <button type="button" className={cn(tab === 'calls' && 'is-active')} onClick={() => setTab('calls')}>
             <PhoneCall size={14} /> Calls <span className="muted small">{done.length + pending.length}</span>
           </button>
-          <button type="button" className={cn(tab === 'callyzer' && 'is-active')} onClick={() => setTab('callyzer')}>
-            <PhoneIncoming size={14} /> Callyzer <span className="muted small">{phoneCalls?.length ?? 0}</span>
-          </button>
+          {/* no Callyzer tab (Dr. Amiett Kumar doesn't use Callyzer) */}
           <button type="button" className={cn(tab === 'whatsapp' && 'is-active')} onClick={() => setTab('whatsapp')}>
             <MessageCircle size={14} /> WhatsApp <span className="muted small">{ownMsgs.length + wati.length}</span>
           </button>
