@@ -2358,3 +2358,4 @@ audio.watch-media { background: none; }
 /* workflow runs: a branch's steps under the run it branched from */
 .run-track.is-branch { margin-top: 6px; flex-wrap: nowrap; }
 .run-ghost { visibility: hidden; }
+.run-branch-log { margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--line); }

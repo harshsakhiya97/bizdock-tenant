@@ -89,7 +89,7 @@ export function stepPath(w: Pick<WorkflowRow, 'nodes' | 'edges'>, from?: string)
 
 const stepText = (n: StepNode) => {
   const d = n.data ?? {}
-  if (n.type === 'whatsapp') return String(d.template || 'no template')
+  if (n.type === 'whatsapp') return String(d.template || (d.template === '' ? '' : 'no template'))
   if (n.type === 'wait') return unitText(Number(d.amount) || 1, (d.unit as Unit) ?? 'days')
   return ''
 }
@@ -310,7 +310,13 @@ export function RunsList({ workflow }: { workflow: WorkflowRow }) {
                           const bp =
                             first && workflow.nodes.some((n) => n.id === first)
                               ? stepPath(workflow, first)
-                              : [...new Map(b.log.slice(1).map((l) => [l.node_id, { id: l.node_id, type: l.kind, data: {} } as unknown as StepNode])).values()]
+                              : [
+                                  ...new Map(
+                                    b.log
+                                      .slice(1)
+                                      .map((l) => [l.node_id, { id: l.node_id, type: l.kind, data: { template: /"([^"]+)"/.exec(l.detail)?.[1] ?? '' } } as unknown as StepNode]),
+                                  ).values(),
+                                ]
                           // the branch starts under the step after the one it branched from
                           const from = b.log[0]?.node_id
                           const at = from === 'trigger' ? 0 : path.findIndex((n) => n.id === from) + 1
@@ -377,6 +383,21 @@ export function RunsList({ workflow }: { workflow: WorkflowRow }) {
                           ) : (
                             <span className="muted small">No step has run yet.</span>
                           )}
+                          {(r.branches ?? []).map((b, bi) => (
+                            <div key={b.id} className="run-branch-log">
+                              <div className="small strong">
+                                ↳ Branch {(r.branches ?? []).length > 1 ? bi + 1 : ''} · {STATUS[b.status].label}
+                              </div>
+                              <ol className="run-log">
+                                {b.log.map((l, i) => (
+                                  <li key={i} className={`is-${l.status}`}>
+                                    <span className="muted small">{time(l.at)}</span> <b>{STEP_META[l.kind as StepKind]?.label ?? l.kind}</b> · {readable(l.detail)}
+                                  </li>
+                                ))}
+                              </ol>
+                              {b.error && <div className="small text-danger">{b.error}</div>}
+                            </div>
+                          ))}
                         </td>
                       </tr>
                     )}
