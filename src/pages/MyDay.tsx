@@ -21,7 +21,6 @@ const addDays = (iso: string, n: number) => {
   d.setDate(d.getDate() + n)
   return d.toLocaleDateString('en-CA')
 }
-const FREQ: Record<string, string> = { daily: 'Daily', weekly: 'Weekly', monthly: 'Monthly' }
 
 /** The day's work: today's tasks (KRA and add-on), what's overdue, what's waiting for review, the week ahead. */
 export function MyDayPage() {
@@ -48,6 +47,7 @@ export function MyDayPage() {
   const me = w.me
   const scopeIds = useMemo(() => new Set(w.scope.map((m) => m.id)), [w.scope])
   const kraCode = useMemo(() => new Map(w.kras.map((k) => [k.id, k.code])), [w.kras])
+  const kraById = useMemo(() => new Map(w.kras.map((k) => [k.id, k])), [w.kras])
   const visible = (rows ?? []).filter((t) => (mine ? t.assigned_to === me : scopeIds.has(t.assigned_to)))
   const open = (t: WorkTask) => t.status === 'open' || t.status === 'sent_back'
   const overdue = visible.filter(isOverdue)
@@ -115,6 +115,7 @@ export function MyDayPage() {
                   <thead>
                     <tr>
                       <th>Task</th>
+                      <th>KRA</th>
                       {!mine && <th>Person</th>}
                       <th>Due</th>
                       <th>Status</th>
@@ -128,10 +129,18 @@ export function MyDayPage() {
                         <tr key={t.id}>
                           <td>
                             <b>{t.title}</b>
-                            <div className="muted small">
-                              {t.kind === 'kra' ? [t.kra_id ? kraCode.get(t.kra_id) : null, t.frequency ? FREQ[t.frequency] : null].filter(Boolean).join(' · ') : 'Add-on task'}
-                              {t.status === 'sent_back' && t.review_note ? ` · Sent back: ${t.review_note}` : ''}
-                            </div>
+                            {t.status === 'sent_back' && t.review_note && <div className="muted small">Sent back: {t.review_note}</div>}
+                          </td>
+                          <td>
+                            {/* the KRA the task counts under */}
+                            {t.kra_id && kraById.get(t.kra_id) ? (
+                              <>
+                                <span className="badge badge-brand">{kraById.get(t.kra_id)!.code}</span>
+                                <div className="muted small">{kraById.get(t.kra_id)!.name}</div>
+                              </>
+                            ) : (
+                              <span className="muted">—</span>
+                            )}
                           </td>
                           {!mine && <td className="small">{w.nameOf(t.assigned_to)}</td>}
                           <td className={cn('nowrap small', late && 'danger-text')}>{t.due_on === d ? 'Today' : fmtDay(t.due_on)}</td>
