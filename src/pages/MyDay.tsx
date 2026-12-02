@@ -148,7 +148,8 @@ export function MyDayPage() {
                             <span className={`badge ${late ? 'badge-danger' : TASK_STATUS[t.status].badge}`}>{late ? 'Overdue' : TASK_STATUS[t.status].label}</span>
                           </td>
                           <td className="right">
-                            {t.assigned_to === me && (
+                            {/* their own task, or the Owner (as on the Tasks page) */}
+                            {(t.assigned_to === me || w.isOwner) && (t.status === 'open' || t.status === 'sent_back') && (
                               <Button variant="outline" size="sm" onClick={() => setDone(t)}>
                                 <CheckCircle2 size={14} /> Done
                               </Button>
