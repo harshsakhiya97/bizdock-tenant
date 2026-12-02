@@ -32,6 +32,7 @@ export type Run = {
   payload: Record<string, unknown> | null
   /** a branch (several lines out of one exit): family = the run it branched from, start = its first step */
   state?: { family?: string | null; start?: string | null } | null
+  /** a branch: the step it branched from (its node_id when made) */
   /** the branch runs shown inside this run's row */
   branches?: Run[]
 }
@@ -302,15 +303,18 @@ export function RunsList({ workflow }: { workflow: WorkflowRow }) {
                       </td>
                       <td>
                         <Track run={r} path={path} states={ss} />
-                        {(r.branches ?? []).map((b) => (
-                          <div key={b.id} className="run-branch">
-                            <span className={cn('badge', STATUS[b.status].tone)} title={`Branch · ${STATUS[b.status].label}`}>
-                              Branch · {STATUS[b.status].label}
-                            </span>
-                            <Track run={b} path={stepPath(workflow, b.state?.start ?? undefined)} states={states(b, stepPath(workflow, b.state?.start ?? undefined))} branch />
-                            {b.error && <div className="small text-danger">{b.error}</div>}
-                          </div>
-                        ))}
+                        {(r.branches ?? []).map((b) => {
+                          const bp = stepPath(workflow, b.state?.start ?? undefined)
+                          // the branch starts under the step after the one it branched from
+                          const from = b.log[0]?.node_id
+                          const at = from === 'trigger' ? 0 : path.findIndex((n) => n.id === from) + 1
+                          return (
+                            <div key={b.id} title={`Branch · ${STATUS[b.status].label}`}>
+                              <Track run={b} path={bp} states={states(b, bp)} lead={at > 0 ? path.slice(0, at) : []} />
+                              {b.error && <div className="small text-danger">{b.error}</div>}
+                            </div>
+                          )
+                        })}
                         {r.error && <div className="small text-danger" style={{ marginTop: 4 }}>{r.error}</div>}
                       </td>
                       <td className="nowrap" style={{ textAlign: 'right' }} onClick={(e) => e.stopPropagation()}>
@@ -430,15 +434,29 @@ export function RunsPanel({ workflow }: { workflow: WorkflowRow }) {
 }
 
 /** one run's steps in a line: Trigger → step → step (a branch starts at its own first step) */
-function Track({ path, states: ss, branch }: { run: Run; path: StepNode[]; states: StepState[]; branch?: boolean }) {
+function Track({ path, states: ss, lead }: { run: Run; path: StepNode[]; states: StepState[]; lead?: StepNode[] }) {
+  const branch = !!lead
   return (
-    <div className="run-track">
-      {!branch && (
-        <span className="run-step is-done" title="Trigger · started">
-          <Check size={11} />
-          <b>Trigger</b>
-        </span>
-      )}
+    <div className={cn('run-track', branch && 'is-branch')}>
+      {/* a branch: the main line's steps before it, kept invisible, so it starts right under where it branches off */}
+      <span className={cn('run-step is-done', branch && 'run-ghost')} aria-hidden={branch || undefined} title={branch ? undefined : 'Trigger · started'}>
+        <Check size={11} />
+        <b>Trigger</b>
+      </span>
+      {(lead ?? []).map((n) => {
+        const meta = STEP_META[n.type as StepKind]
+        const extra = stepText(n)
+        return (
+          <Fragment key={n.id}>
+            <span className="run-arrow run-ghost">→</span>
+            <span className="run-step run-ghost" aria-hidden>
+              <Circle size={11} />
+              <b>{meta?.label ?? n.type}</b>
+              {extra && <span className="run-extra">{extra}</span>}
+            </span>
+          </Fragment>
+        )
+      })}
       {path.map((n, i) => {
         const s = ss[i]
         const Icon = STATE_ICON[s]
@@ -446,7 +464,7 @@ function Track({ path, states: ss, branch }: { run: Run; path: StepNode[]; state
         const extra = stepText(n)
         return (
           <Fragment key={n.id}>
-            {(i > 0 || !branch) && <span className="run-arrow">→</span>}
+            <span className="run-arrow">{branch && i === 0 ? '↳' : '→'}</span>
             <span className={`run-step is-${s}`} title={`${meta?.label ?? n.type}${extra ? ` · ${extra}` : ''} — ${STATE_LABEL[s]}`}>
               <Icon size={11} />
               <b>{meta?.label ?? n.type}</b>
