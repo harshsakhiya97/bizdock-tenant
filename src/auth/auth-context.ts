@@ -15,6 +15,8 @@ export type Membership = {
   id: string
   all_businesses: boolean
   is_support: boolean
+  /** may add a purchase on a lead (a switch per person, Dr. Amiett Kumar) */
+  can_add_purchases?: boolean
   /** custom access for this person; null = follows the role */
   permissions: Permissions | null
   role: { name: string; permissions: Permissions; is_system: boolean; level: number }

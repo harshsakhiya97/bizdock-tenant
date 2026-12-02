@@ -114,12 +114,15 @@ export function LeadWebinarsTab({ leadId }: { leadId: string }) {
 export function PurchasesTab({
   purchases,
   canAdd,
+  canAddNew = canAdd,
   onAdd,
   onOpen,
   onChanged,
 }: {
   purchases: Purchase[] | null
   canAdd: boolean
+  /** Add purchase (else as canAdd) */
+  canAddNew?: boolean
   onAdd: () => void
   onOpen: (p: Purchase) => void
   onChanged: (msg: string) => void
@@ -141,7 +144,7 @@ export function PurchasesTab({
         <span className="muted small">
           {live.length} purchase{live.length === 1 ? '' : 's'} · {money(total)} · paid {money(paid)} · balance {money(Math.max(0, total - paid))}
         </span>
-        {canAdd && (
+        {canAddNew && (
           <button type="button" className="btn btn-primary btn-sm" onClick={onAdd}>
             <ShoppingBag size={14} /> Add purchase
           </button>

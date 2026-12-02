@@ -545,7 +545,7 @@ export function LeadPage() {
         {tab === 'profile' && isWebinar && <ProfileTab key={lead.updated_at} lead={lead} canEdit={canEdit} onSaved={done} />}
         {tab === 'journey' && isWebinar && <JourneyTab lead={lead} purchases={purchases} />}
         {tab === 'purchases' && isWebinar && (
-          <PurchasesTab purchases={purchases} canAdd={canEdit} onAdd={() => setPu({ purchase: null })} onOpen={(p) => setPu({ purchase: p })} onChanged={done} />
+          <PurchasesTab purchases={purchases} canAdd={canEdit} canAddNew={!!membership?.can_add_purchases} onAdd={() => setPu({ purchase: null })} onOpen={(p) => setPu({ purchase: p })} onChanged={done} />
         )}
         {tab === 'bookings' && !isWebinar && (
           <BookingsTab

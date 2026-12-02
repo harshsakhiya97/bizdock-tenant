@@ -8,6 +8,7 @@ type MemberRow = {
   id: string
   all_businesses: boolean
   is_support: boolean
+  can_add_purchases?: boolean
   permissions: Membership['permissions']
   roles: Membership['role'] | null
 }
@@ -39,7 +40,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const ask = () =>
         db()
           .from('tenant_members')
-          .select('id, all_businesses, is_support, permissions, roles(name, permissions, is_system, level)')
+          .select('id, all_businesses, is_support, can_add_purchases, permissions, roles(name, permissions, is_system, level)')
           .eq('tenant_id', tenant.id)
           .eq('user_id', userId)
           .eq('status', 'active')
@@ -83,6 +84,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         id: member.id,
         all_businesses: member.all_businesses,
         is_support: member.is_support,
+        can_add_purchases: !!member.can_add_purchases,
         permissions: member.permissions,
         role: member.roles,
       })
