@@ -183,12 +183,13 @@ function Builder({ workflow, refData, canEdit, onSaved }: Props) {
     },
     [setEdges],
   )
-  // one line out of each exit, no loops back into the trigger, no line to itself
+  // an exit can have several lines (the steps after it run at the same time, each as its own branch);
+  // no loops back into the trigger, no line to itself, not the same line twice
   const isValidConnection: IsValidConnection<FlowEdge> = useCallback(
     (c) =>
       c.source !== c.target &&
       c.target !== 'trigger' &&
-      !edges.some((e) => e.source === c.source && (e.sourceHandle ?? null) === (c.sourceHandle ?? null)),
+      !edges.some((e) => e.source === c.source && (e.sourceHandle ?? null) === (c.sourceHandle ?? null) && e.target === c.target),
     [edges],
   )
 
