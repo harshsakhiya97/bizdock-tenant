@@ -30,6 +30,10 @@ export type Run = {
   test_data: Record<string, string> | null
   /** started by a post to the workflow's own webhook */
   payload: Record<string, unknown> | null
+  /** a branch (several lines out of one exit): family = the run it branched from, start = its first step */
+  state?: { family?: string | null; start?: string | null } | null
+  /** the branch runs shown inside this run's row */
+  branches?: Run[]
 }
 
 const STATUS: Record<Run['status'], { label: string; tone: string }> = {
@@ -62,14 +66,17 @@ const time = (iso: string) => new Date(iso).toLocaleString('en-IN', { day: 'nume
 const timeSec = (iso: string) => new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', second: '2-digit' })
 
 /** the steps in order, following the main line from the trigger (stops at a Switch / Yes-No box) */
-export function stepPath(w: Pick<WorkflowRow, 'nodes' | 'edges'>): StepNode[] {
+export function stepPath(w: Pick<WorkflowRow, 'nodes' | 'edges'>, from?: string): StepNode[] {
   const byId = new Map(w.nodes.map((n) => [n.id, n]))
   const out: StepNode[] = []
   const seen = new Set<string>()
   let at = 'trigger'
+  // a branch: from its own first step
+  let first: StepNode | undefined = from ? byId.get(from) : undefined
   for (let i = 0; i < 50; i++) {
-    const e = w.edges.find((x) => x.source === at && !x.sourceHandle) ?? w.edges.find((x) => x.source === at)
-    const n = e ? byId.get(e.target) : undefined
+    const e = first ? null : (w.edges.find((x) => x.source === at && !x.sourceHandle) ?? w.edges.find((x) => x.source === at))
+    const n = first ?? (e ? byId.get(e.target) : undefined)
+    first = undefined
     if (!n || seen.has(n.id)) break
     out.push(n)
     seen.add(n.id)
@@ -123,7 +130,7 @@ export function RunsList({ workflow }: { workflow: WorkflowRow }) {
   const canRun = can('workflows', 'edit')
   const path = stepPath(workflow)
 
-  const RUN_COLS = 'id, status, node_id, next_at, error, log, created_at, updated_at, lead_id, is_test, test_data, payload, leads(first_name, last_name, phone)'
+  const RUN_COLS = 'id, status, node_id, next_at, error, log, created_at, updated_at, lead_id, is_test, test_data, payload, state, leads(first_name, last_name, phone)'
   const load = useCallback(() => {
     setLoading(true)
     void db()
@@ -133,7 +140,18 @@ export function RunsList({ workflow }: { workflow: WorkflowRow }) {
       .order('created_at', { ascending: false })
       .limit(100)
       .then(({ data }) => {
-        setRuns((data ?? []) as unknown as Run[])
+        // branches go inside the row of the run they branched from (one row per lead's run)
+        const all = (data ?? []) as unknown as Run[]
+        const byId = new Map(all.map((r) => [r.id, { ...r, branches: [] as Run[] }]))
+        const rows: Run[] = []
+        for (const r of [...byId.values()]) {
+          const fam = r.state?.family
+          const parent = fam ? byId.get(fam) : undefined
+          if (parent && parent.id !== r.id) parent.branches!.push(r)
+          else rows.push(r)
+        }
+        for (const r of rows) r.branches?.sort((a, b) => a.created_at.localeCompare(b.created_at))
+        setRuns(rows)
         setLoading(false)
       })
   }, [workflow.id])
@@ -152,7 +170,7 @@ export function RunsList({ workflow }: { workflow: WorkflowRow }) {
     const { data, error } = await db().from('workflow_runs').select(RUN_COLS).eq('id', r.id).maybeSingle()
     if (!quiet) setRefreshing(null)
     if (error) return quiet ? undefined : setMsg({ error: error.message })
-    if (data) setRuns((list) => (list ?? []).map((x) => (x.id === r.id ? (data as unknown as Run) : x)))
+    if (data) setRuns((list) => (list ?? []).map((x) => (x.id === r.id ? { ...(data as unknown as Run), branches: x.branches } : x)))
   }
 
   // a waiting run: refreshed by itself ~2 s after its "until" time, then every few seconds until it moves on
@@ -283,29 +301,16 @@ export function RunsList({ workflow }: { workflow: WorkflowRow }) {
                         {r.status === 'waiting' && <div className="muted small">until {timeSec(r.next_at)}</div>}
                       </td>
                       <td>
-                        <div className="run-track">
-                          <span className="run-step is-done" title="Trigger · started">
-                            <Check size={11} />
-                            <b>Trigger</b>
-                          </span>
-                          {path.map((n, i) => {
-                            const s = ss[i]
-                            const Icon = STATE_ICON[s]
-                            const meta = STEP_META[n.type as StepKind]
-                            const extra = stepText(n)
-                            return (
-                              <Fragment key={n.id}>
-                                <span className="run-arrow">→</span>
-                                <span className={`run-step is-${s}`} title={`${meta?.label ?? n.type}${extra ? ` · ${extra}` : ''} — ${STATE_LABEL[s]}`}>
-                                  <Icon size={11} />
-                                  <b>{meta?.label ?? n.type}</b>
-                                  {extra && <span className="run-extra">{extra}</span>}
-                                </span>
-                              </Fragment>
-                            )
-                          })}
-                          {!path.length && <span className="muted small">No steps after the trigger.</span>}
-                        </div>
+                        <Track run={r} path={path} states={ss} />
+                        {(r.branches ?? []).map((b) => (
+                          <div key={b.id} className="run-branch">
+                            <span className={cn('badge', STATUS[b.status].tone)} title={`Branch · ${STATUS[b.status].label}`}>
+                              Branch · {STATUS[b.status].label}
+                            </span>
+                            <Track run={b} path={stepPath(workflow, b.state?.start ?? undefined)} states={states(b, stepPath(workflow, b.state?.start ?? undefined))} branch />
+                            {b.error && <div className="small text-danger">{b.error}</div>}
+                          </div>
+                        ))}
                         {r.error && <div className="small text-danger" style={{ marginTop: 4 }}>{r.error}</div>}
                       </td>
                       <td className="nowrap" style={{ textAlign: 'right' }} onClick={(e) => e.stopPropagation()}>
@@ -420,6 +425,37 @@ export function RunsPanel({ workflow }: { workflow: WorkflowRow }) {
       <div className="panel-body">
         <RunsList workflow={workflow} />
       </div>
+    </div>
+  )
+}
+
+/** one run's steps in a line: Trigger → step → step (a branch starts at its own first step) */
+function Track({ path, states: ss, branch }: { run: Run; path: StepNode[]; states: StepState[]; branch?: boolean }) {
+  return (
+    <div className="run-track">
+      {!branch && (
+        <span className="run-step is-done" title="Trigger · started">
+          <Check size={11} />
+          <b>Trigger</b>
+        </span>
+      )}
+      {path.map((n, i) => {
+        const s = ss[i]
+        const Icon = STATE_ICON[s]
+        const meta = STEP_META[n.type as StepKind]
+        const extra = stepText(n)
+        return (
+          <Fragment key={n.id}>
+            {(i > 0 || !branch) && <span className="run-arrow">→</span>}
+            <span className={`run-step is-${s}`} title={`${meta?.label ?? n.type}${extra ? ` · ${extra}` : ''} — ${STATE_LABEL[s]}`}>
+              <Icon size={11} />
+              <b>{meta?.label ?? n.type}</b>
+              {extra && <span className="run-extra">{extra}</span>}
+            </span>
+          </Fragment>
+        )
+      })}
+      {!path.length && <span className="muted small">No steps after the trigger.</span>}
     </div>
   )
 }
