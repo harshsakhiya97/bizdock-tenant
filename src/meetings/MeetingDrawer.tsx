@@ -114,7 +114,9 @@ export function MeetingDrawer({
       if (!meeting && z.length) setF((p) => (p.zoom_account_id ? p : { ...p, zoom_account_id: (z.find((x) => x.is_default) ?? z[0]).id }))
     }, () => setZooms([]))
   }, [tenant.id, meeting])
-  const onZoom = f.mode === 'online' && !!f.zoom_account_id
+  // an imported Zoom recording's meeting: its Zoom account only copies the files, nothing is made on Zoom
+  const imported = !!meeting?.zoom_import
+  const onZoom = f.mode === 'online' && !!f.zoom_account_id && !imported
   const team = f.kind === 'team'
   // who is busy at the meeting's time
   const [busyList, setBusyList] = useState<Busy[] | null>(null)
@@ -523,7 +525,7 @@ export function MeetingDrawer({
               </Select>
             </div>
             <div>
-              {f.mode === 'online' && zooms.length > 0 && (
+              {f.mode === 'online' && zooms.length > 0 && !imported && (
                 <>
                   <Label htmlFor="mt-zoom">Zoom</Label>
                   <Select
@@ -698,7 +700,7 @@ export function MeetingDrawer({
         )}
 
         {/* a cancelled meeting's Zoom meeting is deleted: no Zoom section */}
-        {meeting && meeting.zoom_account_id && meeting.mode === 'online' && meeting.status !== 'cancelled' && (
+        {meeting && !imported && meeting.zoom_account_id && meeting.mode === 'online' && meeting.status !== 'cancelled' && (
           <FormSection title="Zoom" description="Attendance, Q&A, chat and the recording from Zoom.">
             <ZoomPanel
               target={{ kind: 'meeting', id: meeting.id }}
@@ -721,7 +723,7 @@ export function MeetingDrawer({
         )}
 
         {/* not on Zoom: a recording can still be added by hand (Zoom meetings have it in the Zoom panel's Recording tab) */}
-        {meeting && !(meeting.zoom_account_id && meeting.mode === 'online') && (
+        {meeting && (imported || !(meeting.zoom_account_id && meeting.mode === 'online')) && (
           <FormSection title="Recording" description="A recording added by hand (a file or a link), with its summary and transcript.">
             <RecordingPanel target={{ kind: 'meeting', id: meeting.id }} />
           </FormSection>

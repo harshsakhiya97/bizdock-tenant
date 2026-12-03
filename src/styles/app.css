@@ -2359,3 +2359,12 @@ audio.watch-media { background: none; }
 .run-track.is-branch { margin-top: 6px; flex-wrap: nowrap; }
 .run-ghost { visibility: hidden; }
 .run-branch-log { margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--line); }
+
+/* Zoom account → Auto-import recordings */
+.zw { display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--line); padding-top: 14px; }
+.zw-list { display: flex; flex-direction: column; gap: 6px; }
+.zw-row { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; }
+.zw-id { font-variant-numeric: tabular-nums; font-weight: 600; min-width: 120px; }
+.zw-member { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.zw-add { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; align-items: start; }
+@media (max-width: 560px) { .zw-add { grid-template-columns: 1fr; } }

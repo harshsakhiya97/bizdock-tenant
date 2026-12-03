@@ -49,6 +49,8 @@ export type MeetingRow = {
   needs_registration: boolean
   zoom_occurrence_id: string | null
   zoom_registration_url: string | null
+  /** made from an imported Zoom recording (Auto-import recordings): never synced to Zoom */
+  zoom_import?: boolean
   /** the registration form's questions (sent to Zoom) */
   reg_questions: RegQuestion[]
   created_by: string | null

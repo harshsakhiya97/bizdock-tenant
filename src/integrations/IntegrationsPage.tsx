@@ -28,6 +28,7 @@ import { connectMeta, listAdAccounts, syncMeta, updateAdAccount, type AdAccount 
 import { MetaTokenConnect } from '@/meta/MetaTokenConnect'
 import { SavedKey } from './SavedKey'
 import { AiOrderCard } from './AiOrder'
+import { WatchedMeetings } from '@/zoom/WatchedMeetings'
 import { FundsLine } from '@/meta/FundsLine'
 import { cidText, listGoogleAccounts, syncGoogle, testGoogle, updateGoogleAccount, type GAccount } from '@/google/api'
 
@@ -1108,6 +1109,7 @@ function ConnectDrawer({
           </div>
         ))}
         {showForm && existing && provider.id === 'whatsapp' && vendor === 'wati' && <WaWebhookBox />}
+        {showForm && existing && provider.id === 'zoom' && <WatchedMeetings integrationId={existing.id} />}
         {showForm && existing && (
           <div className="muted small row" style={{ gap: 6 }}>
             <CheckCircle2 size={14} /> Last updated {ago(existing.updated_at)}
