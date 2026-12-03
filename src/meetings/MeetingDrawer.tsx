@@ -18,7 +18,7 @@ import { ZoomPanel } from '@/zoom/ZoomPanel'
 import { closeMeeting, deleteMeeting, MAX_SESSIONS, meetingBusy, rescheduleMeeting, saveMeeting, sessionDates, WEEKDAYS, type Busy, type MeetingInput, type SeriesScope } from './api'
 import { MemberPicker } from './MemberPicker'
 import { RegQuestions } from './RegQuestions'
-import { KIND_LABEL, MEETING_STATUS, MODE_LABEL, type MeetingKind, type MeetingMode, type MeetingRow } from './types'
+import { KIND_LABEL, MEETING_STATUS, MODE_LABEL, type MeetingKind, type MeetingMode, type MeetingRow, type RegQuestion } from './types'
 
 const hm = (t: string | null | undefined) => (t ? t.slice(0, 5) : '')
 /** today / now on this device (local time) */
@@ -222,8 +222,12 @@ export function MeetingDrawer({
     if (!f.members.length) return setError('Pick at least one team member.')
     if (!f.meeting_date) return setError('Pick the date.')
     if (f.needs_registration && f.mode === 'online' && f.zoom_account_id) {
-      const bad = f.reg_questions.findIndex((q) => !q.title.trim() || (q.type === 'single' && q.answers.filter((a) => a.trim()).length < 2))
-      if (bad >= 0) return setError(`Question ${bad + 1}: ${f.reg_questions[bad].title.trim() ? 'give at least two options' : 'write the question'}.`)
+      const own = (q: RegQuestion) => !q.field || q.field === 'other'
+      const bad = f.reg_questions.findIndex((q) => (!q.field && !q.title.trim()) || (own(q) && (!q.title.trim() || (q.type === 'single' && q.answers.filter((a) => a.trim()).length < 2))))
+      if (bad >= 0) {
+        const q = f.reg_questions[bad]
+        return setError(`Question ${bad + 1}: ${!q.field && !q.title.trim() ? 'pick a field or Other' : !q.title.trim() ? 'write the question' : 'give at least two options'}.`)
+      }
     }
     if (!meeting && f.recurring) {
       if (!f.repeat_days.length) return setError('Pick the weekdays it repeats on.')
@@ -579,7 +583,7 @@ export function MeetingDrawer({
                 {f.needs_registration && (
                   <>
                     <Label>Registration questions</Label>
-                    <Hint>Zoom always asks first name and email. Add yours: short text, or single choice from options.</Hint>
+                    <Hint>First name, last name and email are always asked. Add Zoom’s own fields (Phone, City …) or Other for your own question (short text or single choice).</Hint>
                     <RegQuestions value={f.reg_questions} onChange={(v) => set('reg_questions', v)} disabled={!canEdit} />
                   </>
                 )}
