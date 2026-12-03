@@ -126,7 +126,7 @@ export function HrSettingsPage() {
         </div>
 
         <div className="card card-pad">
-          <FormSection title="Late marks" description="What a late mark costs.">
+          <FormSection title="Late marks & extra days" description="What a late mark costs, and what working on a day off earns.">
             <div className="form-grid">
               <div>
                 <Label htmlFor="hs-lrule">Rule</Label>
@@ -156,43 +156,47 @@ export function HrSettingsPage() {
                   <Hint>e.g. 3: every 3 late marks in a month = ½ day’s salary cut.</Hint>
                 </div>
               )}
+              <div className="span-2">
+                <Label htmlFor="hs-extra">Extra days (working on a weekly off or holiday)</Label>
+                <SearchSelect
+                  id="hs-extra"
+                  value={hr.extra_day_pay}
+                  disabled={ro}
+                  options={[
+                    { value: 'per_day', label: 'Paid one day’s salary' },
+                    { value: 'none', label: 'Not paid (only counted)' },
+                  ]}
+                  onChange={(v) => setH('extra_day_pay', (v as HrSettings['extra_day_pay']) ?? 'per_day')}
+                />
+              </div>
             </div>
           </FormSection>
+        </div>
 
-          <FormSection title="Extra days" description="Working on a weekly off or a holiday.">
-            <SearchSelect
-              id="hs-extra"
-              value={hr.extra_day_pay}
-              disabled={ro}
-              options={[
-                { value: 'per_day', label: 'Paid one day’s salary' },
-                { value: 'none', label: 'Not paid (only counted)' },
-              ]}
-              onChange={(v) => setH('extra_day_pay', (v as HrSettings['extra_day_pay']) ?? 'per_day')}
-            />
-          </FormSection>
+        <div className="card card-pad">
 
-          <FormSection title="Leave policy" description="Approved leave inside this limit is paid; more is cut from salary.">
+
+          <FormSection title="Leaves & salary" description="Approved leave inside the paid limit is paid; more is cut from salary.">
             <div className="form-grid">
               <div>
                 <Label htmlFor="hs-pl">Paid leaves per month</Label>
                 <TextInput id="hs-pl" type="number" min={0} max={31} step="0.5" value={hr.paid_leaves_per_month} disabled={ro} onChange={(e) => setH('paid_leaves_per_month', Math.max(0, Number(e.target.value) || 0))} />
               </div>
-              <div style={{ alignSelf: 'end' }}>
+              <div className="hr-check">
                 <Checkbox id="hs-carry" checked={hr.carry_forward_leaves} onChange={(v) => !ro && setH('carry_forward_leaves', v)} label="Carry forward" description="Unused paid leaves move to the next month" />
               </div>
+              <div className="span-2">
+                <Label htmlFor="hs-perday">One day’s salary</Label>
+                <SearchSelect
+                  id="hs-perday"
+                  value={hr.per_day_basis}
+                  disabled={ro}
+                  options={(Object.keys(PER_DAY_LABEL) as HrSettings['per_day_basis'][]).map((k) => ({ value: k, label: PER_DAY_LABEL[k] }))}
+                  onChange={(v) => setH('per_day_basis', (v as HrSettings['per_day_basis']) ?? 'working_days')}
+                />
+                <Hint>Used for absent, half day and extra days. Working days skip the weekly off: November 2026 with Sundays off = 25, so ₹50,000 → ₹2,000 a day.</Hint>
+              </div>
             </div>
-          </FormSection>
-
-          <FormSection title="Salary" description="How one day’s salary is worked out (for absent, half day and extra days).">
-            <SearchSelect
-              id="hs-perday"
-              value={hr.per_day_basis}
-              disabled={ro}
-              options={(Object.keys(PER_DAY_LABEL) as HrSettings['per_day_basis'][]).map((k) => ({ value: k, label: PER_DAY_LABEL[k] }))}
-              onChange={(v) => setH('per_day_basis', (v as HrSettings['per_day_basis']) ?? 'working_days')}
-            />
-            <Hint>Working days skip the weekly off: November 2026 with Sundays off = 25, so ₹50,000 → ₹2,000 a day.</Hint>
           </FormSection>
         </div>
 

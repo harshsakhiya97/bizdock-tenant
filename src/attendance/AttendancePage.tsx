@@ -194,7 +194,7 @@ export function AttendancePage() {
                 ['Half day', myStats.half, 'half'],
                 ['Leave', myStats.leave, 'leave'],
                 ['Absent', myStats.absent, 'absent'],
-                ['Extra days', myStats.extra, ''],
+                ['Extra days', myStats.extra, 'extra'],
                 ['Holidays', myStats.holidays, 'holiday'],
               ] as const
             ).map(([label, n, k]) => (
