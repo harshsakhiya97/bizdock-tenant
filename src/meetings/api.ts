@@ -83,7 +83,10 @@ export async function saveMeeting(tenantId: string, memberId: string | undefined
       input.mode === 'online' && !!input.zoom_account_id && input.needs_registration
         ? input.reg_questions
             .filter((q) => q.title.trim())
-            .map((q) => ({ title: q.title.trim(), type: q.type, required: q.required, answers: q.type === 'single' ? q.answers.map((a) => a.trim()).filter(Boolean) : [] }))
+            .map((q) => {
+              const own = !q.field || q.field === 'other'
+              return { field: own ? 'other' : q.field, title: q.title.trim(), type: own ? q.type : 'short', required: q.required, answers: own && q.type === 'single' ? q.answers.map((a) => a.trim()).filter(Boolean) : [] }
+            })
         : [],
   }
   if (!existing) {

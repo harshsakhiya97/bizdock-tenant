@@ -2371,3 +2371,5 @@ audio.watch-media { background: none; }
 
 /* meeting panel of an imported Zoom recording: 2 lines on top */
 .mt-imported { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; }
+.rq-fixed { grid-template-columns: minmax(0, 1fr) auto; padding: 4px 2px; }
+.rq-fixed-name { display: inline-flex; align-items: center; gap: 6px; font-weight: 500; }

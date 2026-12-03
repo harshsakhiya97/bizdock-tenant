@@ -8,7 +8,11 @@ export type MeetingMode = 'online' | 'in_person'
 export type Reschedule = { date: string; start: string; end: string; reason: string | null; at: string; by: string | null }
 
 /** a registration question on Zoom: short text, or single choice from options */
-export type RegQuestion = { title: string; type: 'short' | 'single'; required: boolean; answers: string[] }
+/**
+ * A registration question. field: one of Zoom's own fields (city, phone …, see ZOOM_REG_FIELDS), or 'other' for your
+ * own question (title + short text / single choice). Older questions have no field: they are 'other'.
+ */
+export type RegQuestion = { field?: string; title: string; type: 'short' | 'single'; required: boolean; answers: string[] }
 
 export type MeetingRow = {
   id: string
