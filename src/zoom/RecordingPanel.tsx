@@ -22,6 +22,7 @@ export function RecordingPanel({
   addSignal = 0,
   toolbar = true,
   shareUrl,
+  compact = false,
 }: {
   target: RecTarget
   onCount?: (n: number) => void
@@ -31,6 +32,8 @@ export function RecordingPanel({
   toolbar?: boolean
   /** the link anyone can open (<app>/zoom/<meeting-id>), shown on a Zoom recording */
   shareUrl?: string
+  /** just the recordings (an imported Zoom recording's meeting): no intro line, no Add recording */
+  compact?: boolean
 }) {
   const tenant = useTenant()
   const [rows, setRows] = useState<Recording[] | null>(null)
@@ -65,6 +68,7 @@ export function RecordingPanel({
 
   return (
     <div className="stack rec">
+      {!compact && (
       <div className="row" style={{ justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
         <span className="muted small">The Zoom cloud recording is copied here about 30 minutes after the meeting ends, then its transcript and summary are written (Gemini AI).</span>
         {toolbar && (
@@ -73,6 +77,7 @@ export function RecordingPanel({
           </Button>
         )}
       </div>
+      )}
       {error && <div className="alert alert-error small">{error}</div>}
       {!rows ? (
         <div className="muted small">Loading…</div>

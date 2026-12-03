@@ -330,7 +330,7 @@ export function MeetingDrawer({
           <div className="foot-end">
             {error && <p className="err-text">{error}</p>}
             <Button variant="outline" onClick={onClose}>
-              {canEdit ? 'Cancel' : 'Close'}
+              {canEdit && !imported ? 'Cancel' : 'Close'}
             </Button>
             {meeting?.status === 'done' && !team && guest && onBook && can('bookings', 'add') && (
               <Button variant="outline" onClick={() => onBook(guest)}>
@@ -342,7 +342,7 @@ export function MeetingDrawer({
                 {busy ? 'Saving…' : act === 'done' ? 'Mark done' : act === 'no_show' ? 'Mark no-show' : act === 'cancelled' ? 'Cancel meeting' : 'Reschedule'}
               </Button>
             )}
-            {canEdit && !act && (
+            {canEdit && !act && !imported && (
               <Button onClick={save} disabled={busy}>
                 {busy ? 'Saving…' : meeting ? 'Save meeting' : 'Schedule meeting'}
               </Button>
@@ -375,7 +375,27 @@ export function MeetingDrawer({
             {history.length > 1 ? ` (rescheduled ${history.length}×, see the history below)` : ''}.
           </div>
         )}
-        <FormSection title="Meeting" description={meeting && !imported ? KIND_LABEL[meeting.kind] : undefined}>
+        {meeting && imported && (
+          <div className="mt-imported">
+            <div>
+              <b>{fmtDay(meeting.meeting_date, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}</b>, {clock(meeting.start_time)} – {clock(meeting.end_time)}
+              {who(meeting.assigned_to) ? ` · ${who(meeting.assigned_to)}` : ''}
+            </div>
+            <div className="muted small">
+              Imported from {meeting.agenda?.match(/Zoom meeting \d+/)?.[0] ?? 'Zoom'}
+              {meeting.link?.startsWith('http') && (
+                <>
+                  {' · '}
+                  <a className="link" href={meeting.link} target="_blank" rel="noreferrer">
+                    Open in Zoom
+                  </a>
+                </>
+              )}
+            </div>
+          </div>
+        )}
+        {!imported && (
+        <FormSection title="Meeting" description={meeting ? KIND_LABEL[meeting.kind] : undefined}>
           <div className="form-grid">
             {!meeting && !lead && (
               <div className="span-2">
@@ -589,6 +609,7 @@ export function MeetingDrawer({
             )}
           </div>
         </FormSection>
+        )}
 
         {meeting && upcoming && canEdit && (
           <FormSection
@@ -688,7 +709,7 @@ export function MeetingDrawer({
           </FormSection>
         )}
 
-        {meeting && !upcoming && (
+        {meeting && !upcoming && !imported && (
           <FormSection title={MEETING_STATUS[meeting.status].label}>
             <div className="form-grid">
               <div className="span-2">
@@ -724,8 +745,8 @@ export function MeetingDrawer({
 
         {/* not on Zoom: a recording can still be added by hand (Zoom meetings have it in the Zoom panel's Recording tab) */}
         {meeting && (imported || !(meeting.zoom_account_id && meeting.mode === 'online')) && (
-          <FormSection title="Recording" description="A recording added by hand (a file or a link), with its summary and transcript.">
-            <RecordingPanel target={{ kind: 'meeting', id: meeting.id }} />
+          <FormSection title="Recording" description={imported ? undefined : 'A recording added by hand (a file or a link), with its summary and transcript.'}>
+            <RecordingPanel target={{ kind: 'meeting', id: meeting.id }} compact={imported} />
           </FormSection>
         )}
 
