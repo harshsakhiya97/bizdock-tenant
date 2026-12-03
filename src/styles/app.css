@@ -2373,3 +2373,10 @@ audio.watch-media { background: none; }
 .mt-imported { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; }
 .rq-fixed { grid-template-columns: minmax(0, 1fr) auto; padding: 4px 2px; }
 .rq-fixed-name { display: inline-flex; align-items: center; gap: 6px; font-weight: 500; }
+
+/* HR */
+.hr-set { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr)); gap: 16px; align-items: start; }
+.hr-img { display: flex; align-items: center; justify-content: center; min-height: 72px; padding: 8px; border: 1px dashed var(--line); border-radius: 10px; background: #fff; }
+.hr-img img { max-height: 90px; max-width: 100%; object-fit: contain; }
+.hr-row { cursor: pointer; }
+.hr-row:hover td { background: var(--surface-muted); }

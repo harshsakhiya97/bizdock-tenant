@@ -179,7 +179,7 @@ export const MODULE_SECTIONS: { title: string; modules: ModuleDef[] }[] = [
     ],
   },
   {
-    title: 'Company',
+    title: 'HR',
     modules: [
       {
         key: 'attendance',
@@ -187,6 +187,8 @@ export const MODULE_SECTIONS: { title: string; modules: ModuleDef[] }[] = [
         open: { kind: 'scope', area: 'attendance', hint: 'Whose attendance they can see' },
         actions: [{ module: 'attendance', action: 'edit', label: 'Correct attendance', hint: 'Fix check-in / out, weekly offs and attendance rules' }],
       },
+      { key: 'hr_staff', label: 'Staff details', open: { kind: 'action', module: 'hr', action: 'staff', hint: 'See and edit every team member’s employee ID, salary, UAN / PF and bank' }, actions: [] },
+      { key: 'hr_settings', label: 'HR settings', open: { kind: 'action', module: 'hr', action: 'settings', hint: 'Office timings, late marks, leave policy, salary rules and the pay slip' }, actions: [] },
     ],
   },
   {

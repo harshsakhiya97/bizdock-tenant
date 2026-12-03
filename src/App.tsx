@@ -56,6 +56,8 @@ import { BookingCalendarsPage } from '@/widgets/BookingCalendarsPage'
 import { WebinarDateWidgetsPage } from '@/widgets/WebinarDateWidgetsPage'
 import { EmbedPage } from '@/widgets/EmbedPage'
 import { AttendancePage } from '@/attendance/AttendancePage'
+import { HrSettingsPage } from '@/hr/HrSettingsPage'
+import { HrStaffPage } from '@/hr/HrStaffPage'
 import { ZoomWatchPage } from '@/pages/ZoomWatch'
 import { ZoomJoinPage } from '@/pages/ZoomJoin'
 
@@ -131,6 +133,8 @@ export default function App() {
                 />
                 <Route path="/meetings" element={<RequirePermission module="calendar"><MeetingsPage /></RequirePermission>} />
                 <Route path="/attendance" element={<RequirePermission area="attendance"><AttendancePage /></RequirePermission>} />
+                <Route path="/hr/staff" element={<RequirePermission module="hr" action="staff"><HrStaffPage /></RequirePermission>} />
+                <Route path="/hr/settings" element={<RequirePermission module="hr" action="settings" orModule="attendance" orAction="edit"><HrSettingsPage /></RequirePermission>} />
                 <Route
                   path="/funnels"
                   element={

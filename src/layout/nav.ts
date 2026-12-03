@@ -1,4 +1,4 @@
-import { BarChart3, BadgeIndianRupee, Zap, Blocks, GraduationCap, TrendingUp, Wallet, Building2, CalendarCheck, CalendarClock, Clock3, Contact, CreditCard, Database, FileText, Handshake, LayoutGrid, Megaphone, MessageCircle, MessageSquareText, MessagesSquare, Network, PackageCheck, Phone, PhoneCall, PhoneOutgoing, Plug, ScrollText, ShieldCheck, Sparkles, Sun, User, Users, Users2, Workflow, type LucideIcon } from 'lucide-react'
+import { Briefcase, IdCard, Settings2, BarChart3, BadgeIndianRupee, Zap, Blocks, GraduationCap, TrendingUp, Wallet, Building2, CalendarCheck, CalendarClock, Clock3, Contact, CreditCard, Database, FileText, Handshake, LayoutGrid, Megaphone, MessageCircle, MessageSquareText, MessagesSquare, Network, PackageCheck, Phone, PhoneCall, PhoneOutgoing, Plug, ScrollText, ShieldCheck, Sparkles, Sun, User, Users, Users2, Workflow, type LucideIcon } from 'lucide-react'
 import { type SubBusinessType } from '@/auth/auth-context'
 
 /** `module` (+ `action`, default view): only shown to people with that permission */
@@ -105,7 +105,16 @@ export const navSections: { title: string; /** no heading shown in the side menu
     title: 'Company',
     hideTitle: true,
     items: [
-      { to: '/attendance', label: 'Attendance', icon: Clock3, area: 'attendance' },
+      {
+        to: '/hr',
+        label: 'HR',
+        icon: Briefcase,
+        children: [
+          { to: '/attendance', label: 'Attendance', icon: Clock3, area: 'attendance' },
+          { to: '/hr/staff', label: 'Staff details', icon: IdCard, module: 'hr', action: 'staff' },
+          { to: '/hr/settings', label: 'HR settings', icon: Settings2, module: 'hr', action: 'settings', or: { module: 'attendance', action: 'edit' } },
+        ],
+      },
     ],
   },
   {
@@ -133,7 +142,9 @@ export const pageMeta: Record<string, { title: string; crumb: string; icon: Luci
   '/follow-ups': { title: 'Follow-ups', crumb: 'Calls & reminders', icon: CalendarClock },
   '/bookings': { title: 'Studio Schedule', crumb: 'Slots & bookings', icon: CalendarCheck },
   '/meetings': { title: 'My Calendar', crumb: 'Meetings & webinars', icon: Handshake },
-  '/attendance': { title: 'Attendance', crumb: 'Check in & discipline', icon: Clock3 },
+  '/attendance': { title: 'HR', crumb: 'Attendance', icon: Clock3 },
+  '/hr/staff': { title: 'HR', crumb: 'Staff details', icon: IdCard },
+  '/hr/settings': { title: 'HR', crumb: 'HR settings', icon: Settings2 },
   '/masters': { title: 'Masters', crumb: 'Lists & settings', icon: Database },
   '/widgets': { title: 'Widgets', crumb: 'Overview', icon: Blocks },
   '/leads': { title: 'Leads', crumb: 'Pipeline', icon: Users },

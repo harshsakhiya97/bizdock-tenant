@@ -5,6 +5,8 @@ export type AttSettings = {
   timezone: string
   checkin_start: string
   checkin_end: string
+  /** office closes (HR settings) */
+  office_out: string
   half_day_hours: number
   tea_break_min: number
   lunch_break_min: number
@@ -31,6 +33,7 @@ export const DEFAULTS: Omit<AttSettings, 'tenant_id'> = {
   timezone: 'Asia/Kolkata',
   checkin_start: '09:30',
   checkin_end: '09:40',
+  office_out: '19:00',
   half_day_hours: 4,
   tea_break_min: 15,
   lunch_break_min: 30,
@@ -41,7 +44,7 @@ export const WEEKDAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 export async function getSettings(tenantId: string): Promise<AttSettings> {
   const { data } = await db().from('attendance_settings').select('*').eq('tenant_id', tenantId).maybeSingle()
   const s = (data ?? { tenant_id: tenantId, ...DEFAULTS }) as AttSettings
-  return { ...s, checkin_start: s.checkin_start.slice(0, 5), checkin_end: s.checkin_end.slice(0, 5), half_day_hours: Number(s.half_day_hours) }
+  return { ...s, checkin_start: s.checkin_start.slice(0, 5), checkin_end: s.checkin_end.slice(0, 5), office_out: String(s.office_out ?? '19:00').slice(0, 5), half_day_hours: Number(s.half_day_hours) }
 }
 
 export async function saveSettings(s: AttSettings) {

@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
+import { Link } from 'react-router'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useAuth } from '@/auth/useAuth'
 import { Button } from '@/components/Button'
-import { Label, TextInput, Select } from '@/components/Field'
+import { Select } from '@/components/Field'
 import { Modal } from '@/components/Modal'
 import { PageHead, Paged } from '@/components/ui'
 import { cn } from '@/lib/cn'
@@ -17,7 +18,6 @@ import {
   listDaysOff,
   listPeople,
   longBreaks,
-  saveSettings,
   setWeeklyOff,
   STATUS_LABEL,
   WEEKDAY_SHORT,
@@ -97,11 +97,14 @@ export function AttendancePage() {
   const stats = useMemo(() => {
     if (!settings) return []
     return people.map((p) => {
-      let working = 0, present = 0, late = 0, lateMin = 0, half = 0, leave = 0, absent = 0, breaksBad = 0
+      let working = 0, present = 0, late = 0, lateMin = 0, half = 0, leave = 0, absent = 0, breaksBad = 0, holidays = 0, extra = 0
       for (const d of days) {
-        if (d > today) break
         const r = rowOf(p.id, d)
         const st = dayStatus(d, today, p, r, offs, settings)
+        if (st === 'holiday') holidays++
+        // worked on a holiday or the weekly off
+        if (r?.check_in && (st === 'holiday' || p.weekly_off.includes(new Date(`${d}T00:00:00`).getDay()))) extra++
+        if (d > today) continue
         if (st === 'holiday' || st === 'off') continue
         working++
         if (st === 'leave') leave++
@@ -118,7 +121,7 @@ export function AttendancePage() {
       }
       const base = working - leave
       const score = base > 0 ? Math.max(0, Math.round(((present - late / 2 - breaksBad / 4 - half / 2) / base) * 100)) : null
-      return { p, working, present, late, lateMin, half, leave, absent, breaksBad, score }
+      return { p, working, present, late, lateMin, half, leave, absent, breaksBad, holidays, extra, score }
     })
   }, [people, days, today, rowOf, offs, settings])
 
@@ -191,6 +194,8 @@ export function AttendancePage() {
                 ['Half day', myStats.half, 'half'],
                 ['Leave', myStats.leave, 'leave'],
                 ['Absent', myStats.absent, 'absent'],
+                ['Extra days', myStats.extra, ''],
+                ['Holidays', myStats.holidays, 'holiday'],
               ] as const
             ).map(([label, n, k]) => (
               <div key={label} className="att-stat">
@@ -388,7 +393,17 @@ export function AttendancePage() {
           )}
 
           {canEdit && <CorrectCard people={people} onDone={done} onError={(m) => setNotice({ error: m })} />}
-          {canEdit && <RulesCard settings={settings} onDone={done} onError={(m) => setNotice({ error: m })} />}
+          {(canEdit || can('hr', 'settings')) && (
+            <div className="card card-pad stack" style={{ gap: 6 }}>
+              <b>Rules</b>
+              <span className="muted small">
+                Check-in {settings.checkin_start} · late after {settings.checkin_end} · out {settings.office_out} · half day under {settings.half_day_hours} h
+              </span>
+              <Link className="link small" to="/hr/settings">
+                Change in HR settings →
+              </Link>
+            </div>
+          )}
 
           <div className="card card-pad stack" style={{ gap: 8 }}>
             <b>Holidays</b>
@@ -471,60 +486,7 @@ function CorrectCard({ people, onDone, onError }: { people: Person[]; onDone: (m
   )
 }
 
-function RulesCard({ settings, onDone, onError }: { settings: AttSettings; onDone: (m: string) => void; onError: (m: string) => void }) {
-  const [s, setS] = useState(settings)
-  const [busy, setBusy] = useState(false)
-  const set = <K extends keyof AttSettings>(k: K, v: AttSettings[K]) => setS((d) => ({ ...d, [k]: v }))
-  async function submit(e: FormEvent) {
-    e.preventDefault()
-    if (s.checkin_end < s.checkin_start) return onError('The window must end after it starts.')
-    setBusy(true)
-    try {
-      await saveSettings(s)
-      onDone('Attendance rules saved.')
-    } catch (err) {
-      onError((err as Error).message)
-    } finally {
-      setBusy(false)
-    }
-  }
-  return (
-    <form className="card card-pad stack" style={{ gap: 10 }} onSubmit={submit}>
-      <b>Rules</b>
-      <div className="form-grid att-rules">
-        <div>
-          <Label htmlFor="ar-start">Window from</Label>
-          <TextInput id="ar-start" type="time" value={s.checkin_start} onChange={(e) => set('checkin_start', e.target.value)} />
-        </div>
-        <div>
-          <Label htmlFor="ar-end">Late after</Label>
-          <TextInput id="ar-end" type="time" value={s.checkin_end} onChange={(e) => set('checkin_end', e.target.value)} />
-        </div>
-        <div>
-          <Label htmlFor="ar-half">Half day under (h)</Label>
-          <TextInput id="ar-half" type="number" min={1} max={12} step="0.5" value={s.half_day_hours} onChange={(e) => set('half_day_hours', Number(e.target.value))} />
-        </div>
-        <div>
-          <Label htmlFor="ar-tea">Tea break (min)</Label>
-          <TextInput id="ar-tea" type="number" min={0} value={s.tea_break_min} onChange={(e) => set('tea_break_min', Number(e.target.value))} />
-        </div>
-        <div>
-          <Label htmlFor="ar-lunch">Lunch (min)</Label>
-          <TextInput id="ar-lunch" type="number" min={0} value={s.lunch_break_min} onChange={(e) => set('lunch_break_min', Number(e.target.value))} />
-        </div>
-      </div>
-      <span className="field-label">Weekly off (everyone, unless set per person)</span>
-      <WeekdayPicks value={s.weekly_off} onChange={(v) => set('weekly_off', v)} />
-      <div>
-        <Button type="submit" size="sm" disabled={busy}>
-          Save rules
-        </Button>
-      </div>
-    </form>
-  )
-}
-
-function WeekdayPicks({ value, onChange }: { value: number[]; onChange: (v: number[]) => void }) {
+export function WeekdayPicks({ value, onChange }: { value: number[]; onChange: (v: number[]) => void }) {
   return (
     <div className="member-picks">
       {[1, 2, 3, 4, 5, 6, 0].map((d) => (
