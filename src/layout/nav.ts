@@ -1,4 +1,4 @@
-import { Briefcase, IdCard, Settings2, BarChart3, BadgeIndianRupee, Zap, Blocks, GraduationCap, TrendingUp, Wallet, Building2, CalendarCheck, CalendarClock, Clock3, Contact, CreditCard, Database, FileText, Handshake, LayoutGrid, Megaphone, MessageCircle, MessageSquareText, MessagesSquare, Network, PackageCheck, Phone, PhoneCall, PhoneOutgoing, Plug, ScrollText, ShieldCheck, Sparkles, Sun, User, Users, Users2, Workflow, type LucideIcon } from 'lucide-react'
+import { Banknote, Briefcase, CalendarOff, ClipboardList, IdCard, PartyPopper, Settings2, BarChart3, BadgeIndianRupee, Zap, Blocks, GraduationCap, TrendingUp, Wallet, Building2, CalendarCheck, CalendarClock, Clock3, Contact, CreditCard, Database, FileText, Handshake, LayoutGrid, Megaphone, MessageCircle, MessageSquareText, MessagesSquare, Network, PackageCheck, Phone, PhoneCall, PhoneOutgoing, Plug, ScrollText, ShieldCheck, Sparkles, Sun, User, Users, Users2, Workflow, type LucideIcon } from 'lucide-react'
 import { type SubBusinessType } from '@/auth/auth-context'
 
 /** `module` (+ `action`, default view): only shown to people with that permission */
@@ -111,6 +111,10 @@ export const navSections: { title: string; /** no heading shown in the side menu
         icon: Briefcase,
         children: [
           { to: '/attendance', label: 'Attendance', icon: Clock3, area: 'attendance' },
+          { to: '/hr/holidays', label: 'Holidays', icon: PartyPopper },
+          { to: '/hr/leaves', label: 'Leave requests', icon: CalendarOff },
+          { to: '/hr/summary', label: 'Monthly summary', icon: ClipboardList, module: 'hr', action: 'summary' },
+          { to: '/hr/salary', label: 'Salary', icon: Banknote, module: 'hr', action: 'salary' },
           { to: '/hr/staff', label: 'Staff details', icon: IdCard, module: 'hr', action: 'staff' },
           { to: '/hr/settings', label: 'HR settings', icon: Settings2, module: 'hr', action: 'settings', or: { module: 'attendance', action: 'edit' } },
         ],
@@ -144,6 +148,10 @@ export const pageMeta: Record<string, { title: string; crumb: string; icon: Luci
   '/meetings': { title: 'My Calendar', crumb: 'Meetings & webinars', icon: Handshake },
   '/attendance': { title: 'HR', crumb: 'Attendance', icon: Clock3 },
   '/hr/staff': { title: 'HR', crumb: 'Staff details', icon: IdCard },
+  '/hr/holidays': { title: 'HR', crumb: 'Holidays', icon: PartyPopper },
+  '/hr/leaves': { title: 'HR', crumb: 'Leave requests', icon: CalendarOff },
+  '/hr/summary': { title: 'HR', crumb: 'Monthly summary', icon: ClipboardList },
+  '/hr/salary': { title: 'HR', crumb: 'Salary', icon: Banknote },
   '/hr/settings': { title: 'HR', crumb: 'HR settings', icon: Settings2 },
   '/masters': { title: 'Masters', crumb: 'Lists & settings', icon: Database },
   '/widgets': { title: 'Widgets', crumb: 'Overview', icon: Blocks },

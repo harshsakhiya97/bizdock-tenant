@@ -2391,3 +2391,12 @@ audio.watch-media { background: none; }
 .hr-img img { max-height: 90px; max-width: 100%; object-fit: contain; }
 .hr-row { cursor: pointer; }
 .hr-row:hover td { background: var(--surface-muted); }
+.hr-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.hr-card { display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; }
+.hr-card b { font-size: 20px; }
+.hr-reason { max-width: 260px; white-space: pre-wrap; word-break: break-word; }
+.hr-sal-table td, .hr-sal-table th { white-space: nowrap; }
+.hr-sal-table tr.is-draft td { color: var(--text-muted); }
+.hr-net { display: flex; justify-content: space-between; align-items: center; padding: 12px 14px; border-radius: 10px; background: var(--surface-muted); margin: 4px 0 8px; }
+.hr-net b { font-size: 20px; }
+tr.is-past td { opacity: .65; }
