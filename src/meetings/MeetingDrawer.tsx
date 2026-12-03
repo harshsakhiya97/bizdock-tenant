@@ -117,6 +117,9 @@ export function MeetingDrawer({
   // an imported Zoom recording's meeting: its Zoom account only copies the files, nothing is made on Zoom
   const imported = !!meeting?.zoom_import
   const onZoom = f.mode === 'online' && !!f.zoom_account_id && !imported
+  // a done meeting opens short (2–3 lines on top, then its recording); Edit details shows the whole form
+  const [expand, setExpand] = useState(false)
+  const brief = !!meeting && (imported || (meeting.status === 'done' && !expand))
   const team = f.kind === 'team'
   // who is busy at the meeting's time
   const [busyList, setBusyList] = useState<Busy[] | null>(null)
@@ -379,26 +382,43 @@ export function MeetingDrawer({
             {history.length > 1 ? ` (rescheduled ${history.length}×, see the history below)` : ''}.
           </div>
         )}
-        {meeting && imported && (
+        {meeting && brief && (
           <div className="mt-imported">
+            {meeting.kind !== 'team' && guest && (
+              <div>
+                <b>{fullName(guest)}</b>
+                {guest.phone ? ` · ${guest.phone}` : ''}
+              </div>
+            )}
             <div>
               <b>{fmtDay(meeting.meeting_date, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}</b>, {clock(meeting.start_time)} – {clock(meeting.end_time)}
-              {who(meeting.assigned_to) ? ` · ${who(meeting.assigned_to)}` : ''}
+              {(() => {
+                const names = (meeting.members?.length ? meeting.members : [meeting.assigned_to]).map((id) => who(id)).filter(Boolean)
+                return names.length ? ` · ${names.join(', ')}` : ''
+              })()}
             </div>
             <div className="muted small">
-              Imported from {meeting.agenda?.match(/Zoom meeting \d+/)?.[0] ?? 'Zoom'}
+              {imported ? `Imported from ${meeting.agenda?.match(/Zoom meeting \d+/)?.[0] ?? 'Zoom'}` : meeting.zoom_meeting_id ? `Zoom meeting ${meeting.zoom_meeting_id}` : MODE_LABEL[meeting.mode]}
               {meeting.link?.startsWith('http') && (
                 <>
                   {' · '}
                   <a className="link" href={meeting.link} target="_blank" rel="noreferrer">
-                    Open in Zoom
+                    {imported ? 'Open in Zoom' : 'Open link'}
                   </a>
+                </>
+              )}
+              {!imported && (
+                <>
+                  {' · '}
+                  <button type="button" className="link-btn small" onClick={() => setExpand(true)}>
+                    {canEdit ? 'Edit details' : 'All details'}
+                  </button>
                 </>
               )}
             </div>
           </div>
         )}
-        {!imported && (
+        {!brief && (
         <FormSection title="Meeting" description={meeting ? KIND_LABEL[meeting.kind] : undefined}>
           <div className="form-grid">
             {!meeting && !lead && (
