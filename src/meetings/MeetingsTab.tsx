@@ -70,7 +70,7 @@ export function MeetingsTab({
                     </td>
                     <td className="muted small">{m.outcome_note ?? '—'}</td>
                     <td className="nowrap" style={{ textAlign: 'right' }} onClick={(e) => e.stopPropagation()}>
-                      {m.mode === 'online' && m.link?.startsWith('http') && (
+                      {m.status === 'scheduled' && m.mode === 'online' && m.link?.startsWith('http') && (
                         <a className="btn btn-outline btn-sm" href={m.link} target="_blank" rel="noreferrer">
                           Join
                         </a>

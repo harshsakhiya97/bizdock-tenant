@@ -178,7 +178,7 @@ export function MeetingsPage() {
         side: l?.phone,
         actions: (
           <>
-            {m.mode === 'online' && m.link?.startsWith('http') && (
+            {m.status === 'scheduled' && m.mode === 'online' && m.link?.startsWith('http') && (
               <a className="btn btn-outline btn-sm" href={m.link} target="_blank" rel="noreferrer">
                 Join
               </a>
