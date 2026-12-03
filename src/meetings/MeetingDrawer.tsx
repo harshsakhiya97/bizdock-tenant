@@ -275,7 +275,7 @@ export function MeetingDrawer({
       open
       onClose={onClose}
       width={620}
-      title={meeting ? (meeting.kind === 'team' ? `Team meeting · ${meeting.title ?? ''}` : `Meeting · ${meeting.title ? `${meeting.title} · ` : ''}${guest ? fullName(guest) : ''}`) : onWebinar ? 'Schedule' : 'Schedule meeting'}
+      title={meeting ? (imported ? (meeting.title ?? 'Meeting') : meeting.kind === 'team' ? `Team meeting · ${meeting.title ?? ''}` : `Meeting · ${meeting.title ? `${meeting.title} · ` : ''}${guest ? fullName(guest) : ''}`) : onWebinar ? 'Schedule' : 'Schedule meeting'}
       footer={
         <>
           {canDelete ? (
@@ -375,7 +375,7 @@ export function MeetingDrawer({
             {history.length > 1 ? ` (rescheduled ${history.length}×, see the history below)` : ''}.
           </div>
         )}
-        <FormSection title="Meeting" description={meeting ? KIND_LABEL[meeting.kind] : undefined}>
+        <FormSection title="Meeting" description={meeting && !imported ? KIND_LABEL[meeting.kind] : undefined}>
           <div className="form-grid">
             {!meeting && !lead && (
               <div className="span-2">
