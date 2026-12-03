@@ -27,6 +27,10 @@ export const ZOOM_REG_FIELDS: { value: string; label: string }[] = [
   { value: 'comments', label: 'Questions & Comments' },
 ]
 const OTHER = 'other'
+/** ready-made questions of your own: picking one fills its title and options (then editable like Other) */
+const PRESETS: { value: string; title: string; answers: string[] }[] = [
+  { value: 'preset:branch', title: 'Branch', answers: ['Santacruz', 'Vile Parle', 'Andheri', 'Jogeshwari', 'Goregaon', 'Online'] },
+]
 const ALWAYS = ['First Name', 'Last Name', 'Email Address']
 
 /** which question it is: a Zoom field, 'other' (your own), or '' (not picked yet) */
@@ -57,9 +61,15 @@ export function RegQuestions({ value, onChange, disabled }: { value: RegQuestion
                 placeholder={`Question ${i + 1}`}
                 searchPlaceholder="Search fields…"
                 disabled={disabled}
-                options={[...ZOOM_REG_FIELDS.filter((f) => f.value === q.field || !used.has(f.value)), { value: OTHER, label: 'Other (your own question)' }]}
+                options={[
+                  ...PRESETS.filter((p) => !value.some((x) => kindOf(x) === OTHER && x.title.trim().toLowerCase() === p.title.toLowerCase())).map((p) => ({ value: p.value, label: `${p.title} (${p.answers.length} options)` })),
+                  ...ZOOM_REG_FIELDS.filter((f) => f.value === q.field || !used.has(f.value)),
+                  { value: OTHER, label: 'Other (your own question)' },
+                ]}
                 onChange={(v) => {
                   if (!v) return
+                  const preset = PRESETS.find((p) => p.value === v)
+                  if (preset) return put(i, { field: OTHER, title: preset.title, type: 'single', answers: [...preset.answers] })
                   if (v === OTHER) put(i, { field: OTHER, title: q.field && q.field !== OTHER ? '' : q.title, type: 'short', answers: [] })
                   else put(i, { field: v, title: ZOOM_REG_FIELDS.find((f) => f.value === v)?.label ?? v, type: 'short', answers: [] })
                 }}
