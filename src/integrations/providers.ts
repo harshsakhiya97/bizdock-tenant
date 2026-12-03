@@ -12,6 +12,7 @@ export const ZOOM_KEYS_SCOPES: { label: string; items: string[] }[] = [
   { label: 'Attendance', items: ['report:read:list_meeting_participants:admin', 'report:read:list_webinar_participants:admin'] },
   { label: 'Q&A and polls', items: ['report:read:meeting_qa:admin', 'meeting:read:list_past_poll_results:admin', 'webinar:read:list_past_poll_results:admin'] },
   { label: 'Chat (cloud recording)', items: ['cloud_recording:read:list_recording_files:admin'] },
+  { label: 'Past sessions and their recordings', items: ['meeting:read:list_past_instances:admin', 'cloud_recording:read:list_user_recordings:admin'] },
 ]
 
 /** a prompt for Claude in Chrome that makes the Zoom Server-to-Server app (the person is logged in to Zoom as the owner / admin) */
