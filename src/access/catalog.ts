@@ -179,7 +179,7 @@ export const MODULE_SECTIONS: { title: string; modules: ModuleDef[] }[] = [
     ],
   },
   {
-    title: 'HR',
+    title: 'Company',
     modules: [
       {
         key: 'attendance',
@@ -187,6 +187,11 @@ export const MODULE_SECTIONS: { title: string; modules: ModuleDef[] }[] = [
         open: { kind: 'scope', area: 'attendance', hint: 'Whose attendance they can see' },
         actions: [{ module: 'attendance', action: 'edit', label: 'Correct attendance', hint: 'Fix check-in / out, weekly offs and attendance rules' }],
       },
+    ],
+  },
+  {
+    title: 'HR & Payroll',
+    modules: [
       { key: 'hr_holidays', label: 'Holidays', open: { kind: 'always', note: 'Everyone sees the holidays' }, actions: [{ module: 'hr', action: 'holidays', label: 'Add / edit / delete holidays' }] },
       {
         key: 'hr_leaves',
