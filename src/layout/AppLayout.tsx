@@ -38,7 +38,7 @@ export function AppLayout() {
 
 function Shell() {
   const { pathname } = useLocation()
-  const { profile, user, can, scope } = useAuth()
+  const { profile, user, can, scope, level } = useAuth()
   const tenant = useTenant()
   const [collapsed, setCollapsed] = useState(readCollapsed)
   const [mobileOpen, setMobileOpen] = useState(false)
@@ -68,6 +68,7 @@ function Shell() {
     .map((s) => ({
       ...s,
       items: s.items
+        .filter((i) => !i.ownerOnly || level <= 1)
         .map((i) => (i.children ? { ...i, children: i.children.filter(shows) } : i))
         .filter((i) => (i.children ? i.children.length > 0 : shows(i))),
     }))

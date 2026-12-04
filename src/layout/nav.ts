@@ -18,6 +18,8 @@ export type NavItem = {
   hideType?: SubBusinessType | SubBusinessType[]
   /** shown only in workspaces that list this page in tenants.extra_pages */
   optIn?: boolean
+  /** only Tech Support and the Owner see it */
+  ownerOnly?: boolean
   /** an accordion: these open under it (it shows when one of them does) */
   children?: NavItem[]
 }
@@ -110,6 +112,7 @@ export const navSections: { title: string; /** no heading shown in the side menu
         to: '/hr',
         label: 'HR & Payroll',
         icon: Briefcase,
+        ownerOnly: true,
         children: [
           { to: '/hr/holidays', label: 'Holidays', icon: PartyPopper },
           { to: '/hr/leaves', label: 'Leave requests', icon: CalendarOff },

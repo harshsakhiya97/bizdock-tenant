@@ -59,6 +59,7 @@ import { AttendancePage } from '@/attendance/AttendancePage'
 import { HrSettingsPage } from '@/hr/HrSettingsPage'
 import { HrStaffPage } from '@/hr/HrStaffPage'
 import { HolidaysPage } from '@/hr/HolidaysPage'
+import { OwnerOnly } from '@/hr/OwnerOnly'
 import { LeavesPage } from '@/hr/LeavesPage'
 import { SummaryPage } from '@/hr/SummaryPage'
 import { SalaryPage } from '@/hr/SalaryPage'
@@ -137,12 +138,12 @@ export default function App() {
                 />
                 <Route path="/meetings" element={<RequirePermission module="calendar"><MeetingsPage /></RequirePermission>} />
                 <Route path="/attendance" element={<RequirePermission area="attendance"><AttendancePage /></RequirePermission>} />
-                <Route path="/hr/holidays" element={<HolidaysPage />} />
-                <Route path="/hr/leaves" element={<LeavesPage />} />
-                <Route path="/hr/summary" element={<RequirePermission module="hr" action="summary"><SummaryPage /></RequirePermission>} />
-                <Route path="/hr/salary" element={<RequirePermission module="hr" action="salary"><SalaryPage /></RequirePermission>} />
-                <Route path="/hr/staff" element={<RequirePermission module="hr" action="staff"><HrStaffPage /></RequirePermission>} />
-                <Route path="/hr/settings" element={<RequirePermission module="hr" action="settings" orModule="attendance" orAction="edit"><HrSettingsPage /></RequirePermission>} />
+                <Route path="/hr/holidays" element={<OwnerOnly><HolidaysPage /></OwnerOnly>} />
+                <Route path="/hr/leaves" element={<OwnerOnly><LeavesPage /></OwnerOnly>} />
+                <Route path="/hr/summary" element={<OwnerOnly><RequirePermission module="hr" action="summary"><SummaryPage /></RequirePermission></OwnerOnly>} />
+                <Route path="/hr/salary" element={<OwnerOnly><RequirePermission module="hr" action="salary"><SalaryPage /></RequirePermission></OwnerOnly>} />
+                <Route path="/hr/staff" element={<OwnerOnly><RequirePermission module="hr" action="staff"><HrStaffPage /></RequirePermission></OwnerOnly>} />
+                <Route path="/hr/settings" element={<OwnerOnly><RequirePermission module="hr" action="settings" orModule="attendance" orAction="edit"><HrSettingsPage /></RequirePermission></OwnerOnly>} />
                 <Route
                   path="/funnels"
                   element={

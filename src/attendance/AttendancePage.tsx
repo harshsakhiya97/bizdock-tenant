@@ -399,9 +399,11 @@ export function AttendancePage() {
               <span className="muted small">
                 Check-in {settings.checkin_start} · late after {settings.checkin_end} · out {settings.office_out} · half day under {settings.half_day_hours} h
               </span>
-              <Link className="link small" to="/hr/settings">
-                Change in HR settings →
-              </Link>
+              {level <= 1 && (
+                <Link className="link small" to="/hr/settings">
+                  Change in HR & Payroll → HR settings
+                </Link>
+              )}
             </div>
           )}
 
