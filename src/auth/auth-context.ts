@@ -19,7 +19,7 @@ export type Membership = {
   can_add_purchases?: boolean
   /** custom access for this person; null = follows the role */
   permissions: Permissions | null
-  role: { name: string; permissions: Permissions; is_system: boolean; level: number }
+  role: { name: string; permissions: Permissions; is_system: boolean; level: number; is_admin?: boolean | null }
 }
 
 /** a business type's code (Masters → Business types): set once, never changed; the app's rules go by it */

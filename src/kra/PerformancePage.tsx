@@ -111,7 +111,7 @@ export function MyPerformance() {
       <Flash msg={notice} dep={notice} />
       <div className="stat-grid">
         <StatCard icon={ClipboardCheck} tone="brand" value={thisMonth.length} label={`Tasks assigned · ${fmtMonth(month).split(' ')[0]}`} hint={`${kras.length} KRAs`} />
-        <StatCard icon={CheckCircle2} tone="success" value={verified} label="Tasks completed" hint="verified by team lead" />
+        <StatCard icon={CheckCircle2} tone="success" value={verified} label="Tasks completed" hint="marked done" />
         <StatCard icon={AlertTriangle} tone={late.length ? 'danger' : 'warning'} value={pending} label="Pending tasks" hint={`${late.length} overdue`} />
         <StatCard icon={Gauge} tone="info" value={`${rate}%`} label="Completion rate" hint="this month" />
       </div>

@@ -145,15 +145,17 @@ export function useWork() {
   }, [inHr, shownTeams, roles, me, teamsOf])
   /** may give a task to anyone: the Owner, our support team and Admin / HR */
   const assignAnyone = isOwner || inAdminTeam
-  /** people this user can give an add-on task to: anyone (Owner, support, Admin / HR), else themselves and their team mates */
+  /** may give a task to any member of any team: the above, and every team lead */
+  const assignAllTeams = assignAnyone || isLead || isTeamLead(me)
+  /** people this user can give an add-on task to: anyone (Owner, support, Admin / HR, team leads), else themselves and their team mates */
   const assignable = useMemo(() => {
     const all = (members ?? []).filter((m) => !m.is_support)
-    if (assignAnyone) return all
+    if (assignAllTeams) return all
     const mine = me ? teamsOf(me) : []
     const ids = new Set(shownLinks.filter((l) => mine.includes(l.team_id)).map((l) => l.member_id))
     if (me) ids.add(me)
     return all.filter((m) => ids.has(m.id))
-  }, [members, assignAnyone, me, teamsOf, shownLinks])
+  }, [members, assignAllTeams, me, teamsOf, shownLinks])
 
   /** the KRA list's name for a person: their role's name */
   const designationOf = useCallback((memberId: string) => roleOf(memberId)?.name ?? (members ?? []).find((x) => x.id === memberId)?.designation ?? null, [roleOf, members])
@@ -180,6 +182,7 @@ export function useWork() {
     flatLevels,
     inHr,
     assignAnyone,
+    assignAllTeams,
     canApprove,
     nameOf,
     teamName,

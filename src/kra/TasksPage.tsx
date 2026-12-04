@@ -1,7 +1,7 @@
 import { useKept } from '@/lib/useKept'
 import { MultiSelect } from '@/components/MultiSelect'
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { CheckCircle2, ClipboardCheck, Clock, Paperclip, Plus, RefreshCw, RotateCcw, Send, Trash2 } from 'lucide-react'
+import { CheckCircle2, ClipboardCheck, Clock, Paperclip, Plus, RefreshCw, RotateCcw, Trash2 } from 'lucide-react'
 import { useAuth } from '@/auth/useAuth'
 import { Avatar } from '@/components/Avatar'
 import { Button } from '@/components/Button'
@@ -113,9 +113,8 @@ export function TasksPage() {
           label="Tasks · last 31 days"
           hint={`${visible.filter((t) => t.kra_id).length} under a KRA`}
         />
-        <StatCard icon={Send} tone="info" value={count('submitted')} label="Waiting for review" onClick={() => setStatus(['submitted'])} />
         <StatCard icon={Clock} tone="danger" value={overdue + count('sent_back')} label="Overdue / sent back" onClick={() => setStatus(['overdue', 'sent_back'])} />
-        <StatCard icon={CheckCircle2} tone="success" value={count('verified')} label="Verified" hint="count in the scorecard" onClick={() => setStatus(['verified'])} />
+        <StatCard icon={CheckCircle2} tone="success" value={count('verified') + count('submitted')} label="Done" hint="count in the scorecard" onClick={() => setStatus(['verified', 'submitted'])} />
       </div>
       <section className="panel">
         <div className="panel-filters">
@@ -359,8 +358,8 @@ export function AddOnDrawer({ onClose, onSaved }: { onClose: () => void; onSaved
       }
     >
       <p className="muted small" style={{ marginTop: 0 }}>
-        {w.assignAnyone
-          ? 'You can give a task to anyone.'
+        {w.assignAllTeams
+          ? 'You can give a task to anyone in any team.'
           : myTeams.length
             ? `You can give tasks to yourself and people in ${myTeams.map((t) => w.teamName.get(t)).join(', ')}.`
             : 'You are not in a team yet, so you can only give tasks to yourself.'}
@@ -440,7 +439,7 @@ export function DoneDrawer({ task, kraCode, onClose, onSaved }: { task: WorkTask
       const { error: e } = await db()
         .from('work_tasks')
         .update({
-          status: 'submitted',
+          status: 'verified',
           proof_type: path ? 'file' : url ? 'link' : note.trim() ? 'note' : null,
           proof_value: url || null,
           proof_file: path,
@@ -451,7 +450,7 @@ export function DoneDrawer({ task, kraCode, onClose, onSaved }: { task: WorkTask
         })
         .eq('id', task.id)
       if (e) throw e
-      onSaved('Submitted · your team lead will verify it.')
+      onSaved('Marked done.')
     } catch (e) {
       setError((e as Error).message)
     } finally {
@@ -471,7 +470,7 @@ export function DoneDrawer({ task, kraCode, onClose, onSaved }: { task: WorkTask
           <div className="foot-end">
             {error && <p className="err-text">{error}</p>}
             <Button onClick={() => void save()} disabled={busy}>
-              <Send size={14} /> {busy ? 'Submitting…' : 'Submit for review'}
+              <CheckCircle2 size={14} /> {busy ? 'Saving…' : 'Mark done'}
             </Button>
           </div>
         </>
@@ -484,7 +483,7 @@ export function DoneDrawer({ task, kraCode, onClose, onSaved }: { task: WorkTask
         </span>
       </div>
       {task.status === 'sent_back' && task.review_note && <div className="alert alert-error">Sent back: {task.review_note}</div>}
-      <FormSection title="Proof" description="Optional, but it helps your team lead verify. Only verified tasks count towards the monthly scorecard.">
+      <FormSection title="Proof" description="Optional: a link, file or note to show the work.">
         <div className="form-grid">
           <div className="span-2">
             <Label htmlFor="pf-f">File</Label>

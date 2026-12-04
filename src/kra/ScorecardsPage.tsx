@@ -288,7 +288,7 @@ export function ScorecardDrawer({ memberId, month, card, onClose, onSaved }: { m
                   <th>KRA</th>
                   <th className="num">Weight</th>
                   <th>Rated by</th>
-                  <th title="Verified tasks this month / all tasks under the KRA">Tasks</th>
+                  <th title="Done tasks this month / all tasks under the KRA">Tasks</th>
                   <th>Rating</th>
                   <th className="num">Points</th>
                 </tr>
@@ -319,7 +319,7 @@ export function ScorecardDrawer({ memberId, month, card, onClose, onSaved }: { m
                           const e = evidence(k.id)
                           return e.n ? (
                             <span title={e.extra ? `${e.extra} add-on` : undefined}>
-                              <b>{e.v}</b>/{e.n} verified{e.extra ? ` · +${e.extra}` : ''}
+                              <b>{e.v}</b>/{e.n} done{e.extra ? ` · +${e.extra}` : ''}
                             </span>
                           ) : (
                             <span className="muted">—</span>

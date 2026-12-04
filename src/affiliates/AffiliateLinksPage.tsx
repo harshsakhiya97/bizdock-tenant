@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { MultiSelect } from '@/components/MultiSelect'
 import { useNavigate } from 'react-router'
-import { BadgeIndianRupee, Check, Copy, Link2, MousePointerClick, Pencil, Plus, RefreshCw, ShoppingBag, Trash2, Users } from 'lucide-react'
+import { BadgeIndianRupee, Check, Copy, Download, Link2, MousePointerClick, Pencil, Plus, RefreshCw, ShoppingBag, Trash2, Users } from 'lucide-react'
 import { useAuth } from '@/auth/useAuth'
 import { Button } from '@/components/Button'
 import { defaultRange, DateRangePicker, type Range } from '@/components/DateRange'
@@ -66,6 +66,7 @@ type Rec = {
   visit?: boolean | null
   bought?: { name: string; amount: number; after: string } | null
 }
+const clock = (d: string) => new Date(d).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true })
 const when = (d: string) => new Date(d).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' })
 /** what a click's browser says: the app it was opened in (or the browser), mobile / tablet / desktop, and the system with its version */
 function uaInfo(ua: string | null) {
@@ -369,6 +370,49 @@ export function AffiliateLinksPage() {
     setCopied(l.id)
     window.setTimeout(() => setCopied((c) => (c === l.id ? null : c)), 1500)
   }
+  /** one link's clicks as a file: who clicked (app, device, place, new or repeat), what they bought, new student or not, the amount.
+      Purchases made through the link without a recorded click come after them. */
+  async function exportLink(l: AffiliateLink) {
+    try {
+      const { clicks, orders } = await linkRecords([l.id], range.from || null, range.to || null)
+      const byLead = new Map<string, (typeof orders)[number][]>()
+      for (const o of orders) if (o.lead_id) byLead.set(o.lead_id, [...(byLead.get(o.lead_id) ?? []), o])
+      const out: unknown[][] = [
+        ['Clicked at', 'App / browser', 'Device', 'System', 'Location', 'Visitor', 'From', 'Bought', 'Student', 'Phone', 'Email', 'Student type', 'Revenue', 'Bought after'],
+      ]
+      const used = new Set<string>()
+      for (const c of clicks) {
+        const u = uaInfo(c.user_agent)
+        const b = c.bought
+        const os = b?.lead_id ? (byLead.get(b.lead_id) ?? []) : []
+        os.forEach((o) => used.add(o.id))
+        const lead = os[0]?.leads
+        out.push([
+          when(c.clicked_at),
+          u.app,
+          u.kind,
+          u.os,
+          [c.city, c.region, c.country].filter(Boolean).join(', '),
+          c.first_visit == null ? '' : c.first_visit ? 'New' : 'Repeat',
+          c.referrer ? c.referrer.replace(/^https?:\/\//, '').replace(/\/.*$/, '') : 'Direct',
+          b ? 'Yes' : 'No',
+          b?.name ?? '',
+          lead?.phone ?? '',
+          lead?.email ?? '',
+          b ? (os.some((o) => o.is_first) ? 'New student' : 'Existing student') : '',
+          b ? b.amount : '',
+          b ? after(c.clicked_at, b.at) : '',
+        ])
+      }
+      for (const o of orders) {
+        if (used.has(o.id)) continue
+        out.push(['', '', '', '', '', '', 'No click recorded', 'Yes', fullName(o.leads), o.leads?.phone ?? '', o.leads?.email ?? '', o.is_first ? 'New student' : 'Existing student', Number(o.total_amount), ''])
+      }
+      downloadCsv(out, `affiliate-${l.code}`)
+    } catch (e) {
+      setError((e as Error).message)
+    }
+  }
   function exportCsv() {
     const out: unknown[][] = [
       ['Link', 'Code', 'Course', 'Person', 'Tags', 'UTM source', 'UTM medium', 'UTM campaign', 'UTM content', 'UTM term', 'Clicks', 'Orders', 'Students', 'New students', 'Revenue', 'Created'],
@@ -458,6 +502,7 @@ export function AffiliateLinksPage() {
               <thead>
                 <tr>
                   <th>Link</th>
+                  <th>Created</th>
                   <th>Course</th>
                   <th>Person</th>
                   <th>Tags &amp; UTMs</th>
@@ -485,6 +530,10 @@ export function AffiliateLinksPage() {
                           </button>
                         </div>
                         <div className="muted small">{l.code}</div>
+                      </td>
+                      <td className="nowrap">
+                        {day(l.created_at)}
+                        <div className="muted small">{clock(l.created_at)}</div>
                       </td>
                       <td className="small">{l.products?.name ?? '—'}</td>
                       <td className="small">
@@ -528,6 +577,9 @@ export function AffiliateLinksPage() {
                         </NumBtn>
                       </td>
                       <td className="nowrap" onClick={(e) => e.stopPropagation()}>
+                        <button type="button" className="btn btn-ghost btn-sm" title="Export clicks & purchases" onClick={() => void exportLink(l)}>
+                          <Download size={14} />
+                        </button>
                         {can('affiliates', 'edit') && (
                           <button type="button" className="btn btn-ghost btn-sm" title="Edit" onClick={() => setEditing(l)}>
                             <Pencil size={14} />
@@ -813,7 +865,7 @@ function LinkDrawer({
 }
 
 /** A student by name, phone or email (searched as you type) */
-function StudentPick({ tenantId, label, onPick }: { tenantId: string; label: string; onPick: (id: string, label: string) => void }) {
+export function StudentPick({ tenantId, label, onPick }: { tenantId: string; label: string; onPick: (id: string, label: string) => void }) {
   const [q, setQ] = useState('')
   const [rows, setRows] = useState<Awaited<ReturnType<typeof searchStudents>>>([])
   useEffect(() => {

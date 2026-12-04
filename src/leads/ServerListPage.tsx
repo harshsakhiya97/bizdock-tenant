@@ -64,8 +64,8 @@ const SORTS: Record<Mode, { value: string; label: string }[]> = {
     { value: 'name_desc', label: 'Name Z–A' },
   ],
   students: [
-    { value: 'since', label: 'Newest student first' },
     { value: 'last_purchase', label: 'Latest purchase first' },
+    { value: 'since', label: 'Newest student first' },
     { value: 'since_asc', label: 'Oldest student first' },
     { value: 'last_purchase_asc', label: 'Oldest purchase first' },
     { value: 'revenue', label: 'Highest paid first' },
@@ -148,6 +148,31 @@ export function ServerListPage({ mode, fixed }: { mode: Mode; fixed?: FixedCours
   const [page, setPage] = useState(Number(kept.page ?? 1))
   const [perPage, setPerPage] = useState(Number(kept.perPage ?? 20))
   const [data, setData] = useState<Page | null>(null)
+  // TagMango payments that failed, for the leads on this page (count, last try, its course)
+  const [tries, setTries] = useState<Record<string, { n: number; last: string; course: string }>>({})
+  useEffect(() => {
+    const ids = (data?.rows ?? []).map((r) => r.id)
+    if (mode !== 'enquiries' || !ids.length) return setTries({})
+    let live = true
+    db()
+      .from('course_checkouts')
+      .select('lead_id, attempted_at, products(name)')
+      .in('lead_id', ids)
+      .order('attempted_at', { ascending: false })
+      .then(({ data: d }) => {
+        if (!live) return
+        const out: Record<string, { n: number; last: string; course: string }> = {}
+        for (const x of (d ?? []) as unknown as { lead_id: string; attempted_at: string; products: { name: string } | null }[]) {
+          const o = out[x.lead_id]
+          if (o) o.n++
+          else out[x.lead_id] = { n: 1, last: x.attempted_at, course: x.products?.name ?? 'a course' }
+        }
+        setTries(out)
+      })
+    return () => {
+      live = false
+    }
+  }, [data, mode])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<{ ok?: string }>({})
@@ -464,6 +489,7 @@ export function ServerListPage({ mode, fixed }: { mode: Mode; fixed?: FixedCours
                       <ColSort first="follow_up" second="follow_up_desc" sort={sort} onSort={setSort} asc>
                         Next follow-up
                       </ColSort>
+                      <th>Payment tries</th>
                     </>
                   )}
                   {!noOwner && <th>Owner</th>}
@@ -514,6 +540,18 @@ export function ServerListPage({ mode, fixed }: { mode: Mode; fixed?: FixedCours
                             <div className="muted small">{clock(r.created_at)}</div>
                           </td>
                           <td className="nowrap">{r.next_follow_up_at ? day(r.next_follow_up_at) : <span className="muted">—</span>}</td>
+                          <td className="nowrap">
+                            {tries[r.id] ? (
+                              <>
+                                <b className="text-danger">{tries[r.id].n} failed</b>
+                                <div className="muted small" title={tries[r.id].course}>
+                                  {day(tries[r.id].last)} · {tries[r.id].course.length > 28 ? `${tries[r.id].course.slice(0, 28)}…` : tries[r.id].course}
+                                </div>
+                              </>
+                            ) : (
+                              <span className="muted">—</span>
+                            )}
+                          </td>
                         </>
                       )}
                       {!noOwner && <td>{ownerName(r.owner_id) || <span className="muted">—</span>}</td>}

@@ -75,7 +75,7 @@ export const RATED_BY: Record<RatedBy, string> = { team_lead: 'Team lead', admin
 export const TASK_STATUS: Record<TaskStatus, { label: string; badge: string }> = {
   open: { label: 'Open', badge: 'badge-warning' },
   submitted: { label: 'Waiting for review', badge: 'badge-info' },
-  verified: { label: 'Verified', badge: 'badge-success' },
+  verified: { label: 'Done', badge: 'badge-success' },
   sent_back: { label: 'Sent back', badge: 'badge-danger' },
 }
 export const SCORE_STATUS: Record<ScoreStatus, { label: string; badge: string }> = {

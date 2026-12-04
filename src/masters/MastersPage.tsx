@@ -18,6 +18,7 @@ import { BT } from '@/auth/auth-context'
 import { ProductDrawer } from './ProductDrawer'
 import { Drawer } from '@/components/Drawer'
 import { Button } from '@/components/Button'
+import { SearchSelect } from '@/components/SearchSelect'
 import { FormSection, Hint, Label, TextInput } from '@/components/Field'
 import { SimpleList } from './SimpleList'
 import { TemplatesTab } from './TemplatesTab'
@@ -267,6 +268,7 @@ function ProductsTab({ canEdit, onNotice, kind = 'service' }: { canEdit: boolean
                 <th className="right">Price</th>
                 <th>GST</th>
                 <th className="right">With GST</th>
+                {courses && <th>Major course</th>}
                 {courses && <th className="right">Level</th>}
                 <th>Status</th>
                 {canEdit && <th />}
@@ -290,6 +292,7 @@ function ProductsTab({ canEdit, onNotice, kind = 'service' }: { canEdit: boolean
                     <td className="right nowrap">{money(p.price)}</td>
                     <td>{p.gst_applicable ? `${Number(p.gst_rate)}%` : <span className="muted">No GST</span>}</td>
                     <td className="right nowrap">{money(total)}</td>
+                    {courses && <td>{p.course_group ?? <span className="muted">—</span>}</td>}
                     {courses && <td className="right">L{p.level ?? 0}</td>}
                     <td>
                       <span className={cn('badge', p.is_active ? 'badge-success' : 'badge-muted')}>{p.is_active ? 'Active' : 'Inactive'}</span>
@@ -313,6 +316,7 @@ function ProductsTab({ canEdit, onNotice, kind = 'service' }: { canEdit: boolean
       {levelFor && (
         <LevelDrawer
           course={levelFor}
+          groups={[...new Set((rows ?? []).map((r) => r.course_group).filter(Boolean) as string[])].sort()}
           onClose={() => setLevelFor(null)}
           onSaved={(msg) => {
             setLevelFor(null)
@@ -341,8 +345,9 @@ function ProductsTab({ canEdit, onNotice, kind = 'service' }: { canEdit: boolean
 }
 
 /** A TagMango course's level (its other details come from TagMango and stay read only here) */
-function LevelDrawer({ course, onClose, onSaved }: { course: ProductRow; onClose: () => void; onSaved: (msg: string) => void }) {
+function LevelDrawer({ course, groups, onClose, onSaved }: { course: ProductRow; groups: string[]; onClose: () => void; onSaved: (msg: string) => void }) {
   const [level, setLevel] = useState(String(course.level ?? 0))
+  const [group, setGroup] = useState<string | null>(course.course_group ?? null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   async function save() {
@@ -350,19 +355,19 @@ function LevelDrawer({ course, onClose, onSaved }: { course: ProductRow; onClose
     if (level.trim() === '' || !Number.isInteger(n) || n < 0) return setError('Enter a whole number, 0 or more.')
     setBusy(true)
     setError(null)
-    const { error: e } = await db().from('products').update({ level: n }).eq('id', course.id)
+    const { error: e } = await db().from('products').update({ level: n, course_group: group?.trim() || null }).eq('id', course.id)
     if (e) {
       setBusy(false)
       return setError(e.message)
     }
-    onSaved(`${course.name}: level ${n}.`)
+    onSaved(`${course.name}: level ${n}${group?.trim() ? ` · ${group.trim()}` : ''}.`)
   }
   return (
     <Drawer
       open
       width={480}
       onClose={onClose}
-      title={`Level · ${course.name}`}
+      title={course.name}
       footer={
         <>
           <Button variant="outline" onClick={onClose}>
@@ -377,10 +382,15 @@ function LevelDrawer({ course, onClose, onSaved }: { course: ProductRow; onClose
         </>
       }
     >
-      <FormSection title="Course level" description="This course comes from TagMango: its name and price are set there. Only its level is set here.">
+      <FormSection title="Course level" description="This course comes from TagMango: its name and price are set there. Only its level and major course are set here.">
         <Label htmlFor="c-level">Level</Label>
         <TextInput id="c-level" type="number" min={0} step={1} value={level} onChange={(e) => setLevel(e.target.value)} autoFocus />
         <Hint>0 by default. A student shows under the highest level they’ve bought (Students → Board).</Hint>
+      </FormSection>
+      <FormSection title="Major course" description="Courses in the same major course (every batch / season) are counted together on the Dashboard. New TagMango courses join by name.">
+        <Label htmlFor="c-group">Major course</Label>
+        <SearchSelect id="c-group" value={group} onChange={setGroup} options={groups.map((g) => ({ value: g, label: g }))} placeholder="None" allowCustom />
+        <Hint>Pick one, type a new name, or leave empty.</Hint>
       </FormSection>
     </Drawer>
   )

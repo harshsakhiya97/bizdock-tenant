@@ -40,7 +40,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const ask = () =>
         db()
           .from('tenant_members')
-          .select('id, all_businesses, is_support, can_add_purchases, permissions, roles(name, permissions, is_system, level)')
+          .select('id, all_businesses, is_support, can_add_purchases, permissions, roles(name, permissions, is_system, level, is_admin)')
           .eq('tenant_id', tenant.id)
           .eq('user_id', userId)
           .eq('status', 'active')

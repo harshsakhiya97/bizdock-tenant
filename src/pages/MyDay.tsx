@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { AlarmClock, CalendarCheck, CheckCircle2, ClipboardCheck, Hourglass } from 'lucide-react'
+import { AlarmClock, CalendarCheck, CheckCircle2, ClipboardCheck } from 'lucide-react'
 import { displayName, useAuth } from '@/auth/useAuth'
 import { Empty, PageHead, StatCard } from '@/components/ui'
 import { MyDayCheckIn } from '@/attendance/MyDayCheckIn'
@@ -52,7 +52,6 @@ export function MyDayPage() {
   const open = (t: WorkTask) => t.status === 'open' || t.status === 'sent_back'
   const overdue = visible.filter(isOverdue)
   const dueToday = visible.filter((t) => t.due_on === d && open(t))
-  const waiting = visible.filter((t) => t.status === 'submitted')
   const doneToday = visible.filter((t) => (t.status === 'submitted' || t.status === 'verified') && (t.submitted_at ?? '').slice(0, 10) === d)
   const todayList = [...overdue, ...dueToday].sort((a, b) => a.due_on.localeCompare(b.due_on))
   // a lead / Admin: their team's tasks waiting for them to verify
@@ -92,7 +91,6 @@ export function MyDayPage() {
       <div className="stat-grid">
         <StatCard icon={AlarmClock} tone="danger" value={overdue.length} label="Overdue tasks" hint="past their day, not done" onClick={() => navigate('/tasks')} />
         <StatCard icon={CalendarCheck} tone="warning" value={dueToday.length} label="Tasks today" hint="still to do" onClick={() => navigate('/tasks')} />
-        <StatCard icon={Hourglass} tone="info" value={waiting.length} label="Waiting for review" hint="done, lead to verify" onClick={() => navigate('/tasks')} />
         <StatCard icon={CheckCircle2} tone="success" value={doneToday.length} label="Done today" onClick={() => navigate('/tasks')} />
       </div>
 

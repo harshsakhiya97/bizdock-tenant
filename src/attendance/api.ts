@@ -9,6 +9,10 @@ export type AttSettings = {
   tea_break_min: number
   lunch_break_min: number
   weekly_off: number[]
+  /** the minimum shift from each person's own check-in, in hours (null = no shift rule) */
+  shift_hours?: number | null
+  /** added to the shift when someone checks in after the "Late after" time */
+  late_extra_min?: number
 }
 export type BreakRow = { id: string; kind: 'tea' | 'lunch' | 'other'; started_at: string; ended_at: string | null }
 export type AttRow = {
@@ -35,13 +39,22 @@ export const DEFAULTS: Omit<AttSettings, 'tenant_id'> = {
   tea_break_min: 15,
   lunch_break_min: 30,
   weekly_off: [0],
+  shift_hours: null,
+  late_extra_min: 0,
 }
 export const WEEKDAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 
 export async function getSettings(tenantId: string): Promise<AttSettings> {
   const { data } = await db().from('attendance_settings').select('*').eq('tenant_id', tenantId).maybeSingle()
   const s = (data ?? { tenant_id: tenantId, ...DEFAULTS }) as AttSettings
-  return { ...s, checkin_start: s.checkin_start.slice(0, 5), checkin_end: s.checkin_end.slice(0, 5), half_day_hours: Number(s.half_day_hours) }
+  return {
+    ...s,
+    checkin_start: s.checkin_start.slice(0, 5),
+    checkin_end: s.checkin_end.slice(0, 5),
+    half_day_hours: Number(s.half_day_hours),
+    shift_hours: s.shift_hours == null ? null : Number(s.shift_hours),
+    late_extra_min: Number(s.late_extra_min ?? 0),
+  }
 }
 
 export async function saveSettings(s: AttSettings) {
@@ -88,7 +101,16 @@ const rpc = async (fn: string, args: Record<string, unknown>) => {
   if (error) throw new Error(error.message)
 }
 export const checkIn = (tenantId: string, note: string) => rpc('attendance_check_in', { p_tenant: tenantId, p_note: note })
-export const checkOut = (tenantId: string) => rpc('attendance_check_out', { p_tenant: tenantId })
+/** check out, then WhatsApp the day's task summary to the team lead (a lead's to the Owner); a failed message never blocks the check-out */
+export const checkOut = async (tenantId: string) => {
+  await rpc('attendance_check_out', { p_tenant: tenantId })
+  await db()
+    .rpc('checkout_task_summary', { p_tenant: tenantId })
+    .then(
+      () => undefined,
+      () => undefined,
+    )
+}
 export const breakAction = (tenantId: string, kind: 'tea' | 'lunch' | 'end') => rpc('attendance_break', { p_tenant: tenantId, p_kind: kind })
 export const correct = (tenantId: string, member: string, date: string, inAt: string | null, outAt: string | null, reason: string) =>
   rpc('attendance_correct', { p_tenant: tenantId, p_member: member, p_date: date, p_in: inAt, p_out: outAt, p_reason: reason })
@@ -108,6 +130,19 @@ export function breakMinutes(r: AttRow) {
 export function workedMinutes(r: AttRow) {
   if (!r.check_in) return 0
   return Math.max(0, mins(r.check_in, r.check_out) - breakMinutes(r))
+}
+/**
+ * The day's shift for someone who has checked in: whenever they check in, they stay the shift (e.g. 9 h, breaks included,
+ * like 9 am – 6 pm), plus the late extra (e.g. 30 min) when they checked in after the "Late after" time.
+ * done = check-in → check-out (or now); left = what's still to do; leaveAt = the check-in + the shift.
+ */
+export function shiftPlan(r: AttRow | undefined, s: AttSettings) {
+  if (!r?.check_in || !s.shift_hours) return null
+  const extra = r.is_late ? Number(s.late_extra_min ?? 0) : 0
+  const need = Math.round(Number(s.shift_hours) * 60) + extra
+  const done = mins(r.check_in, r.check_out)
+  const leaveAt = new Date(new Date(r.check_in).getTime() + need * 60000).toISOString()
+  return { need, extra, done, left: Math.max(0, need - done), leaveAt, short: r.check_out ? Math.max(0, need - done) : 0 }
 }
 /** a break longer than allowed (+5 min grace) */
 export function longBreaks(r: AttRow, s: AttSettings) {

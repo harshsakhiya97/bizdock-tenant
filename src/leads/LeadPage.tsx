@@ -24,6 +24,7 @@ import { deleteLeads, getLead, listLostReasons, listMemberOptions } from './api'
 import { LeadDrawer } from './LeadDrawer'
 import { ExtraFields, LeadOrigin } from './LeadOrigin'
 import { LeadGlance } from './LeadGlance'
+import { PaymentTriesCard, usePaymentTries } from './PaymentTries'
 import { LeadInsightCard } from './LeadInsightCard'
 import { Modal } from '@/components/Modal'
 import { BillingDrawer, buyerOfLead } from '@/invoices/Billing'
@@ -39,6 +40,8 @@ import { listPurchases, type Purchase } from '@/webinars/api'
 import { LeadWebinarsTab, PurchasesTab } from '@/webinars/LeadWebinarTabs'
 import { PurchaseDrawer } from '@/webinars/PurchaseDrawer'
 import { LeadPaymentsTab, listLeadPayments, type LeadPay } from '@/payments/LeadPaymentsTab'
+import { LeadSubscriptionsTab } from '@/subscriptions/LeadSubscriptionsTab'
+import { leadSubs, pendingOf } from '@/subscriptions/api'
 import { LeadInvoices, countLeadInvoices } from '@/invoices/LeadInvoices'
 import { db } from '@/lib/supabase'
 import { CallFromAiDrawer, LeadAiCalls } from '@/aicalls/LeadAiCalls'
@@ -46,7 +49,7 @@ import { listAiCalls } from '@/aicalls/api'
 import { useAiNames } from '@/ai/insights'
 import { JourneyTab, ProfileTab } from './ParticipantTabs'
 
-type Tab = 'details' | 'followups' | 'meetings' | 'bookings' | 'webinars' | 'purchases' | 'payments' | 'ai_calls' | 'profile' | 'journey'
+type Tab = 'details' | 'followups' | 'meetings' | 'bookings' | 'webinars' | 'purchases' | 'subscriptions' | 'payments' | 'ai_calls' | 'profile' | 'journey'
 
 export const fmtDay = (d: string | null) =>
   d ? new Date(`${d.slice(0, 10)}T00:00:00`).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }) : '—'
@@ -76,6 +79,22 @@ export function LeadPage() {
   const [meetings, setMeetings] = useState<MeetingRow[] | null>(null)
   const [mt, setMt] = useState<{ meeting: MeetingRow | null } | null>(null)
   const [purchases, setPurchases] = useState<Purchase[] | null>(null)
+  // TagMango payments that failed (course workspaces), and whether the course was bought after
+  const tries = usePaymentTries(id, purchases ? purchases.filter((p) => p.status === 'active' && Number(p.total_amount) > 0).map((p) => p.product_id ?? '').filter(Boolean) : null)
+  // subscriptions (workspaces with the Subscriptions page): their count and what's pending, for the tabs and Payments
+  const hasSubs = !!tenant.extra_pages?.includes('/subscriptions')
+  const [subCount, setSubCount] = useState<number | null>(null)
+  const [subPending, setSubPending] = useState<number | null>(null)
+  useEffect(() => {
+    if (!hasSubs || !id) return
+    leadSubs(id).then(
+      (r) => {
+        setSubCount(r.length)
+        setSubPending(r.reduce((a, x) => a + pendingOf(x), 0))
+      },
+      () => undefined,
+    )
+  }, [hasSubs, id])
   const [pu, setPu] = useState<{ purchase: Purchase | null } | null>(null)
   // Razorpay payments with this lead's phone / email (Role access → Payments → view)
   const [payments, setPayments] = useState<LeadPay[] | null>(null)
@@ -287,7 +306,8 @@ export function LeadPage() {
     ...(isWebinar
       ? [
           { id: 'webinars' as Tab, label: 'Webinars' },
-          { id: 'purchases' as Tab, label: 'Purchases', count: (purchases ?? []).filter((p) => p.status === 'active').length },
+          { id: 'purchases' as Tab, label: hasSubs ? 'Courses' : 'Purchases', count: (purchases ?? []).filter((p) => p.status === 'active').length },
+          ...(hasSubs ? [{ id: 'subscriptions' as Tab, label: 'Subscriptions', count: subCount ?? undefined }] : []),
           // course workspaces (opt-in): the participant's profile and journey
           ...(tenant.extra_pages?.includes('participant-profile')
             ? [
@@ -396,6 +416,7 @@ export function LeadPage() {
           <div className="lead-split">
             <div className="stack lead-main">
               <LeadInsightCard leadId={lead.id} refreshKey={refresh} />
+              {!!tries?.length && <PaymentTriesCard tries={tries} />}
               <section className="card lead-sec">
                 <h3 className="lead-sec-title">
                   <UserRound size={17} /> Lead Information
@@ -467,6 +488,7 @@ export function LeadPage() {
                   window.scrollTo({ top: 0, behavior: 'smooth' })
                 }}
                 refreshKey={refresh}
+                tries={tries}
               />
               <section className="card lead-sec">
                 <h3 className="lead-sec-title">
@@ -493,6 +515,9 @@ export function LeadPage() {
           <MeetingsTab meetings={meetings} members={members} canAdd onAdd={() => setMt({ meeting: null })} onOpen={(m) => setMt({ meeting: m })} />
         )}
         {tab === 'webinars' && isWebinar && <LeadWebinarsTab leadId={lead.id} />}
+        {tab === 'subscriptions' && hasSubs && (
+          <LeadSubscriptionsTab leadId={lead.id} leadLabel={[lead.first_name, lead.last_name].filter(Boolean).join(' ') + (lead.phone ? ` · ${lead.phone}` : '')} onPending={setSubPending} />
+        )}
         {tab === 'payments' && (canPay || canInv) && (
           <div className="stack">
             {isCustomer && (
@@ -503,6 +528,9 @@ export function LeadPage() {
                       ? [String(bought.length), 'Purchases', `Last on ${fmtDay(bought.map((p) => p.purchase_date).sort().at(-1) ?? null)}`, '#6366f1', () => setTab('purchases')]
                       : [String(won.length), isPodcast ? 'Podcasts' : 'Bookings', `Last on ${fmtDay(won.map((b) => b.booking_date).sort().at(-1) ?? null)}`, '#6366f1', () => setTab('bookings')],
                     [money(billed), 'Revenue', 'Billed, with GST', '#0ea5e9', toMoneyTab],
+                    ...(hasSubs && subPending != null
+                      ? [[money(subPending), 'Subscription OS', subPending > 0 ? 'Pending on subscriptions' : 'Nothing pending', subPending > 0 ? '#ef4444' : '#22c55e', () => setTab('subscriptions')] as [string, string, string, string, () => void]]
+                      : []),
                     [money(received), 'Received', billed ? `${Math.round((received / billed) * 100)}% of the billed amount` : 'Payments received', '#22c55e', toMoneyTab],
                     [
                       money(Math.max(0, billed - received)),

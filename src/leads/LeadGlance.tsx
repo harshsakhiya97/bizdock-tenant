@@ -1,10 +1,11 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { CalendarClock, ChartColumnBig, ChevronRight, Handshake, MessageCircle, PhoneCall, Receipt, Tag, UserRound, Wallet } from 'lucide-react'
+import { CalendarClock, ChartColumnBig, ChevronRight, CreditCard, Handshake, MessageCircle, PhoneCall, Receipt, Tag, UserRound, Wallet } from 'lucide-react'
 import { cn } from '@/lib/cn'
 import { ago } from '@/team/time'
 import { dueText, money, tempOf } from './labels'
 import type { Temperature } from './types'
 import { getLeadGlance, type Glance } from './insights'
+import { tryMoney, type Try } from './PaymentTries'
 
 const at = (s: string | null | undefined) =>
   s ? new Date(s).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '—'
@@ -42,6 +43,7 @@ export function LeadGlance({
   onBillTo,
   onTab,
   refreshKey,
+  tries,
 }: {
   leadId: string
   temperature: Temperature | null
@@ -58,6 +60,8 @@ export function LeadGlance({
   /** opens the lead page's tab: Follow-ups (next follow-up, calls, WhatsApp) or Meetings */
   onTab?: (tab: 'followups' | 'meetings') => void
   refreshKey?: number
+  /** TagMango payments that failed (course workspaces) */
+  tries?: Try[] | null
 }) {
   const [g, setG] = useState<Glance | null>(null)
   useEffect(() => {
@@ -130,6 +134,15 @@ export function LeadGlance({
           <span className="muted">None</span>
         )}
       </Item>
+      {!!tries?.length && (
+        <Item icon={CreditCard} label="Payment tries" tone={tries.some((x) => !x.bought) ? 'danger' : 'success'}>
+          <b>{tries.length}</b> failed{tries.some((x) => !x.bought) ? <span className="small"> · {tries.filter((x) => !x.bought).length} not bought yet</span> : <span className="small"> · bought later</span>}
+          <div className="muted small">
+            Last: {at(tries[0].attempted_at)} · {tries[0].course}
+            {tryMoney(tries[0]) ? ` · ${tryMoney(tries[0])}` : ''}
+          </div>
+        </Item>
+      )}
       <Item icon={Wallet} label="Billing" tone={m.overdue > 0 ? 'danger' : m.billed > 0 && m.billed <= m.received ? 'success' : undefined} onClick={onBilling}>
         {m.billed > 0 ? (
           <>

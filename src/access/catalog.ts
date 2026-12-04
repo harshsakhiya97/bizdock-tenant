@@ -294,7 +294,7 @@ export const scopeTone: Record<Scope, string> = {
 const LOOK_SECTIONS: Record<string, { title: string; modules: [key: string, label?: string][] }[]> = {
   manifest: [
     { title: 'Overview', modules: [['dashboards', 'Dashboard'], ['my_day'], ['calendar', 'Calendar, webinars & 1-1 consultations']] },
-    { title: 'Students', modules: [['leads', 'Leads'], ['customers', 'Students & Inner Circle'], ['follow_ups']] },
+    { title: 'Students', modules: [['leads', 'Leads'], ['customers', 'Students, Inner Circle, Subscriptions & Course reports'], ['follow_ups']] },
     { title: 'Billing', modules: [['invoices', 'Invoices & Purchases'], ['invoice_payments', 'Payments'], ['affiliates', 'Affiliate links'], ['payments', 'Razorpay']] },
     { title: 'Team', modules: [['access', 'Team Members (people, teams & access)'], ['team_report', 'Performance → Follow-ups'], ['attendance']] },
     // Personal Branding (only Owner, Admin / HR and PR / Collaboration open it): podcasts, their invoices and payments

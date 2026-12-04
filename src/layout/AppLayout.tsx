@@ -3,6 +3,7 @@ import { Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-route
 import { OverdueBadge } from '@/kra/OverdueBadge'
 import { ChevronDown, LayoutGrid, LogOut, Menu, PanelLeft, User } from 'lucide-react'
 import { displayName, useAuth } from '@/auth/useAuth'
+import { isStaff } from '@/auth/staff'
 import { BusinessProvider } from '@/business/BusinessProvider'
 import { BusinessSwitcher } from '@/business/BusinessSwitcher'
 import { useBusiness } from '@/business/useBusiness'
@@ -40,7 +41,7 @@ export function AppLayout() {
 
 function Shell() {
   const { pathname } = useLocation()
-  const { profile, user, can, scope, businesses } = useAuth()
+  const { profile, user, can, scope, businesses, membership } = useAuth()
   const tenant = useTenant()
   const term = useTerm()
   const [collapsed, setCollapsed] = useState(readCollapsed)
@@ -66,6 +67,7 @@ function Shell() {
     !isHidden(i.to) &&
     (!i.onlyType || !type || [i.onlyType].flat().includes(type)) &&
     (i.area ? scope(i.area) !== 'none' : true) &&
+    (!i.staffOnly || isStaff(membership)) &&
     (!i.module || can(i.module, i.action ?? 'view') || Boolean(i.or && can(i.or.module, i.or.action)))
   // "All businesses" can have its own menu in a look ('<look>:all')
   const sections = menuFor(tenant.sidebar_style, selected ? type : 'all')

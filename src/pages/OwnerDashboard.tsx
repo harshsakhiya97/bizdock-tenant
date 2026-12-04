@@ -12,6 +12,7 @@ import { db } from '@/lib/supabase'
 import { withRetry } from '@/lib/retry'
 import { freshRange, useKept } from '@/lib/useKept'
 import { useTenant } from '@/tenant/useTenant'
+import { MajorCourses } from '@/courses/MajorCourses'
 
 // ---------- data (owner_dashboard) ----------
 type Kpi = {
@@ -292,6 +293,9 @@ export function OwnerDashboard({ toggle }: { toggle?: React.ReactNode }) {
               to="/invoices"
             />
           </div>
+
+          {/* major courses: students and leads of each (not for the Personal Branding business) */}
+          {selected?.type !== BT.PAID_PODCAST && <MajorCourses range={range} />}
 
           {/* 2. trend + businesses */}
           <div className="od-grid">

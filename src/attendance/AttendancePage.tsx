@@ -9,6 +9,8 @@ import { cn } from '@/lib/cn'
 import { useTenant } from '@/tenant/useTenant'
 import {
   clock,
+  hm,
+  shiftPlan,
   correct,
   dayStatus,
   getSettings,
@@ -353,6 +355,7 @@ export function AttendancePage() {
                     <th>Member</th>
                     <th>In</th>
                     <th>Out</th>
+                    {!!settings.shift_hours && <th>Leave at</th>}
                     <th>Status</th>
                   </tr>
                 </thead>
@@ -366,6 +369,21 @@ export function AttendancePage() {
                         <td>{p.name}</td>
                         <td className={cn('nowrap', r?.is_late && 'text-danger')}>{clock(r?.check_in ?? null)}</td>
                         <td className="nowrap">{clock(r?.check_out ?? null)}</td>
+                        {!!settings.shift_hours && (
+                          <td className="nowrap">
+                            {(() => {
+                              const pl = shiftPlan(r, settings)
+                              if (!pl) return '—'
+                              if (r?.check_out) return pl.short ? <span className="text-danger">Short {hm(pl.short)}</span> : <span className="text-success">Done</span>
+                              return (
+                                <>
+                                  {clock(pl.leaveAt)}
+                                  <div className="muted small">{pl.left ? `${hm(pl.left)} left` : 'shift done'}</div>
+                                </>
+                              )
+                            })()}
+                          </td>
+                        )}
                         <td>
                           {onBreak ? (
                             <span className="badge badge-warning">On break</span>
@@ -499,6 +517,14 @@ function RulesCard({ settings, onDone, onError }: { settings: AttSettings; onDon
         <div>
           <Label htmlFor="ar-end">Late after</Label>
           <TextInput id="ar-end" type="time" value={s.checkin_end} onChange={(e) => set('checkin_end', e.target.value)} />
+        </div>
+        <div>
+          <Label htmlFor="ar-shift">Shift (h from check-in)</Label>
+          <TextInput id="ar-shift" type="number" min={0} max={16} step="0.5" value={s.shift_hours ?? ''} placeholder="Off" onChange={(e) => set('shift_hours', e.target.value === '' ? null : Number(e.target.value))} />
+        </div>
+        <div>
+          <Label htmlFor="ar-extra">Late: add to shift (min)</Label>
+          <TextInput id="ar-extra" type="number" min={0} max={240} value={s.late_extra_min ?? 0} onChange={(e) => set('late_extra_min', Number(e.target.value))} />
         </div>
         <div>
           <Label htmlFor="ar-half">Half day under (h)</Label>
