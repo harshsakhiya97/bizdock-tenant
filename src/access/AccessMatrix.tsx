@@ -1,6 +1,7 @@
 import { Fragment, type ReactNode } from 'react'
-import { FULL_ACCESS, MODE_ROW, MODULE_SECTIONS, SCOPES, getAction, getScope, setAction, setScope, type ActionRow, type ModuleDef, type Permissions, type Scope } from './catalog'
+import { FULL_ACCESS, MODE_ROW, MODULE_PAGE, MODULE_SECTIONS, SCOPES, getAction, getScope, setAction, setScope, type ActionRow, type ModuleDef, type Permissions, type Scope } from './catalog'
 import { Select } from '@/components/Field'
+import { useTenant } from '@/tenant/useTenant'
 
 export type MatrixColumn = {
   id: string
@@ -20,6 +21,9 @@ export function AccessMatrix({
   onChange: (id: string, perms: Permissions) => void
 }) {
   const span = columns.length + 1
+  // pages hidden for this workspace are left out, as in the side menu
+  const hidden = useTenant().hidden_pages ?? []
+  const shown = (m: ModuleDef) => !MODULE_PAGE[m.key] || !hidden.some((p) => MODULE_PAGE[m.key] === p || MODULE_PAGE[m.key].startsWith(`${p}/`))
   return (
     <div className="table-wrap">
       <table className="table access-matrix">
@@ -39,7 +43,7 @@ export function AccessMatrix({
               <tr className="am-section">
                 <td colSpan={span}>{sec.title}</td>
               </tr>
-              {sec.modules.map((m) => (
+              {sec.modules.filter(shown).map((m) => (
                 <ModuleRows key={m.key} mod={m} columns={columns} onChange={onChange} />
               ))}
             </Fragment>

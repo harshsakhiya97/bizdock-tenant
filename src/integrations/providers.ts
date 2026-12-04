@@ -1,4 +1,4 @@
-import { Bot, ChartNoAxesColumn, CreditCard, Sparkles, Megaphone, MessageCircle, PhoneCall, PhoneOutgoing, Plug, Video, type LucideIcon } from 'lucide-react'
+import { Bot, ChartNoAxesColumn, Filter, GraduationCap, CreditCard, Sparkles, Megaphone, MessageCircle, PhoneCall, PhoneOutgoing, Plug, Video, type LucideIcon } from 'lucide-react'
 
 /** the scopes a Zoom Server-to-Server app needs for BizDock (Add with keys) */
 export const ZOOM_KEYS_SCOPES: { label: string; items: string[] }[] = [
@@ -105,7 +105,7 @@ export const claudeKeyPrompt = () => `In Chrome I'm logged in to the Anthropic C
 3. When the key is shown (it starts with sk-ant-), stop and tell me "Copy the API key now".
 4. Then open Settings → Billing and tell me (no secrets) the credit balance, so I know the key can be used.`
 
-export type ProviderId ='whatsapp' | 'facebook_ads' | 'callyzer' | 'zoom' | 'voice_call' | 'perisclaw' | 'razorpay' | 'google_ads' | 'gemini' | 'hellorix' | 'claude'
+export type ProviderId = 'flexifunnels' | 'tagmango' | 'whatsapp' | 'facebook_ads' | 'callyzer' | 'zoom' | 'voice_call' | 'perisclaw' | 'razorpay' | 'google_ads' | 'gemini' | 'hellorix' | 'claude'
 export type ProviderField = {
   key: string
   label: string
@@ -133,6 +133,39 @@ export type Provider = {
 }
 
 export const PROVIDERS: Provider[] = [
+  {
+    id: 'flexifunnels',
+    name: 'FlexiFunnels',
+    icon: Filter,
+    color: '#7c3aed',
+    description: 'Opt-ins and purchases from your FlexiFunnels pages, sent here by webhook (FlexiFunnels has no API to pull from).',
+    usedFor: 'Leads from FlexiFunnels forms, payments from FlexiFunnels products',
+    guide: [
+      'Pick the funnel the FlexiFunnels leads should go to, and press Connect. BizDock makes two webhook URLs on that funnel: one for opt-ins, one for purchases.',
+      'Opt-ins: in FlexiFunnels open your page → click the form → Webhook settings → paste the Opt-ins URL. Do it on every form.',
+      'Purchases: in FlexiFunnels → Products → the product → Set Rules → paste the Purchases URL. Do it on every product.',
+      'Send one test opt-in and one test purchase, then in the funnel’s Webhooks tab map the fields (name, phone, email, amount…). After that every new opt-in becomes a lead and every purchase is logged as a payment on its lead.',
+      'Only new opt-ins and purchases come in by webhook; older ones need a CSV import (Leads → Import).',
+    ],
+    fields: [{ key: 'funnel_id', label: 'Funnel', required: true, hint: 'FlexiFunnels leads are added to this funnel’s first stage; purchases are logged on the lead.' }],
+  },
+  {
+    id: 'tagmango',
+    name: 'TagMango',
+    icon: GraduationCap,
+    color: '#f2700f',
+    description: 'Your TagMango courses, students and purchases (paid course = Student, free sign-up = Enquiry).',
+    usedFor: 'Students and enquiries from TagMango, course purchases, webinar sign-ups',
+    guide: [
+      'API key: TagMango’s external API key (starts with tm…). It is on the Ultimate plan; ask your TagMango account manager for it.',
+      'Dashboard address: the address in your browser when you’re in your TagMango dashboard (e.g. mydomain.tagmango.com), without https://. TagMango needs it on every call.',
+      'Paste both below and press Connect. BizDock brings in everything once (it can take an hour for a big account), then syncs every 15 minutes: courses go to Masters, people who paid become Students with their purchases, and sign-ups who bought nothing become Enquiries.',
+    ],
+    fields: [
+      { key: 'api_key', label: 'API key', secret: true, required: true, placeholder: 'tm…', hint: 'TagMango’s external API key (from your TagMango account manager).' },
+      { key: 'whitelabel_host', label: 'TagMango dashboard address', required: true, placeholder: 'mydomain.tagmango.com', hint: 'The address you open your TagMango dashboard on (e.g. mydomain.tagmango.com or your own domain), without https://. TagMango needs it on every API call (x-whitelabel-host).' },
+    ],
+  },
   {
     id: 'whatsapp',
     name: 'WhatsApp',
@@ -353,7 +386,7 @@ export const watiPrompt = (webhookUrl: string | null) => `In Chrome I'm logged i
 export const mask = (v: string) => (v ? `${'•'.repeat(8)}${v.slice(-4)}` : '')
 
 /** WhatsApp providers the admin can allow; each needs its own keys */
-export type WhatsAppVendor = 'wati' | 'dovesoft' | 'aisensy' | 'meta'
+export type WhatsAppVendor = 'wati' | 'interakt' | 'dovesoft' | 'aisensy' | 'meta'
 export const WHATSAPP_VENDORS: Record<WhatsAppVendor, { label: string; fields: ProviderField[] }> = {
   wati: {
     label: 'WATI',
@@ -363,7 +396,13 @@ export const WHATSAPP_VENDORS: Record<WhatsAppVendor, { label: string; fields: P
       { key: 'business_number', label: 'WhatsApp business number', required: true, placeholder: '+91 98765 43210' },
     ],
   },
-  dovesoft: {
+  interakt: {
+    label: 'Interakt',
+    fields: [
+      { key: 'api_key', label: 'Secret key', secret: true, required: true, hint: 'Interakt → Settings → Developer Setting → Secret Key (copy it as shown).' },
+      { key: 'business_number', label: 'WhatsApp business number', required: true, placeholder: '+91 98765 43210' },
+    ],
+  },  dovesoft: {
     label: 'Dovesoft',
     fields: [
       { key: 'api_key', label: 'API key', secret: true, required: true },

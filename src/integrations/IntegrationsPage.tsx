@@ -14,6 +14,9 @@ import { cn } from '@/lib/cn'
 import { ago } from '@/team/time'
 import { useTenant } from '@/tenant/useTenant'
 import { WaWebhookBox } from './WaWebhookBox'
+import { FlexiFunnelsBox, ensureFlexiHooks } from './FlexiFunnelsBox'
+import { listFunnels } from '@/funnels/api'
+import type { FunnelRow } from '@/funnels/types'
 import { FormPromptTabs, PromptBox } from './PromptBox'
 import { waHook, waHookUrl } from './waLogs'
 import { disconnectIntegration, listIntegrations, saveIntegration, setIntegrationEnabled, setZoomDefault, type IntegrationRow } from './api'
@@ -33,6 +36,18 @@ import { FundsLine } from '@/meta/FundsLine'
 import { cidText, listGoogleAccounts, syncGoogle, testGoogle, updateGoogleAccount, type GAccount } from '@/google/api'
 
 /** System Connections: third-party services (WhatsApp, Callyzer, Zoom, voice calls, Perisclaw). */
+/** TagMango card: the import's progress, else when it last synced */
+function tmStatus(r: IntegrationRow) {
+  const s = (r.config as unknown as { sync?: { phase?: string; imported?: boolean; last_done_at?: string; done?: { tx?: number; free?: number }; totals?: { tx?: number; free?: number } } }).sync
+  if (!s) return 'Connected · the import starts within a minute'
+  const n = (x?: number) => (x ?? 0).toLocaleString('en-IN')
+  if (s.phase && s.phase !== 'idle' && !s.imported) {
+    if (s.phase === 'free') return `Importing sign-ups… ${n(s.done?.free)} of ${n(s.totals?.free)}`
+    return `Importing… ${n(s.done?.tx)} of ${n(s.totals?.tx)} transactions`
+  }
+  return s.last_done_at ? `Synced ${ago(s.last_done_at)} · every 15 min` : 'Syncing…'
+}
+
 export function IntegrationsPage() {
   const tenant = useTenant()
   const { can } = useAuth()
@@ -42,6 +57,20 @@ export function IntegrationsPage() {
   const [removing, setRemoving] = useState<IntegrationRow | null>(null)
   // Connect Callyzer side panel (reconnect: Settings, change the key)
   const [czOpen, setCzOpen] = useState<{ reconnect: boolean; row: IntegrationRow | null } | null>(null)
+  // TagMango: ask TagMango to send its events (sign-ups, purchases, course progress) here
+  const [tmBusy, setTmBusy] = useState(false)
+  async function tmSync() {
+    setTmBusy(true)
+    try {
+      const { data, error: e } = await db().functions.invoke('tagmango', { body: { action: 'sync', tenant_id: tenant.id } })
+      const why = data?.error ?? (e ? await errText(e) : null)
+      if (why) setNotice({ error: why })
+      else setNotice({ ok: data?.busy ? 'TagMango is already syncing; it carries on by itself.' : 'Synced with TagMango. New students, enquiries and purchases are in.' })
+      load()
+    } finally {
+      setTmBusy(false)
+    }
+  }
   const [czBusy, setCzBusy] = useState(false)
   async function czSync() {
     setCzBusy(true)
@@ -563,7 +592,9 @@ export function IntegrationsPage() {
                   ))}
               <div className="int-foot">
                 <span className="muted small">
-                  {p.id === 'callyzer' && r && !off
+                  {p.id === 'tagmango' && r && !off
+                    ? tmStatus(r)
+                    : p.id === 'callyzer' && r && !off
                     ? r.config.cursor
                       ? 'Bringing in past calls…'
                       : r.config.last_sync_at
@@ -624,6 +655,16 @@ export function IntegrationsPage() {
                   )}
                   {p.id === 'google_ads' && !off && r && gAccounts.length > 0 && (
                     <Link to="/integrations/google-ads/logs" className="btn btn-outline btn-sm">
+                      <ScrollText size={14} /> Logs
+                    </Link>
+                  )}
+                  {p.id === 'tagmango' && !off && r && (
+                    <button type="button" className="btn btn-outline btn-sm" disabled={tmBusy || !r.is_enabled} onClick={() => void tmSync()}>
+                      {tmBusy ? 'Syncing…' : 'Sync now'}
+                    </button>
+                  )}
+                  {p.id === 'tagmango' && !off && r && (
+                    <Link to="/integrations/tagmango/logs" className="btn btn-outline btn-sm">
                       <ScrollText size={14} /> Logs
                     </Link>
                   )}
@@ -761,6 +802,11 @@ function ConnectDrawer({
   // secret fields start empty: left empty = keep the saved value
   // AI Calling: calling hours 10–7, every day
   const HX_DEFAULTS: Record<string, string> = { hours_start: '10:00', hours_end: '19:00', hours_days: '0,1,2,3,4,5,6' }
+  // FlexiFunnels: the funnels to send its leads to
+  const [ffFunnels, setFfFunnels] = useState<FunnelRow[]>([])
+  useEffect(() => {
+    if (provider.id === 'flexifunnels') void listFunnels(tenant.id).then(setFfFunnels, () => setFfFunnels([]))
+  }, [provider.id, tenant.id])
   const [values, setValues] = useState<Record<string, string>>(() =>
     Object.fromEntries(
       provider.fields.map((f) => [f.key, f.secret ? '' : (existing?.config[f.key] ?? (provider.id === 'hellorix' && HX_DEFAULTS[f.key] !== undefined ? HX_DEFAULTS[f.key] : f.options ? f.options[0] : ''))]),
@@ -861,6 +907,24 @@ function ConnectDrawer({
     setBusy(true)
     try {
       const id = await saveIntegration(tenant.id, membership?.id, existing ?? (replaceId ? ({ id: replaceId } as IntegrationRow) : null), provider.id, config, provider.multiple ? label.trim() : null)
+      // FlexiFunnels: make the funnel's two webhooks (opt-ins, purchases) and keep them on the connection
+      if (provider.id === 'flexifunnels' && id) {
+        const hooks = await ensureFlexiHooks(tenant.id, config.funnel_id, config)
+        await saveIntegration(tenant.id, membership?.id, { id } as IntegrationRow, provider.id, { ...config, ...hooks }, null)
+        onSaved('FlexiFunnels connected. Open it again to copy the two webhook URLs into FlexiFunnels.')
+        return
+      }
+      // TagMango: check the key and address, then the import starts (it carries on by itself every minute)
+      if (provider.id === 'tagmango' && id) {
+        const { data, error: e } = await db().functions.invoke('tagmango', { body: { action: 'test', id } })
+        const why = data?.error ?? (e ? await errText(e) : null)
+        onSaved(
+          why
+            ? `TagMango saved, but it refused: ${why}`
+            : `TagMango connected (${data?.courses ?? 'its'} courses found). Students, enquiries, purchases and courses are coming in now; then it syncs every 15 minutes.`,
+        )
+        return
+      }
       // Razorpay keys: checked straight away
       if (provider.id === 'razorpay' && id) {
         const { data, error: e } = await db().functions.invoke('razorpay', { body: { action: 'test', id } })
@@ -1076,6 +1140,15 @@ function ConnectDrawer({
             </Label>
             {provider.id === 'hellorix' && f.key !== 'api_key' ? (
               <HxField f={f.key} value={values[f.key] ?? ''} opts={hxOpts} msg={hxMsg} onChange={(v) => setValues((s) => ({ ...s, [f.key]: v }))} />
+            ) : provider.id === 'flexifunnels' && f.key === 'funnel_id' ? (
+              <SearchSelect
+                id={`int-${f.key}`}
+                value={values[f.key] || null}
+                placeholder="Select a funnel"
+                searchPlaceholder="Search funnels…"
+                options={ffFunnels.map((x) => ({ value: x.id, label: x.name }))}
+                onChange={(v) => setValues({ ...values, [f.key]: v ?? '' })}
+              />
             ) : (provider.id === 'gemini' || provider.id === 'claude') && f.key === 'model' ? (
               <SearchSelect
                 id={`int-${f.key}`}
@@ -1109,6 +1182,7 @@ function ConnectDrawer({
           </div>
         ))}
         {showForm && existing && provider.id === 'whatsapp' && vendor === 'wati' && <WaWebhookBox />}
+        {showForm && existing && provider.id === 'flexifunnels' && <FlexiFunnelsBox config={existing.config} />}
         {showForm && existing && provider.id === 'zoom' && <WatchedMeetings integrationId={existing.id} />}
         {showForm && existing && (
           <div className="muted small row" style={{ gap: 6 }}>

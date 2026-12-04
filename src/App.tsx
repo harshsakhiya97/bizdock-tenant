@@ -29,6 +29,11 @@ import { InvoicesPage } from '@/bookings/InvoicesPage'
 import { TeamReportPage } from '@/reports/TeamReportPage'
 import { FunnelReportPage } from '@/reports/FunnelReportPage'
 import { InvoicePaymentsPage } from '@/bookings/InvoicePaymentsPage'
+import { TagMangoLogsPage } from '@/integrations/TagMangoLogsPage'
+import { CollectionsPage } from '@/finance/CollectionsPage'
+import { LedgerPage } from '@/finance/LedgerPage'
+import { ReconPage } from '@/finance/ReconPage'
+import { ActivityLogPage } from '@/activity/ActivityLogPage'
 import { InvoicePrint } from '@/invoices/InvoicePrint'
 import { CustomersPage } from '@/leads/CustomersPage'
 import { OrdersPage } from '@/orders/OrdersPage'
@@ -121,6 +126,11 @@ export default function App() {
                 <Route path="/reports/team" element={<RequirePermission module="team_report"><TeamReportPage /></RequirePermission>} />
                 <Route path="/reports/funnel" element={<RequirePermission module="funnel_report"><FunnelReportPage /></RequirePermission>} />
                 <Route path="/invoice-payments" element={<RequirePermission module="bookings"><InvoicePaymentsPage /></RequirePermission>} />
+                <Route path="/integrations/tagmango/logs" element={<RequirePermission module="settings" action="edit"><TagMangoLogsPage /></RequirePermission>} />
+                <Route path="/collections" element={<RequirePermission module="collections"><CollectionsPage /></RequirePermission>} />
+                <Route path="/ledger" element={<RequirePermission module="ledger"><LedgerPage /></RequirePermission>} />
+                <Route path="/bank-reconciliation" element={<RequirePermission module="bank_recon"><ReconPage /></RequirePermission>} />
+                <Route path="/activity-log" element={<RequirePermission module="activity_log"><ActivityLogPage /></RequirePermission>} />
                 <Route path="/invoices/:id" element={<InvoiceRedirect />} />
                 <Route path="/orders" element={<RequirePermission module="orders"><OrdersPage key="orders" /></RequirePermission>} />
                 <Route path="/booking-list" element={<RequirePermission module="booking_list"><OrdersPage key="bookings" bookings /></RequirePermission>} />

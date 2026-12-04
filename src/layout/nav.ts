@@ -1,4 +1,4 @@
-import { Banknote, Briefcase, CalendarOff, ClipboardList, IdCard, PartyPopper, Settings2, BarChart3, BadgeIndianRupee, Zap, Blocks, GraduationCap, TrendingUp, Wallet, Building2, CalendarCheck, CalendarClock, Clock3, Contact, CreditCard, Database, FileText, Handshake, LayoutGrid, Megaphone, MessageCircle, MessageSquareText, MessagesSquare, Network, PackageCheck, Phone, PhoneCall, PhoneOutgoing, Plug, ScrollText, ShieldCheck, Sparkles, Sun, User, Users, Users2, Workflow, type LucideIcon } from 'lucide-react'
+import { BookOpenText, HandCoins, History, Landmark, Banknote, Briefcase, CalendarOff, ClipboardList, IdCard, PartyPopper, Settings2, BarChart3, BadgeIndianRupee, Zap, Blocks, GraduationCap, TrendingUp, Wallet, Building2, CalendarCheck, CalendarClock, Clock3, Contact, CreditCard, Database, FileText, Handshake, LayoutGrid, Megaphone, MessageCircle, MessageSquareText, MessagesSquare, Network, PackageCheck, Phone, PhoneCall, PhoneOutgoing, Plug, ScrollText, ShieldCheck, Sparkles, Sun, User, Users, Users2, Workflow, type LucideIcon } from 'lucide-react'
 import { type SubBusinessType } from '@/auth/auth-context'
 
 /** `module` (+ `action`, default view): only shown to people with that permission */
@@ -49,6 +49,9 @@ export const navSections: { title: string; /** no heading shown in the side menu
           { to: '/invoices', label: 'Invoices', icon: FileText, module: 'bookings' },
           { to: '/invoice-payments', label: 'Payments', icon: BadgeIndianRupee, module: 'bookings' },
           { to: '/payments/logs', label: 'Razorpay', icon: ScrollText, module: 'payments' },
+          { to: '/collections', label: 'Collections & EMI', icon: HandCoins, module: 'collections' },
+          { to: '/ledger', label: 'Ledger', icon: BookOpenText, module: 'ledger' },
+          { to: '/bank-reconciliation', label: 'Bank reconciliation', icon: Landmark, module: 'bank_recon' },
         ],
       },
       {
@@ -138,6 +141,7 @@ export const navSections: { title: string; /** no heading shown in the side menu
         or: { module: 'access', action: 'edit' },
       },
       { to: '/integrations', label: 'System Connections', icon: Plug, module: 'settings', action: 'edit' },
+      { to: '/activity-log', label: 'Activity Log', icon: History, module: 'activity_log' },
     ],
   },
 ]
@@ -167,6 +171,10 @@ export const pageMeta: Record<string, { title: string; crumb: string; icon: Luci
   '/reports/team': { title: 'Reports', crumb: 'Team Report', icon: BarChart3 },
   '/reports/funnel': { title: 'Reports', crumb: 'Funnel Report', icon: BarChart3 },
   '/invoice-payments': { title: 'Payments', crumb: 'Payments', icon: BadgeIndianRupee },
+  '/collections': { title: 'Payments', crumb: 'Collections & EMI', icon: HandCoins },
+  '/ledger': { title: 'Payments', crumb: 'Ledger', icon: BookOpenText },
+  '/bank-reconciliation': { title: 'Payments', crumb: 'Bank reconciliation', icon: Landmark },
+  '/activity-log': { title: 'Activity Log', crumb: 'Who did what', icon: History },
   '/expenses': { title: 'Expenses', crumb: 'Spending & net profit', icon: Wallet },
   '/booking-list': { title: 'Bookings', crumb: 'Bookings, invoices & payments', icon: PackageCheck },
   '/funnels': { title: 'Funnels', crumb: 'Funnels & stages', icon: Workflow },

@@ -34,6 +34,15 @@ export type OpenRule =
 
 export type ModuleDef = { key: string; label: string; open: OpenRule; extraScopes?: { area: string; label: string; hint: string }[]; actions: ActionRow[] }
 
+/** the side-menu page of a module, so a page hidden for the workspace (tenants.hidden_pages) is hidden here too */
+export const MODULE_PAGE: Record<string, string> = {
+  widgets: '/widgets',
+  activity_log: '/activity-log',
+  collections: '/collections',
+  ledger: '/ledger',
+  bank_recon: '/bank-reconciliation',
+}
+
 /** Same sections, names and order as the side menu. */
 export const MODULE_SECTIONS: { title: string; modules: ModuleDef[] }[] = [
   {
@@ -96,6 +105,9 @@ export const MODULE_SECTIONS: { title: string; modules: ModuleDef[] }[] = [
         open: { kind: 'action', module: 'payments', action: 'view', hint: 'Payments → Razorpay: the Razorpay payments' },
         actions: [{ module: 'payments', action: 'verify', label: 'Capture payments', hint: 'Capture an authorized Razorpay payment' }],
       },
+      { key: 'collections', label: 'Collections & EMI', open: { kind: 'action', module: 'collections', action: 'view', hint: 'Payments → Collections & EMI: unpaid EMIs and balances, overdue by age, WhatsApp reminders' }, actions: [] },
+      { key: 'ledger', label: 'Ledger', open: { kind: 'action', module: 'ledger', action: 'view', hint: 'Payments → Ledger: invoices and payments with a running balance, by client or billing company' }, actions: [] },
+      { key: 'bank_recon', label: 'Bank reconciliation', open: { kind: 'action', module: 'bank_recon', action: 'view', hint: 'Payments → Bank reconciliation: match a bank statement with the payments recorded' }, actions: [] },
     ],
   },
   {
@@ -225,6 +237,7 @@ export const MODULE_SECTIONS: { title: string; modules: ModuleDef[] }[] = [
         ],
       },
       { key: 'integrations', label: 'System Connections', open: { kind: 'action', module: 'settings', action: 'edit', hint: 'WhatsApp, Facebook ads and other connections' }, actions: [] },
+      { key: 'activity_log', label: 'Activity Log', open: { kind: 'action', module: 'activity_log', action: 'view', hint: 'Admin → Activity Log: who did what, on which lead, across the workspace' }, actions: [] },
     ],
   },
   {
