@@ -1223,7 +1223,7 @@ function ConnectDrawer({
               {f.hint && <Hint>{f.hint}</Hint>}
             </div>
           ))}
-        {showForm && existing && provider.id === 'whatsapp' && vendor === 'wati' && <WaWebhookBox />}
+        {showForm && existing && provider.id === 'whatsapp' && (vendor === 'wati' || vendor === 'interakt') && <WaWebhookBox vendor={vendor} />}
         {showForm && existing && (
           <div className="muted small row" style={{ gap: 6 }}>
             <CheckCircle2 size={14} /> Last updated {ago(existing.updated_at)}

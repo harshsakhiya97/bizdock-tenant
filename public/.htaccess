@@ -12,6 +12,9 @@ DirectoryIndex index.html
   # landing page webhook: <app>/api/lead-webhook → api/lead-webhook.php (passes it on to Supabase)
   RewriteRule ^api/lead-webhook/?$ api/lead-webhook.php [L,QSA]
 
+  # WhatsApp webhook (Interakt / WATI): <app>/webhook/?key=… → api/wa-webhook.php (passes it on to Supabase)
+  RewriteRule ^webhook/?$ api/wa-webhook.php [L,QSA]
+
   # real files and folders are served as they are
   RewriteCond %{REQUEST_FILENAME} -f [OR]
   RewriteCond %{REQUEST_FILENAME} -d

@@ -1,3 +1,4 @@
+import { APP_BASE } from '@/lib/base'
 import { db } from '@/lib/supabase'
 
 export type WaLogStatus = 'sent' | 'delivered' | 'read' | 'failed' | 'received'
@@ -70,7 +71,8 @@ export async function waHook(tenantId: string): Promise<{ key: string; last_even
   if (error) throw error
   return made as { key: string; last_event_at: string | null }
 }
-export const waHookUrl = (key: string) => `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/wati-webhook?key=${key}`
+/** the workspace's WhatsApp webhook on this site (<app>/webhook/?key=…, passed on to Supabase by api/wa-webhook.php) */
+export const waHookUrl = (key: string) => `${window.location.origin}${APP_BASE}webhook/?key=${key}`
 
 /** a template to one number (kept in the logs) */
 export async function sendWaTemplate(tenantId: string, p: { phone: string; template: string; params: Record<string, string>; body: string; lead_id: string | null }) {

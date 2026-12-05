@@ -4,8 +4,9 @@ import { Hint } from '@/components/Field'
 import { useTenant } from '@/tenant/useTenant'
 import { at, waHook, waHookUrl } from './waLogs'
 
-/** WhatsApp · WATI settings: the workspace's webhook address to add in WATI (delivered / read times and replies in WhatsApp logs) */
-export function WaWebhookBox() {
+/** WhatsApp settings (WATI or Interakt): the workspace's webhook address to add there (delivered / read times and replies in WhatsApp logs) */
+export function WaWebhookBox({ vendor = 'wati' }: { vendor?: 'wati' | 'interakt' }) {
+  const name = vendor === 'interakt' ? 'Interakt' : 'WATI'
   const tenant = useTenant()
   const [hook, setHook] = useState<{ key: string; last_event_at: string | null } | null>(null)
   const [copied, setCopied] = useState(false)
@@ -32,8 +33,10 @@ export function WaWebhookBox() {
         </button>
       </div>
       <Hint>
-        For delivered / read times and replies in WhatsApp logs: in WATI → Webhooks, add this URL once and tick the message events (message received,
-        template message sent, delivered, read, failed). {hook.last_event_at ? `Last event from WATI: ${at(hook.last_event_at)}.` : 'Nothing received from WATI yet.'}
+        {vendor === 'interakt'
+          ? 'For delivered / read times and replies in WhatsApp logs: in Interakt → Settings → Developer Setting → Webhook, paste this URL, save, and tick message statuses (sent, delivered, read, failed) and incoming messages.'
+          : 'For delivered / read times and replies in WhatsApp logs: in WATI → Webhooks, add this URL once and tick the message events (message received, template message sent, delivered, read, failed).'}{' '}
+        {hook.last_event_at ? `Last event from ${name}: ${at(hook.last_event_at)}.` : `Nothing received from ${name} yet.`}
       </Hint>
     </div>
   )
