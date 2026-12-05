@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { Check, CheckCheck, LayoutTemplate, MessageCircle, RefreshCw, Send, Smile, X } from 'lucide-react'
-import { FormSection, Hint, Label, TextInput, Select } from '@/components/Field'
+import { FormSection, Label, TextInput, Select } from '@/components/Field'
 import { Button } from '@/components/Button'
 import { Drawer } from '@/components/Drawer'
 import { SearchSelect } from '@/components/SearchSelect'
