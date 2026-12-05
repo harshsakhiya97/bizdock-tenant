@@ -4,6 +4,7 @@ import { useAuth } from '@/auth/useAuth'
 import { useBusiness } from '@/business/useBusiness'
 import { Drawer } from '@/components/Drawer'
 import { Checkbox, Hint, Label, TextArea, TextInput, Select } from '@/components/Field'
+import { MultiSelect } from '@/components/MultiSelect'
 import { SearchSelect } from '@/components/SearchSelect'
 import { ConfirmModal } from '@/components/ui'
 import { listFunnels } from '@/funnels/api'
@@ -12,11 +13,13 @@ import { WaBubble } from '@/integrations/WaBubble'
 import { bubbleOf } from '@/integrations/WaTemplatesPage'
 import { nicePhone, sendWaTemplate } from '@/integrations/waLogs'
 import { listLeads, listMemberOptions, listSources } from '@/leads/api'
-import { listCustomerRevenue } from '@/leads/customers'
 import { TEMPERATURES, fullName } from '@/leads/labels'
 import type { LeadRow, MemberOption, Option } from '@/leads/types'
 import { cn } from '@/lib/cn'
 import { parseCsv } from '@/lib/csv'
+import { db } from '@/lib/supabase'
+import { listProducts } from '@/masters/api'
+import { listPlans } from '@/subscriptions/api'
 import { listMembers } from '@/team/api'
 import type { MemberRow } from '@/team/types'
 import { useTenant } from '@/tenant/useTenant'
@@ -75,9 +78,37 @@ export function NewCampaignDrawer({ onClose, onDone }: { onClose: () => void; on
       })
       .catch((e: Error) => setError(e.message))
   }, [tenant.id])
+  // Customers: the students, worked out on the server; filter by courses bought and / or subscription plans (running now)
+  const [cCourses, setCCourses] = useState<string[]>([])
+  const [cPlans, setCPlans] = useState<string[]>([])
+  const [courseOpts, setCourseOpts] = useState<{ value: string; label: string }[] | null>(null)
+  const [planOpts, setPlanOpts] = useState<{ value: string; label: string }[]>([])
   useEffect(() => {
-    if (kind === 'customers' && !customerIds)
-      listCustomerRevenue(tenant.id, businesses).then((r) => setCustomerIds(new Set(r.keys())), (e: Error) => setError(e.message))
+    if (kind !== 'customers' || courseOpts) return
+    Promise.all([listProducts(tenant.id), listPlans(tenant.id).catch(() => [])]).then(
+      ([pr, pl]) => {
+        setCourseOpts(pr.filter((x) => x.kind === 'product' || x.source === 'tagmango').map((x) => ({ value: x.id, label: x.name })))
+        setPlanOpts(pl.map((x) => ({ value: x.id, label: x.name })))
+      },
+      (e: Error) => setError(e.message),
+    )
+  }, [kind, tenant.id, courseOpts])
+  useEffect(() => {
+    if (kind !== 'customers') return
+    let live = true
+    setCustomerIds(null)
+    void db()
+      .rpc('wa_customer_audience', { p_tenant: tenant.id, p_courses: cCourses.length ? cCourses : null, p_plans: cPlans.length ? cPlans : null })
+      .then(({ data, error: e }) => {
+        if (!live) return
+        if (e) setError(e.message)
+        else setCustomerIds(new Set((data ?? []) as string[]))
+      })
+    return () => {
+      live = false
+    }
+  }, [kind, tenant.id, cCourses, cPlans])
+  useEffect(() => {
     if (kind === 'team' && !team)
       listMembers(tenant.id).then(
         (m) => {
@@ -87,7 +118,7 @@ export function NewCampaignDrawer({ onClose, onDone }: { onClose: () => void; on
         },
         (e: Error) => setError(e.message),
       )
-  }, [kind, tenant.id, businesses, customerIds, team])
+  }, [kind, tenant.id, team])
 
   // Step 1 · audience
   const [lf, setLf] = useState<LeadFilter>({ biz: selected ? (sub ? `${selected.id}|${sub.id}` : selected.id) : '', funnel: '', stage: '', temp: '', source: '', owner: '', from: '', to: '' })
@@ -425,6 +456,18 @@ export function NewCampaignDrawer({ onClose, onDone }: { onClose: () => void; on
                   ))}
                 </Select>
               </div>
+              {kind === 'customers' && (
+                <>
+                  <div>
+                    <Label>Courses</Label>
+                    <MultiSelect value={cCourses} onChange={setCCourses} options={courseOpts ?? []} placeholder="Any course" noun="courses" />
+                  </div>
+                  <div>
+                    <Label>Subscription plans</Label>
+                    <MultiSelect value={cPlans} onChange={setCPlans} options={planOpts} placeholder="Any plan" noun="plans" />
+                  </div>
+                </>
+              )}
               {kind === 'leads' && (
                 <>
                   <div>
