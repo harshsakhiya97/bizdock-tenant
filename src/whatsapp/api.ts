@@ -91,10 +91,17 @@ export async function campaignStats(tenantId: string, ids: string[]): Promise<Ma
   return out
 }
 
+/** everyone in a campaign: read 1000 at a time (the server sends at most 1000 rows per request) */
 export async function campaignPeople(tenantId: string, id: string): Promise<CampaignPerson[]> {
-  const { data, error } = await db().rpc('wa_campaign_people', { p_tenant: tenantId, p_ids: [id] })
-  if (error) throw error
-  return (data ?? []) as CampaignPerson[]
+  const out: CampaignPerson[] = []
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await db().rpc('wa_campaign_people', { p_tenant: tenantId, p_ids: [id] }).order('id').range(from, from + 999)
+    if (error) throw error
+    const rows = (data ?? []) as CampaignPerson[]
+    out.push(...rows)
+    if (rows.length < 1000) break
+  }
+  return out
 }
 
 export async function createCampaign(

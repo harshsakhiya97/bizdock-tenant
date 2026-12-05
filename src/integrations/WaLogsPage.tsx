@@ -1,14 +1,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
-import { Check, CheckCheck, MessageCircle, RefreshCw, Send, X } from 'lucide-react'
-import { Hint, Label, TextInput, Select } from '@/components/Field'
+import { Check, CheckCheck, LayoutTemplate, MessageCircle, RefreshCw, Send, Smile, X } from 'lucide-react'
+import { FormSection, Hint, Label, TextInput, Select } from '@/components/Field'
+import { Button } from '@/components/Button'
+import { Drawer } from '@/components/Drawer'
 import { SearchSelect } from '@/components/SearchSelect'
+import { WaBubble } from './WaBubble'
+import { bubbleOf } from './WaTemplatesPage'
 import { Empty, PageHead, Paged, SearchInput } from '@/components/ui'
 import { cn } from '@/lib/cn'
 import { DateRangePicker, type Range } from '@/components/DateRange'
 import { useTenant } from '@/tenant/useTenant'
 import { templateOptions, useWatiTemplates, watiVars } from '@/workflows/WhatsAppFields'
-import { at, leadName, listChat, listWaChats, listWaLogs, nicePhone, sendWaTemplate, STATUS_META, type WaChat, type WaLog, type WaLogStatus } from './waLogs'
+import { at, leadName, listChat, listWaChatsLive, listWaLogs, nicePhone, sendWaTemplate, sendWaText, STATUS_META, type WaChat, type WaLog, type WaLogStatus } from './waLogs'
 
 const day = (d: Date) => d.toLocaleDateString('en-CA')
 const ago = (n: number) => {
@@ -190,6 +194,8 @@ function LogsTab({
 }
 
 const CHAT_PAGE = 20
+/** the emoji picker in a chat (WhatsApp shows them as typed) */
+const EMOJIS = ['😊', '🙂', '😀', '😄', '😁', '🤗', '🙏', '👍', '👌', '👏', '🙌', '💪', '❤️', '💖', '✨', '🌟', '🔥', '🎉', '🎊', '💯', '✅', '☑️', '📌', '📅', '⏰', '🕉️', '🧘', '🌸', '🌼', '🌞', '😇', '🥰', '😍', '🤩', '😅', '😂', '🤔', '😔', '😢', '👋', '📞', '💬', '📖', '🎥', '🔗', '➡️', '⭐', '💐']
 
 /** Individual chat: the numbers 20 at a time (Show more); search asks the server, then 20 at a time too */
 function ChatsTab({ from, to, phone, pick }: { from: string; to: string; phone: string | null; pick: (p: string) => void }) {
@@ -200,6 +206,9 @@ function ChatsTab({ from, to, phone, pick }: { from: string; to: string; phone: 
   const [more, setMore] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // All chats, or Live: the person wrote in the last 24 hours (free replies allowed)
+  const [show, setShow] = useState<'all' | 'live'>('all')
+  const [counts, setCounts] = useState<{ all: number; live: number } | null>(null)
   // search after a short pause in typing
   useEffect(() => {
     const t = window.setTimeout(() => setTerm(q.trim()), 300)
@@ -210,8 +219,9 @@ function ChatsTab({ from, to, phone, pick }: { from: string; to: string; phone: 
       setBusy(true)
       setError(null)
       // one extra row tells whether there are more
-      return listWaChats(tenant.id, from, to, term, offset, CHAT_PAGE + 1)
-        .then((r) => {
+      return listWaChatsLive(tenant.id, from, to, term, offset, CHAT_PAGE + 1, show === 'live')
+        .then(({ rows: r, all, live }) => {
+          setCounts({ all, live })
           setMore(r.length > CHAT_PAGE)
           const got = r.slice(0, CHAT_PAGE)
           setChats((c) => (offset === 0 ? got : [...(c ?? []), ...got]))
@@ -219,7 +229,7 @@ function ChatsTab({ from, to, phone, pick }: { from: string; to: string; phone: 
         .catch((e: Error) => setError(e.message))
         .finally(() => setBusy(false))
     },
-    [tenant.id, from, to, term],
+    [tenant.id, from, to, term, show],
   )
   useEffect(() => {
     setChats(null)
@@ -233,6 +243,14 @@ function ChatsTab({ from, to, phone, pick }: { from: string; to: string; phone: 
       <aside className="wa-chat-list">
         <div style={{ padding: 10 }}>
           <SearchInput placeholder="Search chats" value={q} onChange={setQ} />
+          <div className="seg" style={{ marginTop: 8 }}>
+            <button type="button" className={cn(show === 'all' && 'is-active')} onClick={() => setShow('all')}>
+              All <span className="muted small">{counts?.all ?? ''}</span>
+            </button>
+            <button type="button" className={cn(show === 'live' && 'is-active')} onClick={() => setShow('live')} title="They wrote in the last 24 hours: you can reply freely">
+              Live chat <span className="muted small">{counts?.live ?? ''}</span>
+            </button>
+          </div>
         </div>
         {error && <div className="alert alert-error" style={{ margin: 10 }}>{error}</div>}
         {!chats ? (
@@ -241,7 +259,7 @@ function ChatsTab({ from, to, phone, pick }: { from: string; to: string; phone: 
           </div>
         ) : !chats.length ? (
           <div className="muted small" style={{ padding: 12 }}>
-            {term ? 'No chats match.' : 'No chats in these dates.'}
+            {show === 'live' ? 'No live chats: nobody wrote in the last 24 hours.' : term ? 'No chats match.' : 'No chats in these dates.'}
           </div>
         ) : (
           chats.map((c) => (
@@ -249,7 +267,10 @@ function ChatsTab({ from, to, phone, pick }: { from: string; to: string; phone: 
               <span className="wa-avatar">{(c.name || '#').slice(0, 1).toUpperCase()}</span>
               <span className="wa-chat-main">
                 <span className="wa-chat-top">
-                  <b>{c.name || nicePhone(c.phone)}</b>
+                  <b>
+                    {c.name || nicePhone(c.phone)}
+                    {c.last_in && Date.now() - new Date(c.last_in).getTime() < 24 * 3_600_000 && <span className="badge badge-success wa-live-tag" title="They wrote in the last 24 hours: you can reply freely">Live</span>}
+                  </b>
                   <small className="muted">{short(c.last.sent_at)}</small>
                 </span>
                 <span className="muted small wa-log-body">
@@ -305,6 +326,11 @@ export function Conversation({
   const [vals, setVals] = useState<Record<string, string>>({})
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [reply, setReply] = useState('')
+  const [emojiOpen, setEmojiOpen] = useState(false)
+  // a picked template opens on the right: its fields and a preview
+  const [tplOpen, setTplOpen] = useState(false)
+  const replyBox = useRef<HTMLTextAreaElement>(null)
   const end = useRef<HTMLDivElement>(null)
 
   const load = useCallback(() => {
@@ -338,6 +364,50 @@ export function Conversation({
   const vars = picked ? watiVars(picked).vars : []
   const body = picked ? picked.bodyOriginal || picked.body || '' : ''
 
+  // WhatsApp's 24-hour window: open while the person's last message is under 24 hours old (free text allowed)
+  const lastIn = msgs?.filter((m) => m.direction === 'in').at(-1)?.sent_at ?? null
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const t = window.setInterval(() => setNow(Date.now()), 60_000)
+    return () => window.clearInterval(t)
+  }, [])
+  const closesAt = lastIn ? new Date(lastIn).getTime() + 24 * 3_600_000 : 0
+  const open = closesAt > now
+  const left = Math.max(0, closesAt - now)
+  const leftText = `${Math.floor(left / 3_600_000)}h ${Math.floor((left % 3_600_000) / 60_000)}m`
+  // the compose bar: Live chat (free text, only while open) or Template; it follows the window until changed by hand
+  const [modePicked, setModePicked] = useState<'chat' | 'template' | null>(null)
+  const mode: 'chat' | 'template' = !open ? 'template' : (modePicked ?? 'chat')
+  const setMode = (m: 'chat' | 'template') => setModePicked(m)
+  /** an emoji at the cursor */
+  function addEmoji(em: string) {
+    const el = replyBox.current
+    const at0 = el ? el.selectionStart : reply.length
+    const at1 = el ? el.selectionEnd : reply.length
+    setReply((r) => r.slice(0, at0) + em + r.slice(at1))
+    window.setTimeout(() => {
+      el?.focus()
+      el?.setSelectionRange(at0 + em.length, at0 + em.length)
+    }, 0)
+  }
+  async function sendReply() {
+    const text = reply.trim()
+    if (!text) return
+    setBusy(true)
+    setError(null)
+    try {
+      await sendWaText(tenantId, { phone, text, lead_id: leadId })
+      setReply('')
+      load()
+      onSent()
+    } catch (e) {
+      setError((e as Error).message)
+    }
+    setBusy(false)
+  }
+
+  /** the template's text with the values typed so far ({{name}} stays until filled) */
+  const fillVars = (t: string) => t.replace(/\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/g, (m, k: string) => (vals[k] ?? '').trim() || m)
   async function send() {
     if (!picked) return
     setBusy(true)
@@ -345,6 +415,7 @@ export function Conversation({
     try {
       await sendWaTemplate(tenantId, { phone, template: picked.elementName, params: Object.fromEntries(vars.map((v) => [v, vals[v] ?? ''])), body, lead_id: leadId })
       setPickedKey(null)
+      setTplOpen(false)
       setVals({})
       load()
       onSent()
@@ -405,41 +476,122 @@ export function Conversation({
       <footer className="wa-chat-foot">
         {error && <div className="alert alert-error small">{error}</div>}
         {tplError && <div className="alert alert-error small">{tplError}</div>}
-        <div className="stack" style={{ gap: 8 }}>
-          <Label htmlFor="wa-tpl">Send a template</Label>
-          <SearchSelect
-            id="wa-tpl"
-            value={pickedKey}
-            onChange={(v) => {
-              setPickedKey(v || null)
-              setVals({})
-            }}
-            options={templateOptions(approved, null, '— pick an approved template —')}
-            placeholder="Pick an approved template"
-          />
-          {picked && (
+        <div className="wa-compose">
+          {/* Live chat ⇄ Template: only while the chat is open (otherwise templates only) */}
+          {open && (
+            <div className="wa-mode" role="group" aria-label="Message type">
+              <button type="button" className={cn('wa-mode-btn', mode === 'chat' && 'is-active')} title="Live chat: type freely" onClick={() => setMode('chat')}>
+                <MessageCircle size={16} />
+              </button>
+              <button type="button" className={cn('wa-mode-btn', mode === 'template' && 'is-active')} title="Send an approved template" onClick={() => setMode('template')}>
+                <LayoutTemplate size={16} />
+              </button>
+            </div>
+          )}
+          {mode === 'chat' ? (
             <>
-              {body && <div className="muted small wa-tpl-preview">{body}</div>}
-              {vars.length > 0 && (
-                <div className="form-grid">
-                  {vars.map((v) => (
-                    <div key={v}>
-                      <Label htmlFor={`wa-v-${v}`}>{`{{${v}}}`}</Label>
-                      <TextInput id={`wa-v-${v}`} value={vals[v] ?? ''} onChange={(e) => setVals((x) => ({ ...x, [v]: e.target.value }))} />
-                    </div>
-                  ))}
-                </div>
-              )}
-              <div className="row" style={{ justifyContent: 'flex-end' }}>
-                <button type="button" className="btn btn-primary" disabled={busy || vars.some((v) => !(vals[v] ?? '').trim())} onClick={() => void send()}>
-                  <Send size={15} /> {busy ? 'Sending…' : 'Send'}
+              <textarea
+                ref={replyBox}
+                id="wa-reply"
+                rows={1}
+                value={reply}
+                onChange={(e) => setReply(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault()
+                    void sendReply()
+                  }
+                }}
+                placeholder="Type a message"
+                className="input wa-compose-input"
+              />
+              <div className="wa-emoji-wrap">
+                <button type="button" className="wa-mode-btn" title="Emoji" onClick={() => setEmojiOpen((x) => !x)}>
+                  <Smile size={18} />
                 </button>
+                {emojiOpen && (
+                  <div className="wa-emoji-pop" onMouseLeave={() => setEmojiOpen(false)}>
+                    {EMOJIS.map((em) => (
+                      <button key={em} type="button" onClick={() => addEmoji(em)}>
+                        {em}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
+              <button type="button" className="btn btn-primary btn-icon wa-send" title="Send (Enter)" disabled={busy || !reply.trim()} onClick={() => void sendReply()}>
+                <Send size={16} />
+              </button>
+            </>
+          ) : (
+            <>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <SearchSelect
+                  id="wa-tpl"
+                  value={pickedKey}
+                  onChange={(v) => {
+                    setPickedKey(v || null)
+                    setVals({})
+                    if (v) setTplOpen(true)
+                  }}
+                  options={templateOptions(approved, null, '— pick an approved template —')}
+                  placeholder="Pick an approved template"
+                />
+              </div>
+              <button type="button" className="btn btn-primary btn-icon wa-send" title="Preview and send" disabled={busy || !picked} onClick={() => setTplOpen(true)}>
+                <Send size={16} />
+              </button>
             </>
           )}
-          <Hint>WhatsApp only allows approved templates until the person writes back.</Hint>
         </div>
+        {open && (
+          <div className="muted small" style={{ marginTop: 6 }}>
+            <span className="wa-live-dot" style={{ marginLeft: 0, marginRight: 6 }} />
+            Chat open · {leftText} left
+          </div>
+        )}
       </footer>
+      {tplOpen && picked && (
+        <Drawer
+          open
+          width={520}
+          onClose={() => setTplOpen(false)}
+          title={`Send template · ${picked.elementName}`}
+          footer={
+            <>
+              <Button variant="outline" onClick={() => setTplOpen(false)}>
+                Cancel
+              </Button>
+              <div className="foot-end">
+                {error && <p className="err-text">{error}</p>}
+                <Button disabled={busy || vars.some((v) => !(vals[v] ?? '').trim())} onClick={() => void send()}>
+                  <Send size={15} /> {busy ? 'Sending…' : 'Send'}
+                </Button>
+              </div>
+            </>
+          }
+        >
+          <FormSection title="Preview" description={`To ${name || nicePhone(phone)}`}>
+            <div className="wa-preview-pane">
+              <WaBubble {...bubbleOf(picked)} body={fillVars(body)} headerText={picked.header?.text ? fillVars(picked.header.text) : null} />
+            </div>
+          </FormSection>
+          {vars.length > 0 && (
+            <FormSection title="Fill in" description="These go into the template where the {{…}} are.">
+              <div className="form-grid">
+                {vars.map((v) => (
+                  <div key={v}>
+                    <Label htmlFor={`wa-v-${v}`} required>
+                      {v}
+                    </Label>
+                    <TextInput id={`wa-v-${v}`} value={vals[v] ?? ''} onChange={(e) => setVals((x) => ({ ...x, [v]: e.target.value }))} />
+                  </div>
+                ))}
+              </div>
+            </FormSection>
+          )}
+        </Drawer>
+      )}
     </>
   )
 }

@@ -42,7 +42,14 @@ export async function listWaLogs(tenantId: string, from: string, to: string): Pr
 }
 
 /** Individual chat list: one row per number (newest message first), a page at a time, searched on the server */
-export type WaChat = { phone: string; name: string; last: WaLog; replies: number }
+export type WaChat = { phone: string; name: string; last: WaLog; replies: number; last_in?: string | null }
+/** the chats with the All / Live counts; live = the person wrote in the last 24 hours (free replies allowed) */
+export async function listWaChatsLive(tenantId: string, from: string, to: string, q: string, offset: number, limit: number, live: boolean): Promise<{ rows: WaChat[]; all: number; live: number }> {
+  const { data, error } = await db().rpc('wa_chats', { p_tenant: tenantId, p_from: from || null, p_to: to || null, p_q: q || null, p_offset: offset, p_limit: limit, p_live: live })
+  if (error) throw error
+  const d = (data ?? {}) as { rows?: WaChat[]; all?: number; live?: number }
+  return { rows: d.rows ?? [], all: Number(d.all ?? 0), live: Number(d.live ?? 0) }
+}
 export async function listWaChats(tenantId: string, from: string, to: string, q: string, offset: number, limit: number): Promise<WaChat[]> {
   const { data, error } = await db().rpc('wa_chat_list', { p_tenant: tenantId, p_from: from || null, p_to: to || null, p_q: q || null, p_offset: offset, p_limit: limit })
   if (error) throw error
@@ -75,6 +82,16 @@ export const waHookUrl = (key: string) => `${import.meta.env.VITE_SUPABASE_URL}/
 /** a template to one number (kept in the logs) */
 export async function sendWaTemplate(tenantId: string, p: { phone: string; template: string; params: Record<string, string>; body: string; lead_id: string | null }) {
   const { error } = await db().functions.invoke('whatsapp-templates', { body: { tenant_id: tenantId, action: 'send', ...p } })
+  if (error) {
+    const ctx = (error as { context?: Response }).context
+    const body = ctx ? await ctx.json().catch(() => null) : null
+    throw new Error(body?.error ?? error.message)
+  }
+}
+
+/** a free text reply (only within 24 hours of the person's last message; the server checks it too) */
+export async function sendWaText(tenantId: string, p: { phone: string; text: string; lead_id: string | null }) {
+  const { error } = await db().functions.invoke('whatsapp-templates', { body: { tenant_id: tenantId, action: 'text', ...p } })
   if (error) {
     const ctx = (error as { context?: Response }).context
     const body = ctx ? await ctx.json().catch(() => null) : null
