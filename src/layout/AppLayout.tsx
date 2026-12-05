@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
+import { LiveChatBadge } from '@/whatsapp/LiveChatBadge'
 import { OverdueBadge } from '@/kra/OverdueBadge'
 import { ChevronDown, LayoutGrid, LogOut, Menu, PanelLeft, User } from 'lucide-react'
 import { displayName, useAuth } from '@/auth/useAuth'
@@ -151,6 +152,8 @@ function Shell() {
                       >
                         <I size={17} strokeWidth={1.9} />
                         <span className="nav-text">{term(label)}</span>
+                        {/* closed WhatsApp group: the waiting live chats on its head */}
+                        {!groupOpen(to) && children.some((c) => c.to === '/whatsapp/chats') && <LiveChatBadge />}
                         <ChevronDown size={15} className="nav-chevron" />
                       </button>
                       {groupOpen(to) && (
@@ -159,6 +162,7 @@ function Shell() {
                             <NavLink key={c.to} to={c.to} className="nav-item nav-sub" title={c.label} onClick={() => setMobileOpen(false)}>
                               <c.icon size={16} strokeWidth={1.9} />
                               <span className="nav-text">{term(c.label)}</span>
+                              {c.to === '/whatsapp/chats' && <LiveChatBadge />}
                             </NavLink>
                           ))}
                         </div>

@@ -58,7 +58,6 @@ export function FollowUpsTab({
   leadId,
   members,
   canEdit,
-  onWhatsApp,
   onChanged,
   refreshKey,
   ai,
@@ -67,7 +66,8 @@ export function FollowUpsTab({
   leadId: string
   members: MemberOption[]
   canEdit: boolean
-  onWhatsApp: () => void
+  /** not used any more (the chat has Reply and Send a template) */
+  onWhatsApp?: () => void
   onChanged: (msg: string) => void
   /** bump to reload (after a WhatsApp is sent from the header) */
   refreshKey: number
@@ -212,11 +212,7 @@ export function FollowUpsTab({
             <PhoneOutgoing size={14} /> Call from AI
           </button>
         )}
-        {tab === 'whatsapp' && (
-          <button type="button" className="btn btn-primary btn-sm" onClick={onWhatsApp}>
-            <MessageCircle size={14} /> Send WhatsApp
-          </button>
-        )}
+        {/* no Send WhatsApp button: the chat below has Reply and Send a template */}
       </div>
 
       {tab === 'ai' && ai?.node}

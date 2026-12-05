@@ -57,10 +57,12 @@ export function MultiSelect({
     const above = r.top - 8
     const up = below < 280 && above > below
     const room = Math.max(160, Math.min(360, up ? above : below))
-    const width = Math.max(r.width, 240)
+    // wide enough for the longest name (up to 460px and the screen), never narrower than the field
+    const longest = options.reduce((n, o) => Math.max(n, String(o.label ?? '').length), 0)
+    const width = Math.min(Math.max(r.width, 240, longest * 7.6 + 72), 460, window.innerWidth - 16)
     const left = Math.min(r.left, window.innerWidth - width - 8)
     setPos({ position: 'fixed', left: Math.max(8, left), width, ...(up ? { bottom: window.innerHeight - r.top + 4 } : { top: r.bottom + 4 }), maxHeight: room })
-  }, [close])
+  }, [close, options])
   useLayoutEffect(() => {
     if (!open) return setPos(null)
     place()
