@@ -14,8 +14,9 @@ import type { LeadRow, MemberOption, Temperature } from '@/leads/types'
 import { useTenant } from '@/tenant/useTenant'
 import { listZoomOptions, type ZoomOption } from '@/zoom/api'
 import { RecordingPanel } from '@/zoom/RecordingPanel'
-import { ZoomPanel } from '@/zoom/ZoomPanel'
+import { ZoomPanel, zoomInviteText } from '@/zoom/ZoomPanel'
 import { closeMeeting, deleteMeeting, MAX_SESSIONS, meetingBusy, rescheduleMeeting, saveMeeting, sessionDates, WEEKDAYS, type Busy, type MeetingInput, type SeriesScope } from './api'
+import { afterZoomSave, InviteToCopy, zoomResultError } from './afterZoom'
 import { MemberPicker } from './MemberPicker'
 import { RegQuestions } from './RegQuestions'
 import { KIND_LABEL, MEETING_STATUS, MODE_LABEL, type MeetingKind, type MeetingMode, type MeetingRow, type RegQuestion } from './types'
@@ -221,7 +222,13 @@ export function MeetingDrawer({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [guest?.id])
 
-  async function save() {
+  // a new Zoom meeting: the panel stays open until it's made on Zoom
+  const [zoomWait, setZoomWait] = useState(false)
+  // saved, but Zoom failed / is slow, or the invite to copy by hand: only Close (with this message) is left
+  const [savedMsg, setSavedMsg] = useState<string | null>(null)
+  const [inviteText, setInviteText] = useState<string | null>(null)
+
+  async function save(copy = false) {
     if (!f.title.trim()) return setError('Write the meeting’s title.')
     if (!team && (!f.lead_id || !f.business_id)) return setError('Pick the lead.')
     if (!f.members.length) return setError('Pick at least one team member.')
@@ -246,20 +253,44 @@ export function MeetingDrawer({
     setBusy(true)
     setError(null)
     try {
-      const n = await saveMeeting(tenant.id, membership?.id, meeting, f, reason, scope)
+      const { n, id } = await saveMeeting(tenant.id, membership?.id, meeting, f, reason, scope)
       const name = guest ? fullName(guest) : 'the guest'
       const what = team ? `Team meeting “${f.title.trim()}”` : f.title.trim() ? `“${f.title.trim()}” with ${name}` : `Meeting with ${name}`
       const when = `${fmtDay(f.meeting_date, { day: 'numeric', month: 'short' })}, ${clock(f.start_time)}`
-      onSaved(
-        !meeting
-          ? n > 1
-            ? `${what}: ${n} sessions, every ${f.repeat_days.map((d) => WEEKDAYS[d]).join(', ')} from ${when}.${onZoom ? ' Its Zoom recurring meeting is being created.' : ''}`
-            : `${what} on ${when}.${onZoom ? ' Its Zoom meeting is being created.' : ''}`
-          : moved
-            ? `Meeting rescheduled to ${when}.`
-            : 'Meeting updated.',
+      const base = !meeting
+        ? n > 1
+          ? `${what}: ${n} sessions, every ${f.repeat_days.map((d) => WEEKDAYS[d]).join(', ')} from ${when}.`
+          : `${what} on ${when}.`
+        : moved
+          ? `Meeting rescheduled to ${when}.`
+          : 'Meeting updated.'
+      if (meeting || !onZoom || !id) return onSaved(base)
+      // a new Zoom meeting: wait until Zoom has made it (then copy its invite)
+      setZoomWait(true)
+      const r = await afterZoomSave(id, copy, (z) =>
+        zoomInviteText({
+          kind: 'meeting',
+          accountName: zooms.find((x) => x.id === f.zoom_account_id)?.name,
+          topic: team ? f.title.trim() || 'Team meeting' : f.title.trim() || `Meeting with ${name}`,
+          day: f.meeting_date,
+          time: f.start_time,
+          endTime: f.end_time,
+          series: n > 1 ? { days: f.repeat_days, until: f.repeat_until || null } : null,
+          registrationUrl: f.needs_registration ? z.zoom_registration_url : null,
+          link: (f.needs_registration && z.zoom_registration_url) || z.link,
+          zoomId: z.zoom_meeting_id,
+          password: z.zoom_password,
+        }),
       )
+      setZoomWait(false)
+      const err = zoomResultError(r)
+      if (r.state === 'made' && (r.copied || !r.invite)) return onSaved(`${base} Created on Zoom.${r.copied ? ' Invite copied.' : ''}`)
+      setSavedMsg(r.state === 'made' ? `${base} Created on Zoom.` : base)
+      if (r.state === 'made') setInviteText(r.invite)
+      setError(err)
+      setBusy(false)
     } catch (e) {
+      setZoomWait(false)
       setError((e as Error).message)
       setBusy(false)
     }
@@ -280,7 +311,7 @@ export function MeetingDrawer({
   return (
     <Drawer
       open
-      onClose={onClose}
+      onClose={zoomWait ? () => undefined : savedMsg !== null ? () => onSaved(savedMsg) : onClose}
       width={620}
       title={meeting ? (imported ? (meeting.title ?? 'Meeting') : meeting.kind === 'team' ? `Team meeting · ${meeting.title ?? ''}` : `Meeting · ${meeting.title ? `${meeting.title} · ` : ''}${guest ? fullName(guest) : ''}`) : onWebinar ? 'Schedule' : 'Schedule meeting'}
       footer={
@@ -336,9 +367,13 @@ export function MeetingDrawer({
           />
           <div className="foot-end">
             {error && <p className="err-text">{error}</p>}
-            <Button variant="outline" onClick={onClose}>
+            {savedMsg !== null ? (
+              <Button onClick={() => onSaved(savedMsg)}>Close</Button>
+            ) : (
+            <Button variant="outline" onClick={onClose} disabled={zoomWait}>
               {canEdit && !imported ? 'Cancel' : 'Close'}
             </Button>
+            )}
             {meeting?.status === 'done' && !team && guest && onBook && can('bookings', 'add') && (
               <Button variant="outline" onClick={() => onBook(guest)}>
                 <CalendarCheck size={15} /> Book podcast
@@ -349,16 +384,24 @@ export function MeetingDrawer({
                 {busy ? 'Saving…' : act === 'done' ? 'Mark done' : act === 'no_show' ? 'Mark no-show' : act === 'cancelled' ? 'Cancel meeting' : 'Reschedule'}
               </Button>
             )}
-            {canEdit && !act && !imported && (
-              <Button onClick={save} disabled={busy}>
-                {busy ? 'Saving…' : meeting ? 'Save meeting' : 'Schedule meeting'}
-              </Button>
+            {canEdit && !act && !imported && savedMsg === null && (
+              <>
+                {!meeting && onZoom && (
+                  <Button variant="outline" onClick={() => void save(true)} disabled={busy}>
+                    Save & copy invite
+                  </Button>
+                )}
+                <Button onClick={() => void save()} disabled={busy}>
+                  {zoomWait ? 'Creating on Zoom…' : busy ? 'Saving…' : meeting ? 'Save meeting' : 'Schedule meeting'}
+                </Button>
+              </>
             )}
           </div>
         </>
       }
     >
       <div className="stack">
+        {inviteText && <InviteToCopy text={inviteText} />}
         {meeting?.series_id && canEdit && meeting.status === 'scheduled' && (
           <div className="alert alert-info row-between">
             <span>

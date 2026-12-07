@@ -10,7 +10,9 @@ import { fullName } from '@/leads/labels'
 import type { LeadRow, MemberOption } from '@/leads/types'
 import { useTenant } from '@/tenant/useTenant'
 import { listZoomOptions, type ZoomOption } from '@/zoom/api'
+import { zoomInviteText } from '@/zoom/ZoomPanel'
 import { meetingBusy, saveMeeting, type Busy } from './api'
+import { afterZoomSave, InviteToCopy, zoomResultError } from './afterZoom'
 import { MemberPicker } from './MemberPicker'
 import type { MeetingKind } from './types'
 
@@ -52,6 +54,10 @@ export function InstantMeetingDrawer({
   const [checking, setChecking] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  // the panel stays open until the meeting is made on Zoom
+  const [zoomWait, setZoomWait] = useState(false)
+  const [savedMsg, setSavedMsg] = useState<string | null>(null)
+  const [inviteText, setInviteText] = useState<string | null>(null)
 
   useEffect(() => {
     void listZoomOptions(tenant.id).then(
@@ -75,7 +81,7 @@ export function InstantMeetingDrawer({
   const options = useMemo(() => leads.filter((l) => !l.is_archived).map((l) => ({ value: l.id, label: `${fullName(l)} · ${l.phone}` })), [leads])
   const lead = leads.find((l) => l.id === leadId) ?? null
 
-  async function start() {
+  async function start(copy = false) {
     if (kind === 'lead' && (!lead || !lead.business_id)) return setError('Pick the lead.')
     if (kind === 'team' && !team.length) return setError('Pick at least one team member.')
     if (!zoomId) return setError('Pick the Zoom account.')
@@ -83,7 +89,7 @@ export function InstantMeetingDrawer({
     setBusy(true)
     setError(null)
     try {
-      await saveMeeting(
+      const { id } = await saveMeeting(
         tenant.id,
         me,
         null,
@@ -112,8 +118,31 @@ export function InstantMeetingDrawer({
         },
         '',
       )
-      onSaved(`${kind === 'team' ? 'Instant team meeting' : `Instant meeting with ${fullName(lead!)}`} at ${clock(t.start)}. Its Zoom meeting is being created.`)
+      const topic = kind === 'team' ? 'Instant meeting' : `Meeting with ${fullName(lead!)}`
+      const base = `${kind === 'team' ? 'Instant team meeting' : `Instant meeting with ${fullName(lead!)}`} at ${clock(t.start)}.`
+      if (!id) return onSaved(base)
+      setZoomWait(true)
+      const r = await afterZoomSave(id, copy, (z) =>
+        zoomInviteText({
+          kind: 'meeting',
+          accountName: zooms?.find((x) => x.id === zoomId)?.name,
+          topic,
+          day: t.date,
+          time: t.start,
+          endTime: t.end,
+          link: z.link,
+          zoomId: z.zoom_meeting_id,
+          password: z.zoom_password,
+        }),
+      )
+      setZoomWait(false)
+      if (r.state === 'made' && (r.copied || !r.invite)) return onSaved(`${base} Created on Zoom.${r.copied ? ' Invite copied.' : ''}`)
+      setSavedMsg(r.state === 'made' ? `${base} Created on Zoom.` : base)
+      if (r.state === 'made') setInviteText(r.invite)
+      setError(zoomResultError(r))
+      setBusy(false)
     } catch (e) {
+      setZoomWait(false)
       setError((e as Error).message)
       setBusy(false)
     }
@@ -122,7 +151,7 @@ export function InstantMeetingDrawer({
   return (
     <Drawer
       open
-      onClose={onClose}
+      onClose={zoomWait ? () => undefined : savedMsg !== null ? () => onSaved(savedMsg) : onClose}
       width={560}
       title="Instant meeting"
       footer={
@@ -130,17 +159,27 @@ export function InstantMeetingDrawer({
           <span />
           <div className="foot-end">
             {error && <p className="err-text">{error}</p>}
-            <Button variant="outline" onClick={onClose}>
-              Cancel
-            </Button>
-            <Button onClick={() => void start()} disabled={busy || !zooms?.length}>
-              {busy ? 'Starting…' : 'Start meeting'}
-            </Button>
+            {savedMsg !== null ? (
+              <Button onClick={() => onSaved(savedMsg)}>Close</Button>
+            ) : (
+              <>
+                <Button variant="outline" onClick={onClose} disabled={zoomWait}>
+                  Cancel
+                </Button>
+                <Button variant="outline" onClick={() => void start(true)} disabled={busy || !zooms?.length}>
+                  Start & copy invite
+                </Button>
+                <Button onClick={() => void start()} disabled={busy || !zooms?.length}>
+                  {zoomWait ? 'Creating on Zoom…' : busy ? 'Starting…' : 'Start meeting'}
+                </Button>
+              </>
+            )}
           </div>
         </>
       }
     >
       <div className="stack">
+        {inviteText && <InviteToCopy text={inviteText} />}
         <FormSection title="Meeting" description="Starts in 2 minutes, for 1 hour, on Zoom.">
           <div className="form-grid">
             <div className="span-2">
