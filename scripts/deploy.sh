@@ -2,7 +2,8 @@
 # Build this client and upload it by FTP.  Run from a deploy/<client> branch:  npm run deploy
 #
 # deploy.config (committed on the deploy/<client> branch) holds host, user, folder and build settings.
-# The FTP password is never committed: put it in deploy.password.local (git-ignored), or type it when asked.
+# The FTP password is never committed: it's read from ~/Documents/Projects/BizDock/deploy.password.local (or
+# deploy.password.local in this folder), or typed when asked.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -15,7 +16,10 @@ source ./deploy.config
 : "${FTP_HOST:?FTP_HOST missing in deploy.config}" "${FTP_USER:?FTP_USER missing}" "${FTP_PATH:?FTP_PATH missing}" "${BASE_PATH:?BASE_PATH missing}"
 
 PASS="${FTP_PASS:-}"
-if [ -z "$PASS" ] && [ -f deploy.password.local ]; then PASS="$(tr -d '\r\n' < deploy.password.local)"; fi
+# the password file: the BizDock folder above (shared by all client folders), else this folder
+for f in ../deploy.password.local deploy.password.local; do
+  if [ -z "$PASS" ] && [ -s "$f" ]; then PASS="$(tr -d '\r\n' < "$f")"; fi
+done
 if [ -z "$PASS" ]; then read -rsp "FTP password for $FTP_USER@$FTP_HOST: " PASS; echo; fi
 
 [ -f .env.local ] || { echo ".env.local (Supabase URL and key) is missing."; exit 1; }
