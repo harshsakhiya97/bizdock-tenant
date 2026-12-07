@@ -312,14 +312,9 @@ export function SlotCalendar({
   }
 
   function listView() {
-    const days = [...byDay.keys()].filter((d) => d.slice(0, 7) === month && (month !== today.slice(0, 7) || d >= today)).sort()
-    if (!days.length)
-      return (
-        <Empty icon={CalendarCheck}>
-          No {noun}
-          {month === today.slice(0, 7) ? ' for the rest of this month' : ' this month'}.
-        </Empty>
-      )
+    // the whole month, past days too
+    const days = [...byDay.keys()].filter((d) => d.slice(0, 7) === month).sort()
+    if (!days.length) return <Empty icon={CalendarCheck}>No {noun} this month.</Empty>
     return (
       <div className="cal-list">
         {days.map((day) => (
