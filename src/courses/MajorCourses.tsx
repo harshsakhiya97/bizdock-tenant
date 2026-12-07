@@ -1,6 +1,8 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
-import { ArrowDown, ArrowUp, GraduationCap, LayoutGrid, List, Pencil, RotateCcw, X } from 'lucide-react'
+import { GraduationCap, GripVertical, LayoutGrid, List, Pencil, RotateCcw, X } from 'lucide-react'
+import { cn } from '@/lib/cn'
+import { moveItem, useDragOrder } from '@/lib/useDragOrder'
 import { useAuth } from '@/auth/useAuth'
 import { Button } from '@/components/Button'
 import type { Range } from '@/components/DateRange'
@@ -47,6 +49,10 @@ export function MajorCourses({ range }: { range: Range }) {
   }, [me])
   useEffect(() => {
     if (items === undefined) return
+    if (orderOnly.current) {
+      orderOnly.current = false
+      return
+    }
     let live = true
     setRows(null)
     itemStats(tenant.id, items, range.from, range.to).then(
@@ -62,6 +68,17 @@ export function MajorCourses({ range }: { range: Range }) {
   const asItem = (s: ItemStat): CourseItem => (s.kind === 'group' ? { group: s.key } : { course: s.key })
   const open = (s: ItemStat, tab?: 'leads') => navigate(itemHref(asItem(s), tab ? { ...q, tab } : q))
   const best = rows?.length ? Math.max(...rows.map((r) => r.students)) : 0
+  // drag a card (or table row) to reorder: shown at once and saved as this person's list (no reload of the numbers)
+  const orderOnly = useRef(false)
+  const reorder = useDragOrder((from, to) => {
+    if (!rows || !me) return
+    const next = moveItem(rows, from, to)
+    setRows(next)
+    orderOnly.current = true
+    const list = next.map(asItem)
+    setItems(list)
+    void saveMyCourseList(tenant.id, me, list).catch((e: Error) => setError(e.message))
+  })
 
   return (
     <section className="od-card">
@@ -91,8 +108,13 @@ export function MajorCourses({ range }: { range: Range }) {
         <div className="muted small">No courses in your list. Use Edit list to add some.</div>
       ) : view === 'cards' ? (
         <div className="mc-grid">
-          {rows.map((g) => (
-            <div key={`${g.kind}:${g.key}`} className="mc-card" role="button" tabIndex={0} onClick={() => open(g)} onKeyDown={(e) => e.key === 'Enter' && open(g)}>
+          {rows.map((g, i) => (
+            <div
+              key={`${g.kind}:${g.key}`}
+              className={cn('mc-card', reorder.dragging === i && 'is-dragging', reorder.over === i && reorder.dragging !== i && 'is-over')}
+              {...reorder.rowProps(i)}
+              title="Click for the people · drag to reorder"
+              role="button" tabIndex={0} onClick={() => open(g)} onKeyDown={(e) => e.key === 'Enter' && open(g)}>
               <div className="mc-name" title={g.label}>
                 {g.label}
               </div>
@@ -127,8 +149,13 @@ export function MajorCourses({ range }: { range: Range }) {
               </tr>
             </thead>
             <tbody>
-              {rows.map((g) => (
-                <tr key={`${g.kind}:${g.key}`} className="is-clickable" onClick={() => open(g)}>
+              {rows.map((g, i) => (
+                <tr
+                  key={`${g.kind}:${g.key}`}
+                  className={cn('is-clickable', reorder.dragging === i && 'is-dragging', reorder.over === i && reorder.dragging !== i && 'is-over')}
+                  {...reorder.rowProps(i)}
+                  onClick={() => open(g)}
+                >
                   <td>
                     <b>{g.label}</b>
                     {g.kind === 'group' && <div className="muted small">{g.courses} courses</div>}
@@ -204,14 +231,7 @@ function EditList({
     if (!v || have.has(v)) return
     setList((l) => [...l, v.startsWith('g:') ? { group: v.slice(2) } : { course: v.slice(2) }])
   }
-  const move = (i: number, d: -1 | 1) =>
-    setList((l) => {
-      const j = i + d
-      if (j < 0 || j >= l.length) return l
-      const c = [...l]
-      ;[c[i], c[j]] = [c[j], c[i]]
-      return c
-    })
+  const drag = useDragOrder((from, to) => setList((l) => moveItem(l, from, to)))
   async function save(next: CourseItem[] | null) {
     setBusy(true)
     setError(null)
@@ -246,21 +266,21 @@ function EditList({
       }
     >
       <p className="muted small" style={{ marginTop: 0 }}>
-        Only you see this list. Add a major course (all its batches together) or a single course, put them in the order you want, and compare them side by side.
+        Only you see this list. Add a major course (all its batches together) or a single course, drag them into the order you want, and compare them side by side.
       </p>
       <SearchSelect value={null} onChange={add} options={opts.filter((o) => !have.has(o.value))} placeholder="Add a course…" searchPlaceholder="Search courses" />
       <div className="stack" style={{ gap: 6, marginTop: 12 }}>
         {!list.length && <div className="muted small">Nothing in your list.</div>}
         {list.map((it, i) => (
-          <div key={itemKey(it)} className="mc-edit-row">
+          <div
+            key={itemKey(it)}
+            className={cn('mc-edit-row is-draggable', drag.dragging === i && 'is-dragging', drag.over === i && drag.dragging !== i && 'is-over')}
+            {...drag.rowProps(i)}
+            title="Drag to reorder"
+          >
+            <GripVertical size={15} className="mc-grip" aria-hidden />
             <span className={`badge ${'group' in it ? 'badge-brand' : 'badge-muted'}`}>{'group' in it ? 'Major' : 'Course'}</span>
             <span className="mc-edit-name">{name.get(itemKey(it)) ?? '…'}</span>
-            <button type="button" className="btn btn-ghost btn-sm btn-icon" onClick={() => move(i, -1)} disabled={i === 0} aria-label="Move up">
-              <ArrowUp size={14} />
-            </button>
-            <button type="button" className="btn btn-ghost btn-sm btn-icon" onClick={() => move(i, 1)} disabled={i === list.length - 1} aria-label="Move down">
-              <ArrowDown size={14} />
-            </button>
             <button type="button" className="btn btn-ghost btn-sm btn-icon" onClick={() => setList((l) => l.filter((_, k) => k !== i))} aria-label="Remove from my list">
               <X size={14} />
             </button>
