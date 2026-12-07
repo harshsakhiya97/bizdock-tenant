@@ -38,6 +38,7 @@ export type ModuleDef = { key: string; label: string; open: OpenRule; extraScope
 export const MODULE_PAGE: Record<string, string> = {
   widgets: '/widgets',
   activity_log: '/activity-log',
+  course_reports: '/course-reports',
   collections: '/collections',
   ledger: '/ledger',
   bank_recon: '/bank-reconciliation',
@@ -63,6 +64,7 @@ export const MODULE_SECTIONS: { title: string; modules: ModuleDef[] }[] = [
         ],
       },
       { key: 'customers', label: 'Customers', open: { kind: 'with', note: 'With Leads' }, actions: [] },
+      { key: 'course_reports', label: 'Course reports', open: { kind: 'with', note: 'With Leads' }, actions: [] },
       {
         key: 'follow_ups',
         label: 'Follow-ups',
@@ -99,6 +101,7 @@ export const MODULE_SECTIONS: { title: string; modules: ModuleDef[] }[] = [
     modules: [
       { key: 'invoices', label: 'Invoices', open: { kind: 'with', note: 'With Studio Schedule' }, actions: [] },
       { key: 'invoice_payments', label: 'Payments', open: { kind: 'with', note: 'With Studio Schedule' }, actions: [] },
+      { key: 'course_invoices', label: 'Course invoices, payments & purchases', open: { kind: 'with', note: 'With Leads' }, actions: [] },
       {
         key: 'payments',
         label: 'Razorpay',
@@ -289,4 +292,37 @@ export const scopeTone: Record<Scope, string> = {
   team: 'badge-info',
   own: 'badge-brand',
   none: 'badge-muted',
+}
+
+/**
+ * The modules grouped like a workspace's own side menu (so Access Control matches the menu).
+ * happy (Parikshit Sir, extra_pages 'happy-menu'): the sections of layout/nav.ts menuLayouts.happy:all.
+ */
+const LOOK_SECTIONS: Record<string, { title: string; modules: [key: string, label?: string][] }[]> = {
+  happy: [
+    { title: 'Overview', modules: [['dashboards', 'Dashboard'], ['my_day'], ['calendar', 'Calendar']] },
+    { title: 'Students', modules: [['leads'], ['customers', 'Students'], ['follow_ups']] },
+    { title: 'Billing', modules: [['course_invoices', 'Invoices, payments & purchases'], ['collections'], ['ledger'], ['bank_recon'], ['payments', 'Razorpay']] },
+    { title: 'Podcast Studio', modules: [['bookings'], ['booking_list'], ['invoices', 'Studio invoices'], ['invoice_payments', 'Studio payments']] },
+    { title: 'Reports', modules: [['course_reports'], ['team_report'], ['funnel_report']] },
+    { title: 'Team', modules: [['attendance']] },
+    { title: 'Growth', modules: [['funnels'], ['workflows'], ['whatsapp'], ['ai_calling'], ['call_logs']] },
+    { title: 'Settings', modules: [['businesses'], ['masters'], ['access'], ['integrations'], ['widgets'], ['activity_log']] },
+    { title: 'On every page', modules: [['ai_insights']] },
+  ],
+}
+
+export function sectionsFor(look?: string | null) {
+  const layout = look ? LOOK_SECTIONS[look] : undefined
+  if (!layout) return MODULE_SECTIONS
+  const all = MODULE_SECTIONS.flatMap((s) => s.modules)
+  return layout.map((s) => ({
+    title: s.title,
+    modules: s.modules
+      .map(([key, label]) => {
+        const m = all.find((x) => x.key === key)
+        return m ? { ...m, label: label ?? m.label } : null
+      })
+      .filter((m): m is ModuleDef => !!m),
+  }))
 }

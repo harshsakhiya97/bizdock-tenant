@@ -16,6 +16,7 @@ import { ConfirmModal, Empty } from '@/components/ui'
 import { cn } from '@/lib/cn'
 import { ago } from '@/team/time'
 import { useTenant } from '@/tenant/useTenant'
+import { LeadTmInvoices } from '@/tagmango/TmPaymentsPage'
 import { ActivityLog } from './ActivityLog'
 import { CategorySelect } from './CategorySelect'
 import { LeadDescription } from './LeadDescription'
@@ -229,11 +230,22 @@ export function LeadPage() {
     ['Email', lead.email || '—'],
     ['City', lead.city || '—'],
     ['Source', sourceName ?? '—'],
-    ['Purpose', lead.purpose || '—'],
+    // course (Webinar) leads, as in Manifest Anything: no Purpose, Role or Business; Lead date and TagMango ID here instead
+    ...(isWebinar ? [] : ([['Purpose', lead.purpose || '—']] as [string, React.ReactNode][])),
     ...(lead.webinar_category ? ([['Webinar category', lead.webinar_category]] as [string, React.ReactNode][]) : []),
-    ['Role', String(lead.extra?.role ?? '').trim() || '—'],
-    ['Business', biz ? (subName ? `${biz} · ${subName}` : biz) : '—'],
+    ...(isWebinar
+      ? []
+      : ([
+          ['Role', String(lead.extra?.role ?? '').trim() || '—'],
+          ['Business', biz ? (subName ? `${biz} · ${subName}` : biz) : '—'],
+        ] as [string, React.ReactNode][])),
     ['Owner', ownerName ?? '—'],
+    ...(isWebinar
+      ? ([
+          ['Lead date', new Date(lead.created_at).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' })],
+          ...(lead.extra?.tagmango_id ? ([['TagMango ID', String(lead.extra.tagmango_id)]] as [string, React.ReactNode][]) : []),
+        ] as [string, React.ReactNode][])
+      : []),
   ]
   // Details → More fields (the less used ones and the form's own fields)
   const more: [string, React.ReactNode][] = [
@@ -259,7 +271,7 @@ export function LeadPage() {
     ...(isWebinar
       ? [
           { id: 'webinars' as Tab, label: 'Webinars' },
-          { id: 'purchases' as Tab, label: 'Purchases', count: (purchases ?? []).filter((p) => p.status === 'active').length },
+          { id: 'purchases' as Tab, label: isWebinar ? 'Courses' : 'Purchases', count: (purchases ?? []).filter((p) => p.status === 'active').length },
           // course workspaces (opt-in): the participant's profile and journey
           ...(tenant.extra_pages?.includes('participant-profile')
             ? [
@@ -327,7 +339,8 @@ export function LeadPage() {
             {sourceName && <span>{sourceName}</span>}
             {lead.purpose && <span>{lead.purpose}</span>}
             <span className="rec-sub-time">
-              <Clock3 size={13} /> Received {ago(lead.created_at)}
+              <Clock3 size={13} /> {new Date(lead.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })},{' '}
+              {new Date(lead.created_at).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true })} ({ago(lead.created_at).replace(/^(\d+) (min|h|d) ago$/, '$1$2 ago')})
             </span>
           </div>
         </div>
@@ -386,9 +399,11 @@ export function LeadPage() {
                 </dl>
               </section>
               <div className="acc-list">
-                <Acc title="Source & Form Submissions" icon={ClipboardList}>
-                  <LeadOrigin lead={lead} part="source" funnelName={funnel?.name ?? null} />
-                </Acc>
+                {!isWebinar && (
+                  <Acc title="Source & Form Submissions" icon={ClipboardList}>
+                    <LeadOrigin lead={lead} part="source" funnelName={funnel?.name ?? null} />
+                  </Acc>
+                )}
                   <Acc title="More Fields" icon={Layers}>
                     <div className="stack">
                       <dl className="info-grid">
@@ -409,7 +424,7 @@ export function LeadPage() {
                           ))}
                         </dl>
                       )}
-                      <ExtraFields lead={lead} />
+                      <ExtraFields lead={lead} skipInInfo={isWebinar} />
                     </div>
                   </Acc>
               </div>
@@ -493,7 +508,7 @@ export function LeadPage() {
               <div className="row-between">
                 <div className="seg seg-sm" role="group" aria-label="Payments">
                   <button type="button" className={paySub === 'invoice' ? 'is-active' : undefined} onClick={() => setPaySub('invoice')}>
-                    <Receipt size={14} /> Invoice <span className="muted small">{invCount ?? 0}</span>
+                    <Receipt size={14} /> Invoice <span className="muted small">{isWebinar ? (purchases?.length ?? 0) : (invCount ?? 0)}</span>
                   </button>
                   <button type="button" className={paySub === 'direct' ? 'is-active' : undefined} onClick={() => setPaySub('direct')}>
                     <Wallet size={14} /> Direct Payments <span className="muted small">{payments ? directCount : 0}</span>
@@ -501,7 +516,13 @@ export function LeadPage() {
                 </div>
               </div>
             )}
-            {canInv && (!canPay || paySub === 'invoice') ? <LeadInvoices leadId={lead.id} refs={refs} onChanged={done} /> : <LeadPaymentsTab payments={payments} error={payError} />}
+            {isWebinar && paySub === 'invoice' ? (
+              <LeadTmInvoices purchases={purchases} lead={lead} />
+            ) : canInv && (!canPay || paySub === 'invoice') ? (
+              <LeadInvoices leadId={lead.id} refs={refs} onChanged={done} />
+            ) : (
+              <LeadPaymentsTab payments={payments} error={payError} />
+            )}
           </div>
         )}
         {tab === 'profile' && isWebinar && <ProfileTab key={lead.updated_at} lead={lead} canEdit={canEdit} onSaved={done} />}
@@ -652,6 +673,8 @@ export function LeadPage() {
 
 /** Details → Lead Information: a small icon per field */
 const FIELD_ICON: Record<string, LucideIcon> = {
+  'Lead date': Clock3,
+  'TagMango ID': Tag,
   Phone,
   Email: Mail,
   City: MapPin,

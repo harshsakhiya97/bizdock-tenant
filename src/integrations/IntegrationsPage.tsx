@@ -21,7 +21,7 @@ import { FormPromptTabs, PromptBox } from './PromptBox'
 import { waHook, waHookUrl } from './waLogs'
 import { disconnectIntegration, listIntegrations, saveIntegration, setIntegrationEnabled, setZoomDefault, type IntegrationRow } from './api'
 import { db } from '@/lib/supabase'
-import { PROVIDERS, claudeKeyPrompt, geminiKeyPrompt, hellorixKeyPrompt,googleAdsPrompts, razorpayKeysPrompt, WHATSAPP_VENDORS, watiPrompt, zoomKeysPrompt, type Provider, type WhatsAppVendor } from './providers'
+import { PROVIDERS, callyzerPrompt, facebookAdsPrompt, flexiPrompt, interaktPrompt, tagmangoPrompt, claudeKeyPrompt, geminiKeyPrompt, hellorixKeyPrompt,googleAdsPrompts, razorpayKeysPrompt, WHATSAPP_VENDORS, watiPrompt, zoomKeysPrompt, type Provider, type WhatsAppVendor } from './providers'
 import { Flash } from '@/components/Flash'
 import { Modal } from '@/components/Modal'
 import { connectZoom, testZoom } from '@/zoom/api'
@@ -980,8 +980,8 @@ function ConnectDrawer({
     }
   }
 
-  // Zoom keys, Razorpay and WATI: the form tab and a Prompt & steps tab (Claude in Chrome)
-  const tabbed = provider.id === 'zoom' || provider.id === 'razorpay' || provider.id === 'google_ads' || provider.id === 'gemini' || provider.id === 'hellorix' || provider.id === 'claude' || (provider.id === 'whatsapp' && vendor === 'wati')
+  // every connection: the form tab and a Prompt & steps tab (Claude in Chrome)
+  const tabbed = true
   const [tab, setTab] = useState<'keys' | 'prompt'>('keys')
   const showForm = !tabbed || tab === 'keys'
   const [hookUrl, setHookUrl] = useState<string | null>(null)
@@ -1047,6 +1047,51 @@ function ConnectDrawer({
             ))}
           </>
         )}
+        {tab === 'prompt' && provider.id === 'tagmango' && (
+          <PromptBox
+            title="Let Claude in Chrome find the TagMango details"
+            note="Log in to your TagMango dashboard, open Claude in Chrome and paste this. It tells you the dashboard address and where the API key is; you copy the key into the Keys tab yourself."
+            text={tagmangoPrompt()}
+          />
+        )}
+        {tab === 'prompt' && provider.id === 'flexifunnels' && (
+          <PromptBox
+            title="Let Claude in Chrome paste the webhooks in FlexiFunnels"
+            note="Connect first (Keys tab) and copy the two webhook URLs. Then log in to FlexiFunnels, open Claude in Chrome, paste this and give it the two URLs when it asks; it adds them to the forms and products you pick."
+            text={flexiPrompt()}
+          />
+        )}
+        {tab === 'prompt' && provider.id === 'facebook_ads' && (
+          <PromptBox
+            title="Let Claude in Chrome get the Facebook keys"
+            note="Log in at business.facebook.com as the business admin, open Claude in Chrome and paste this. It finds the IDs and makes the system user token; you copy the token into the Keys tab yourself."
+            text={facebookAdsPrompt()}
+          />
+        )}
+        {tab === 'prompt' && provider.id === 'callyzer' && (
+          <PromptBox
+            title="Let Claude in Chrome open Callyzer’s API key"
+            note="Log in to the Callyzer web dashboard as the admin, open Claude in Chrome and paste this. It opens API Config; you copy the key into the Keys tab yourself."
+            text={callyzerPrompt()}
+          />
+        )}
+        {tab === 'prompt' && provider.id === 'whatsapp' && vendor === 'interakt' && (
+          <>
+            <PromptBox
+              title="Let Claude in Chrome open Interakt’s secret key"
+              note="Log in to Interakt as an admin, open Claude in Chrome and paste this. It opens Developer Setting; you copy the Secret Key into the Keys tab yourself."
+              text={interaktPrompt()}
+            />
+            <div className="int-guide">
+              <b>The steps</b>
+              <ol>
+                <li>Log in to Interakt (app.interakt.ai) as an admin.</li>
+                <li>Settings → Developer Setting: copy the Secret Key exactly as shown into the Keys tab, with your WhatsApp business number.</li>
+                <li>Press {existing ? 'Save' : 'Connect'} in BizDock.</li>
+              </ol>
+            </div>
+          </>
+        )}
         {tabbed && tab === 'prompt' && provider.id === 'gemini' && (
           <PromptBox
             title="Let Claude in Chrome make the Gemini API key"
@@ -1075,7 +1120,7 @@ function ConnectDrawer({
             text={razorpayKeysPrompt()}
           />
         )}
-        {tabbed && tab === 'prompt' && provider.id === 'whatsapp' && (
+        {tabbed && tab === 'prompt' && provider.id === 'whatsapp' && vendor === 'wati' && (
           <>
             <PromptBox
               title="Let Claude in Chrome open WATI’s API Docs"

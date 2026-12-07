@@ -45,6 +45,9 @@ const POD_COLS: KanbanCol[] = [
 ]
 /** Creative Studio → Leads board: no meetings */
 const STUDIO_COLS: KanbanCol[] = POD_COLS.filter((c) => c.key !== 'meetings')
+/** course (Webinar) businesses: a board by category */
+const CAT_COLORS: Record<string, string> = { new: '#6366f1', hot: '#ef4444', warm: '#f59e0b', cold: '#0ea5e9', not_interested: '#94a3b8', closed: '#22c55e' }
+const CAT_COLS: KanbanCol[] = TEMPERATURES.map((t) => ({ key: t.value, label: t.label, color: CAT_COLORS[t.value] ?? '#94a3b8' }))
 const EMPTY: Filters = { q: '', funnel: '', sheet: '', source: '', temp: '', owner: '', followUp: '', form: '', step: '', archived: false, sort: 'newest', range: ALL_DATES }
 // the lead's creation date in the picked range
 const inRange = (iso: string, r: Range) => r.key === 'all' || ((d) => d >= r.from && d <= r.to)(isoDay(new Date(iso)))
@@ -97,6 +100,8 @@ export function LeadsPage({ customers = false }: { customers?: boolean }) {
   const pod = !customers && activeType(selected, sub) === BT.PAID_PODCAST
   // Creative Studio (Studio Rental): the same Funnel step filter with its own steps (Opt-in → Follow-ups → Closed / Not interested)
   const stepped = pod || (!customers && studio)
+  // course (Webinar) leads: List / Board by category
+  const catBoard = !customers && activeType(selected, sub) === BT.WEBINAR
   const STEPS = pod ? POD_STEPS : STUDIO_STEPS
 
   const [allLeads, setLeads] = useState<LeadRow[] | null>(null)
@@ -679,7 +684,7 @@ export function LeadsPage({ customers = false }: { customers?: boolean }) {
             <option value="name">Name</option>
           </Select>
           <DateRangePicker value={filters.range} onChange={(r) => setF('range', r)} allDates />
-          {stepped && (
+          {(stepped || catBoard) && (
             <div className="seg" role="group" aria-label="View">
               <button type="button" className={view === 'list' ? 'is-active' : undefined} onClick={() => setView('list')} title="List">
                 <List size={15} /> List
@@ -827,6 +832,38 @@ export function LeadsPage({ customers = false }: { customers?: boolean }) {
           <Empty icon={Users}>Your access doesn’t include {word}s.</Empty>
         ) : visible.length === 0 ? (
           <Empty icon={Users}>{filters.archived ? `No archived ${word}s.` : customers ? 'No customers yet. A lead becomes a customer once a booking is confirmed (Paid Podcast: once a payment is received).' : 'No leads here yet.'}</Empty>
+        ) : catBoard && view === 'board' ? (
+          <Kanban
+            cols={CAT_COLS}
+            items={visible}
+            keyOf={(l) => l.id}
+            colOf={(l) => l.temperature ?? 'new'}
+            anyOrder
+            emptyText="No leads here"
+            onOpen={(l) => openRow(l.id)}
+            canDrop={() => can('leads', 'edit')}
+            onDrop={(l, to) => {
+              if (to === 'closed') setClosing(l)
+              else
+                void run(async () => {
+                  await updateLeads([l.id], { temperature: to as Temperature })
+                  await logActivity(tenant.id, me, [l.id], { kind: 'temperature', note: tempOf(to as Temperature)?.label })
+                }, `${fullName(l)} moved to ${tempOf(to as Temperature)?.label}.`)
+            }}
+            card={(l) => {
+              const fu = followUp(l.next_follow_up_at)
+              return (
+                <>
+                  <b className="cell-clip">{fullName(l)}</b>
+                  <small className="muted">
+                    {l.phone} · {ownerName(l.owner_id) ?? 'Unassigned'}
+                  </small>
+                  <small>Lead date {when(l.created_at)}</small>
+                  <span className={cn('small fu', `fu-${fu.state}`)}>{fu.state === 'none' ? 'No next follow-up' : `Next ${fu.text}`}</span>
+                </>
+              )
+            }}
+          />
         ) : stepped && view === 'board' ? (
           !board ? (
             <div className="empty">Loading the board…</div>

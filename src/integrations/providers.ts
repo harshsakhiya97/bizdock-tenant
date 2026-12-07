@@ -105,6 +105,43 @@ export const claudeKeyPrompt = () => `In Chrome I'm logged in to the Anthropic C
 3. When the key is shown (it starts with sk-ant-), stop and tell me "Copy the API key now".
 4. Then open Settings → Billing and tell me (no secrets) the credit balance, so I know the key can be used.`
 
+/** TagMango: a prompt for Claude in Chrome that finds the dashboard address and where the API key comes from */
+export const tagmangoPrompt = () => `In Chrome I'm logged in to my TagMango creator dashboard. Help me connect TagMango to my CRM "BizDock". Never read out, copy or paste an API key into this chat — if one is on screen, stop and tell me to copy it myself. Don't change any setting, course or payment. If a screen doesn't match, stop and tell me what you see.
+
+1. Tell me the dashboard address from the address bar, without https:// (e.g. mydomain.tagmango.com or our own domain) — I'll paste it in BizDock.
+2. Look for an API / Developer / Integrations section (Settings → Integrations, or Account). If an "External API key" is there, stop and tell me "Copy the API key now".
+3. If there is none, tell me so: the external API key is on TagMango's Ultimate plan and comes from the TagMango account manager. Draft a short WhatsApp / email to them asking for the external API key for our account.`
+
+/** FlexiFunnels: a prompt for Claude in Chrome that pastes the two BizDock webhook URLs into the forms and products */
+export const flexiPrompt = () => `In Chrome I'm logged in to FlexiFunnels. Help me send my opt-ins and purchases to my CRM "BizDock" by webhook. I'll paste the two BizDock webhook URLs (Opt-ins and Purchases) below this message when you ask. Ask me before every Save click. Don't change anything else on the pages or products. If a screen doesn't match, stop and tell me what you see.
+
+1. Ask me for the Opt-ins URL and the Purchases URL.
+2. Opt-ins: list my funnels and pages that have a lead / opt-in form and ask which ones to connect. For each: open the page in the editor → click the form element → Webhook settings → paste the Opt-ins URL → Save (ask first).
+3. Purchases: open Products, list them and ask which ones to connect. For each: open the product → Set Rules → Webhook URL → paste the Purchases URL → Save (ask first).
+4. At the end tell me which forms and products now have the webhook, and which you skipped.`
+
+/** Facebook Ads with keys: a prompt for Claude in Chrome that finds the IDs and makes the system user token */
+export const facebookAdsPrompt = () => `In Chrome I'm logged in to Meta Business Suite (business.facebook.com) as the business's admin. Help me get the keys to connect our Facebook ad account to my CRM "BizDock". Never read out, copy or paste an access token into this chat — when it's on screen, stop and tell me to copy it myself. Ask me before any final Add / Generate / Save click. Don't change ads, budgets or billing. If a screen doesn't match, stop and tell me what you see.
+
+1. Settings → Business info: tell me the Business Manager ID.
+2. Settings → Accounts → Ad accounts: list them with their IDs (act_…) and ask which one to connect.
+3. Settings → Accounts → Pages: tell me the Page ID our lead ads run from.
+4. Settings → Users → System users: use a system user named "BizDock" (create it as Admin if there is none — ask first). Assign it the chosen ad account (View performance / Manage campaigns) and the Page (lead access).
+5. On that system user press Generate token, pick our app, tick ads_read, leads_retrieval and pages_read_engagement, set it to never expire. When the token is shown, stop and tell me "Copy the token now".`
+
+/** Callyzer: a prompt for Claude in Chrome that opens the API config */
+export const callyzerPrompt = () => `In Chrome I'm logged in to the Callyzer web dashboard (app.callyzer.co) as the admin. Help me connect Callyzer to my CRM "BizDock". Never read out, copy or paste the API key into this chat — when it's on screen, stop and tell me to copy it myself. Ask me before any Generate / Save click. Don't change anything else. If a screen doesn't match, stop and tell me what you see.
+
+1. Open Connectors → API & Webhook → API Config.
+2. If there is no API access key, generate one (ask me first). When it's shown, stop and tell me "Copy the API key now".
+3. Then tell me (no secrets) how many team members / devices are on the account and whether call recording sync is on.`
+
+/** Interakt: a prompt for Claude in Chrome that opens the secret key */
+export const interaktPrompt = () => `In Chrome I'm logged in to Interakt (app.interakt.ai) as an admin. Help me connect our WhatsApp to my CRM "BizDock". Never read out, copy or paste the secret key into this chat — when it's on screen, stop and tell me to copy it myself. Don't change any setting, template or campaign. If a screen doesn't match, stop and tell me what you see.
+
+1. Open Settings → Developer Setting. When the Secret Key is shown, stop and tell me "Copy the Secret Key now" (copy it exactly as shown).
+2. Tell me the WhatsApp business number connected to this account, and how many approved message templates there are.`
+
 export type ProviderId = 'flexifunnels' | 'tagmango' | 'whatsapp' | 'facebook_ads' | 'callyzer' | 'zoom' | 'voice_call' | 'perisclaw' | 'razorpay' | 'google_ads' | 'gemini' | 'hellorix' | 'claude'
 export type ProviderField = {
   key: string
@@ -184,6 +221,12 @@ export const PROVIDERS: Provider[] = [
     description: 'Your Meta (Facebook / Instagram) ad account, for ad spend, campaign results and lead forms.',
     usedFor: 'Ad spend & cost per lead on funnels, Facebook lead forms into leads',
     multiple: true,
+    guide: [
+      'Easiest: close this and press Continue with Facebook on the card. Use these keys only if that doesn’t suit.',
+      'business.facebook.com → Settings → Accounts → Ad accounts: copy the Ad account ID (act_…) and, from Business info, the Business Manager ID.',
+      'Settings → Users → System users: add (or pick) a system user, give it the ad account (and the Page for lead forms), then Generate token with ads_read and leads_retrieval. Copy the token.',
+      'Pages: copy the Facebook Page ID your lead ads run from (only for lead forms). Paste everything in the Keys tab and press Connect.',
+    ],
     fields: [
       { key: 'ad_account_id', label: 'Ad account ID', required: true, placeholder: 'act_1234567890', hint: 'Meta Business Suite → Settings → Ad accounts' },
       { key: 'business_id', label: 'Business Manager ID', placeholder: '1234567890' },
@@ -198,6 +241,11 @@ export const PROVIDERS: Provider[] = [
     color: '#2563eb',
     description: 'Call logs from your team’s phones, matched to leads by phone number.',
     usedFor: 'Call history on leads, caller reports',
+    guide: [
+      'Log in to the Callyzer web dashboard (app.callyzer.co) as the account’s admin.',
+      'Connectors → API & Webhook → API Config: copy the API access key (generate one if there is none).',
+      'Paste it in the Keys tab and press Connect. Calls from the team’s phones are checked every 5 minutes and matched to leads by phone number.',
+    ],
     fields: [
       { key: 'api_key', label: 'API access key', secret: true, required: true, hint: 'Callyzer → Connectors → API & Webhook → API Config' },
     ],
@@ -402,7 +450,8 @@ export const WHATSAPP_VENDORS: Record<WhatsAppVendor, { label: string; fields: P
       { key: 'api_key', label: 'Secret key', secret: true, required: true, hint: 'Interakt → Settings → Developer Setting → Secret Key (copy it as shown).' },
       { key: 'business_number', label: 'WhatsApp business number', required: true, placeholder: '+91 98765 43210' },
     ],
-  },  dovesoft: {
+  },
+  dovesoft: {
     label: 'Dovesoft',
     fields: [
       { key: 'api_key', label: 'API key', secret: true, required: true },

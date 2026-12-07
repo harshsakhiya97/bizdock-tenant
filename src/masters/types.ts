@@ -31,6 +31,13 @@ export type ProductRow = {
   gst_name: string | null
   /** HSN / SAC code on a GST invoice */
   hsn_code: string | null
+  /** where it came from: null = added here, 'tagmango' = synced from TagMango (read only here) */
+  source?: string | null
+  external_ref?: string | null
+  /** course level (L0, L1, L2…; a student's level is their highest course's) */
+  level?: number
+  /** a major course this course belongs to (every batch / season of it), shown on the Dashboard */
+  course_group?: string | null
 }
 
 export type BillingCompanyRow = {

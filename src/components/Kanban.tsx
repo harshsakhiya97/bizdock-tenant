@@ -20,6 +20,7 @@ export function Kanban<T>({
   onDrop,
   onOpen,
   emptyText = 'Nothing here',
+  anyOrder = false,
 }: {
   cols: KanbanCol[]
   items: T[]
@@ -33,12 +34,14 @@ export function Kanban<T>({
   onDrop: (x: T, to: string) => void
   onOpen: (x: T) => void
   emptyText?: string
+  /** cards can move to any other column (a category board), not only to a later step */
+  anyOrder?: boolean
 }) {
   const [over, setOver] = useState<string | null>(null)
   const [shown, setShown] = useState<Record<string, number>>({})
   const drag = useRef<T | null>(null)
   const idx = (k: string) => cols.findIndex((c) => c.key === k)
-  const allowed = (x: T, to: string) => idx(to) > idx(colOf(x)) && canDrop(x, to)
+  const allowed = (x: T, to: string) => (anyOrder ? to !== colOf(x) : idx(to) > idx(colOf(x))) && canDrop(x, to)
 
   return (
     <div className="board">

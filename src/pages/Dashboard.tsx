@@ -10,6 +10,7 @@ import { activeType } from '@/business/activeType'
 import { PodcastDashboard } from './PodcastDashboard'
 import { CourseDashboard } from './CourseDashboard'
 import { OwnerDashboard } from './OwnerDashboard'
+import { CourseOwnerDashboard } from './CourseOwnerDashboard'
 import { listInvoices, withInvoicePayments } from '@/invoices/api'
 import { BusinessCards } from './BusinessCards'
 import { listBookings } from '@/bookings/api'
@@ -43,6 +44,9 @@ const OWNER_DASHBOARD_FOR_ALL = true
 
 export function DashboardPage() {
   const { level } = useAuth()
+  const tenant = useTenant()
+  // course workspaces (Manifest Anything style): the course owner dashboard
+  if (tenant.extra_pages?.includes('course-dashboard')) return <CourseOwnerDashboard />
   return !OWNER_DASHBOARD_FOR_ALL && level > 1 ? <BusinessDashboard /> : <OwnerDashboard />
 }
 

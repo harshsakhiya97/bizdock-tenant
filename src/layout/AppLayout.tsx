@@ -14,8 +14,9 @@ import { APP_VERSION } from '@/config'
 import { cn } from '@/lib/cn'
 import { AiInsights } from '@/ai/AiInsights'
 import { NotificationBell } from './NotificationBell'
-import { navSections, pageMeta, tabNames, type NavItem } from './nav'
+import { menuFor, navSections, pageMeta, tabNames, type NavItem } from './nav'
 import { useTenant } from '@/tenant/useTenant'
+import { useTerm } from '@/tenant/useTerm'
 
 const STORAGE_KEY = 'bizdock.sidebarCollapsed'
 
@@ -40,6 +41,7 @@ function Shell() {
   const { pathname } = useLocation()
   const { profile, user, can, scope, level } = useAuth()
   const tenant = useTenant()
+  const term = useTerm()
   const [collapsed, setCollapsed] = useState(readCollapsed)
   const [mobileOpen, setMobileOpen] = useState(false)
   const [logoutOpen, setLogoutOpen] = useState(false)
@@ -64,7 +66,9 @@ function Shell() {
     (!i.onlyType || !type || [i.onlyType].flat().includes(type)) &&
     (i.area ? scope(i.area) !== 'none' : true) &&
     (!i.module || can(i.module, i.action ?? 'view') || Boolean(i.or && can(i.or.module, i.or.action)))
-  const sections = navSections
+  // a workspace with its own sectioned menu (extra_pages 'happy-menu'): by the business picked in the top bar
+  const look = (tenant.extra_pages ?? []).includes('happy-menu') ? 'happy' : null
+  const sections = menuFor(look, selected ? type : 'all')
     .map((s) => ({
       ...s,
       items: s.items
@@ -122,7 +126,7 @@ function Shell() {
 
   return (
       <div className="shell">
-        <aside className={cn('sidebar', collapsed && 'is-collapsed', mobileOpen && 'is-open')}>
+        <aside className={cn('sidebar', collapsed && 'is-collapsed', mobileOpen && 'is-open', look && 'is-sectioned')}>
           <div className="sidebar-brand">
             <TenantLockup />
             <button type="button" className="btn btn-ghost btn-icon" onClick={toggle} aria-label="Toggle sidebar">
@@ -145,7 +149,7 @@ function Shell() {
                         onClick={() => setOpenGroups((g) => ({ ...g, [to]: !groupOpen(to) }))}
                       >
                         <I size={17} strokeWidth={1.9} />
-                        <span className="nav-text">{label}</span>
+                        <span className="nav-text">{term(label)}</span>
                         <ChevronDown size={15} className="nav-chevron" />
                       </button>
                       {groupOpen(to) && (
@@ -153,7 +157,7 @@ function Shell() {
                           {children.map((c) => (
                             <NavLink key={c.to} to={c.to} className="nav-item nav-sub" title={c.label} onClick={() => setMobileOpen(false)}>
                               <c.icon size={16} strokeWidth={1.9} />
-                              <span className="nav-text">{c.label}</span>
+                              <span className="nav-text">{term(c.label)}</span>
                             </NavLink>
                           ))}
                         </div>
@@ -162,7 +166,7 @@ function Shell() {
                   ) : (
                     <NavLink key={to} to={to} className="nav-item" title={label} onClick={() => setMobileOpen(false)}>
                       <I size={17} strokeWidth={1.9} />
-                      <span className="nav-text">{label}</span>
+                      <span className="nav-text">{term(label)}</span>
                     </NavLink>
                   ),
                 )}
@@ -209,9 +213,9 @@ function Shell() {
                 <Menu size={18} />
               </button>
               <Icon size={19} />
-              <h1>{meta.title}</h1>
+              <h1>{term(meta.title)}</h1>
               <span className="sep">/</span>
-              <small>{meta.crumb}</small>
+              <small>{term(meta.crumb)}</small>
             </div>
             <div className="topbar-right">
               <BusinessSwitcher />

@@ -15,6 +15,7 @@ import { BookingDrawer } from '@/bookings/BookingDrawer'
 import { useBookingRefs } from '@/bookings/useBookingRefs'
 import type { BookingRow } from '@/bookings/types'
 import { useTenant } from '@/tenant/useTenant'
+import { useTerm } from '@/tenant/useTerm'
 import { freshRange, useKept } from '@/lib/useKept'
 import { listLeads, listMemberOptions, listSources } from './api'
 import { empty, listCustomerRevenue, type Revenue } from './customers'
@@ -47,6 +48,13 @@ const POD_CUST_COLS: KanbanCol[] = [
   { key: 'partial', label: 'Partial Payment', color: '#f59e0b' },
   { key: 'paid', label: 'Payment Done', color: '#22c55e' },
 ]
+/** course (Webinar) business → Students board: by what they've paid */
+const COURSE_CUST_COLS: KanbanCol[] = [
+  { key: 'none', label: 'Nothing paid yet', color: '#94a3b8' },
+  { key: 'due', label: 'Balance due', color: '#f59e0b' },
+  { key: 'paid', label: 'Fully paid', color: '#22c55e' },
+]
+const courseCol = ({ r, balance }: Row) => (r.paid <= 0 ? 'none' : balance > 0.01 ? 'due' : 'paid')
 /** the step a customer has reached: a shoot booked or done, then part paid, then fully paid */
 const custCol = ({ r, balance }: Row) => (r.count === 0 ? 'customer' : r.paid <= 0 ? 'podcast' : balance > 0.01 ? 'partial' : 'paid')
 type Pay = '' | 'paid' | 'due'
@@ -55,6 +63,7 @@ type Sort = 'newest' | 'balance' | 'billed' | 'name'
 /** Customers: every lead whose category is Closed — since when, bookings / orders, last and next, billed, received and balance. */
 export function CustomersPage() {
   const tenant = useTenant()
+  const term = useTerm()
   const navigate = useNavigate()
   const { can, scope, businesses } = useAuth()
   const { selected, sub, inScope } = useBusiness()
@@ -96,6 +105,7 @@ export function CustomersPage() {
   }
   const w = words(activeType(selected, sub))
   const isPod = activeType(selected, sub) === BT.PAID_PODCAST
+  const isCourse = activeType(selected, sub) === BT.WEBINAR
   const sourceName = (id: string | null) => sources.find((s) => s.id === id)?.name
   const ownerName = (id: string | null) => members.find((m) => m.id === id)?.name
 
@@ -186,7 +196,7 @@ export function CustomersPage() {
 
   function exportCsv() {
     const out = [
-      ['Customer', 'Phone', 'City', 'Company', 'Source', 'Customer since', w.many, 'Hours', `Last ${w.one}`, `Next ${w.one}`, 'Billed', 'GST', 'Received', 'Balance', 'Owner'],
+      [term('Customer'), 'Phone', 'City', 'Company', 'Source', term('Customer since'), w.many, 'Hours', `Last ${w.one}`, `Next ${w.one}`, 'Billed', 'GST', 'Received', 'Balance', 'Owner'],
       ...visible.map(({ l, r, balance }) => [
         fullName(l),
         l.phone,
@@ -213,13 +223,14 @@ export function CustomersPage() {
     URL.revokeObjectURL(a.href)
   }
 
-  const scopeText = { all: 'all customers', team: 'your and your team’s customers', own: 'your own customers', none: 'no customers' }[scope('leads')]
+  const cs = term('customers')
+  const scopeText = { all: `all ${cs}`, team: `your and your team’s ${cs}`, own: `your own ${cs}`, none: `no ${cs}` }[scope('leads')]
   const filtered = f.q || f.owner || f.source || f.pay || f.sort !== 'newest' || f.range.key !== 'all'
 
   return (
     <>
       <PageHead
-        title="Customers"
+        title={term('Customers')}
         subtitle={`Showing ${scopeText}${selected ? ` in ${selected.name}${sub ? ` · ${sub.name}` : ''}` : ''}.`}
         actions={
           can('leads', 'export') && (
@@ -233,7 +244,7 @@ export function CustomersPage() {
       <Flash msg={notice} dep={notice} />
 
       <div className="stat-grid">
-        <StatCard icon={Users} tone="brand" value={stats.count} label="Customers" hint={`Booked at least one ${w.one}`} onClick={showCust('Customers', () => true)} />
+        <StatCard icon={Users} tone="brand" value={stats.count} label={term('Customers')} hint={term(`Booked at least one ${w.one}`)} onClick={showCust('Customers', () => true)} />
         <StatCard icon={CalendarCheck} tone="info" value={stats.bookings} label={w.many} hint={stats.hours ? `${hrs(stats.hours)} of studio time` : undefined} onClick={showCust(w.many, (x) => x.r.count > 0)} />
         <StatCard icon={Wallet} tone="success" value={money(stats.paid)} label="Received" hint={`Billed ${money(stats.billed)}`} onClick={showCust('Received', (x) => x.r.paid > 0)} />
         <StatCard icon={AlertTriangle} tone="warning" value={money(stats.due)} label="Balance due" hint={`${stats.owing} customer${stats.owing === 1 ? '' : 's'} with payment pending`} onClick={showCust('Balance due', (x) => x.balance > 0.01)} />
@@ -266,13 +277,13 @@ export function CustomersPage() {
             <option value="due">Balance due</option>
           </Select>
           <Select className="input input-sm filter-select" value={f.sort} onChange={(e) => setF((x) => ({ ...x, sort: e.target.value as Sort }))} aria-label="Sort">
-            <option value="newest">Newest customer first</option>
+            <option value="newest">Newest {term('customer')} first</option>
             <option value="balance">Highest balance</option>
             <option value="billed">Most billed</option>
             <option value="name">Name A–Z</option>
           </Select>
           <DateRangePicker value={f.range} onChange={(r) => setF((x) => ({ ...x, range: r }))} allDates />
-          {isPod && (
+          {(isPod || isCourse) && (
             <div className="seg" role="group" aria-label="View">
               <button type="button" className={view === 'list' ? 'is-active' : undefined} onClick={() => setView('list')} title="List">
                 <List size={15} /> List
@@ -290,18 +301,18 @@ export function CustomersPage() {
         </div>
 
         {!leads || !revenue ? (
-          <div className="empty">Loading customers…</div>
+          <div className="empty">Loading {cs}…</div>
         ) : visible.length === 0 ? (
-          <Empty icon={Users}>{rows.length ? 'No customers match these filters.' : 'No customers yet. A lead becomes a customer with its first booking.'}</Empty>
-        ) : isPod && view === 'board' ? (
+          <Empty icon={Users}>{rows.length ? `No ${cs} match these filters.` : `No ${cs} yet.`}</Empty>
+        ) : (isPod || isCourse) && view === 'board' ? (
           <Kanban
-            cols={POD_CUST_COLS}
+            cols={isCourse ? COURSE_CUST_COLS : POD_CUST_COLS}
             items={visible}
             keyOf={(x) => x.l.id}
-            colOf={custCol}
-            emptyText="No customers here"
+            colOf={isCourse ? courseCol : custCol}
+            emptyText={`No ${cs} here`}
             onOpen={(x) => navigate(`/customers/${x.l.id}`)}
-            canDrop={(_, to) => (to === 'podcast' ? can('bookings', 'add') : can('bookings', 'edit') || can('bookings', 'add'))}
+            canDrop={(_, to) => !isCourse && (to === 'podcast' ? can('bookings', 'add') : can('bookings', 'edit') || can('bookings', 'add'))}
             onDrop={(x, to) => (to === 'podcast' ? void addBooking(x.l) : void recordPayment(x.l))}
             card={({ l, r, balance }) => (
               <>
@@ -330,10 +341,10 @@ export function CustomersPage() {
                 <table className="table">
                   <thead>
                     <tr>
-                      <th>Customer</th>
+                      <th>{term('Customer')}</th>
                       <th>Company</th>
                       <th>Source</th>
-                      <th>Customer since</th>
+                      <th>{term('Customer since')}</th>
                       <th className="num">{w.many}</th>
                       <th>Last {w.one}</th>
                       <th>Next {w.one}</th>

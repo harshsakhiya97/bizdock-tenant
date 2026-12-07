@@ -30,6 +30,13 @@ import { TeamReportPage } from '@/reports/TeamReportPage'
 import { FunnelReportPage } from '@/reports/FunnelReportPage'
 import { InvoicePaymentsPage } from '@/bookings/InvoicePaymentsPage'
 import { TagMangoLogsPage } from '@/integrations/TagMangoLogsPage'
+import { TmPaymentsPage } from '@/tagmango/TmPaymentsPage'
+import { TmPaymentRowsPage } from '@/tagmango/TmPaymentRowsPage'
+import { PurchasesPage } from '@/tagmango/PurchasesPage'
+import { TmInvoicePage } from '@/tagmango/TmInvoicePage'
+import { ServerListSwitch } from '@/leads/ServerListPage'
+import { CourseReportsPage } from '@/courses/CourseReportsPage'
+import { CourseGroupPage } from '@/courses/CourseGroupPage'
 import { CollectionsPage } from '@/finance/CollectionsPage'
 import { LedgerPage } from '@/finance/LedgerPage'
 import { ReconPage } from '@/finance/ReconPage'
@@ -91,6 +98,7 @@ export default function App() {
             <Route path="/join/:id" element={<ZoomJoinPage />} />
             <Route path="/:code" element={<ShortLinkPage />} />
             <Route element={<RequireAuth />}>
+              <Route path="/tm-invoice/:id" element={<TmInvoicePage />} />
               <Route
                 path="/invoices/:id/print"
                 element={
@@ -118,15 +126,20 @@ export default function App() {
                     </RequirePermission>
                   }
                 />
-                <Route path="/leads" element={<RequirePermission area="leads"><LeadsPage key="leads" /></RequirePermission>} />
+                <Route path="/leads" element={<RequirePermission area="leads"><ServerListSwitch mode="enquiries" fallback={<LeadsPage key="leads" />} /></RequirePermission>} />
                 <Route path="/leads/:id" element={<RequirePermission area="leads"><LeadPage /></RequirePermission>} />
-                <Route path="/customers" element={<RequirePermission area="leads"><CustomersPage /></RequirePermission>} />
+                <Route path="/customers" element={<RequirePermission area="leads"><ServerListSwitch mode="students" fallback={<CustomersPage />} /></RequirePermission>} />
                 <Route path="/customers/:id" element={<RequirePermission area="leads"><LeadPage /></RequirePermission>} />
                 <Route path="/invoices" element={<RequirePermission module="bookings"><InvoicesPage /></RequirePermission>} />
                 <Route path="/reports/team" element={<RequirePermission module="team_report"><TeamReportPage /></RequirePermission>} />
                 <Route path="/reports/funnel" element={<RequirePermission module="funnel_report"><FunnelReportPage /></RequirePermission>} />
                 <Route path="/invoice-payments" element={<RequirePermission module="bookings"><InvoicePaymentsPage /></RequirePermission>} />
                 <Route path="/integrations/tagmango/logs" element={<RequirePermission module="settings" action="edit"><TagMangoLogsPage /></RequirePermission>} />
+                <Route path="/tm-payments" element={<RequirePermission area="leads"><TmPaymentsPage /></RequirePermission>} />
+                <Route path="/tm-payment-rows" element={<RequirePermission area="leads"><TmPaymentRowsPage /></RequirePermission>} />
+                <Route path="/all-purchases" element={<RequirePermission area="leads"><PurchasesPage /></RequirePermission>} />
+                <Route path="/course-reports" element={<RequirePermission area="leads"><CourseReportsPage /></RequirePermission>} />
+                <Route path="/major-courses/:group" element={<RequirePermission area="leads"><CourseGroupPage /></RequirePermission>} />
                 <Route path="/collections" element={<RequirePermission module="collections"><CollectionsPage /></RequirePermission>} />
                 <Route path="/ledger" element={<RequirePermission module="ledger"><LedgerPage /></RequirePermission>} />
                 <Route path="/bank-reconciliation" element={<RequirePermission module="bank_recon"><ReconPage /></RequirePermission>} />

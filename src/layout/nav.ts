@@ -1,4 +1,4 @@
-import { BookOpenText, HandCoins, History, Landmark, Banknote, Briefcase, CalendarOff, ClipboardList, IdCard, PartyPopper, Settings2, BarChart3, BadgeIndianRupee, Zap, Blocks, GraduationCap, TrendingUp, Wallet, Building2, CalendarCheck, CalendarClock, Clock3, Contact, CreditCard, Database, FileText, Handshake, LayoutGrid, Megaphone, MessageCircle, MessageSquareText, MessagesSquare, Network, PackageCheck, Phone, PhoneCall, PhoneOutgoing, Plug, ScrollText, ShieldCheck, Sparkles, Sun, User, Users, Users2, Workflow, type LucideIcon } from 'lucide-react'
+import { ShoppingBag, BookOpenText, HandCoins, History, Landmark, Banknote, Briefcase, CalendarOff, ClipboardList, IdCard, PartyPopper, Settings2, BarChart3, BadgeIndianRupee, Zap, Blocks, GraduationCap, TrendingUp, Wallet, Building2, CalendarCheck, CalendarClock, Clock3, Contact, CreditCard, Database, FileText, Handshake, LayoutGrid, Megaphone, MessageCircle, MessageSquareText, MessagesSquare, Network, PackageCheck, Phone, PhoneCall, PhoneOutgoing, Plug, ScrollText, ShieldCheck, Sparkles, Sun, User, Users, Users2, Workflow, type LucideIcon } from 'lucide-react'
 import { type SubBusinessType } from '@/auth/auth-context'
 
 /** `module` (+ `action`, default view): only shown to people with that permission */
@@ -36,18 +36,23 @@ export const navSections: { title: string; /** no heading shown in the side menu
       { to: '/customers', label: 'Customers', icon: Contact, area: 'leads' },
       { to: '/follow-ups', label: 'Follow-ups', icon: CalendarClock, area: 'leads' },
       { to: '/meetings', label: 'My Calendar', icon: Handshake, module: 'calendar' },
-      { to: '/bookings', label: 'Studio Schedule', icon: CalendarCheck, module: 'bookings' },
+      { to: '/bookings', label: 'Studio Schedule', icon: CalendarCheck, module: 'bookings', onlyType: 'STUDIO-RENTAL' },
       // Orders: hidden for now (the page stays at /orders)
-      { to: '/booking-list', label: 'Bookings', icon: PackageCheck, module: 'booking_list' },
+      { to: '/booking-list', label: 'Bookings', icon: PackageCheck, module: 'booking_list', onlyType: 'STUDIO-RENTAL' },
       { to: '/enrolled-courses', label: 'Enrolled Courses', icon: GraduationCap, area: 'leads', onlyType: 'WEBINAR', optIn: true },
+      { to: '/course-reports', label: 'Course reports', icon: BarChart3, area: 'leads', onlyType: 'WEBINAR', optIn: true },
       { to: '/upsell', label: 'Upsell', icon: TrendingUp, area: 'leads', onlyType: 'WEBINAR', optIn: true },
       {
         to: '/billing',
         label: 'Payments',
         icon: CreditCard,
         children: [
-          { to: '/invoices', label: 'Invoices', icon: FileText, module: 'bookings' },
-          { to: '/invoice-payments', label: 'Payments', icon: BadgeIndianRupee, module: 'bookings' },
+          { to: '/invoices', label: 'Invoices', icon: FileText, module: 'bookings', onlyType: 'STUDIO-RENTAL' },
+          { to: '/invoice-payments', label: 'Payments', icon: BadgeIndianRupee, module: 'bookings', onlyType: 'STUDIO-RENTAL' },
+          // course (Webinar) businesses: course purchases (TagMango and added here)
+          { to: '/tm-payments', label: 'Invoices', icon: FileText, area: 'leads', onlyType: 'WEBINAR' },
+          { to: '/tm-payment-rows', label: 'Payments', icon: BadgeIndianRupee, area: 'leads', onlyType: 'WEBINAR' },
+          { to: '/all-purchases', label: 'Purchases', icon: ShoppingBag, area: 'leads', onlyType: 'WEBINAR' },
           { to: '/payments/logs', label: 'Razorpay', icon: ScrollText, module: 'payments' },
           { to: '/collections', label: 'Collections & EMI', icon: HandCoins, module: 'collections' },
           { to: '/ledger', label: 'Ledger', icon: BookOpenText, module: 'ledger' },
@@ -146,6 +151,57 @@ export const navSections: { title: string; /** no heading shown in the side menu
   },
 ]
 
+/** A workspace's own menu: the sections and the pages in them, by path (from navSections; a group keeps its sub-pages).
+ *  Pages not listed don't show in that menu. Chosen by tenants.extra_pages 'happy-menu' (Parikshit Sir, like Manifest Anything). */
+export type LayoutItem = string | { to: string; label?: string; icon?: LucideIcon }
+const HAPPY_TAIL: { title: string; items: LayoutItem[] }[] = [
+  { title: 'Reports', items: ['/course-reports', { to: '/reports/team', label: 'Team Report' }, { to: '/reports/funnel', label: 'Funnel Report' }] },
+  { title: 'Team', items: ['/attendance', '/hr'] },
+  { title: 'Growth', items: ['/automation', '/whatsapp', '/ai-calling', '/callyzer'] },
+  { title: 'Settings', items: ['/businesses', '/masters', '/access-control', '/integrations', '/widgets', '/activity-log'] },
+]
+const OVERVIEW = { title: 'Overview', items: ['/dashboard', '/my-day', { to: '/meetings', label: 'Calendar' }] as LayoutItem[] }
+const COURSE_BILLING = { title: 'Billing', items: ['/tm-payments', '/tm-payment-rows', '/all-purchases', '/collections', '/ledger', '/bank-reconciliation', { to: '/payments/logs', label: 'Razorpay' }] as LayoutItem[] }
+export const menuLayouts: Record<string, { title: string; items: LayoutItem[] }[]> = {
+  // Parenting Coaching (course business)
+  happy: [OVERVIEW, { title: 'Students', items: ['/leads', '/customers', '/follow-ups'] }, COURSE_BILLING, ...HAPPY_TAIL],
+  // All businesses: the course menu, and the Podcast Studio's pages
+  'happy:all': [
+    OVERVIEW,
+    { title: 'Students', items: ['/leads', '/customers', '/follow-ups'] },
+    COURSE_BILLING,
+    { title: 'Podcast Studio', items: ['/bookings', '/booking-list', { to: '/invoices', label: 'Studio invoices' }, { to: '/invoice-payments', label: 'Studio payments' }] },
+    ...HAPPY_TAIL,
+  ],
+  // Podcast Studio (Studio Rental): Pride's studio pages
+  'happy:STUDIO-RENTAL': [
+    OVERVIEW,
+    { title: 'Leads', items: ['/leads', '/customers', '/follow-ups'] },
+    { title: 'Studio', items: ['/bookings', '/booking-list'] },
+    { title: 'Billing', items: ['/invoices', '/invoice-payments', '/collections', '/ledger', '/bank-reconciliation', { to: '/payments/logs', label: 'Razorpay' }] },
+    ...HAPPY_TAIL,
+  ],
+}
+
+/** The menu for a workspace: its own layout when it has one, else the standard sections. A layout can lift a sub-page to the top level and rename it. */
+export function menuFor(look?: string | null, type?: string | null) {
+  const layout = look ? (menuLayouts[`${look}:${type}`] ?? menuLayouts[look]) : undefined
+  if (!layout) return navSections
+  const top = navSections.flatMap((s) => s.items)
+  const all = [...top, ...top.flatMap((i) => i.children ?? [])]
+  return layout.map((s) => ({
+    title: s.title,
+    hideTitle: false,
+    items: s.items
+      .map((x) => {
+        const o = typeof x === 'string' ? { to: x } : x
+        const it = all.find((i) => i.to === o.to)
+        return it ? { ...it, label: o.label ?? it.label, icon: o.icon ?? it.icon } : undefined
+      })
+      .filter((i): i is NavItem => Boolean(i)),
+  }))
+}
+
 /** Top bar title + breadcrumb for each page. */
 export const pageMeta: Record<string, { title: string; crumb: string; icon: LucideIcon }> = {
   '/my-day': { title: 'My Day', crumb: 'Today', icon: Sun },
@@ -171,6 +227,10 @@ export const pageMeta: Record<string, { title: string; crumb: string; icon: Luci
   '/reports/team': { title: 'Reports', crumb: 'Team Report', icon: BarChart3 },
   '/reports/funnel': { title: 'Reports', crumb: 'Funnel Report', icon: BarChart3 },
   '/invoice-payments': { title: 'Payments', crumb: 'Payments', icon: BadgeIndianRupee },
+  '/tm-payments': { title: 'Payments', crumb: 'Course invoices, TagMango & CRM', icon: FileText },
+  '/tm-payment-rows': { title: 'Payments', crumb: 'Payments received', icon: BadgeIndianRupee },
+  '/all-purchases': { title: 'Payments', crumb: 'Purchases: paid, given free and added here', icon: ShoppingBag },
+  '/course-reports': { title: 'Reports', crumb: 'Course reports', icon: BarChart3 },
   '/collections': { title: 'Payments', crumb: 'Collections & EMI', icon: HandCoins },
   '/ledger': { title: 'Payments', crumb: 'Ledger', icon: BookOpenText },
   '/bank-reconciliation': { title: 'Payments', crumb: 'Bank reconciliation', icon: Landmark },

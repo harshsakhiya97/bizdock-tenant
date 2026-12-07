@@ -1,5 +1,5 @@
 import { Fragment, type ReactNode } from 'react'
-import { FULL_ACCESS, MODE_ROW, MODULE_PAGE, MODULE_SECTIONS, SCOPES, getAction, getScope, setAction, setScope, type ActionRow, type ModuleDef, type Permissions, type Scope } from './catalog'
+import { FULL_ACCESS, MODE_ROW, MODULE_PAGE, sectionsFor, SCOPES, getAction, getScope, setAction, setScope, type ActionRow, type ModuleDef, type Permissions, type Scope } from './catalog'
 import { Select } from '@/components/Field'
 import { useTenant } from '@/tenant/useTenant'
 
@@ -22,7 +22,9 @@ export function AccessMatrix({
 }) {
   const span = columns.length + 1
   // pages hidden for this workspace are left out, as in the side menu
-  const hidden = useTenant().hidden_pages ?? []
+  const tenant = useTenant()
+  const hidden = tenant.hidden_pages ?? []
+  const look = (tenant.extra_pages ?? []).includes('happy-menu') ? 'happy' : null
   const shown = (m: ModuleDef) => !MODULE_PAGE[m.key] || !hidden.some((p) => MODULE_PAGE[m.key] === p || MODULE_PAGE[m.key].startsWith(`${p}/`))
   return (
     <div className="table-wrap">
@@ -38,7 +40,7 @@ export function AccessMatrix({
           </tr>
         </thead>
         <tbody>
-          {MODULE_SECTIONS.map((sec) => (
+          {sectionsFor(look).map((sec) => (
             <Fragment key={sec.title}>
               <tr className="am-section">
                 <td colSpan={span}>{sec.title}</td>

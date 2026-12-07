@@ -6,7 +6,30 @@ import { cn } from '@/lib/cn'
 import { Modal } from './Modal'
 import { Select } from '@/components/Field'
 
-export function PageHead({ title, subtitle, actions }: { title: ReactNode; subtitle?: ReactNode; actions?: ReactNode }) {
+/** A page's title row; `onExport` adds an Export CSV button (`noExport` is accepted for pages copied from other apps). */
+export function PageHead({ title, subtitle, actions, onExport }: { title: ReactNode; subtitle?: ReactNode; actions?: ReactNode; onExport?: () => void | Promise<void>; noExport?: boolean }) {
+  const [exporting, setExporting] = useState(false)
+  if (onExport)
+    actions = (
+      <>
+        {actions}
+        <button
+          type="button"
+          className="btn btn-outline"
+          disabled={exporting}
+          onClick={async () => {
+            setExporting(true)
+            try {
+              await onExport()
+            } finally {
+              setExporting(false)
+            }
+          }}
+        >
+          {exporting ? 'Exporting…' : 'Export CSV'}
+        </button>
+      </>
+    )
   return (
     <div className="row-between page-top">
       <div className="page-head">

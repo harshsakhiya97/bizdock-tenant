@@ -47,6 +47,9 @@ export function presetRange(key: Exclude<RangeKey, 'custom'>): Range {
 }
 
 /** every date: no date filter (from and to are '') */
+/** the date filters' starting value: This month (1st of the month to today) */
+export const defaultRange = (): Range => presetRange('thisMonth')
+
 export const ALL_DATES: Range = { key: 'all', from: '', to: '' }
 
 export function rangeLabel(r: Range) {
