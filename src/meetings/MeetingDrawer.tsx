@@ -635,11 +635,7 @@ export function MeetingDrawer({
                   </Select>
                 </>
               )}
-              {f.mode === 'online' && onZoom ? (
-                <>
-                  <Hint>The Zoom meeting is created on save and moves when you reschedule; its link is saved here.</Hint>
-                </>
-              ) : f.mode === 'online' ? (
+              {f.mode === 'online' && onZoom ? null : f.mode === 'online' ? (
                 <>
                   <Label htmlFor="mt-link">Meeting link</Label>
                   <TextInput id="mt-link" placeholder="https://meet.google.com/…" value={f.link} onChange={(e) => set('link', e.target.value)} disabled={!canEdit} />
