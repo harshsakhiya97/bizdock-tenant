@@ -102,9 +102,11 @@ export async function saveMeeting(tenantId: string, memberId: string | undefined
       tenant_id: tenantId,
       created_by: memberId ?? null,
     }))
-    const { error } = await db().from('meetings').insert(rows)
+    const { data, error } = await db().from('meetings').insert(rows).select('id, meeting_date')
     if (error) throw error
-    return rows.length
+    // the first session's id (its Zoom meeting is waited for after saving)
+    const first = ((data ?? []) as { id: string; meeting_date: string }[]).sort((x, y) => x.meeting_date.localeCompare(y.meeting_date))[0]
+    return { n: rows.length, id: first?.id ?? null }
   }
   const moved =
     existing.meeting_date !== input.meeting_date || existing.start_time.slice(0, 5) !== input.start_time.slice(0, 5) || existing.end_time.slice(0, 5) !== input.end_time.slice(0, 5)
@@ -129,7 +131,20 @@ export async function saveMeeting(tenantId: string, memberId: string | undefined
   }
   const { error } = await db().from('meetings').update({ ...row, reschedules }).eq('id', existing.id)
   if (error) throw error
-  return 1
+  return { n: 1, id: existing.id }
+}
+
+export type ZoomMade = { zoom_meeting_id: string | null; link: string | null; zoom_password: string | null; zoom_registration_url: string | null; zoom_error: string | null }
+/** a new meeting's Zoom meeting is made on the server: wait for it (or Zoom's error), checking every 2 seconds; null = still not there */
+export async function waitForZoom(meetingId: string, maxMs = 60_000): Promise<ZoomMade | null> {
+  const until = Date.now() + maxMs
+  while (Date.now() < until) {
+    await new Promise((r) => setTimeout(r, 2000))
+    const { data } = await db().from('meetings').select('zoom_meeting_id, link, zoom_password, zoom_registration_url, zoom_error').eq('id', meetingId).maybeSingle()
+    const r = data as ZoomMade | null
+    if (r && (r.zoom_meeting_id || r.zoom_error)) return r
+  }
+  return null
 }
 
 /** this session, or it and the later ones of its series */

@@ -193,41 +193,8 @@ function ZoomPanelInner({
       setCopied(what)
       window.setTimeout(() => setCopied(''), 1500)
     })
-  const invite = () => {
-    const when =
-      inviteDay &&
-      `${new Date(`${inviteDay.slice(0, 10)}T${(inviteTime ?? '00:00').slice(0, 5)}:00+05:30`).toLocaleString('en-IN', {
-        timeZone: 'Asia/Kolkata',
-        day: 'numeric',
-        month: 'short',
-        year: 'numeric',
-        ...(inviteTime ? { hour: 'numeric', minute: '2-digit' } : {}),
-      })}${inviteTime ? ' India' : ''}`
-    const t12 = (t: string) => new Date(`2000-01-01T${t.slice(0, 5)}:00`).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })
-    const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
-    // a recurring meeting: "Every Saturday, 11:00 am – 11:30 am India, from 6 Dec 2026 until 28 Mar 2027"
-    const repeat =
-      series && series.days.length
-        ? `Every ${series.days.map((d) => DAYS[d]).join(', ')}${inviteTime ? `, ${t12(inviteTime)}${endTime ? ` – ${t12(endTime)}` : ''} India` : ''}${
-            inviteDay ? `, from ${new Date(`${inviteDay.slice(0, 10)}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}` : ''
-          }${series.until ? ` until ${new Date(`${series.until}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}` : ''}`
-        : ''
-    return [
-      `${accountName || 'You are'} ${accountName ? 'is inviting you' : 'invited'} to a scheduled Zoom ${target.kind === 'event' ? 'webinar' : 'meeting'}.`,
-      '',
-      topic ? `Topic: ${topic}` : '',
-      repeat ? `Time: ${repeat}` : when ? `Time: ${when}` : '',
-      '',
-      registrationUrl ? 'Register and join' : `Join Zoom ${target.kind === 'event' ? 'Webinar' : 'Meeting'}`,
-      commonUrl ?? registrationUrl ?? joinUrl ?? '',
-      '',
-      zoomId ? `Meeting ID: ${zoomId.replace(/(\d{3})(\d{4})(\d+)/, '$1 $2 $3')}` : '',
-      password ? `Passcode: ${password}` : '',
-    ]
-      .filter((x, i, all) => x !== '' || (all[i - 1] !== '' && i > 0))
-      .join('\n')
-      .trim()
-  }
+  const invite = () =>
+    zoomInviteText({ kind: target.kind, accountName, topic, day: inviteDay, time: inviteTime, endTime, series, registrationUrl, link: commonUrl ?? registrationUrl ?? joinUrl, zoomId, password })
 
   return (
     <div className="zp">
@@ -376,4 +343,54 @@ function Comments({ list, empty }: { list: ZoomComment[]; empty: string }) {
       ))}
     </ul>
   )
+}
+
+/** the invitation as Zoom words it (Copy invite; Save & copy invite) */
+export function zoomInviteText(p: {
+  kind: 'meeting' | 'event'
+  accountName?: string
+  topic?: string
+  day?: string | null
+  time?: string | null
+  endTime?: string | null
+  series?: { days: number[]; until: string | null } | null
+  registrationUrl?: string | null
+  link: string | null
+  zoomId: string | null
+  password: string | null
+}) {
+  const { kind, accountName, topic, day: inviteDay, time: inviteTime, endTime, series, registrationUrl, link, zoomId, password } = p
+  const when =
+    inviteDay &&
+    `${new Date(`${inviteDay.slice(0, 10)}T${(inviteTime ?? '00:00').slice(0, 5)}:00+05:30`).toLocaleString('en-IN', {
+      timeZone: 'Asia/Kolkata',
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+      ...(inviteTime ? { hour: 'numeric', minute: '2-digit' } : {}),
+    })}${inviteTime ? ' India' : ''}`
+  const t12 = (t: string) => new Date(`2000-01-01T${t.slice(0, 5)}:00`).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })
+  const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+  // a recurring meeting: "Every Saturday, 11:00 am – 11:30 am India, from 6 Dec 2026 until 28 Mar 2027"
+  const repeat =
+    series && series.days.length
+      ? `Every ${series.days.map((d) => DAYS[d]).join(', ')}${inviteTime ? `, ${t12(inviteTime)}${endTime ? ` – ${t12(endTime)}` : ''} India` : ''}${
+          inviteDay ? `, from ${new Date(`${inviteDay.slice(0, 10)}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}` : ''
+        }${series.until ? ` until ${new Date(`${series.until}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}` : ''}`
+      : ''
+  return [
+    `${accountName || 'You are'} ${accountName ? 'is inviting you' : 'invited'} to a scheduled Zoom ${kind === 'event' ? 'webinar' : 'meeting'}.`,
+    '',
+    topic ? `Topic: ${topic}` : '',
+    repeat ? `Time: ${repeat}` : when ? `Time: ${when}` : '',
+    '',
+    registrationUrl ? 'Register and join' : `Join Zoom ${kind === 'event' ? 'Webinar' : 'Meeting'}`,
+    link ?? '',
+    '',
+    zoomId ? `Meeting ID: ${zoomId.replace(/(\d{3})(\d{4})(\d+)/, '$1 $2 $3')}` : '',
+    password ? `Passcode: ${password}` : '',
+  ]
+    .filter((x, i, all) => x !== '' || (all[i - 1] !== '' && i > 0))
+    .join('\n')
+    .trim()
 }
