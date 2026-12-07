@@ -13,6 +13,15 @@ export type Release = {
 // Newest first. The first entry is shown as "Current".
 export const releases: Release[] = [
   {
+    version: '0.56',
+    date: '2026-12-07',
+    title: 'Connect with Zoom through bizdock.in',
+    summary: 'BizDock’s Zoom app now talks to BizDock through bizdock.in, as Zoom requires for apps in its Marketplace. Nothing changes for you.',
+    improved: [
+      'Connect with Zoom (System Connections) returns through bizdock.in. Zoom accounts already connected keep working, with no need to reconnect.',
+    ],
+  },
+  {
     version: '0.55',
     date: '2026-12-07',
     title: 'BizDock’s Zoom app: one-click Connect with Zoom for every client',
