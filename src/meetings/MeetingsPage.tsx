@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useLeadsScope } from '@/business/useLeadsScope'
 import { useKept } from '@/lib/useKept'
 import { Link } from 'react-router'
-import { CalendarClock, CircleCheck, Handshake, Pencil, Plus, Presentation, Trash2, UserX } from 'lucide-react'
+import { CalendarClock, CircleCheck, Handshake, Pencil, Plus, Presentation, Trash2, UserX, Zap } from 'lucide-react'
 import { BT } from '@/auth/auth-context'
 import { useAuth } from '@/auth/useAuth'
 import { BookingDrawer } from '@/bookings/BookingDrawer'
@@ -23,6 +23,7 @@ import { PlannedDateDrawer } from '@/webinars/PlannedDateDrawer'
 import { WebinarDateDrawer } from '@/webinars/WebinarDateDrawer'
 import { WebinarDrawer } from '@/webinars/WebinarDrawer'
 import { listMeetings } from './api'
+import { InstantMeetingDrawer } from './InstantMeetingDrawer'
 import { MeetingDrawer } from './MeetingDrawer'
 import { KIND_LABEL, MEETING_STATUS, MODE_LABEL, TEAM_COLOR, type MeetingKind, type MeetingRow, type MeetingStatus } from './types'
 import { MultiSelect } from '@/components/MultiSelect'
@@ -73,6 +74,7 @@ export function MeetingsPage({ webinars: webinarsOnly = false, consultations: co
   const showCal = (!webinarsOnly && !consultOnly) || wView === 'calendar'
   const [catF, setCatF] = useKept<string[]>(`${kk}.cats`, [])
   const [status, setStatus] = useKept<MeetingStatus[]>(`${kk}.statuses`, [])
+  const [instant, setInstant] = useState(false)
   const [drawer, setDrawer] = useState<{ meeting: MeetingRow | null; date?: string; start?: string; end?: string; kind?: MeetingKind } | null>(null)
   const [book, setBook] = useState<LeadRow | null>(null)
   const [notice, setNotice] = useState<{ ok?: string; error?: string }>({})
@@ -387,6 +389,11 @@ export function MeetingsPage({ webinars: webinarsOnly = false, consultations: co
         }
         actions={
           <>
+            {!webinarsOnly && (
+              <button type="button" className="btn btn-outline" onClick={() => setInstant(true)}>
+                <Zap size={16} /> Instant meeting
+              </button>
+            )}
             {(webinarsOnly || consultOnly) && (
               <div className="seg" role="group" aria-label="View">
                 <button type="button" className={wView === 'list' ? 'is-active' : undefined} onClick={() => setWView('list')}>
@@ -644,6 +651,19 @@ export function MeetingsPage({ webinars: webinarsOnly = false, consultations: co
             </Paged>
           )}
         </section>
+      )}
+
+      {instant && (
+        <InstantMeetingDrawer
+          leads={leads}
+          members={members}
+          onClose={() => setInstant(false)}
+          onSaved={(msg) => {
+            setInstant(false)
+            setNotice({ ok: msg })
+            load()
+          }}
+        />
       )}
 
       {drawer && (
