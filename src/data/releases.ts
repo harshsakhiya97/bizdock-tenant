@@ -13,6 +13,12 @@ export type Release = {
 // Newest first. The first entry is shown as "Current".
 export const releases: Release[] = [
   {
+    version: '0.57',
+    date: '2026-12-07',
+    title: 'Dropdowns with checkboxes: left-aligned',
+    fixed: ['Multi-pick dropdowns (sources, owners, courses): the checkbox and name sit on the left.'],
+  },
+  {
     version: '0.56',
     date: '2026-12-07',
     title: 'Collections & EMI loads fast',
