@@ -192,7 +192,6 @@ export function MeetingsPage({ webinars: webinarsOnly = false, consultations: co
   const items = useMemo(() => {
     if (!meetings) return null
     const ms = visible.map((m) => {
-      const l = m.lead_id ? leadById.get(m.lead_id) : null
       const team = m.kind === 'team'
       const where = m.mode === 'online' ? MODE_LABEL.online : m.location ? `In person · ${m.location}` : MODE_LABEL.in_person
       const moved = (m.reschedules ?? []).length
