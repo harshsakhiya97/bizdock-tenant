@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type ChangeEvent } from 'react'
 import { AlertTriangle, CheckCircle2, Clock, Landmark, Upload } from 'lucide-react'
 import { useBookingRefs } from '@/bookings/useBookingRefs'
-import { Empty, PageHead, Paged, StatCard, Tabs } from '@/components/ui'
+import { Empty, PageHead, Paged, StatCard } from '@/components/ui'
 import { parseCsv } from '@/lib/csv'
 import { money } from '@/leads/labels'
 import { useTenant } from '@/tenant/useTenant'
@@ -172,7 +172,15 @@ export function ReconPage() {
           </div>
 
           <div className="panel">
-            <Tabs tabs={[...TABS]} value={tab} onChange={(t) => setTab(t as TabName)} />
+            <div className="panel-bar">
+              <div className="tabs">
+                {TABS.map((t) => (
+                  <button key={t} type="button" className={'tab' + (tab === t ? ' is-active' : '')} onClick={() => setTab(t)}>
+                    {t} <span className="muted small">{t === 'Matched' ? result.matched.length : t === 'Not in bank yet' ? result.missing.length : result.queries.length}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
             {tab === 'Queries to be resolved' &&
               (result.queries.length === 0 ? (
                 <Empty icon={CheckCircle2}>Every credit in the statement matches a payment.</Empty>
