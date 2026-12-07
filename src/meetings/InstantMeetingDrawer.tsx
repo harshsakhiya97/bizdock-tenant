@@ -14,6 +14,7 @@ import { zoomInviteText } from '@/zoom/ZoomPanel'
 import { meetingBusy, saveMeeting, type Busy } from './api'
 import { afterZoomSave, InviteToCopy, zoomResultError } from './afterZoom'
 import { MemberPicker } from './MemberPicker'
+import { ZoomBusyNote } from './ZoomBusyNote'
 import type { MeetingKind } from './types'
 
 const pad = (n: number) => String(n).padStart(2, '0')
@@ -78,6 +79,8 @@ export function InstantMeetingDrawer({
       .finally(() => setChecking(false))
   }, [tenant.id, kind])
 
+  // the time it would take now (for the Zoom account's clash note)
+  const [slot] = useState(instantTime)
   const options = useMemo(() => leads.filter((l) => !l.is_archived).map((l) => ({ value: l.id, label: `${fullName(l)} · ${l.phone}` })), [leads])
   const lead = leads.find((l) => l.id === leadId) ?? null
 
@@ -221,6 +224,7 @@ export function InstantMeetingDrawer({
                   ))}
                 </Select>
               )}
+              {zoomId && <ZoomBusyNote tenantId={tenant.id} accountId={zoomId} date={slot.date} start={slot.start} end={slot.end} />}
             </div>
           </div>
         </FormSection>

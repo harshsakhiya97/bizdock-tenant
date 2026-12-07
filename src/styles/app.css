@@ -2421,3 +2421,8 @@ tr.is-past td { opacity: .65; }
 .wa-chat-foot:has(.wa-emoji-pop) { overflow: visible; max-height: none; }
 .wa-live-tag { margin-left: 8px; height: 18px; padding: 0 7px; font-size: 10.5px; vertical-align: middle; }
 .wa-preview-pane { background: #efeae2; border-radius: 12px; padding: 14px; }
+
+/* Schedule meeting: the Zoom account already has a meeting at this time (a warning only) */
+.zoom-busy { display: flex; flex-direction: column; gap: 2px; margin-top: 8px; padding: 9px 11px; border-radius: var(--radius-sm); background: var(--warning-soft); color: var(--warning); font-size: 13px; line-height: 1.4; }
+.zoom-busy span { color: var(--text); }
+.zoom-busy small { color: var(--text-muted); }

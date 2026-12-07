@@ -18,6 +18,7 @@ import { ZoomPanel, zoomInviteText } from '@/zoom/ZoomPanel'
 import { closeMeeting, deleteMeeting, MAX_SESSIONS, meetingBusy, rescheduleMeeting, saveMeeting, sessionDates, WEEKDAYS, type Busy, type MeetingInput, type SeriesScope } from './api'
 import { afterZoomSave, InviteToCopy, zoomResultError } from './afterZoom'
 import { MemberPicker } from './MemberPicker'
+import { ZoomBusyNote } from './ZoomBusyNote'
 import { RegQuestions } from './RegQuestions'
 import { KIND_LABEL, MEETING_STATUS, MODE_LABEL, type MeetingKind, type MeetingMode, type MeetingRow, type RegQuestion } from './types'
 
@@ -633,6 +634,9 @@ export function MeetingDrawer({
                       </option>
                     ))}
                   </Select>
+                  {onZoom && canEdit && f.status === 'scheduled' && (
+                    <ZoomBusyNote tenantId={tenant.id} accountId={f.zoom_account_id} date={f.meeting_date} start={f.start_time} end={f.end_time} excludeId={meeting?.id} />
+                  )}
                 </>
               )}
               {f.mode === 'online' && onZoom ? null : f.mode === 'online' ? (
