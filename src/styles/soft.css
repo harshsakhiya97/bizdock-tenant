@@ -219,3 +219,6 @@ body:has(.drawer-backdrop, .modal-backdrop) .ai-fab:not(.is-open) { opacity: 0; 
 .sidebar.is-sectioned .nav-section-label { font-size: 10px; font-weight: 600; letter-spacing: .14em; color: var(--text-muted); padding: 14px 20px 6px; }
 .sidebar.is-sectioned .nav-item { margin: 1px 10px; padding: 0 12px; height: 38px; border-radius: 9px; font-size: 13.5px; }
 .sidebar.is-sectioned.is-collapsed .nav-item { margin: 1px 10px; padding: 0; }
+.sidebar.is-sectioned .nav-subs::before { left: 27px; }
+.sidebar.is-sectioned .nav-subs .nav-item.nav-sub { padding-left: 40px; height: 36px; }
+.sidebar.is-sectioned.is-collapsed .nav-subs .nav-item.nav-sub { padding: 0; }
