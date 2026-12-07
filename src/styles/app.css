@@ -2673,3 +2673,49 @@ tr.is-over td { box-shadow: inset 0 2px 0 var(--brand); }
 .mt-imported { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; }
 .rq-fixed { grid-template-columns: minmax(0, 1fr) auto; padding: 4px 2px; }
 .rq-fixed-name { display: inline-flex; align-items: center; gap: 6px; font-weight: 500; }
+
+/* HR */
+.hr-set { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: stretch; }
+@media (max-width: 1100px) { .hr-set { grid-template-columns: minmax(0, 1fr); } }
+.hr-set > .card { padding: 20px 22px; }
+.hr-set .form-grid { row-gap: 14px; }
+.hr-check { align-self: end; padding-bottom: 6px; }
+.hr-img { display: flex; align-items: center; justify-content: center; min-height: 72px; padding: 8px; border: 1px dashed var(--line); border-radius: 10px; background: #fff; }
+.hr-img img { max-height: 90px; max-width: 100%; object-fit: contain; }
+.hr-row { cursor: pointer; }
+.hr-row:hover td { background: var(--surface-muted); }
+.hr-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.hr-card { display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; }
+.hr-card b { font-size: 20px; }
+.hr-reason { max-width: 260px; white-space: pre-wrap; word-break: break-word; }
+.hr-sal-table td, .hr-sal-table th { white-space: nowrap; }
+.hr-sal-table tr.is-draft td { color: var(--text-muted); }
+.hr-net { display: flex; justify-content: space-between; align-items: center; padding: 12px 14px; border-radius: 10px; background: var(--surface-muted); margin: 4px 0 8px; }
+.hr-net b { font-size: 20px; }
+tr.is-past td { opacity: .65; }
+
+/* WhatsApp chats: a live chat (they wrote in the last 24 hours) */
+.wa-live-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--success); margin-left: 6px; vertical-align: middle; }
+
+/* WhatsApp chat: the compose bar (Live chat / Template, emoji, text, send) */
+.wa-compose { display: flex; align-items: center; gap: 8px; }
+.wa-mode { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; padding: 2px; gap: 2px; flex: none; }
+.wa-mode-btn { width: 34px; height: 34px; display: inline-grid; place-items: center; border: 0; background: transparent; border-radius: 8px; color: var(--text-muted); cursor: pointer; }
+.wa-mode-btn:hover:not(:disabled) { background: var(--surface-muted); color: inherit; }
+.wa-mode-btn.is-active { background: var(--brand); color: #fff; }
+.wa-mode-btn:disabled { opacity: .4; cursor: not-allowed; }
+.wa-emoji-wrap { position: relative; flex: none; }
+.wa-emoji-pop { position: absolute; bottom: 42px; right: 0; z-index: 30; width: 296px; display: grid; grid-template-columns: repeat(8, 1fr); gap: 2px; padding: 8px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 8px 24px rgba(0,0,0,.12); }
+.wa-emoji-pop button { border: 0; background: transparent; font-size: 20px; line-height: 1; padding: 6px 0; border-radius: 6px; cursor: pointer; }
+.wa-emoji-pop button:hover { background: var(--surface-muted); }
+.wa-compose-input { flex: 1; min-height: 38px; max-height: 140px; resize: vertical; }
+.wa-send { flex: none; width: 38px; height: 38px; padding: 0; display: inline-grid; place-items: center; }
+/* the emoji panel opens above the bar: don't clip it */
+.wa-chat-foot:has(.wa-emoji-pop) { overflow: visible; max-height: none; }
+.wa-live-tag { margin-left: 8px; height: 18px; padding: 0 7px; font-size: 10.5px; vertical-align: middle; }
+.wa-preview-pane { background: #efeae2; border-radius: 12px; padding: 14px; }
+
+/* Schedule meeting: the Zoom account already has a meeting at this time (a warning only) */
+.zoom-busy { display: flex; flex-direction: column; gap: 2px; margin-top: 8px; padding: 9px 11px; border-radius: var(--radius-sm); background: var(--warning-soft); color: var(--warning); font-size: 13px; line-height: 1.4; }
+.zoom-busy span { color: var(--text); }
+.zoom-busy small { color: var(--text-muted); }
