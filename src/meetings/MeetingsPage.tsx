@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useKept } from '@/lib/useKept'
 import { Link } from 'react-router'
-import { CalendarClock, CircleCheck, Handshake, Pencil, Plus, Presentation, Trash2, UserX } from 'lucide-react'
+import { CalendarClock, CircleCheck, Handshake, Pencil, Plus, Presentation, Trash2, UserX, Zap } from 'lucide-react'
 import { BT } from '@/auth/auth-context'
 import { useAuth } from '@/auth/useAuth'
 import { BookingDrawer } from '@/bookings/BookingDrawer'
@@ -22,6 +22,7 @@ import { PlannedDateDrawer } from '@/webinars/PlannedDateDrawer'
 import { WebinarDateDrawer } from '@/webinars/WebinarDateDrawer'
 import { WebinarDrawer } from '@/webinars/WebinarDrawer'
 import { listMeetings } from './api'
+import { InstantMeetingDrawer } from './InstantMeetingDrawer'
 import { MeetingDrawer } from './MeetingDrawer'
 import { KIND_LABEL, MEETING_STATUS, MODE_LABEL, TEAM_COLOR, type MeetingKind, type MeetingRow, type MeetingStatus } from './types'
 import { Select } from '@/components/Field'
@@ -61,6 +62,7 @@ export function MeetingsPage() {
   const [typeF, setTypeF] = useKept<TypeF>(`${kk}.type`, '')
   const [catF, setCatF] = useKept(`${kk}.cat`, '')
   const [status, setStatus] = useKept<'' | MeetingStatus>(`${kk}.status`, '')
+  const [instant, setInstant] = useState(false)
   const [drawer, setDrawer] = useState<{ meeting: MeetingRow | null; date?: string; start?: string; end?: string; kind?: MeetingKind } | null>(null)
   const [book, setBook] = useState<LeadRow | null>(null)
   const [notice, setNotice] = useState<{ ok?: string; error?: string }>({})
@@ -282,9 +284,14 @@ export function MeetingsPage() {
         title="My Calendar"
         subtitle="Meetings with leads, team (internal) meetings and the webinars hosted. Schedule, or drag over free time, to add a meeting or a webinar."
         actions={
-          <button type="button" className="btn btn-primary" onClick={() => schedule({ date: anchor >= today ? anchor : today })}>
-            <Plus size={16} /> Schedule
-          </button>
+          <>
+            <button type="button" className="btn btn-outline" onClick={() => setInstant(true)}>
+              <Zap size={16} /> Instant meeting
+            </button>
+            <button type="button" className="btn btn-primary" onClick={() => schedule({ date: anchor >= today ? anchor : today })}>
+              <Plus size={16} /> Schedule
+            </button>
+          </>
         }
       />
       {notice.error && <div className="alert alert-error">{notice.error}</div>}
@@ -476,6 +483,19 @@ export function MeetingsPage() {
             </Paged>
           )}
         </section>
+      )}
+
+      {instant && (
+        <InstantMeetingDrawer
+          leads={leads}
+          members={members}
+          onClose={() => setInstant(false)}
+          onSaved={(msg) => {
+            setInstant(false)
+            setNotice({ ok: msg })
+            load()
+          }}
+        />
       )}
 
       {drawer && (
