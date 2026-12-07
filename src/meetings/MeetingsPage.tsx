@@ -177,7 +177,6 @@ export function MeetingsPage() {
         meta: `${KIND_LABEL[m.kind]} · ${clock(m.start_time)} – ${clock(m.end_time)} · ${where} · ${MEETING_STATUS[m.status].label}${host ? ` · with ${host}` : ''}${moved ? ` · rescheduled ${moved}×` : ''}`,
         color: team && m.status === 'scheduled' ? TEAM_COLOR : MEETING_STATUS[m.status].color,
         faded: m.status === 'cancelled',
-        side: l?.phone,
         actions: (
           <>
             {m.status === 'scheduled' && m.mode === 'online' && m.link?.startsWith('http') && (
