@@ -226,6 +226,11 @@ function RecordingCard({ r, onChanged, onRemove, shareUrl }: { r: Recording; onC
           <Link className="link-btn" to={`/drive?folder=${r.drive_folder_id}`}>
             <HardDrive size={13} /> Open folder
           </Link>
+          {r.zoom_deleted_at ? (
+            <span className="muted"> · Deleted from Zoom (in Zoom’s trash for 30 days)</span>
+          ) : r.zoom_delete_error ? (
+            <span className="muted"> · Couldn’t delete from Zoom: {r.zoom_delete_error}</span>
+          ) : null}
         </div>
       ) : r.drive_status === 'waiting' || r.drive_status === 'copying' ? (
         <div className="muted small">Saving to Google Drive…</div>

@@ -13,6 +13,15 @@ export type Release = {
 // Newest first. The first entry is shown as "Current".
 export const releases: Release[] = [
   {
+    version: '0.62',
+    date: '2026-12-09',
+    title: 'Delete Zoom recordings after they are in Google Drive',
+    new: [
+      'System Connections → Zoom → account Settings → “Delete from Zoom after it is in Drive” (asks to confirm): once every file of a recording is in Google Drive, it goes to Zoom’s trash (Zoom deletes it after 30 days). Only recordings saved to Drive after it is ticked; BizDock keeps its own copy, summary and transcript.',
+      'Meeting → Recording: shows “Deleted from Zoom” (or why it couldn’t be deleted).',
+    ],
+  },
+  {
     version: '0.61',
     date: '2026-12-09',
     title: 'Drive: drag and drop, folder sizes; Zoom recordings sooner, in BizDock / Zoom',

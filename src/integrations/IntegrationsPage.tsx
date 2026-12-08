@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router'
-import { CheckCircle2, CircleAlert, ExternalLink, PlugZap, ScrollText } from 'lucide-react'
+import { CheckCircle2, CircleAlert, ExternalLink, PlugZap, ScrollText, Trash2 } from 'lucide-react'
 import { useAuth } from '@/auth/useAuth'
 import { Button } from '@/components/Button'
 import { Drawer } from '@/components/Drawer'
@@ -905,6 +905,9 @@ function ConnectDrawer({
   const [label, setLabel] = useState(existing?.label ?? '')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  // Zoom: "Delete from Zoom after it is in Drive" — asked in a confirm popup before it is ticked
+  const [askZoomDel, setAskZoomDel] = useState(false)
+  const zoomDel = 'zoom_delete_after_drive' in values ? values.zoom_delete_after_drive === 'Yes' : existing?.config.zoom_delete_after_drive === 'Yes'
   const Icon = provider.icon
 
   // Gemini: the models the key can use (the typed key, else the saved one), for the Model dropdown
@@ -994,6 +997,12 @@ function ConnectDrawer({
     if (provider.id === 'zoom' && 'drive_folder_id' in values) {
       config.drive_folder_id = values.drive_folder_id ?? ''
       config.drive_folder_name = values.drive_folder_name ?? ''
+    }
+    // Zoom: delete the Zoom cloud recording once every file of it is in Drive (only recordings saved to Drive after it was ticked)
+    if (provider.id === 'zoom' && 'zoom_delete_after_drive' in values) {
+      const on = values.zoom_delete_after_drive === 'Yes' && !!(config.drive_id ?? '')
+      if (on && config.zoom_delete_after_drive !== 'Yes') config.zoom_delete_since = new Date().toISOString()
+      config.zoom_delete_after_drive = on ? 'Yes' : 'No'
     }
     if (provider.id === 'zoom' && !existing) {
       config.cloud_record = 'Yes'
@@ -1257,10 +1266,38 @@ function ConnectDrawer({
               </>
             )}
             {f.hint && <Hint>{f.hint}</Hint>}
+            {provider.id === 'zoom' && f.key === 'drive_id' && values.drive_id ? (
+              <label className="check-row" style={{ marginTop: 10 }}>
+                <input
+                  type="checkbox"
+                  checked={zoomDel}
+                  onChange={(e) => (e.target.checked ? setAskZoomDel(true) : setValues((s) => ({ ...s, zoom_delete_after_drive: 'No' })))}
+                />
+                <span>
+                  <b>Delete from Zoom after it is in Drive</b>
+                  <span className="muted small" style={{ display: 'block' }}>
+                    Once every file of a recording is uploaded to Google Drive, it is moved to Zoom’s trash (Zoom keeps it there 30 days, then deletes it). Only recordings saved to Drive after you tick this; BizDock keeps its own copy, summary and transcript.
+                  </span>
+                </span>
+              </label>
+            ) : null}
           </div>
         ))}
         {showForm && existing && provider.id === 'whatsapp' && vendor === 'wati' && <WaWebhookBox />}
         {showForm && existing && provider.id === 'zoom' && <WatchedMeetings integrationId={existing.id} />}
+        <ConfirmModal
+          open={askZoomDel}
+          danger
+          icon={Trash2}
+          title="Delete recordings from Zoom?"
+          message="After each new recording is fully in Google Drive, BizDock moves it to Zoom’s trash. Zoom deletes it for good after 30 days. Recordings already in Drive are not touched."
+          confirmLabel="Yes, delete after upload"
+          onConfirm={() => {
+            setValues((s) => ({ ...s, zoom_delete_after_drive: 'Yes' }))
+            setAskZoomDel(false)
+          }}
+          onCancel={() => setAskZoomDel(false)}
+        />
         {showForm && existing && (
           <div className="muted small row" style={{ gap: 6 }}>
             <CheckCircle2 size={14} /> Last updated {ago(existing.updated_at)}
