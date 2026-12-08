@@ -13,6 +13,39 @@ export type Release = {
 // Newest first. The first entry is shown as "Current".
 export const releases: Release[] = [
   {
+    version: '0.57',
+    date: '2026-12-08',
+    title: 'Connect Google Ads in one click; removing a Zoom account',
+    summary: 'Connect your Google Ads with Google’s own login and pick the ad accounts to bring in: no Cloud project or keys to copy. Removing a Zoom account now works, and says what happens to its meetings.',
+    new: [
+      'System Connections → Google Ads → Connect Google Ads: log in with Google, press Allow, tick the ad accounts (also the ones under your manager accounts). Spend and results come in every 3 hours, the last 90 days within a few minutes. Change accounts any time.',
+      'Connected with keys already? Connect Google Ads switches the same connection over; its numbers stay. Add with keys still works.',
+    ],
+    fixed: [
+      'Zoom → View accounts → Remove: the confirm opens on top (it was hidden behind the list) and says how many meetings and webinars stay in BizDock unlinked from that Zoom account. A meeting watched for attendance no longer blocks the remove.',
+    ],
+  },
+  {
+    version: '0.56',
+    date: '2026-12-07',
+    title: 'Connect with Zoom through bizdock.in',
+    summary: 'BizDock’s Zoom app now talks to BizDock through bizdock.in, as Zoom requires for apps in its Marketplace. Nothing changes for you.',
+    improved: [
+      'Connect with Zoom (System Connections) returns through bizdock.in. Zoom accounts already connected keep working, with no need to reconnect.',
+    ],
+  },
+  {
+    version: '0.55',
+    date: '2026-12-07',
+    title: 'BizDock’s Zoom app: one-click Connect with Zoom for every client',
+    summary: 'BizDock now has its own Zoom app. Its keys are pasted once in the admin, and every client connects Zoom from System Connections with one click (Zoom’s login → Allow).',
+    new: [
+      'Admin → System Connections → Zoom app: paste the app’s Client ID, Client Secret and Secret Token once (Keys and Prompt & steps tabs, with the two URLs to copy into Zoom); see which clients have connected Zoom and which need reconnecting.',
+      'Removing BizDock from a Zoom account (Zoom → Manage → Added Apps → Remove) now disconnects it in BizDock straight away: its Zoom login is deleted and the account shows Reconnect.',
+    ],
+    improved: ['Zoom keys are read from the admin first, else from the server settings, so nothing changes for accounts already connected.'],
+  },
+  {
     version: '0.54',
     date: '2026-12-07',
     title: 'Instant meeting, copy invite on save, Zoom account clashes',

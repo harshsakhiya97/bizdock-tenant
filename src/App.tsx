@@ -10,6 +10,7 @@ import { LoginPage } from '@/pages/Login'
 import { ShortLinkPage } from '@/pages/ShortLink'
 import { ZoomConnectPage } from '@/pages/ZoomConnect'
 import { MetaConnectPage } from '@/pages/MetaConnect'
+import { GoogleConnectPage } from '@/pages/GoogleConnect'
 import { PrivacyPage, SupportPage, TermsPage } from '@/pages/Legal'
 import { ProfilePage } from '@/pages/Profile'
 import { WhatsNewPage } from '@/pages/WhatsNew'
@@ -79,6 +80,7 @@ export default function App() {
             <Route path="/embed/:code" element={<EmbedPage />} />
             <Route path="/zoom-connect" element={<ZoomConnectPage />} />
             <Route path="/meta-connect" element={<MetaConnectPage />} />
+            <Route path="/google-connect" element={<GoogleConnectPage />} />
             <Route path="/privacy-policy" element={<PrivacyPage />} />
             <Route path="/terms" element={<TermsPage />} />
             <Route path="/support" element={<SupportPage />} />

@@ -165,3 +165,78 @@ export async function funnelGoogleAdDays(tenantId: string, campaignIds: string[]
   }
   return { days, ads: names, objs }
 }
+
+/** one ad account a Google login sees (Connect Google Ads): via = the manager account it's read through ('' = directly) */
+export type GFound = { id: string; name: string | null; currency: string | null; via: string; via_name: string | null; already: boolean }
+export type GConnectResult = { ok?: boolean; pick?: boolean; message?: string; email?: string | null; accounts?: GFound[] }
+
+/**
+ * Connect Google Ads: a popup to Google's login (BizDock's Google app), where the person presses Allow; it ends on the
+ * app's /google-connect page, where they tick the ad accounts to bring in. The app waits for the result here.
+ */
+export function connectGoogle(tenantId: string) {
+  let stop = () => {}
+  const cancel = () => stop()
+  // opened straight from the click, so the browser doesn't block it
+  const win = window.open('about:blank', 'bizdock-google', 'width=620,height=760')
+  const done = new Promise<{ ok: boolean; message: string }>((resolve, reject) => {
+    if (!win) return reject(new Error('Your browser blocked the Google window: allow pop-ups for this site and try again.'))
+    let finished = false
+    let timer = 0
+    const end = (r: { ok: boolean; message: string }) => {
+      if (finished) return
+      finished = true
+      window.clearInterval(timer)
+      window.removeEventListener('message', onMsg)
+      window.setTimeout(() => {
+        try {
+          if (!win.closed) win.close()
+        } catch {
+          // already gone
+        }
+      }, r.ok ? 1500 : 0)
+      resolve(r)
+    }
+    const onMsg = (e: MessageEvent) => {
+      const d = e.data as { source?: string; ok?: boolean; message?: string } | null
+      if (d?.source === 'bizdock-google') end({ ok: !!d.ok, message: String(d.message ?? '') })
+    }
+    stop = () => end({ ok: false, message: 'Cancelled.' })
+    window.addEventListener('message', onMsg)
+    db()
+      .functions.invoke('google-oauth', {
+        body: { action: 'start', tenant_id: tenantId, back: `${window.location.origin}${import.meta.env.BASE_URL.replace(/\/$/, '')}/google-connect` },
+      })
+      .then(async ({ data, error }) => {
+        if (error || data?.error) throw new Error(await errText(error, data))
+        win.location.href = data.url
+        const startedAt = Date.now()
+        const state = String(data.state)
+        timer = window.setInterval(async () => {
+          const { data: r } = await db().rpc('google_oauth_result', { p_state: state })
+          const res = r as GConnectResult | null
+          if (res && typeof res.ok === 'boolean') end({ ok: res.ok, message: String(res.message ?? '') })
+          else if (Date.now() - startedAt > 30 * 60_000) end({ ok: false, message: 'This took too long: try again.' })
+          else if (win.closed && Date.now() - startedAt > 5000) end({ ok: false, message: 'Cancelled.' })
+        }, 2000)
+      })
+      .catch((e: Error) => {
+        finished = true
+        window.removeEventListener('message', onMsg)
+        try {
+          win.close()
+        } catch {
+          // already gone
+        }
+        reject(e)
+      })
+  })
+  return { done, cancel }
+}
+
+/** the ticked ad accounts (Connect Google Ads): saved, and the first pull starts */
+export async function finishGoogle(state: string, customerIds: string[]): Promise<string> {
+  const { data, error } = await db().functions.invoke('google-oauth', { body: { action: 'finish', state, customer_ids: customerIds } })
+  if (error || data?.error) throw new Error(await errText(error, data))
+  return String(data?.message ?? 'Google Ads connected.')
+}
