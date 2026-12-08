@@ -1,4 +1,4 @@
-import { Banknote, Briefcase, CalendarOff, ClipboardList, IdCard, PartyPopper, Settings2, BarChart3, BadgeIndianRupee, Zap, Blocks, GraduationCap, TrendingUp, Wallet, Building2, CalendarCheck, CalendarClock, Clock3, Contact, CreditCard, Database, FileText, Handshake, LayoutGrid, Megaphone, MessageCircle, MessageSquareText, MessagesSquare, Network, PackageCheck, Phone, PhoneCall, PhoneOutgoing, Plug, ScrollText, ShieldCheck, Sparkles, Sun, User, Users, Users2, Workflow, type LucideIcon } from 'lucide-react'
+import { Banknote, Briefcase, CalendarOff, ClipboardList, IdCard, PartyPopper, Settings2, BarChart3, BadgeIndianRupee, Zap, Blocks, GraduationCap, TrendingUp, Wallet, Building2, CalendarCheck, CalendarClock, Clock3, Contact, CreditCard, Database, FileText, Handshake, HardDrive, LayoutGrid, Megaphone, MessageCircle, MessageSquareText, MessagesSquare, Network, PackageCheck, Phone, PhoneCall, PhoneOutgoing, Plug, ScrollText, ShieldCheck, Sparkles, Sun, User, Users, Users2, Workflow, type LucideIcon } from 'lucide-react'
 import { type SubBusinessType } from '@/auth/auth-context'
 
 /** `module` (+ `action`, default view): only shown to people with that permission */
@@ -39,6 +39,7 @@ export const navSections: { title: string; /** no heading shown in the side menu
       { to: '/bookings', label: 'Studio Schedule', icon: CalendarCheck, module: 'bookings' },
       // Orders: hidden for now (the page stays at /orders)
       { to: '/booking-list', label: 'Bookings', icon: PackageCheck, module: 'booking_list' },
+      { to: '/drive', label: 'Drive', icon: HardDrive, module: 'drive', or: { module: 'settings', action: 'edit' } },
       { to: '/enrolled-courses', label: 'Enrolled Courses', icon: GraduationCap, area: 'leads', onlyType: 'WEBINAR', optIn: true },
       { to: '/upsell', label: 'Upsell', icon: TrendingUp, area: 'leads', onlyType: 'WEBINAR', optIn: true },
       {
@@ -187,6 +188,7 @@ export const pageMeta: Record<string, { title: string; crumb: string; icon: Luci
   '/whatsapp': { title: 'WhatsApp', crumb: 'Chats & campaigns', icon: MessageCircle },
   '/businesses': { title: 'Businesses', crumb: 'Overview', icon: Building2 },
   '/integrations': { title: 'System Connections', crumb: 'Third-party integrations', icon: Plug },
+  '/drive': { title: 'Drive', crumb: 'Google Drive', icon: HardDrive },
   '/access-control': { title: 'Access Control', crumb: 'Team & roles', icon: ShieldCheck },
   '/profile': { title: 'My Profile', crumb: 'Overview', icon: User },
   '/whats-new': { title: "What's New", crumb: 'Version history', icon: Sparkles },

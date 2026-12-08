@@ -3,7 +3,7 @@ import { db } from '@/lib/supabase'
 import { cidText, finishGoogle, type GConnectResult } from '@/google/api'
 
 /**
- * <app>/google-connect?state=…: where the Connect Google Ads popup ends. Lists the ad accounts the Google login sees,
+ * <app>/google-connect?state=…: where the Connect Google Ads / Connect Google Drive popup ends (Google Ads: Lists the ad accounts the Google login sees,
  * the person ticks which to bring in and presses Connect; then it shows how it went and closes.
  */
 export function GoogleConnectPage() {
@@ -41,7 +41,7 @@ export function GoogleConnectPage() {
           window.setTimeout(() => window.close(), 1500)
         }
       } else if (++tries < 10) window.setTimeout(() => void read(), 800)
-      else setR({ ok: false, message: 'Couldn’t read how it went: check System Connections → Google Ads.' })
+      else setR({ ok: false, message: 'Couldn’t read how it went: check System Connections.' })
     }
     void read()
     return () => {
@@ -136,7 +136,8 @@ export function GoogleConnectPage() {
   }
 
   const icon = !r ? '⏳' : r.ok ? '✅' : '⚠️'
-  const title = !r ? 'Connecting Google Ads…' : r.ok ? 'Google Ads connected' : 'Google Ads not connected'
+  const what = r?.kind === 'drive' ? 'Google Drive' : 'Google Ads'
+  const title = !r ? 'Connecting Google…' : r.ok ? `${what} connected` : `${what} not connected`
   return (
     <div style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', background: 'var(--bg, #f6f7f9)', padding: 16 }}>
       <div className="card" style={{ maxWidth: 400, width: '100%', padding: '28px 32px', textAlign: 'center' }}>

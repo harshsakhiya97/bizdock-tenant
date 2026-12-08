@@ -13,6 +13,18 @@ export type Release = {
 // Newest first. The first entry is shown as "Current".
 export const releases: Release[] = [
   {
+    version: '0.58',
+    date: '2026-12-08',
+    title: 'Google Drive inside BizDock, and Zoom recordings saved into it',
+    summary: 'Connect your Google Drives and use them from the new Drive page, without opening Google Drive. Each Zoom account can save every recording into the Drive and folder you pick.',
+    new: [
+      'System Connections → Google Drive → Connect Google Drive: Google’s login → Allow. Connect as many Drives as you use (Connect another Drive); View accounts → Reconnect / Remove.',
+      'Drive (side menu, and in Access Control): search on top with New folder and Upload; the Drive picker and My Drive · Shared with me · Recent · Starred · Trash; folders, list or grid, open / preview, download (Google Docs as PDF), star, rename; drag files in to upload. Move to trash asks first and can be restored from Trash.',
+      'Zoom account → Settings → Save recordings in Google Drive: pick the Drive, then a folder (browse, or create a new one). Every file Zoom gives (video, audio, transcript, chat…), past and new, goes into <folder> / month / date · meeting.',
+      'Each recording shows “Saving to Google Drive…” or “Saved to Google Drive · Open folder”.',
+    ],
+  },
+  {
     version: '0.57',
     date: '2026-12-08',
     title: 'Connect Google Ads in one click; removing a Zoom account',

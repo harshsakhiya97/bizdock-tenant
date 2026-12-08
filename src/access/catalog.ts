@@ -83,6 +83,16 @@ export const MODULE_SECTIONS: { title: string; modules: ModuleDef[] }[] = [
       },
 
       { key: 'booking_list', label: 'Bookings', open: { kind: 'action', module: 'booking_list', action: 'view', hint: 'The list of bookings (add / edit / delete as in Studio Schedule)' }, actions: [] },
+      {
+        key: 'drive',
+        label: 'Drive',
+        open: { kind: 'action', module: 'drive', action: 'view', hint: 'The workspace’s Google Drive: browse, open and download (System Connections → Google Drive)' },
+        actions: [
+          { module: 'drive', action: 'add', label: 'Upload files and make folders' },
+          { module: 'drive', action: 'edit', label: 'Rename, star and restore' },
+          { module: 'drive', action: 'delete', label: 'Move to trash', hint: 'Into Google Drive’s Trash (restorable for 30 days)' },
+        ],
+      },
     ],
   },
   {

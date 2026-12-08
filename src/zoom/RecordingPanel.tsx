@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Check, Copy, Download, FileAudio, Link2, Plus, RefreshCw, Sparkles, Trash2, Upload } from 'lucide-react'
+import { Link } from 'react-router'
+import { Check, Copy, Download, FileAudio, HardDrive, Link2, Plus, RefreshCw, Sparkles, Trash2, Upload } from 'lucide-react'
 import { Md } from '@/ai/AiInsights'
 import { Button } from '@/components/Button'
 import { Drawer } from '@/components/Drawer'
@@ -219,6 +220,18 @@ function RecordingCard({ r, onChanged, onRemove, shareUrl }: { r: Recording; onC
         </div>
       )}
       {r.copy_error && r.copy_status === 'done' && <div className="muted small">{r.copy_error}</div>}
+      {r.drive_status === 'done' && r.drive_folder_id ? (
+        <div className="small">
+          <span className="muted">Saved to Google Drive ·</span>{' '}
+          <Link className="link-btn" to={`/drive?folder=${r.drive_folder_id}`}>
+            <HardDrive size={13} /> Open folder
+          </Link>
+        </div>
+      ) : r.drive_status === 'waiting' || r.drive_status === 'copying' ? (
+        <div className="muted small">Saving to Google Drive…</div>
+      ) : r.drive_status === 'error' ? (
+        <div className="muted small">Couldn’t save to Google Drive: {r.drive_error}</div>
+      ) : null}
 
       <div className="rec-section">
         <div className="rec-section-head">

@@ -1,4 +1,4 @@
-import { Bot, ChartNoAxesColumn, CreditCard, Sparkles, Megaphone, MessageCircle, PhoneCall, PhoneOutgoing, Plug, Video, type LucideIcon } from 'lucide-react'
+import { Bot, ChartNoAxesColumn, CreditCard, HardDrive, Sparkles, Megaphone, MessageCircle, PhoneCall, PhoneOutgoing, Plug, Video, type LucideIcon } from 'lucide-react'
 
 /** the scopes a Zoom Server-to-Server app needs for BizDock (Add with keys) */
 export const ZOOM_KEYS_SCOPES: { label: string; items: string[] }[] = [
@@ -105,7 +105,7 @@ export const claudeKeyPrompt = () => `In Chrome I'm logged in to the Anthropic C
 3. When the key is shown (it starts with sk-ant-), stop and tell me "Copy the API key now".
 4. Then open Settings → Billing and tell me (no secrets) the credit balance, so I know the key can be used.`
 
-export type ProviderId ='whatsapp' | 'facebook_ads' | 'callyzer' | 'zoom' | 'voice_call' | 'perisclaw' | 'razorpay' | 'google_ads' | 'gemini' | 'hellorix' | 'claude'
+export type ProviderId ='whatsapp' | 'facebook_ads' | 'callyzer' | 'zoom' | 'voice_call' | 'perisclaw' | 'razorpay' | 'google_ads' | 'google_drive' | 'gemini' | 'hellorix' | 'claude'
 export type ProviderField = {
   key: string
   label: string
@@ -219,6 +219,16 @@ export const PROVIDERS: Provider[] = [
     ],
   },
   {
+    id: 'google_drive',
+    name: 'Google Drive',
+    icon: HardDrive,
+    color: '#188038',
+    description: 'Your Google Drives inside BizDock (the Drive page), and Zoom recordings saved into them. Connect as many as you use.',
+    usedFor: 'Drive page (files and folders), Zoom recordings (each Zoom account picks its Drive and folder)',
+    fields: [],
+    multiple: true,
+  },
+  {
     id: 'gemini',
     name: 'Gemini AI',
     icon: Sparkles,
@@ -304,6 +314,7 @@ export const PROVIDERS: Provider[] = [
       { key: 'host_key', label: 'Host key', placeholder: '6-digit host key', hint: 'Zoom → Profile → Host key. Shown when someone joins, to claim host if Zoom opens them as a guest.' },
       { key: 'cloud_record', label: 'Cloud-record meetings', options: ['Yes', 'No'], hint: 'Needed to fetch the in-meeting chat afterwards.' },
       { key: 'is_default', label: 'Default account', options: ['No', 'Yes'], hint: 'Picked first for new meetings and workflow steps.' },
+      { key: 'drive_id', label: 'Save recordings in Google Drive', hint: 'Every file Zoom gives (video, audio, transcript, chat…), past and new, into the picked Drive and folder, by month and meeting. Connect Google Drive first.' },
     ],
   },
   {

@@ -26,6 +26,10 @@ export type Recording = {
   ai_status: 'waiting' | 'done' | 'error' | 'skipped'
   ai_error: string | null
   ai_at: string | null
+  /** the copy in the client's Google Drive (Zoom accounts with “Save recordings in Google Drive”) */
+  drive_status?: 'waiting' | 'copying' | 'done' | 'error' | 'gone' | null
+  drive_folder_id?: string | null
+  drive_error?: string | null
   created_at: string
 }
 export type RecTarget = { kind: 'meeting' | 'event'; id: string }

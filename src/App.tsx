@@ -11,6 +11,7 @@ import { ShortLinkPage } from '@/pages/ShortLink'
 import { ZoomConnectPage } from '@/pages/ZoomConnect'
 import { MetaConnectPage } from '@/pages/MetaConnect'
 import { GoogleConnectPage } from '@/pages/GoogleConnect'
+import { DrivePage } from '@/drive/DrivePage'
 import { PrivacyPage, SupportPage, TermsPage } from '@/pages/Legal'
 import { ProfilePage } from '@/pages/Profile'
 import { WhatsNewPage } from '@/pages/WhatsNew'
@@ -141,6 +142,7 @@ export default function App() {
                   }
                 />
                 <Route path="/meetings" element={<RequirePermission module="calendar"><MeetingsPage /></RequirePermission>} />
+                <Route path="/drive" element={<RequirePermission module="drive" orModule="settings" orAction="edit"><DrivePage /></RequirePermission>} />
                 <Route path="/attendance" element={<RequirePermission area="attendance"><AttendancePage /></RequirePermission>} />
                 <Route path="/hr/holidays" element={<OwnerOnly><HolidaysPage /></OwnerOnly>} />
                 <Route path="/hr/leaves" element={<OwnerOnly><LeavesPage /></OwnerOnly>} />
