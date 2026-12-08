@@ -57,6 +57,8 @@ export type MeetingRow = {
   zoom_import?: boolean
   /** the registration form's questions (sent to Zoom) */
   reg_questions: RegQuestion[]
+  /** what the meeting is for: 'studio_visit' = a Studio visit (Studio Rental, booked from a follow-up); null = an ordinary meeting */
+  purpose?: string | null
   created_by: string | null
   created_at: string
   updated_at: string

@@ -1,7 +1,10 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { getLead } from '@/leads/api'
 import type { LeadRow } from '@/leads/types'
 import { MeetingDrawer } from '@/meetings/MeetingDrawer'
+import { createStudioVisit, STUDIO_VISIT_MINUTES } from '@/meetings/api'
+import { isStudioVisitFunnel } from '@/funnels/podSteps'
+import { db } from '@/lib/supabase'
 import { useAuth } from '@/auth/useAuth'
 import { Button } from '@/components/Button'
 import { Hint, Label, Select, TextArea, TextInput } from '@/components/Field'
@@ -53,6 +56,28 @@ export function CompleteModal({
   const today = dayFromToday(0)
   const pick = (days: number) => setNext((n) => ({ ...n, due_at: dayFromToday(days) }))
 
+  // Studio Rental leads only: "Will visit the studio" (optional) → a 15-minute in-person Studio visit for whoever logs this
+  const [studioFunnel, setStudioFunnel] = useState(false)
+  useEffect(() => {
+    const fid = followUp.leads?.funnel_id
+    if (!fid) return
+    void db()
+      .from('funnels')
+      .select('name')
+      .eq('id', fid)
+      .maybeSingle()
+      .then(({ data }) => setStudioFunnel(isStudioVisitFunnel((data as { name: string } | null)?.name)))
+  }, [followUp.leads?.funnel_id])
+  const [visit, setVisit] = useState({ on: false, date: '', time: '' })
+  const showVisit = studioFunnel && !meeting && cat !== 'not_interested' && can('meetings', 'add')
+
+  /** books the Studio visit, if ticked */
+  async function bookVisit() {
+    if (!showVisit || !visit.on || !me) return ''
+    await createStudioVisit(tenant.id, me, { id: followUp.lead_id, business_id: followUp.leads?.business_id ?? null, sub_business_id: followUp.leads?.sub_business_id ?? null }, visit.date, visit.time)
+    return ' Studio visit booked.'
+  }
+
   /** the follow-up marked done (no next one) once the meeting is booked */
   async function finishWithMeeting(msg: string) {
     try {
@@ -78,6 +103,10 @@ export function CompleteModal({
     }
     if (!ends && !next.due_at) return setError('Pick the next follow-up date.')
     if (!ends && next.due_at < today) return setError('That date has passed — pick today or a later date.')
+    if (showVisit && visit.on) {
+      if (!visit.date || !visit.time) return setError('Pick the studio visit’s date and time.')
+      if (visit.date < today) return setError('The studio visit date has passed — pick today or a later date.')
+    }
     setBusy(true)
     setError(null)
     try {
@@ -90,7 +119,8 @@ export function CompleteModal({
       )
       if (cat !== current) await setLeadCategory(tenant.id, me, followUp.lead_id, cat)
       if (ends) await clearLeadFollowUps(followUp.lead_id)
-      onSaved(`Follow-up with ${name} marked done${ends ? '; no more follow-ups' : ' and the next one scheduled'}.`)
+      const booked = await bookVisit()
+      onSaved(`Follow-up with ${name} marked done${ends ? '; no more follow-ups' : ' and the next one scheduled'}.${booked}`)
     } catch (e) {
       setError((e as Error).message)
       setBusy(false)
@@ -162,6 +192,34 @@ export function CompleteModal({
           </Select>
           {ends && <Hint>No next follow-up is needed; any pending one for this lead is cancelled.</Hint>}
         </div>
+        {showVisit && (
+          <div className="span-2 check-box">
+            <label className="row" style={{ gap: 8, cursor: 'pointer' }}>
+              <input type="checkbox" checked={visit.on} onChange={(e) => setVisit((v) => ({ ...v, on: e.target.checked }))} />
+              <b>Will visit the studio</b>
+              <span className="muted small">(optional)</span>
+            </label>
+            {visit.on && (
+              <div className="form-grid" style={{ marginTop: 10 }}>
+                <div>
+                  <Label htmlFor="c-sv-date" required>
+                    Visit date
+                  </Label>
+                  <TextInput id="c-sv-date" type="date" min={today} value={visit.date} onChange={(e) => setVisit((v) => ({ ...v, date: e.target.value }))} />
+                </div>
+                <div>
+                  <Label htmlFor="c-sv-time" required>
+                    Time
+                  </Label>
+                  <TextInput id="c-sv-time" type="time" value={visit.time} onChange={(e) => setVisit((v) => ({ ...v, time: e.target.value }))} />
+                </div>
+                <div className="span-2">
+                  <Hint>Books a {STUDIO_VISIT_MINUTES}-minute in-person Studio visit on your calendar (no link). Mark it Done / No-show, or reschedule it, in Meetings.</Hint>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
         {meeting && (
           <div className="span-2 note">
             <b>Book the meeting</b>

@@ -12,6 +12,8 @@ import { CALL_CATEGORIES, DAY_ONLY_TIME, ENDS_FOLLOW_UPS, dayFromToday, dueText 
 import type { MemberOption, Option, Temperature } from '@/leads/types'
 import { db } from '@/lib/supabase'
 import { cn } from '@/lib/cn'
+import { createStudioVisit, STUDIO_VISIT_MINUTES } from '@/meetings/api'
+import { isStudioVisitFunnel } from '@/funnels/podSteps'
 import { useTenant } from '@/tenant/useTenant'
 import { Conversation } from '@/integrations/WaLogsPage'
 import { listLeadMessages } from './api'
@@ -77,7 +79,7 @@ export function FollowUpsTab({
   openAi?: number
 }) {
   const tenant = useTenant()
-  const { membership } = useAuth()
+  const { membership, can } = useAuth()
   const me = membership?.id
   const [tab, setTab] = useState<'calls' | 'callyzer' | 'whatsapp' | 'ai'>(() => (openAi && ai ? 'ai' : 'calls'))
   useEffect(() => {
@@ -101,6 +103,10 @@ export function FollowUpsTab({
   const ends = !!cat && ENDS_FOLLOW_UPS.includes(cat)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  // Studio Rental leads only: "Will visit the studio" (optional) → a 15-minute in-person Studio visit for whoever logs the call
+  const [studioLead, setStudioLead] = useState<{ business_id: string | null; sub_business_id: string | null } | null>(null)
+  const [visit, setVisit] = useState({ on: false, date: '', time: '' })
+  const showVisit = !!studioLead && cat !== 'not_interested' && can('meetings', 'add')
 
   const load = useCallback(() => {
     db()
@@ -112,7 +118,18 @@ export function FollowUpsTab({
     listLeadMessages(leadId).then(setMsgs).catch(() => setMsgs([]))
     // Callyzer calls: every call with the lead's number
     void (async () => {
-      const { data: l } = await db().from('leads').select('phone, temperature').eq('id', leadId).maybeSingle()
+      const { data: l } = await db().from('leads').select('phone, temperature, business_id, sub_business_id, funnel_id').eq('id', leadId).maybeSingle()
+      // Studio Rental leads: the "Will visit the studio" tick
+      if (l?.funnel_id)
+        void db()
+          .from('funnels')
+          .select('name')
+          .eq('id', l.funnel_id as string)
+          .maybeSingle()
+          .then(({ data: f }) =>
+            setStudioLead(isStudioVisitFunnel((f as { name: string } | null)?.name) ? { business_id: (l.business_id as string | null) ?? null, sub_business_id: (l.sub_business_id as string | null) ?? null } : null),
+          )
+      else setStudioLead(null)
       const t = (l?.temperature ?? null) as Temperature | null
       setLeadCat(t)
       setCat(t && CALL_CATEGORIES.some((c) => c.value === t) ? t : '')
@@ -162,6 +179,10 @@ export function FollowUpsTab({
     if (!cat) return setError('Pick the lead’s category.')
     if (!ends && !next) return setError('Pick the next call date.')
     if (!ends && next < dayPlus(0)) return setError('That date has passed — pick today or a later date.')
+    if (showVisit && visit.on) {
+      if (!visit.date || !visit.time) return setError('Pick the studio visit’s date and time.')
+      if (visit.date < dayPlus(0)) return setError('The studio visit date has passed — pick today or a later date.')
+    }
     setBusy(true)
     setError(null)
     try {
@@ -176,12 +197,14 @@ export function FollowUpsTab({
       if (cat !== leadCat) await setLeadCategory(tenant.id, me, leadId, cat)
       // Not interested / Closed: no more follow-ups
       if (ends) await clearLeadFollowUps(leadId)
+      const booked = showVisit && visit.on && me ? (await createStudioVisit(tenant.id, me, { id: leadId, ...studioLead! }, visit.date, visit.time), ' Studio visit booked.') : ''
+      setVisit({ on: false, date: '', time: '' })
       setSummary('')
       setOutcome('')
       setNext('')
       setCompleting(null)
       load()
-      onChanged(ends ? 'Call logged; no more follow-ups for this lead.' : 'Call logged and next follow-up set.')
+      onChanged((ends ? 'Call logged; no more follow-ups for this lead.' : 'Call logged and next follow-up set.') + booked)
     } catch (e) {
       setError((e as Error).message)
     } finally {
@@ -275,6 +298,34 @@ export function FollowUpsTab({
                       </div>
                     </div>
                   </>
+                )}
+                {showVisit && (
+                  <div className="fc-full check-box">
+                    <label className="row" style={{ gap: 8, cursor: 'pointer' }}>
+                      <input type="checkbox" checked={visit.on} onChange={(e) => setVisit((v) => ({ ...v, on: e.target.checked }))} />
+                      <b>Will visit the studio</b>
+                      <span className="muted small">(optional)</span>
+                    </label>
+                    {visit.on && (
+                      <div className="row" style={{ gap: 12, marginTop: 10, flexWrap: 'wrap', alignItems: 'flex-end' }}>
+                        <div>
+                          <Label htmlFor="fc-sv-date" required>
+                            Visit date
+                          </Label>
+                          <input id="fc-sv-date" className="input" type="date" min={dayPlus(0)} value={visit.date} onChange={(e) => setVisit((v) => ({ ...v, date: e.target.value }))} />
+                        </div>
+                        <div>
+                          <Label htmlFor="fc-sv-time" required>
+                            Time
+                          </Label>
+                          <input id="fc-sv-time" className="input" type="time" value={visit.time} onChange={(e) => setVisit((v) => ({ ...v, time: e.target.value }))} />
+                        </div>
+                        <span className="muted small" style={{ paddingBottom: 8 }}>
+                          Books a {STUDIO_VISIT_MINUTES}-minute in-person Studio visit on your calendar (no link). Mark it Done / No-show, or reschedule it, in Meetings.
+                        </span>
+                      </div>
+                    )}
+                  </div>
                 )}
                 <div className="fc-full">
                   <Label htmlFor="fc-sum" required={needNote}>

@@ -10,7 +10,8 @@ import { BadgeIndianRupee, CalendarCheck, CalendarClock, Download, KanbanSquare,
 import { useAuth } from '@/auth/useAuth'
 import { useBusiness } from '@/business/useBusiness'
 import { activeType } from '@/business/activeType'
-import { POD_STEPS, STUDIO_STEPS, listPodBoard, listPodFacts, type PodBoardFacts, type PodFacts } from '@/funnels/podSteps'
+import { POD_STEPS, STUDIO_STEPS, STUDIO_STEPS_NO_VISIT, isStudioVisitFunnel, listPodBoard, listPodFacts, type PodBoardFacts, type PodFacts } from '@/funnels/podSteps'
+import { listStudioVisits, type StudioVisitFacts } from '@/meetings/api'
 import { Kanban, useBoardView, type KanbanCol } from '@/components/Kanban'
 import { Act, Acts } from '@/components/Acts'
 import { useAiRows } from '@/ai/insights'
@@ -45,6 +46,12 @@ const POD_COLS: KanbanCol[] = [
 ]
 /** Creative Studio → Leads board: no meetings */
 const STUDIO_COLS: KanbanCol[] = POD_COLS.filter((c) => c.key !== 'meetings')
+/** Studio Rental (its funnel in view): a Studio Visit column before Closed — the leads with a Studio visit booked */
+const STUDIO_VISIT_COLS: KanbanCol[] = [
+  ...STUDIO_COLS.filter((c) => c.key === 'leads' || c.key === 'followups'),
+  { key: 'studio_visit', label: 'Studio Visit', color: '#f59e0b' },
+  ...STUDIO_COLS.filter((c) => c.key === 'closed' || c.key === 'not_interested'),
+]
 const EMPTY: Filters = { q: '', funnel: '', sheet: '', source: '', temp: '', owner: '', followUp: '', form: '', step: '', archived: false, sort: 'newest', range: ALL_DATES }
 // the lead's creation date in the picked range
 const inRange = (iso: string, r: Range) => r.key === 'all' || ((d) => d >= r.from && d <= r.to)(isoDay(new Date(iso)))
@@ -97,7 +104,6 @@ export function LeadsPage({ customers = false }: { customers?: boolean }) {
   const pod = !customers && activeType(selected, sub) === BT.PAID_PODCAST
   // Creative Studio (Studio Rental): the same Funnel step filter with its own steps (Opt-in → Follow-ups → Closed / Not interested)
   const stepped = pod || (!customers && studio)
-  const STEPS = pod ? POD_STEPS : STUDIO_STEPS
 
   const [allLeads, setLeads] = useState<LeadRow[] | null>(null)
   const first = useRef(true)
@@ -195,9 +201,19 @@ export function LeadsPage({ customers = false }: { customers?: boolean }) {
       () => setFuDone(new Set()),
     )
   }, [stepped, pod, tenant.id])
+  // Studio Rental: each lead's Studio visits (planned / done / no-show), for the Studio visit steps
+  const [visits, setVisits] = useState<Map<string, StudioVisitFacts>>(new Map())
+  useEffect(() => {
+    if (!stepped || pod) return
+    retryOnce(() => listStudioVisits(tenant.id)).then(setVisits, () => setVisits(new Map()))
+  }, [stepped, pod, tenant.id])
   const factsOf = useCallback(
-    (id: string): PodFacts | undefined => (pod ? podFacts.get(id) : { vsl: false, booked: false, done: false, noshow: false, fu: fuDone.has(id) }),
-    [pod, podFacts, fuDone],
+    (id: string): PodFacts | undefined => {
+      if (pod) return podFacts.get(id)
+      const v = visits.get(id)
+      return { vsl: false, booked: false, done: false, noshow: false, fu: fuDone.has(id), sv: !!v?.planned, svDone: !!v?.done, svNoShow: !!v?.noshow }
+    },
+    [pod, podFacts, fuDone, visits],
   )
 
   /** the row's Follow-up button: mark the pending follow-up done (or record one done now) */
@@ -244,6 +260,9 @@ export function LeadsPage({ customers = false }: { customers?: boolean }) {
     () => funnels.filter((f) => !selected || (f.business_id === selected.id && (!sub || f.sub_business_id === sub.id))),
     [funnels, selected, sub],
   )
+  // the Funnel step filter's steps (and the board's Studio Visit column): only where the Studio Rental funnel is in view
+  const withVisits = !pod && scopedFunnels.some((f) => isStudioVisitFunnel(f.name)) && (!filters.funnel || isStudioVisitFunnel(funnels.find((f) => f.id === filters.funnel)?.name))
+  const STEPS = pod ? POD_STEPS : withVisits ? STUDIO_STEPS : STUDIO_STEPS_NO_VISIT
   // no Funnel / Source filter in any business: all funnels (Studio Rental with one funnel: that one)
   const funnel = studio && scopedFunnels.length === 1 ? scopedFunnels[0] : null
   // the Sheet filter: the sheets of the funnels in view (one funnel open: its sheets)
@@ -371,6 +390,7 @@ export function LeadsPage({ customers = false }: { customers?: boolean }) {
     if (l.temperature === 'closed' || k === 'won') return 'closed'
     const b = board?.get(l.id)
     if (pod && b && (b.m_booked || b.m_done || b.m_noshow)) return 'meetings'
+    if (!pod && withVisits && visits.get(l.id)?.planned) return 'studio_visit'
     if (b && b.fu_done > 0) return 'followups'
     return 'leads'
   }
@@ -401,6 +421,14 @@ export function LeadsPage({ customers = false }: { customers?: boolean }) {
       const ra = rank(fa)
       const key = (f: PodBoardFacts | undefined) => `${f?.meeting_on ?? ''} ${f?.meeting_at ?? ''}`
       return ra - rank(fb) || (ra === 3 ? key(fb).localeCompare(key(fa)) : key(fa).localeCompare(key(fb)))
+    }
+    if (col === 'studio_visit') {
+      const va = visits.get(a.id)
+      const vb = visits.get(b.id)
+      const rank = (v: StudioVisitFacts | undefined) => (!v ? 4 : v.done ? 3 : v.status === 'scheduled' ? (v.on === today ? 0 : v.on > today ? 1 : 2) : 2)
+      const ra = rank(va)
+      const key = (v: StudioVisitFacts | undefined) => `${v?.on ?? ''} ${v?.at ?? ''}`
+      return ra - rank(vb) || (ra >= 2 ? key(vb).localeCompare(key(va)) : key(va).localeCompare(key(vb)))
     }
     if (col === 'closed') {
       const rank = (f: PodBoardFacts | undefined) => (!f?.shoot_on ? 2 : f.shoot_on >= today ? 0 : 1)
@@ -832,7 +860,7 @@ export function LeadsPage({ customers = false }: { customers?: boolean }) {
             <div className="empty">Loading the board…</div>
           ) : (
             <Kanban
-              cols={pod ? POD_COLS : STUDIO_COLS}
+              cols={pod ? POD_COLS : withVisits ? STUDIO_VISIT_COLS : STUDIO_COLS}
               items={visible}
               keyOf={(l) => l.id}
               colOf={podCol}
@@ -862,16 +890,35 @@ export function LeadsPage({ customers = false }: { customers?: boolean }) {
                 const fu = followUp(l.next_follow_up_at)
                 const b = board.get(l.id)
                 const ms = b?.meeting_status ?? ''
+                const v = col === 'studio_visit' ? visits.get(l.id) : undefined
                 return (
                   <>
                     <div className="row-between" style={{ gap: 6 }}>
                       <b className="cell-clip">{fullName(l)}</b>
-                      {t && <span className={cn('badge', t.tone)}>{t.label}</span>}
+                      {v ? (
+                        <span className={cn('badge', v.done ? 'badge-success' : 'badge-warning')}>{v.done ? 'Studio visit done' : 'Studio visit not done'}</span>
+                      ) : (
+                        t && <span className={cn('badge', t.tone)}>{t.label}</span>
+                      )}
                     </div>
                     <small className="muted">
                       {l.phone} · {ownerName(l.owner_id) ?? 'Unassigned'}
                     </small>
                     {col === 'leads' && <small>Lead date {when(l.created_at)}</small>}
+                    {v && v.on && (
+                      <div className="row-between small" style={{ gap: 6 }}>
+                        <span>
+                          Visit {dayOf(v.on)}
+                          {v.at ? `, ${timeOf(v.at)}` : ''}
+                        </span>
+                        {!v.done && (
+                          <span className={cn('badge', v.status === 'no_show' ? 'badge-danger' : v.on < today ? 'badge-warning' : 'badge-info')}>
+                            {v.status === 'no_show' ? 'No-show' : v.on < today ? 'Needs update' : v.on === today ? 'Today' : 'Upcoming'}
+                          </span>
+                        )}
+                      </div>
+                    )}
+                    {v && t && <small className="muted">Category: {t.label}</small>}
                     {col === 'followups' && (
                       <>
                         {b?.last_fu_at && (
@@ -939,6 +986,7 @@ export function LeadsPage({ customers = false }: { customers?: boolean }) {
                   {!customers ? (
                     // the same columns in every business, plus Form (Paid Podcast) or Purpose / Time (Studio Rental)
                     <>
+                      <th>City</th>
                       <th>Category</th>
                       <th>Source</th>
                       <th>Funnel</th>
@@ -982,7 +1030,7 @@ export function LeadsPage({ customers = false }: { customers?: boolean }) {
                         <span className="strong">{fullName(l)}</span>
                         <div className="muted small">
                           {l.phone}
-                          {l.city ? ` · ${l.city}` : ''}
+                          {customers && l.city ? ` · ${l.city}` : ''}
                         </div>
                         {l.tags.length > 0 && (
                           <div className="row" style={{ gap: 4, flexWrap: 'wrap', marginTop: 3 }}>
@@ -1202,6 +1250,7 @@ export function LeadCells({
   const stop = (e: React.MouseEvent) => e.stopPropagation()
   return (
     <>
+      <td>{l.city || extraOf(l, 'city') || <span className="muted">—</span>}</td>
       <td>{t ? <span className={cn('badge', t.tone)}>{t.label}</span> : <span className="muted">—</span>}</td>
       <td>{source ?? <span className="muted">—</span>}</td>
       {funnel !== undefined && <td>{l.funnel_id ? funnel : <span className="muted">No funnel</span>}</td>}

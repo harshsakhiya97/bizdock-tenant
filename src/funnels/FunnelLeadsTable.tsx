@@ -113,6 +113,7 @@ export function FunnelLeadsTable({
               <thead>
                 <tr>
                   <th>Lead</th>
+                  <th>City</th>
                   <th>Category</th>
                   <th>Source</th>
                   <th>Owner</th>
@@ -137,7 +138,6 @@ export function FunnelLeadsTable({
                       <span className="strong">{fullName(l)}</span>
                       <div className="muted small">
                         {l.phone}
-                        {l.city ? ` · ${l.city}` : ''}
                       </div>
                       {l.tags.length > 0 && (
                         <div className="row" style={{ gap: 4, flexWrap: 'wrap', marginTop: 3 }}>

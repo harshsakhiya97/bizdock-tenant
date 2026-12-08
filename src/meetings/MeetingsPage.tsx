@@ -104,6 +104,8 @@ export function MeetingsPage() {
     (m: MeetingRow) => {
       if (m.kind === 'team') return m.title || 'Team meeting'
       const l = m.lead_id ? leadById.get(m.lead_id) : null
+      // a Studio visit (Studio Rental, booked from a follow-up): say so on the calendar
+      if (m.purpose === 'studio_visit') return `Studio visit · ${l ? fullName(l) : 'Lead'}`
       return l ? fullName(l) : 'Lead'
     },
     [leadById],

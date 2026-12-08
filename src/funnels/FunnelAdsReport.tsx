@@ -6,7 +6,8 @@ import { funnelAdsReport, funnelFlow, funnelFlowDetail, type AdsReport, type Flo
 import { funnelGoogleDays } from '@/google/api'
 import { FunnelFlow } from './FunnelFlow'
 import { FunnelScorecard, type MarketingOpen, type PodRow } from './FunnelScorecard'
-import { listPodBoard, POD_STEPS, type PodFacts, type PodStep } from './podSteps'
+import { listPodBoard, POD_STEPS, STUDIO_VISIT_KEYS, type PodFacts, type PodStep } from './podSteps'
+import { listStudioVisits, type StudioVisitFacts } from '@/meetings/api'
 import { StatRecords, type StatShow } from '@/components/StatRecords'
 import { FunnelLeadFlow, type FlowLead } from './FunnelLeadFlow'
 import { MetaSync } from './MetaSync'
@@ -152,6 +153,20 @@ export function FunnelAdsReport({
       live = false
     }
   }, [needFu, tenant.id, reload])
+  // Studio Rental: each lead's Studio visits (planned / done / no-show), for its Studio visit steps
+  const [visits, setVisits] = useState<Map<string, StudioVisitFacts>>(new Map())
+  const needVisits = !!stepList?.some((s) => STUDIO_VISIT_KEYS.includes(s.key))
+  useEffect(() => {
+    if (!needVisits) return
+    let live = true
+    listStudioVisits(tenant.id).then(
+      (m) => live && setVisits(m),
+      () => undefined,
+    )
+    return () => {
+      live = false
+    }
+  }, [needVisits, tenant.id, reload])
   const [vsl, setVsl] = useState<Set<string>>(new Set())
   useEffect(() => {
     if (!podcast) return
@@ -416,7 +431,10 @@ export function FunnelAdsReport({
   const podRows = useMemo<PodRow[] | undefined>(() => {
     if (!podcast) return undefined
     const won = wonIds ?? new Set<string>()
-    const facts = (l: Lead): PodFacts => ({ vsl: vsl.has(l.id), booked: meet.booked.has(l.id), done: meet.showed.has(l.id), noshow: !!meet.noshow?.has(l.id), fu: fuDone.has(l.id) })
+    const facts = (l: Lead): PodFacts => {
+      const v = visits.get(l.id)
+      return { vsl: vsl.has(l.id), booked: meet.booked.has(l.id), done: meet.showed.has(l.id), noshow: !!meet.noshow?.has(l.id), fu: fuDone.has(l.id), sv: !!v?.planned, svDone: !!v?.done, svNoShow: !!v?.noshow }
+    }
     const steps: [string, (l: Lead) => boolean][] = (stepList ?? POD_STEPS).map((st) => [st.label, (l: Lead) => st.pick(l, facts(l), won)])
     const ads = periodLeads.filter((l) => isAds(l))
     const org = periodLeads.filter((l) => !isAds(l))
@@ -438,7 +456,7 @@ export function FunnelAdsReport({
       }
       return { label, ads: cell(ads, 'Ads'), organic: cell(org, 'Organic'), total: cell(periodLeads, 'Total') }
     })
-  }, [podcast, stepList, wonIds, vsl, meet, fuDone, periodLeads])
+  }, [podcast, stepList, wonIds, vsl, meet, fuDone, visits, periodLeads])
   // Scorecard → Marketing: the ads and the leads behind each number (loaded when the Scorecard is open)
   const [detail, setDetail] = useState<FlowDetail | null>(null)
   const [adShow, setAdShow] = useState<StatShow<FlowAd> | null>(null)

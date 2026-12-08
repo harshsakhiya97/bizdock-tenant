@@ -28,6 +28,7 @@ import { InvoicePage } from '@/bookings/InvoicePage'
 import { InvoicesPage } from '@/bookings/InvoicesPage'
 import { TeamReportPage } from '@/reports/TeamReportPage'
 import { FunnelReportPage } from '@/reports/FunnelReportPage'
+import { CeoReportPage } from '@/reports/CeoReportPage'
 import { InvoicePaymentsPage } from '@/bookings/InvoicePaymentsPage'
 import { InvoicePrint } from '@/invoices/InvoicePrint'
 import { CustomersPage } from '@/leads/CustomersPage'
@@ -120,6 +121,7 @@ export default function App() {
                 <Route path="/invoices" element={<RequirePermission module="bookings"><InvoicesPage /></RequirePermission>} />
                 <Route path="/reports/team" element={<RequirePermission module="team_report"><TeamReportPage /></RequirePermission>} />
                 <Route path="/reports/funnel" element={<RequirePermission module="funnel_report"><FunnelReportPage /></RequirePermission>} />
+                <Route path="/reports/ceo" element={<RequirePermission module="ceo_report"><CeoReportPage /></RequirePermission>} />
                 <Route path="/invoice-payments" element={<RequirePermission module="bookings"><InvoicePaymentsPage /></RequirePermission>} />
                 <Route path="/invoices/:id" element={<InvoiceRedirect />} />
                 <Route path="/orders" element={<RequirePermission module="orders"><OrdersPage key="orders" /></RequirePermission>} />

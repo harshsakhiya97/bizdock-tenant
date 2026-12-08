@@ -10,6 +10,7 @@ import { useBusiness } from '@/business/useBusiness'
 import { db } from '@/lib/supabase'
 import { freshRange, useKept } from '@/lib/useKept'
 import { useTenant } from '@/tenant/useTenant'
+import { TouchpointsCard } from './Touchpoints'
 
 // ---------- data (owner_dashboard) ----------
 type Kpi = {
@@ -408,6 +409,9 @@ export function OwnerDashboard({ toggle }: { toggle?: React.ReactNode }) {
               <Share rows={data.sources.map((s) => ({ name: s.name, v: num(s.n) }))} onOpen={(name) => void openLeads(`Leads · ${name}`, { p_source: name })} />
             </Card>
           </div>
+
+          {/* lead touchpoints: message, AI call, human call within 3 hours, 5 connected calls */}
+          <TouchpointsCard tenantId={tenant.id} from={range.from} to={range.to} />
 
           {/* 4. campaigns */}
           <Card title="Top campaigns by spend" icon={IndianRupee}>

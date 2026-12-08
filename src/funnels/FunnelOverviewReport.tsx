@@ -1,4 +1,4 @@
-import { STUDIO_STEPS } from './podSteps'
+import { STUDIO_STEPS, STUDIO_STEPS_NO_VISIT, isStudioVisitFunnel } from './podSteps'
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { useAuth } from '@/auth/useAuth'
@@ -83,7 +83,7 @@ export function FunnelOverviewReport({ funnel, leads, subs, members }: { funnel:
       <StatRecords show={leadShow} onClose={() => setLeadShow(null)} rowKey={(l) => l.id} onRow={(l) => navigate(`/leads/${l.id}`)} />
       <StatRecords show={subShow} onClose={() => setSubShow(null)} rowKey={(x) => x.id} onRow={(x) => x.lead_id && navigate(`/leads/${x.lead_id}`)} />
 
-      <FunnelAdsReport key={funnel.id} funnelId={funnel.id} leads={leads} range={repRange} setRange={setRepRange} src={repSrc} setSrc={setRepSrc} podcast={podcast || studio} steps={studio ? STUDIO_STEPS : undefined} wonIds={wonIds} />
+      <FunnelAdsReport key={funnel.id} funnelId={funnel.id} leads={leads} range={repRange} setRange={setRepRange} src={repSrc} setSrc={setRepSrc} podcast={podcast || studio} steps={studio ? (isStudioVisitFunnel(funnel.name) ? STUDIO_STEPS : STUDIO_STEPS_NO_VISIT) : undefined} wonIds={wonIds} />
     </>
   )
 }

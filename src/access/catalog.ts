@@ -101,6 +101,12 @@ export const MODULE_SECTIONS: { title: string; modules: ModuleDef[] }[] = [
   {
     title: 'Reports',
     modules: [
+      {
+        key: 'ceo_report',
+        label: 'CEO Report',
+        open: { kind: 'action', module: 'ceo_report', action: 'view', hint: 'Reports → CEO Report: money in, cost per sale, funnel leaks, speed to lead, team scorecard and money stuck now' },
+        actions: [],
+      },
       { key: 'team_report', label: 'Team Report', open: { kind: 'action', module: 'team_report', action: 'view', hint: 'Reports → Team Report: each team member’s follow-ups over the dates picked' }, actions: [] },
       {
         key: 'funnel_report',

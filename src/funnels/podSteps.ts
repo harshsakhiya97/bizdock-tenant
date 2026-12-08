@@ -1,7 +1,18 @@
 import { db } from '@/lib/supabase'
 
 /** what a Paid Podcast lead did after the opt-in form: the VSL form (Webhooks → Form step: VSL) and its meetings */
-export type PodFacts = { vsl: boolean; booked: boolean; done: boolean; noshow: boolean; /** at least one follow-up done (Creative Studio) */ fu?: boolean }
+export type PodFacts = {
+  vsl: boolean
+  booked: boolean
+  done: boolean
+  noshow: boolean
+  /** at least one follow-up done (Creative Studio) */
+  fu?: boolean
+  /** Studio Rental: a Studio visit booked (not cancelled) · done · no-show */
+  sv?: boolean
+  svDone?: boolean
+  svNoShow?: boolean
+}
 type PodLead = { id: string; temperature?: string | null; stage_id?: string | null }
 export type PodStep = { key: string; label: string; pick: (l: PodLead, f: PodFacts | undefined, won: Set<string>) => boolean }
 
@@ -25,11 +36,20 @@ export const POD_STEPS: PodStep[] = [
   { key: 'not_interested', label: 'Not interested', pick: (l) => l.temperature === 'not_interested' },
 ]
 
-/** Creative Studio (Studio Rental) funnels: Opt-in → Follow-ups → Closed / Not interested */
+/** the Studio Rental funnel (Pride): the only funnel with Studio visits */
+export const isStudioVisitFunnel = (name: string | null | undefined) => /studio\s*rental/i.test(name ?? '')
+
+/** Studio visit steps (booked from a follow-up's "Will visit the studio" tick; Done / No-show marked in Meetings) */
+export const STUDIO_VISIT_KEYS = ['sv_planned', 'sv_done', 'sv_noshow']
+
+/** Creative Studio (Studio Rental) funnels: Opt-in → Follow-ups → Studio visit → Closed / Not interested */
 export const STUDIO_STEPS: PodStep[] = [
   { key: 'optin', label: 'Opt-in form filled', pick: () => true },
   { key: 'followup', label: 'Follow-up done', pick: (_, f) => !!f?.fu },
   { key: 'no_followup', label: 'No follow-up yet', pick: (_, f) => !f?.fu },
+  { key: 'sv_planned', label: 'Studio visit planned', pick: (_, f) => !!f?.sv },
+  { key: 'sv_done', label: 'Studio visit done', pick: (_, f) => !!f?.svDone },
+  { key: 'sv_noshow', label: 'Studio visit no-show', pick: (_, f) => !!f?.svNoShow && !f?.svDone },
   { key: 'closed', label: 'Closed', pick: (l, _, won) => l.temperature === 'closed' || won.has(l.stage_id ?? '') },
   { key: 'not_interested', label: 'Not interested', pick: (l) => l.temperature === 'not_interested' },
 ]
@@ -63,3 +83,6 @@ export async function listPodBoard(tenantId: string): Promise<Map<string, PodBoa
   if (error) throw error
   return new Map(((data ?? []) as (PodBoardFacts & { lead_id: string })[]).map(({ lead_id, ...f }) => [lead_id, { ...f, billed: Number(f.billed), paid: Number(f.paid) }]))
 }
+
+/** Creative Studio funnels without Studio visits (e.g. Podcast SMI) */
+export const STUDIO_STEPS_NO_VISIT: PodStep[] = STUDIO_STEPS.filter((s) => !STUDIO_VISIT_KEYS.includes(s.key))

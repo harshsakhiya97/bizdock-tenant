@@ -2426,3 +2426,71 @@ tr.is-past td { opacity: .65; }
 .zoom-busy { display: flex; flex-direction: column; gap: 2px; margin-top: 8px; padding: 9px 11px; border-radius: var(--radius-sm); background: var(--warning-soft); color: var(--warning); font-size: 13px; line-height: 1.4; }
 .zoom-busy span { color: var(--text); }
 .zoom-busy small { color: var(--text-muted); }
+
+/* Dashboard · Lead touchpoints */
+.tp-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
+.tp-tile { display: grid; gap: 4px; align-content: start; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg); }
+.tp-tile.is-on { border-color: var(--brand); background: var(--brand-soft); }
+.tp-tile-title { font-size: 12.5px; font-weight: 600; }
+.tp-tile-pct { font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.tp-tile .link-btn { justify-self: start; }
+.tp-toggle { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.tp-yes { color: var(--success); vertical-align: -3px; }
+.tp-no { color: var(--danger); vertical-align: -3px; }
+.tp-ok b { color: var(--success); }
+.tp-switch { appearance: none; position: relative; width: 34px; height: 20px; margin: 0; border-radius: 999px; background: var(--line); cursor: pointer; transition: background .15s; }
+.tp-switch::after { content: ''; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgb(0 0 0 / .25); transition: transform .15s; }
+.tp-switch:checked { background: var(--success); }
+.tp-switch:checked::after { transform: translateX(14px); }
+.tp-tile-main { display: grid; gap: 2px; justify-items: start; padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.tp-tile-main:hover .tp-tile-pct { color: var(--brand); }
+.tp-parts { display: grid; gap: 2px; margin-top: 6px; padding-top: 8px; border-top: 1px solid var(--line); }
+.tp-part { display: grid; grid-template-columns: 1fr auto 14px; align-items: center; gap: 6px; padding: 4px 6px; border: 0; border-radius: var(--radius-sm); background: none; font: inherit; font-size: 12.5px; color: inherit; text-align: left; cursor: pointer; }
+.tp-part b { font-variant-numeric: tabular-nums; }
+.tp-part svg { opacity: .45; }
+.tp-part:hover:not(:disabled) { background: var(--surface); }
+.tp-part:disabled { cursor: default; opacity: .5; }
+.tp-part:disabled svg { visibility: hidden; }
+.tp-part.is-good b { color: var(--success); }
+.tp-part.is-bad b { color: var(--danger); }
+
+/* Reports · CEO report (boxes reuse the Lead touchpoints tiles) — calm: one accent, colour only for status */
+.ceo-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+@media (max-width: 1100px) { .ceo-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 700px) { .ceo-tiles { grid-template-columns: 1fr; } }
+.ceo-box { gap: 10px; padding: 18px 18px 14px; background: var(--surface); border-color: var(--line); box-shadow: var(--shadow-card); }
+.ceo-box-head { display: flex; align-items: center; gap: 8px; }
+.ceo-ico { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; color: var(--brand); background: var(--brand-soft); }
+.ceo-box .tp-tile-title { font-size: 13px; letter-spacing: .01em; }
+.ceo-box .tp-tile-pct { font-size: 28px; line-height: 1.15; letter-spacing: -.01em; }
+.ceo-pill { margin-left: auto; padding: 2px 9px; border-radius: 999px; font-size: 11px; font-weight: 600; white-space: nowrap; }
+.ceo-pill.is-good { color: var(--success); background: var(--success-soft); }
+.ceo-pill.is-warn { color: var(--warning); background: var(--warning-soft); }
+.ceo-pill.is-bad { color: var(--danger); background: var(--danger-soft); }
+.ceo-box .tp-parts { gap: 4px; }
+.ceo-box .tp-part b { color: inherit; font-weight: 600; }
+.ceo-box .tp-part.is-good b { color: var(--success); }
+.ceo-box .tp-part.is-bad b { color: var(--danger); }
+.ceo-box .tp-part.is-warn b { color: inherit; }
+.tp-part.is-static:disabled { opacity: 1; }
+.tp-part.has-bar { grid-template-rows: auto auto; row-gap: 5px; }
+.ceo-bar { grid-column: 1 / -1; height: 5px; border-radius: 999px; background: var(--bg); overflow: hidden; }
+.ceo-bar i { display: block; height: 100%; border-radius: inherit; background: var(--brand); opacity: .55; }
+.tp-part.is-bad .ceo-bar i { background: var(--danger); opacity: .6; }
+.ceo-bad { color: var(--danger); font-weight: 600; }
+.ceo-section { margin: 8px 0 -4px; font-size: 15px; font-weight: 700; }
+.ceo-tiles.ceo-top { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 1300px) { .ceo-tiles.ceo-top { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 700px) { .ceo-tiles.ceo-top { grid-template-columns: 1fr; } }
+/* funnel stage boxes: highlighted */
+.ceo-funnels .ceo-box { border: 1px solid color-mix(in srgb, var(--brand) 35%, var(--line)); background: linear-gradient(180deg, var(--brand-soft), var(--surface) 120px); }
+.ceo-funnels .ceo-box .ceo-ico { color: #fff; background: var(--brand); }
+.ceo-funnels .ceo-box .tp-part:hover:not(:disabled) { background: var(--brand-soft); }
+.ceo-funnels .ceo-bar i { opacity: .8; }
+/* CEO report: all text full black (no grey), except the red / green status colours */
+.ceo-page, .ceo-page .muted, .ceo-page .small, .ceo-page .tp-part, .ceo-page .tp-part span, .ceo-page .tp-part b, .ceo-page .tp-tile-title,
+.ceo-page .tp-tile-pct, .ceo-page .ceo-section, .ceo-page .page-head p, .ceo-page .page-head h2 { color: #000; }
+.ceo-page .tp-part svg { color: #000; opacity: .6; }
+.ceo-page .tp-part.is-good b { color: var(--success); }
+.ceo-page .tp-part.is-bad b { color: var(--danger); }
+.ceo-compare { display: grid; gap: 2px; margin-top: 4px; padding: 8px 10px; border-radius: var(--radius-sm); background: var(--bg); font-size: 12.5px; color: #000; }
