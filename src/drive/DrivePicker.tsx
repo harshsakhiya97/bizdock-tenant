@@ -21,7 +21,8 @@ export function DrivePicker({ tenantId, value, onChange }: { tenantId: string; v
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
-    listDriveAccounts(tenantId).then(setAccounts, (e: Error) => {
+    // recordings go to a business Drive only (not someone's own)
+    listDriveAccounts(tenantId).then((l) => setAccounts(l.filter((a) => !a.personal)), (e: Error) => {
       setAccounts([])
       setErr(e.message)
     })

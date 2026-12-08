@@ -174,7 +174,7 @@ export type GConnectResult = { kind?: 'ads' | 'drive'; ok?: boolean; pick?: bool
  * Connect Google Ads: a popup to Google's login (BizDock's Google app), where the person presses Allow; it ends on the
  * app's /google-connect page, where they tick the ad accounts to bring in. The app waits for the result here.
  */
-export function connectGoogle(tenantId: string, kind: 'ads' | 'drive' = 'ads', integrationId?: string | null) {
+export function connectGoogle(tenantId: string, kind: 'ads' | 'drive' = 'ads', integrationId?: string | null, personal = false) {
   let stop = () => {}
   const cancel = () => stop()
   // opened straight from the click, so the browser doesn't block it
@@ -205,7 +205,7 @@ export function connectGoogle(tenantId: string, kind: 'ads' | 'drive' = 'ads', i
     window.addEventListener('message', onMsg)
     db()
       .functions.invoke('google-oauth', {
-        body: { action: 'start', kind, integration_id: integrationId ?? null, tenant_id: tenantId, back: `${window.location.origin}${import.meta.env.BASE_URL.replace(/\/$/, '')}/google-connect` },
+        body: { action: 'start', kind, personal, integration_id: integrationId ?? null, tenant_id: tenantId, back: `${window.location.origin}${import.meta.env.BASE_URL.replace(/\/$/, '')}/google-connect` },
       })
       .then(async ({ data, error }) => {
         if (error || data?.error) throw new Error(await errText(error, data))

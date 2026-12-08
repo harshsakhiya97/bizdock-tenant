@@ -14,6 +14,8 @@ export type IntegrationRow = {
   connected_by: string | null
   connected_at: string
   updated_at: string
+  /** a business connection limited to these team members (empty = everyone with access to its page) */
+  access_members?: string[] | null
 }
 
 export async function listIntegrations(tenantId: string): Promise<IntegrationRow[]> {
@@ -72,4 +74,10 @@ export async function setZoomDefault(zoomRows: IntegrationRow[], id: string) {
     const { error } = await db().from('integrations').update({ config: { ...r.config, is_default: want } }).eq('id', r.id)
     if (error) throw new Error(error.message)
   }
+}
+
+/** a business connection (e.g. a shared Drive) limited to some team members; none = everyone with access */
+export async function setConnectionMembers(id: string, members: string[]) {
+  const { error } = await db().from('integrations').update({ access_members: members.length ? members : null }).eq('id', id)
+  if (error) throw new Error(error.message)
 }

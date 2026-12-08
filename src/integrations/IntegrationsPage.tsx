@@ -16,7 +16,7 @@ import { useTenant } from '@/tenant/useTenant'
 import { WaWebhookBox } from './WaWebhookBox'
 import { FormPromptTabs, PromptBox } from './PromptBox'
 import { waHook, waHookUrl } from './waLogs'
-import { disconnectIntegration, listIntegrations, zoomAccountUsage, saveIntegration, setIntegrationEnabled, setZoomDefault, type IntegrationRow } from './api'
+import { disconnectIntegration, listIntegrations, setConnectionMembers, zoomAccountUsage, saveIntegration, setIntegrationEnabled, setZoomDefault, type IntegrationRow } from './api'
 import { db } from '@/lib/supabase'
 import { PROVIDERS, claudeKeyPrompt, geminiKeyPrompt, hellorixKeyPrompt,googleAdsPrompts, razorpayKeysPrompt, WHATSAPP_VENDORS, watiPrompt, zoomKeysPrompt, type Provider, type WhatsAppVendor } from './providers'
 import { Flash } from '@/components/Flash'
@@ -31,6 +31,7 @@ import { AiOrderCard } from './AiOrder'
 import { WatchedMeetings } from '@/zoom/WatchedMeetings'
 import { FundsLine } from '@/meta/FundsLine'
 import { DrivePicker } from '@/drive/DrivePicker'
+import { MembersDrawer } from '@/connections/MembersDrawer'
 import { cidText, connectGoogle, listGoogleAccounts, syncGoogle, testGoogle, updateGoogleAccount, type GAccount } from '@/google/api'
 
 /** System Connections: third-party services (WhatsApp, Callyzer, Zoom, voice calls, Perisclaw). */
@@ -143,6 +144,8 @@ export function IntegrationsPage() {
       setNotice({ error: (e as Error).message })
     }
   }
+  // a business Drive limited to some team members
+  const [accessFor, setAccessFor] = useState<IntegrationRow | null>(null)
   // Connect Google Drive: the popup is open (Cancel stops waiting)
   const [dWait, setDWait] = useState<{ cancel: () => void } | null>(null)
   function connectD(integrationId?: string) {
@@ -546,7 +549,7 @@ export function IntegrationsPage() {
                         </b>
                         <span className="muted small">
                           {p.id === 'google_drive'
-                            ? `${a.config.google_email || 'Google login'} · Connected with Google`
+                            ? `${a.config.google_email || 'Google login'} · ${a.access_members?.length ? `${a.access_members.length} team member${a.access_members.length === 1 ? '' : 's'}` : 'everyone with Drive access'}`
                             : p.id === 'zoom'
                             ? a.config.auth === 'oauth'
                               ? `${a.config.zoom_email || 'Zoom user'} · Connected with Zoom`
@@ -567,6 +570,19 @@ export function IntegrationsPage() {
                           onClick={() => connect(a.id)}
                         >
                           {a.config.auth === 'oauth' ? 'Reconnect' : 'Connect with Zoom'}
+                        </button>
+                      )}
+                      {!off && p.id === 'google_drive' && (
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-sm"
+                          title="Who can use this Drive"
+                          onClick={() => {
+                            setListFor(null)
+                            setAccessFor(a)
+                          }}
+                        >
+                          Who can use
                         </button>
                       )}
                       {!off && p.id === 'google_drive' && (
@@ -806,6 +822,18 @@ export function IntegrationsPage() {
           }}
         />
       )}
+      <MembersDrawer
+        open={!!accessFor}
+        title={`Who can use ${accessFor?.label ?? 'this Drive'}`}
+        members={members}
+        value={accessFor?.access_members ?? []}
+        onClose={() => setAccessFor(null)}
+        onSave={async (ids) => {
+          await setConnectionMembers(accessFor!.id, ids)
+          setNotice({ ok: ids.length ? `Only ${ids.length} team member${ids.length === 1 ? '' : 's'} can use it now.` : 'Everyone with Drive access can use it now.' })
+          load()
+        }}
+      />
       {removing && (
         <ConfirmModal
           open

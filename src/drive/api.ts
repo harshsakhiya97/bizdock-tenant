@@ -9,6 +9,7 @@ export type DFile = {
   size?: string
   modifiedTime?: string
   viewedByMeTime?: string
+  trashedTime?: string
   iconLink?: string
   thumbnailLink?: string
   webViewLink?: string
@@ -33,7 +34,7 @@ async function call<T>(body: Record<string, unknown>): Promise<T> {
 }
 
 /** a connected Google Drive (System Connections → Google Drive; a workspace can connect several) */
-export type DAccount = { id: string; label: string; email: string; status: string }
+export type DAccount = { id: string; label: string; email: string; status: string; /** the member's own (My connections) */ personal?: boolean }
 export const listDriveAccounts = (tenantId: string) => call<{ accounts: DAccount[] }>({ action: 'accounts', tenant_id: tenantId }).then((d) => d.accounts)
 
 export const listDrive = (tenantId: string, driveId: string | null, view: DView, folderId: string | null, q: string, foldersOnly = false) =>

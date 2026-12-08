@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import {
+  ChevronDown,
   ChevronRight,
   Clock,
   Download,
@@ -9,10 +10,12 @@ import {
   FileImage,
   FileSpreadsheet,
   FileText,
+  FileUp,
   FileVideo,
   FileAudio,
   Folder,
   FolderPlus,
+  FolderUp,
   HardDrive,
   LayoutGrid,
   Search,
@@ -94,6 +97,28 @@ function StorageRing({ used, limit }: { used: number; limit: number }) {
   )
 }
 
+/** a dropped folder's files, each with its path (Folder/Sub/file.pdf) */
+async function walk(entries: FileSystemEntry[], prefix = ''): Promise<{ file: File; path: string }[]> {
+  const out: { file: File; path: string }[] = []
+  for (const en of entries) {
+    if (en.isFile) {
+      const file = await new Promise<File>((ok, no) => (en as FileSystemFileEntry).file(ok, no))
+      out.push({ file, path: `${prefix}${en.name}` })
+    } else if (en.isDirectory) {
+      const reader = (en as FileSystemDirectoryEntry).createReader()
+      // a folder is read in batches until an empty one
+      const kids: FileSystemEntry[] = []
+      for (;;) {
+        const batch = await new Promise<FileSystemEntry[]>((ok, no) => reader.readEntries(ok, no))
+        if (!batch.length) break
+        kids.push(...batch)
+      }
+      out.push(...(await walk(kids, `${prefix}${en.name}/`)))
+    }
+  }
+  return out
+}
+
 /** Drive: the workspace's Google Drive inside BizDock (Connect Google Drive in System Connections) */
 export function DrivePage() {
   const tenant = useTenant()
@@ -125,6 +150,8 @@ export function DrivePage() {
   const [uploads, setUploads] = useState<{ name: string; pct: number; error?: string }[]>([])
   const [drag, setDrag] = useState(false)
   const input = useRef<HTMLInputElement>(null)
+  const folderInput = useRef<HTMLInputElement>(null)
+  const [menu, setMenu] = useState(false)
 
   // search after a short pause
   useEffect(() => {
@@ -185,6 +212,11 @@ export function DrivePage() {
 
   async function open(f: DFile, save = false) {
     if (isFolder(f)) return go(view === 'trash' ? 'trash' : view === 'shared' || view === 'starred' || view === 'recent' ? view : 'my', f.id)
+    // View: the file itself in Google Drive (its preview / Docs / Sheets), in a new tab
+    if (!save && f.webViewLink) {
+      window.open(f.webViewLink, '_blank', 'noopener')
+      return
+    }
     // a new tab straight from the click (so the browser doesn't block it), filled when the file is here
     const tab = !save && viewable(f) ? window.open('about:blank', '_blank') : null
     setBusy(f.id)
@@ -238,22 +270,42 @@ export function DrivePage() {
     }
   }
 
-  async function upload(list: FileList | File[]) {
-    const all = Array.from(list)
+  /**
+   * files (and whole folders: each file with its path inside the picked / dropped folder) into the open folder;
+   * the folders are made in Drive first, in the same shape
+   */
+  async function upload(list: FileList | File[] | { file: File; path: string }[]) {
+    const all: { file: File; path: string }[] = Array.from(list as ArrayLike<File | { file: File; path: string }>).map((x) => {
+      if ('file' in x && 'path' in x) return x as { file: File; path: string }
+      const f = x as File & { webkitRelativePath?: string }
+      return { file: f, path: f.webkitRelativePath || f.name }
+    })
     if (!all.length) return
     const parent = view === 'my' || folder ? folder : null
-    setUploads(all.map((f) => ({ name: f.name, pct: 0 })))
+    setUploads(all.map((x) => ({ name: x.path, pct: 0 })))
+    // the folders of a folder upload, made once each
+    const made = new Map<string, string | null>([['', parent]])
+    const folderFor = async (path: string): Promise<string | null> => {
+      const dir = path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : ''
+      if (made.has(dir)) return made.get(dir) ?? null
+      const up = await folderFor(dir)
+      const f = await newFolder(tenant.id, driveId, up, dir.slice(dir.lastIndexOf('/') + 1))
+      made.set(dir, f.id)
+      return f.id
+    }
     let ok = 0
-    for (const [i, f] of all.entries()) {
+    for (const [i, { file: f, path }] of all.entries()) {
       try {
-        await uploadFile(tenant.id, driveId, parent, f, (pct) => setUploads((u) => u.map((x, j) => (j === i ? { ...x, pct } : x))))
+        const into = await folderFor(path)
+        await uploadFile(tenant.id, driveId, into, f, (pct) => setUploads((u) => u.map((x, j) => (j === i ? { ...x, pct } : x))))
         setUploads((u) => u.map((x, j) => (j === i ? { ...x, pct: 100 } : x)))
         ok++
       } catch (e) {
         setUploads((u) => u.map((x, j) => (j === i ? { ...x, error: (e as Error).message } : x)))
       }
     }
-    if (ok) setNotice({ ok: `${ok} file${ok === 1 ? '' : 's'} uploaded${parent ? '' : ' to My Drive'}.` })
+    const dirs = made.size - 1
+    if (ok) setNotice({ ok: `${ok} file${ok === 1 ? '' : 's'}${dirs ? ` in ${dirs} folder${dirs === 1 ? '' : 's'}` : ''} uploaded${parent ? '' : ' to My Drive'}.` })
     window.setTimeout(() => setUploads((u) => u.filter((x) => x.error)), 2500)
     load()
   }
@@ -267,7 +319,7 @@ export function DrivePage() {
         may('edit') && <Act icon={RotateCcw} label="Restore" disabled={busy === f.id} onClick={() => void act(f, 'restore')} />
       ) : (
         <>
-          {!isFolder(f) && viewable(f) && <Act icon={Eye} label="Open" spin={busy === f.id} disabled={!!busy} onClick={() => void open(f)} />}
+          {!isFolder(f) && (f.webViewLink || viewable(f)) && <Act icon={Eye} label="Open in Google Drive" spin={busy === f.id} disabled={!!busy} onClick={() => void open(f)} />}
           {!isFolder(f) && <Act icon={Download} label="Download" disabled={!!busy} onClick={() => void open(f, true)} />}
           {may('edit') && <Act icon={Star} label={f.starred ? 'Remove star' : 'Star'} disabled={busy === f.id} onClick={() => void act(f, 'star')} />}
           {may('edit') && (
@@ -300,7 +352,12 @@ export function DrivePage() {
         if (!canUpload || !canPage) return
         e.preventDefault()
         setDrag(false)
-        void upload(e.dataTransfer.files)
+        // a dropped folder: walk it, keeping each file's path
+        const entries = Array.from(e.dataTransfer.items ?? [])
+          .map((it) => (it.kind === 'file' ? it.webkitGetAsEntry?.() : null))
+          .filter(Boolean) as FileSystemEntry[]
+        if (!entries.some((en) => en.isDirectory)) return void upload(e.dataTransfer.files)
+        void walk(entries).then(upload)
       }}
     >
       <Flash msg={notice.ok} dep={notice} />
@@ -322,10 +379,48 @@ export function DrivePage() {
           </Button>
         )}
         {canUpload && canPage && (
-          <Button onClick={() => input.current?.click()}>
-            <Upload size={15} /> Upload
-          </Button>
+          <div className="drive-upload-btn">
+            <Button onClick={() => setMenu((m) => !m)}>
+              <Upload size={15} /> Upload <ChevronDown size={14} />
+            </Button>
+            {menu && (
+              <>
+                <div className="drive-menu-back" onClick={() => setMenu(false)} />
+                <div className="drive-menu card">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMenu(false)
+                      input.current?.click()
+                    }}
+                  >
+                    <FileUp size={15} /> Upload files
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMenu(false)
+                      folderInput.current?.click()
+                    }}
+                  >
+                    <FolderUp size={15} /> Upload folder
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
         )}
+        <input
+          ref={folderInput}
+          type="file"
+          multiple
+          hidden
+          {...({ webkitdirectory: '', directory: '' } as Record<string, string>)}
+          onChange={(e) => {
+            if (e.target.files) void upload(e.target.files)
+            e.target.value = ''
+          }}
+        />
         <input
           ref={input}
           type="file"
@@ -346,7 +441,11 @@ export function DrivePage() {
                 className="drive-account"
                 value={driveId}
                 searchPlaceholder="Search Drives…"
-                options={accounts.map((a) => ({ value: a.id, label: a.email && a.email !== a.label ? `${a.label} (${a.email})` : a.label }))}
+                options={accounts.map((a) => ({
+                  value: a.id,
+                  label: a.email && a.email !== a.label ? `${a.label} (${a.email})` : a.label,
+                  group: a.personal ? 'My own (private)' : 'Business',
+                }))}
                 onChange={(v) => v && go('my', null, v)}
               />
             )}
@@ -473,7 +572,7 @@ export function DrivePage() {
                       <tr>
                         <th>Name</th>
                         <th>Owner</th>
-                        <th>{view === 'recent' ? 'Opened' : 'Modified'}</th>
+                        <th>{view === 'recent' ? 'Opened' : view === 'trash' && !folder ? 'Trashed' : 'Modified'}</th>
                         <th className="num">Size</th>
                         <th />
                       </tr>
@@ -491,7 +590,7 @@ export function DrivePage() {
                               </span>
                             </td>
                             <td className="muted">{f.ownedByMe ? 'me' : (f.owners?.[0]?.displayName ?? '—')}</td>
-                            <td className="nowrap muted">{when(view === 'recent' ? f.viewedByMeTime : f.modifiedTime)}</td>
+                            <td className="nowrap muted">{when(view === 'recent' ? f.viewedByMeTime : view === 'trash' && !folder ? (f.trashedTime ?? f.modifiedTime) : f.modifiedTime)}</td>
                             <td className="num muted">{isFolder(f) ? '—' : size(f.size)}</td>
                             <td>{rowActs(f)}</td>
                           </tr>

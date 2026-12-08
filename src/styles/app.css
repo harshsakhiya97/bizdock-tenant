@@ -2552,13 +2552,15 @@ tr.is-past td { opacity: .65; }
 .drive-upload { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; font-size: 13px; }
 .drive-upload .drive-quota-bar { grid-column: 1 / -1; }
 .drive-upload-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.drive-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; padding: 16px; }
+.drive-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; padding: 16px; }
 .drive-tile { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--surface); display: flex; flex-direction: column; }
-.drive-thumb { height: 120px; border: 0; background: var(--surface-muted); display: grid; place-items: center; color: var(--text-muted); cursor: pointer; padding: 0; }
+.drive-thumb { height: 120px; overflow: hidden; flex: none; border: 0; background: var(--surface-muted); display: grid; place-items: center; color: var(--text-muted); cursor: pointer; padding: 0; }
 .drive-thumb img { width: 100%; height: 100%; object-fit: cover; }
 .drive-tile-name { padding: 10px 12px 2px; font-size: 13.5px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.drive-tile-foot { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 4px 8px 8px 12px; }
-.drive-tile-foot .acts { flex-wrap: wrap; justify-content: flex-end; }
+.drive-tile-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 2px 10px 10px 12px; }
+.drive-tile-foot > span { white-space: nowrap; flex: none; }
+.drive-tile-foot .acts { flex-wrap: nowrap; justify-content: flex-end; gap: 4px; }
+.drive-tile-foot .act { width: 30px; height: 30px; }
 @media (max-width: 860px) {
   .drive-top { flex-wrap: wrap; }
   .drive-search { flex-basis: 100%; }
@@ -2577,3 +2579,12 @@ tr.is-past td { opacity: .65; }
 .drive-storage .drive-storage-of { color: var(--text-muted); }
 .drive-storage.is-full { background: var(--danger-soft); color: var(--danger); padding: 4px 10px 4px 4px; border-radius: 999px; }
 .drive-storage.is-full .drive-storage-of { color: var(--danger); }
+.drive-upload-btn { position: relative; }
+.drive-menu-back { position: fixed; inset: 0; z-index: 40; }
+.drive-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 41; min-width: 190px; padding: 6px; display: flex; flex-direction: column; gap: 2px; }
+.drive-menu button { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border: 0; background: none; border-radius: 8px; font: inherit; font-size: 13.5px; color: var(--text); cursor: pointer; text-align: left; }
+.drive-menu button:hover { background: var(--surface-muted); }
+.member-pick { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 10px; max-height: 460px; overflow-y: auto; }
+.member-pick-row { display: flex; align-items: center; gap: 10px; width: 100%; margin: 0; padding: 11px 14px; border-bottom: 1px solid var(--line); cursor: pointer; font-size: 14px; }
+.member-pick-row:last-child { border-bottom: 0; }
+.member-pick-row:hover { background: var(--surface-muted); }

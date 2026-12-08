@@ -13,6 +13,22 @@ export type Release = {
 // Newest first. The first entry is shown as "Current".
 export const releases: Release[] = [
   {
+    version: '0.60',
+    date: '2026-12-08',
+    title: 'Business and personal connections; My Google Drive; folder upload',
+    summary: 'Each team member can connect their own Google Drive (private to them), business Drives can be limited to chosen team members, and Drive uploads whole folders.',
+    new: [
+      'My Profile → My connections: connect your own Google Drive (Google’s login → Allow). Private: only you see and use it, not the Owner or anyone else. It shows on the Drive page under “My own (private)”.',
+      'System Connections → Google Drive → View accounts → Who can use: tick the team members who may use that Drive (Select all / Clear); nobody ticked = everyone with Drive access.',
+      'Drive → Upload → Upload files or Upload folder (with its subfolders); dropping a folder works too.',
+      'Access Control → Drive: “Connect their own Google Drive”.',
+    ],
+    improved: [
+      'Drive: the eye button opens the file in Google Drive; Trash shows only what was trashed itself (like Google Drive), newest first, with the date trashed; grid tiles tidied (photos inside their tile, actions in one row).',
+      'Zoom recordings go only to a business Drive.',
+    ],
+  },
+  {
     version: '0.59',
     date: '2026-12-08',
     title: 'Zoom recordings in Drive: a folder per meeting, Zoom’s file names; Drive storage ring',
