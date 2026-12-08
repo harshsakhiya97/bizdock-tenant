@@ -19,6 +19,8 @@ export type DFile = {
   owners?: { displayName?: string; emailAddress?: string }[]
   shared?: boolean
 }
+/** Zoom recordings BizDock is saving into this Drive now: folders being filled, and the open folder's files on their way */
+export type Incoming = { folders: string[]; files: { name: string; size: number; done: number; status: string }[] }
 export const FOLDER = 'application/vnd.google-apps.folder'
 
 async function call<T>(body: Record<string, unknown>): Promise<T> {
@@ -38,7 +40,7 @@ export type DAccount = { id: string; label: string; email: string; status: strin
 export const listDriveAccounts = (tenantId: string) => call<{ accounts: DAccount[] }>({ action: 'accounts', tenant_id: tenantId }).then((d) => d.accounts)
 
 export const listDrive = (tenantId: string, driveId: string | null, view: DView, folderId: string | null, q: string, foldersOnly = false) =>
-  call<{ files: DFile[]; path: { id: string; name: string }[]; email: string }>({ action: 'list', tenant_id: tenantId, drive_id: driveId, view, folder_id: folderId, q, folders_only: foldersOnly })
+  call<{ files: DFile[]; path: { id: string; name: string }[]; email: string; incoming?: Incoming }>({ action: 'list', tenant_id: tenantId, drive_id: driveId, view, folder_id: folderId, q, folders_only: foldersOnly })
 /** each folder's size: every file inside it, any depth (partial: a very big folder, counted for ~15 s only) */
 export type FSize = { bytes: number; files: number; folders: number; partial: boolean }
 export const folderSizes = (tenantId: string, driveId: string | null, ids: string[]) =>

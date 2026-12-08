@@ -13,6 +13,18 @@ export type Release = {
 // Newest first. The first entry is shown as "Current".
 export const releases: Release[] = [
   {
+    version: '0.63',
+    date: '2026-12-09',
+    title: 'Drive shows Zoom recordings being uploaded',
+    new: [
+      'Drive: a folder BizDock is saving a Zoom recording into shows an “Uploading” badge (and so do the folders above it); inside it, the files still on their way with their progress. The page refreshes itself every 20 seconds while anything is uploading.',
+    ],
+    fixed: [
+      'Zoom recordings: Zoom’s AI summary file now reaches Google Drive too (it failed before, so the recording never finished).',
+      'Meeting panel: the guest’s name isn’t repeated in the title when the meeting’s title already has it.',
+    ],
+  },
+  {
     version: '0.62',
     date: '2026-12-09',
     title: 'Delete Zoom recordings after they are in Google Drive',

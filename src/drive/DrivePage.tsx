@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import {
   ChevronDown,
+  CloudUpload,
   ChevronRight,
   Clock,
   Download,
@@ -37,7 +38,7 @@ import { SearchSelect } from '@/components/SearchSelect'
 import { cn } from '@/lib/cn'
 import { useAuth } from '@/auth/useAuth'
 import { useTenant } from '@/tenant/useTenant'
-import { moveFiles, folderSizes, type FSize, FOLDER, driveAbout, fetchFile, listDrive, listDriveAccounts, newFolder, renameFile, restoreFile, starFile, trashFile, uploadFile, type DAccount, type DFile, type DView } from './api'
+import { moveFiles, type Incoming, folderSizes, type FSize, FOLDER, driveAbout, fetchFile, listDrive, listDriveAccounts, newFolder, renameFile, restoreFile, starFile, trashFile, uploadFile, type DAccount, type DFile, type DView } from './api'
 
 const VIEWS: { key: DView; label: string; icon: typeof HardDrive }[] = [
   { key: 'my', label: 'My Drive', icon: HardDrive },
@@ -172,27 +173,40 @@ export function DrivePage() {
     })
   }, [tenant.id])
 
-  const load = useCallback(() => {
+  // Zoom recordings being saved here (refreshed quietly every 20 s while any are on their way)
+  const [incoming, setIncoming] = useState<Incoming>({ folders: [], files: [] })
+  const [loadNo, setLoadNo] = useState(0)
+  const load = useCallback((quiet = false) => {
     if (!accounts) return
     if (!accounts.length) {
       setFiles([])
       setNotice({ error: 'Google Drive isn’t connected: System Connections → Google Drive → Connect Google Drive.', notConnected: true })
       return
     }
-    setFiles(null)
+    if (!quiet) setFiles(null)
     listDrive(tenant.id, driveId, view, folder, search).then(
       (d) => {
         setFiles(d.files)
         setPath(d.path)
+        setIncoming(d.incoming ?? { folders: [], files: [] })
+        if (!quiet) setLoadNo((n) => n + 1)
         setNotice((n) => (n.notConnected ? {} : n))
       },
       (e: Error & { notConnected?: boolean }) => {
+        if (quiet) return
         setFiles([])
         setNotice({ error: e.message, notConnected: e.notConnected })
       },
     )
   }, [tenant.id, accounts, driveId, view, folder, search])
-  useEffect(load, [load])
+  useEffect(() => load(), [load])
+  const busyHere = incoming.folders.length > 0
+  useEffect(() => {
+    if (!busyHere) return
+    const t = window.setInterval(() => load(true), 20_000)
+    return () => window.clearInterval(t)
+  }, [busyHere, load])
+  const isIncoming = (f: DFile) => isFolder(f) && incoming.folders.includes(f.id)
   useEffect(() => {
     if (!files) return
     setFsizes({})
@@ -210,7 +224,7 @@ export function DrivePage() {
     return () => {
       stop = true
     }
-  }, [files, tenant.id, driveId, view])
+  }, [loadNo, tenant.id, driveId, view])
   // the open folder's own size (right end of the path row)
   const [here, setHere] = useState<FSize | 'loading' | null>(null)
   useEffect(() => {
@@ -225,7 +239,7 @@ export function DrivePage() {
     return () => {
       stop = true
     }
-  }, [tenant.id, driveId, folder, search, view, accounts, files])
+  }, [tenant.id, driveId, folder, search, view, accounts, loadNo])
   const plural = (n: number, w: string) => `${n.toLocaleString('en-IN')} ${w}${n === 1 ? '' : 's'}`
   /** "3 folders · 32 files": only what is straight inside the folder */
   const counts = (s: FSize) => [s.folders ? plural(s.folders, 'folder') : '', plural(s.files, 'file')].filter(Boolean).join(' · ')
@@ -654,6 +668,28 @@ export function DrivePage() {
           </div>
         )}
 
+        {incoming.files.length > 0 && (
+          <div className="drive-uploads">
+            <div className="small row" style={{ gap: 6, marginBottom: 6 }}>
+              <CloudUpload size={15} className="pulse" />
+              <b>Saving from Zoom: {incoming.files.length} file{incoming.files.length === 1 ? '' : 's'} still on the way</b>
+              <span className="muted">(they appear here as each one finishes)</span>
+            </div>
+            {incoming.files.map((u) => {
+              const pct = u.size ? Math.min(99, Math.round((u.done / u.size) * 100)) : 0
+              return (
+                <div key={u.name} className="drive-upload">
+                  <span className="drive-upload-name">{u.name}</span>
+                  <span className="muted small">{u.status === 'error' ? 'Failed' : u.status === 'waiting' ? 'Waiting' : `${pct}%`}</span>
+                  <div className="drive-quota-bar">
+                    <span style={{ width: `${pct}%` }} />
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        )}
+
         {sel.size > 0 && (
           <div className="drive-selbar">
             <b>{sel.size} selected</b>
@@ -718,6 +754,11 @@ export function DrivePage() {
                         <button type="button" className="drive-thumb" onClick={() => void open(f)} title={isFolder(f) ? 'Open folder' : 'Open'}>
                           {f.thumbnailLink && !isFolder(f) ? <img src={f.thumbnailLink} alt="" referrerPolicy="no-referrer" loading="lazy" /> : <Icon size={34} />}
                         </button>
+                        {isIncoming(f) && (
+                          <span className="drive-incoming drive-incoming-tile" title="BizDock is saving a Zoom recording into this folder">
+                            <CloudUpload size={13} className="pulse" /> Uploading
+                          </span>
+                        )}
                         <div className="drive-tile-name" title={f.name}>
                           {f.starred && <Star size={12} className="drive-star" />} {f.name}
                         </div>
@@ -773,6 +814,11 @@ export function DrivePage() {
                                 <Icon size={17} className={isFolder(f) ? 'drive-folder-icon' : 'drive-file-icon'} />
                                 <span title={f.name}>{f.name}</span>
                                 {f.starred && <Star size={12} className="drive-star" />}
+                                {isIncoming(f) && (
+                                  <span className="drive-incoming" title="BizDock is saving a Zoom recording into this folder">
+                                    <CloudUpload size={13} className="pulse" /> Uploading
+                                  </span>
+                                )}
                               </span>
                             </td>
                             <td className="muted">{f.ownedByMe ? 'me' : (f.owners?.[0]?.displayName ?? '—')}</td>
