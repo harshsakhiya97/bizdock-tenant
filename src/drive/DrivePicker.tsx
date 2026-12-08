@@ -8,7 +8,7 @@ export type DriveChoice = { driveId: string; folderId: string; folderName: strin
 
 /**
  * Zoom account → Save recordings in Google Drive: the Drive (one of the connected ones, or don't save), then its folder:
- * browse the folders, pick one or make a new one. No folder = BizDock / Zoom Recordings / <Zoom account>.
+ * browse the folders, pick one or make a new one. No folder = BizDock / Zoom. In it, a folder per meeting (its title · date, time).
  */
 export function DrivePicker({ tenantId, value, onChange }: { tenantId: string; value: DriveChoice; onChange: (v: DriveChoice) => void }) {
   const [accounts, setAccounts] = useState<DAccount[] | null>(null)
@@ -79,7 +79,7 @@ export function DrivePicker({ tenantId, value, onChange }: { tenantId: string; v
         <div className="drive-pick">
           <div className="row-between" style={{ gap: 8 }}>
             <span className="small">
-              <FolderCheck size={14} style={{ verticalAlign: '-2px' }} /> Folder: <b>{value.folderName || 'BizDock / Zoom Recordings / this account'}</b>
+              <FolderCheck size={14} style={{ verticalAlign: '-2px' }} /> Folder: <b>{value.folderName || 'BizDock / Zoom'}</b>
             </span>
             <span className="row" style={{ gap: 6 }}>
               {value.folderId && (

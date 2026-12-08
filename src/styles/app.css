@@ -2572,3 +2572,8 @@ tr.is-past td { opacity: .65; }
 .drive-pick-row:last-child { border-bottom: 0; }
 .drive-pick-row > span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .drive-pick-row:hover { background: var(--surface-muted); }
+.drive-storage { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.drive-ring { flex: none; color: var(--text); }
+.drive-storage .drive-storage-of { color: var(--text-muted); }
+.drive-storage.is-full { background: var(--danger-soft); color: var(--danger); padding: 4px 10px 4px 4px; border-radius: 999px; }
+.drive-storage.is-full .drive-storage-of { color: var(--danger); }

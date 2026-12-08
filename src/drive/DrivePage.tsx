@@ -64,7 +64,9 @@ const size = (b?: string | number | null) => {
   if (!n) return '—'
   if (n < 1024 * 1024) return `${Math.max(1, Math.round(n / 1024))} KB`
   if (n < 1024 ** 3) return `${(n / 1024 / 1024).toFixed(1)} MB`
-  return `${(n / 1024 ** 3).toFixed(2)} GB`
+  // a big Drive (shared / Workspace storage) in TB
+  if (n < 1024 ** 4) return `${(n / 1024 ** 3).toFixed(2)} GB`
+  return `${(n / 1024 ** 4).toFixed(2)} TB`
 }
 const when = (iso?: string) => {
   if (!iso) return '—'
@@ -73,6 +75,24 @@ const when = (iso?: string) => {
 }
 /** files the browser can show itself */
 const viewable = (f: DFile) => /^(image|video|audio)\//.test(f.mimeType) || f.mimeType === 'application/pdf' || f.mimeType.startsWith('text/') || f.mimeType.startsWith('application/vnd.google-apps.')
+
+/** a small ring: how full the Drive is (used part in the brand colour; amber from 75%, red from 90%), the % in the middle */
+function StorageRing({ used, limit }: { used: number; limit: number }) {
+  const pct = Math.min(100, Math.max(0, (used / limit) * 100))
+  const r = 14
+  const c = 2 * Math.PI * r
+  const tone = pct >= 90 ? 'var(--danger)' : pct >= 75 ? '#f59e0b' : 'var(--brand)'
+  return (
+    <svg className="drive-ring" width="36" height="36" viewBox="0 0 36 36" role="img" aria-label={`${Math.round(pct)}% used, ${Math.round(100 - pct)}% free`}>
+      <title>{`${Math.round(pct)}% used · ${Math.round(100 - pct)}% free`}</title>
+      <circle cx="18" cy="18" r={r} fill="none" stroke="var(--surface-muted)" strokeWidth="4" />
+      <circle cx="18" cy="18" r={r} fill="none" stroke={tone} strokeWidth="4" strokeLinecap="round" strokeDasharray={`${(pct / 100) * c} ${c}`} transform="rotate(-90 18 18)" />
+      <text x="18" y="18" textAnchor="middle" dominantBaseline="central" fontSize="9" fontWeight="700" fill="currentColor">
+        {Math.round(pct)}%
+      </text>
+    </svg>
+  )
+}
 
 /** Drive: the workspace's Google Drive inside BizDock (Connect Google Drive in System Connections) */
 export function DrivePage() {
@@ -340,8 +360,21 @@ export function DrivePage() {
           </div>
           <div className="row" style={{ gap: 10 }}>
             {about && (
-              <span className="muted small" title={about.email}>
-                {about.limit ? `${size(about.used)} of ${size(about.limit)} used` : `${size(about.used)} used`}
+              <span
+                className={cn('drive-storage small', !!about.limit && about.used / about.limit >= 0.9 && 'is-full')}
+                title={about.limit && about.used / about.limit >= 0.9 ? `${about.email} · almost full: free up space or buy more storage in Google` : about.email}
+              >
+                {about.limit ? (
+                  <>
+                    <StorageRing used={about.used} limit={about.limit} />
+                    <span>
+                      <b>{size(about.used)}</b> <span className="drive-storage-of">of {size(about.limit)} used</span>
+                    </span>
+                    {about.used / about.limit >= 0.9 && <span className="badge badge-danger">Almost full</span>}
+                  </>
+                ) : (
+                  <span className="muted">{size(about.used)} used · no storage limit</span>
+                )}
               </span>
             )}
             <div className="seg">

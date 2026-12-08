@@ -13,6 +13,16 @@ export type Release = {
 // Newest first. The first entry is shown as "Current".
 export const releases: Release[] = [
   {
+    version: '0.59',
+    date: '2026-12-08',
+    title: 'Zoom recordings in Drive: a folder per meeting, Zoom’s file names; Drive storage ring',
+    summary: 'Recordings now go into BizDock / Zoom (or your picked folder), one folder per meeting named after the meeting in BizDock, with Zoom’s own file names and each person’s audio.',
+    improved: [
+      'Zoom recordings → Google Drive: BizDock / Zoom / <meeting title · date, time> (or that folder inside the folder you picked), named after the meeting in BizDock once AI has named it; files keep Zoom’s names (GMT…_Recording…); each person’s audio too; a file already in the folder isn’t uploaded again.',
+      'Drive: storage used with a small ring (% used and free on hover); amber from 75%, red with “Almost full” from 90%. Big Drives show TB.',
+    ],
+  },
+  {
     version: '0.58',
     date: '2026-12-08',
     title: 'Google Drive inside BizDock, and Zoom recordings saved into it',
