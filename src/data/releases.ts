@@ -13,6 +13,19 @@ export type Release = {
 // Newest first. The first entry is shown as "Current".
 export const releases: Release[] = [
   {
+    version: '0.57',
+    date: '2026-12-08',
+    title: 'Connect Google Ads in one click; removing a Zoom account',
+    summary: 'Connect your Google Ads with Google’s own login and pick the ad accounts to bring in: no Cloud project or keys to copy. Removing a Zoom account now works, and says what happens to its meetings.',
+    new: [
+      'System Connections → Google Ads → Connect Google Ads: log in with Google, press Allow, tick the ad accounts (also the ones under your manager accounts). Spend and results come in every 3 hours, the last 90 days within a few minutes. Change accounts any time.',
+      'Connected with keys already? Connect Google Ads switches the same connection over; its numbers stay. Add with keys still works.',
+    ],
+    fixed: [
+      'Zoom → View accounts → Remove: the confirm opens on top (it was hidden behind the list) and says how many meetings and webinars stay in BizDock unlinked from that Zoom account. A meeting watched for attendance no longer blocks the remove.',
+    ],
+  },
+  {
     version: '0.56',
     date: '2026-12-07',
     title: 'Connect with Zoom through bizdock.in',

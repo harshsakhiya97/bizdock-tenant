@@ -45,7 +45,21 @@ export async function setIntegrationEnabled(id: string, on: boolean) {
   if (error) throw new Error(error.message)
 }
 
-export async function disconnectIntegration(id: string) {
+/** a Zoom account's meetings and webinars: they stay when the account is removed, without their Zoom account */
+export async function zoomAccountUsage(id: string) {
+  const [m, w] = await Promise.all([
+    db().from('meetings').select('id', { count: 'exact', head: true }).eq('zoom_account_id', id),
+    db().from('webinars').select('id', { count: 'exact', head: true }).eq('zoom_account_id', id),
+  ])
+  return { meetings: m.count ?? 0, webinars: w.count ?? 0 }
+}
+
+export async function disconnectIntegration(id: string, provider?: ProviderId) {
+  // a Zoom account's meetings watched for attendance stop being watched (they'd block the remove); the meetings stay
+  if (provider === 'zoom') {
+    const { error: wErr } = await db().from('zoom_watched_meetings').delete().eq('integration_id', id)
+    if (wErr) throw new Error(wErr.message)
+  }
   const { error } = await db().from('integrations').delete().eq('id', id)
   if (error) throw new Error(error.message)
 }

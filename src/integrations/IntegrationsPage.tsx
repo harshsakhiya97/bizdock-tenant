@@ -16,7 +16,7 @@ import { useTenant } from '@/tenant/useTenant'
 import { WaWebhookBox } from './WaWebhookBox'
 import { FormPromptTabs, PromptBox } from './PromptBox'
 import { waHook, waHookUrl } from './waLogs'
-import { disconnectIntegration, listIntegrations, saveIntegration, setIntegrationEnabled, setZoomDefault, type IntegrationRow } from './api'
+import { disconnectIntegration, listIntegrations, zoomAccountUsage, saveIntegration, setIntegrationEnabled, setZoomDefault, type IntegrationRow } from './api'
 import { db } from '@/lib/supabase'
 import { PROVIDERS, claudeKeyPrompt, geminiKeyPrompt, hellorixKeyPrompt,googleAdsPrompts, razorpayKeysPrompt, WHATSAPP_VENDORS, watiPrompt, zoomKeysPrompt, type Provider, type WhatsAppVendor } from './providers'
 import { Flash } from '@/components/Flash'
@@ -30,7 +30,7 @@ import { SavedKey } from './SavedKey'
 import { AiOrderCard } from './AiOrder'
 import { WatchedMeetings } from '@/zoom/WatchedMeetings'
 import { FundsLine } from '@/meta/FundsLine'
-import { cidText, listGoogleAccounts, syncGoogle, testGoogle, updateGoogleAccount, type GAccount } from '@/google/api'
+import { cidText, connectGoogle, listGoogleAccounts, syncGoogle, testGoogle, updateGoogleAccount, type GAccount } from '@/google/api'
 
 /** System Connections: third-party services (WhatsApp, Callyzer, Zoom, voice calls, Perisclaw). */
 export function IntegrationsPage() {
@@ -40,6 +40,17 @@ export function IntegrationsPage() {
   const [members, setMembers] = useState<MemberOption[]>([])
   const [open, setOpen] = useState<{ p: Provider; row: IntegrationRow | null } | null>(null)
   const [removing, setRemoving] = useState<IntegrationRow | null>(null)
+  /** a Zoom account being removed: how many meetings / webinars stay without it (null while counting) */
+  const [removeUsage, setRemoveUsage] = useState<{ meetings: number; webinars: number } | null>(null)
+  useEffect(() => {
+    setRemoveUsage(null)
+    if (removing?.provider !== 'zoom') return
+    let live = true
+    zoomAccountUsage(removing.id).then((u) => live && setRemoveUsage(u), () => live && setRemoveUsage({ meetings: 0, webinars: 0 }))
+    return () => {
+      live = false
+    }
+  }, [removing])
   // Connect Callyzer side panel (reconnect: Settings, change the key)
   const [czOpen, setCzOpen] = useState<{ reconnect: boolean; row: IntegrationRow | null } | null>(null)
   const [czBusy, setCzBusy] = useState(false)
@@ -126,6 +137,24 @@ export function IntegrationsPage() {
         .finally(() => {
           setZoomWait(null)
           load()
+        })
+    } catch (e) {
+      setNotice({ error: (e as Error).message })
+    }
+  }
+  // Connect Google Ads: the popup is open (Cancel stops waiting)
+  const [gWait, setGWait] = useState<{ cancel: () => void } | null>(null)
+  function connectG() {
+    try {
+      const c = connectGoogle(tenant.id)
+      setGWait({ cancel: c.cancel })
+      c.done
+        .then((r) => setNotice(r.ok ? { ok: r.message } : r.message === 'Cancelled.' ? {} : { error: r.message }))
+        .catch((e: Error) => setNotice({ error: e.message }))
+        .finally(() => {
+          setGWait(null)
+          load()
+          window.setTimeout(load, 20000)
         })
     } catch (e) {
       setNotice({ error: (e as Error).message })
@@ -528,7 +557,10 @@ export function IntegrationsPage() {
                           Settings
                         </button>
                       )}
-                      <button type="button" className="btn btn-ghost btn-sm" onClick={() => setRemoving(a)}>
+                      <button type="button" className="btn btn-ghost btn-sm" onClick={() => {
+                        setListFor(null)
+                        setRemoving(a)
+                      }}>
                         Remove
                       </button>
                       </div>
@@ -577,6 +609,8 @@ export function IntegrationsPage() {
                     ? r.config.last_sync_at
                       ? `Payments checked ${ago(r.config.last_sync_at)} · every 5 min${String(r.config.auto_capture ?? '').toLowerCase() === 'off' ? '' : ' · auto-capture on'}`
                       : 'Connected · first check within 5 minutes'
+                    : p.id === 'google_ads' && !off && r && r.status === 'connected' && r.config.auth === 'oauth'
+                      ? `Connected with Google${r.config.google_email ? ` · ${r.config.google_email}` : ''} · numbers every 3 hours`
                     : (p.id === 'facebook_ads' && !off && accounts.length) || (p.id === 'google_ads' && !off && r && r.status === 'connected')
                       ? 'Numbers every 3 hours · last 7 days again every night'
                     : off ? 'Turned off by BizDock' : p.multiple ? (accounts.length ? (p.id === 'zoom' ? 'Add as many Zoom accounts as you use' : p.id === 'razorpay' ? 'Payments checked every 5 min · add as many accounts as you use' : 'Add as many ad accounts as you run') : 'Not set up yet') : r ? `Connected ${ago(r.connected_at)}${r.connected_by ? ` by ${members.find((m) => m.id === r.connected_by)?.name ?? 'someone'}` : ''}` : 'Not set up yet'}
@@ -646,14 +680,32 @@ export function IntegrationsPage() {
                       )}
                     </button>
                   )}
-                  {!off && !p.multiple && p.id !== 'callyzer' && (
-                  <button type="button" className={cn('btn btn-sm', r && !stale ? 'btn-outline' : 'btn-primary')} onClick={() => setOpen({ p: effective(p), row: r ?? null })}>
+                  {/* Google Ads: keys (Settings) only for a connection made with keys; Connect Google Ads below */}
+                  {!off && !p.multiple && p.id !== 'callyzer' && !(p.id === 'google_ads' && r?.config.auth === 'oauth') && (
+                  <button type="button" className={cn('btn btn-sm', (r && !stale) || p.id === 'google_ads' ? 'btn-outline' : 'btn-primary')} onClick={() => setOpen({ p: effective(p), row: r ?? null })}>
                     {r && !stale ? 'Settings' : (
                       <>
                         <PlugZap size={14} /> {p.id === 'razorpay' || p.id === 'google_ads' || p.id === 'gemini' || p.id === 'hellorix' || p.id === 'claude' ? 'Add with keys' : 'Connect'}
                       </>
                     )}
                   </button>
+                  )}
+                  {p.id === 'google_ads' && !off && gWait && (
+                    <button type="button" className="btn btn-ghost btn-sm" onClick={gWait.cancel}>
+                      Cancel
+                    </button>
+                  )}
+                  {p.id === 'google_ads' && !off && (
+                    <button
+                      type="button"
+                      className={cn('btn btn-sm', r?.config.auth === 'oauth' && r.status === 'connected' ? 'btn-outline' : 'btn-primary')}
+                      disabled={!!gWait}
+                      title={r && r.config.auth !== 'oauth' ? 'Switch to Connect Google Ads (the same accounts, their numbers stay)' : undefined}
+                      onClick={() => connectG()}
+                    >
+                      <PlugZap size={14} />{' '}
+                      {gWait ? 'Waiting for Google…' : r?.config.auth === 'oauth' ? (r.status === 'connected' ? 'Change accounts' : 'Reconnect') : 'Connect Google Ads'}
+                    </button>
                   )}
                 </div>
               </div>
@@ -715,16 +767,26 @@ export function IntegrationsPage() {
           message={
             removing.provider === 'facebook_ads'
               ? 'BizDock stops bringing in this Facebook login’s ad numbers. The numbers already brought in, and the funnels’ campaign links, stay.'
-              : 'The saved keys are removed. Anything using this connection stops until it is connected again.'
+              : removing.provider === 'zoom'
+                ? removeUsage === null
+                  ? 'Checking this account’s meetings…'
+                  : removeUsage.meetings + removeUsage.webinars === 0
+                    ? 'This Zoom account has no meetings or webinars in BizDock. Its login is removed from BizDock.'
+                    : `Only the account is removed. Its ${[
+                        removeUsage.meetings ? `${removeUsage.meetings} meeting${removeUsage.meetings === 1 ? '' : 's'}` : '',
+                        removeUsage.webinars ? `${removeUsage.webinars} webinar${removeUsage.webinars === 1 ? '' : 's'}` : '',
+                      ].filter(Boolean).join(' and ')} stay in BizDock, but are no longer linked to this Zoom account: their attendance and recordings stop updating, and they can’t be changed on Zoom from BizDock.`
+                : 'The saved keys are removed. Anything using this connection stops until it is connected again.'
           }
-          confirmLabel="Disconnect"
+          confirmLabel={removing.provider === 'zoom' ? 'Remove account' : 'Disconnect'}
           danger
+          busy={removing.provider === 'zoom' && removeUsage === null}
           onCancel={() => setRemoving(null)}
           onConfirm={async () => {
             const r = removing
             setRemoving(null)
             try {
-              await disconnectIntegration(r.id)
+              await disconnectIntegration(r.id, r.provider)
               setNotice({ ok: 'Disconnected.' })
               load()
             } catch (e) {
