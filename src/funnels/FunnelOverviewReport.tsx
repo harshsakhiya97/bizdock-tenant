@@ -1,5 +1,5 @@
 import { STUDIO_STEPS, STUDIO_STEPS_NO_VISIT, isStudioVisitFunnel } from './podSteps'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { useAuth } from '@/auth/useAuth'
 import { BT } from '@/auth/auth-context'
@@ -8,7 +8,7 @@ import { presetRange, rangeLabel, type Range } from '@/components/DateRange'
 import { StatRecords, type StatShow } from '@/components/StatRecords'
 import { leadCols } from '@/leads/statCols'
 import type { LeadRow, MemberOption } from '@/leads/types'
-import { FunnelAdsReport, fromSrc, leadDay, type Src } from './FunnelAdsReport'
+import { FunnelAdsReport, fromSrc, leadDay, loadCampaignPlatforms, type Src } from './FunnelAdsReport'
 import type { FunnelRow, SubmissionRow } from './types'
 
 /**
@@ -19,6 +19,14 @@ import type { FunnelRow, SubmissionRow } from './types'
 export function FunnelOverviewReport({ funnel, leads, subs, members }: { funnel: FunnelRow; leads: LeadRow[] | null; subs: SubmissionRow[]; members: MemberOption[] }) {
   const navigate = useNavigate()
   const { businesses } = useAuth()
+  // the Meta / Google campaigns by name, so a lead with only a campaign name counts as an ad lead of its platform
+  const [adsReady, setAdsReady] = useState(false)
+  useEffect(() => {
+    loadCampaignPlatforms(funnel.tenant_id).then(
+      () => setAdsReady(true),
+      () => setAdsReady(true),
+    )
+  }, [funnel.tenant_id])
   // the report's period and source (Overall / Facebook / Google); the tiles follow them too.
   // Same presets as Facebook Ads Manager (Last 30 days ends yesterday), so the numbers match
   const [repRange, setRepRange] = useState<Range>(() => presetRange('last30'))
@@ -59,6 +67,7 @@ export function FunnelOverviewReport({ funnel, leads, subs, members }: { funnel:
       ],
     })
 
+  if (!adsReady) return <div className="muted small">Loading the report…</div>
   return (
     <>
       <div className="muted small">

@@ -42,13 +42,78 @@ type Row = {
   ls: Lead[]
 }
 type Lead = { id: string; created_at: string; stage_id?: string | null; next_follow_up_at?: string | null; utm_source?: string | null; utm_campaign?: string | null; is_archived?: boolean; phone?: string | null; email?: string | null; temperature?: string | null; first_name?: string | null; last_name?: string | null }
-/** where a lead came from, by its UTM source: Facebook / Instagram (fb, ig…) or Google (google, adwords, youtube…) */
-/** an ad lead: its UTM source is Facebook / Instagram or Google */
-const isAds = (l: Pick<Lead, 'utm_source'>) => fromSrc(l, 'fb') || fromSrc(l, 'google')
+/** what tells where a lead came from: its UTM fields, the page URL it filled the form on, the ad click ids, the ad campaign */
+type AdLead = {
+  utm_source?: string | null
+  utm_medium?: string | null
+  extra?: Record<string, unknown> | null
+  fbclid?: string | null
+  gclid?: string | null
+  ad_campaign?: string | null
+}
 const FB_UTM = new Set(['fb', 'ig', 'facebook', 'instagram', 'meta', 'an', 'msg', 'messenger', 'threads', 'th'])
 const GOOGLE_UTM = new Set(['google', 'adwords', 'gads', 'googleads', 'google_ads', 'youtube', 'yt', 'gdn'])
+/** a UTM source → Facebook / Google (google-maps, google-business … are organic) */
+const utmPlatform = (v: string | null | undefined): 'fb' | 'google' | null => {
+  const x = String(v ?? '').trim().toLowerCase()
+  if (!x) return null
+  if (FB_UTM.has(x)) return 'fb'
+  if (GOOGLE_UTM.has(x)) return 'google'
+  return null
+}
+/** the ad campaigns by name: Meta or Google (Integrations → their campaigns), to place a lead that only has a campaign name */
+const campaignPlatform = new Map<string, 'fb' | 'google'>()
+let campaignsFor = ''
+export async function loadCampaignPlatforms(tenantId: string) {
+  if (campaignsFor === tenantId) return
+  const [m, g] = await Promise.all([
+    db().from('meta_campaigns').select('name').eq('tenant_id', tenantId),
+    db().from('google_campaigns').select('name').eq('tenant_id', tenantId),
+  ])
+  campaignPlatform.clear()
+  for (const r of (m.data ?? []) as { name: string | null }[]) if (r.name) campaignPlatform.set(r.name.trim().toLowerCase(), 'fb')
+  for (const r of (g.data ?? []) as { name: string | null }[]) if (r.name) campaignPlatform.set(r.name.trim().toLowerCase(), 'google')
+  campaignsFor = tenantId
+}
+/** the page URL the form was filled on (Webhooks: the "page" field) */
+const pageUrl = (l: AdLead) => {
+  const e = l.extra ?? {}
+  const hit = Object.entries(e).find(([k, v]) => /^(page|page_url|url|landing_page|referrer)$/i.test(k.trim()) && typeof v === 'string' && /^https?:/i.test(v))
+  return hit ? String(hit[1]) : ''
+}
+/**
+ * Where a lead came from — an ad on Facebook / Instagram, an ad on Google, or organic (null). Any of these makes it an
+ * ad lead: its UTM source; the UTM source / fbclid / gclid in the page URL it filled the form on; its own fbclid / gclid;
+ * its ad campaign (by the campaign's platform); its UTM medium (paid_social → Facebook, cpc / ppc → Google).
+ */
+export function adPlatform(l: AdLead): 'fb' | 'google' | null {
+  const own = utmPlatform(l.utm_source)
+  if (own) return own
+  const url = pageUrl(l)
+  if (url) {
+    try {
+      const q = new URL(url).searchParams
+      const fromPage = utmPlatform(q.get('utm_source'))
+      if (fromPage) return fromPage
+      if (q.get('fbclid')) return 'fb'
+      if (q.get('gclid') || q.get('gbraid') || q.get('wbraid')) return 'google'
+    } catch {
+      /* not a URL */
+    }
+  }
+  if (l.fbclid) return 'fb'
+  if (l.gclid) return 'google'
+  const camp = String(l.ad_campaign ?? '').trim().toLowerCase()
+  if (camp && campaignPlatform.has(camp)) return campaignPlatform.get(camp)!
+  const medium = String(l.utm_medium ?? '').trim().toLowerCase()
+  if (medium === 'paid_social' || medium === 'paidsocial') return 'fb'
+  if (medium === 'cpc' || medium === 'ppc' || medium === 'paid_search') return 'google'
+  return null
+}
+/** an ad lead (Facebook / Instagram or Google) — see adPlatform */
+const isAds = (l: AdLead) => adPlatform(l) !== null
 export type Src = 'all' | 'fb' | 'google'
-export const fromSrc = (l: Pick<Lead, 'utm_source'>, s: Src) => s === 'all' || (s === 'fb' ? FB_UTM : GOOGLE_UTM).has(String(l.utm_source ?? '').trim().toLowerCase())
+export const fromSrc = (l: AdLead, s: Src) => s === 'all' || adPlatform(l) === s
 const who = (l: Lead) => [l.first_name, l.last_name].filter(Boolean).join(' ') || l.phone || 'Lead'
 const last10 = (p: string | null | undefined) => {
   const d = (p ?? '').replace(/\D/g, '')

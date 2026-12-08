@@ -50,6 +50,7 @@ export function BookingDrawer({
   onClose,
   onSaved,
   onTicked,
+  onDelete,
 }: {
   booking: BookingRow | null
   /** Default business: a service purchase (no calendar slot, no time) */
@@ -73,6 +74,8 @@ export function BookingDrawer({
   onSaved: (msg: string) => void
   /** a Brand Deal step ticked / unticked (saved straight away) */
   onTicked?: (msg: string) => void
+  /** Studio Schedule: a Delete button on a saved booking (asks in a confirm popup first) */
+  onDelete?: (b: BookingRow) => void
 }) {
   const tenant = useTenant()
   const { can, membership, businesses } = useAuth()
@@ -311,9 +314,16 @@ export function BookingDrawer({
       }
       footer={
         <>
-          <Button variant="outline" onClick={close}>
-            {canEdit ? 'Cancel' : 'Close'}
-          </Button>
+          <div className="row" style={{ gap: 8 }}>
+            <Button variant="outline" onClick={close}>
+              {canEdit ? 'Cancel' : 'Close'}
+            </Button>
+            {booking && onDelete && can('bookings', 'delete') && (
+              <Button variant="danger" onClick={() => onDelete(booking)} disabled={busy}>
+                <Trash2 size={14} /> Delete
+              </Button>
+            )}
+          </div>
           <div className="foot-end">
             {error && <p className="err-text">{error}</p>}
             {canEdit && (

@@ -18,6 +18,7 @@ import { BT } from '@/auth/auth-context'
 import { ProductDrawer } from './ProductDrawer'
 import { SimpleList } from './SimpleList'
 import { TemplatesTab } from './TemplatesTab'
+import { AutoCategoryPanel } from './AutoCategoryPanel'
 import type { ProductRow, SimpleTable } from './types'
 import { Flash } from '@/components/Flash'
 
@@ -89,6 +90,7 @@ export function MastersPage() {
         {tab === 'goods' && <ProductsTab key="goods" kind="product" canEdit={canEdit} onNotice={onNotice} />}
         {tab === 'podcast_studios' && <PodcastStudiosTab canEdit={canEdit} onNotice={onNotice} />}
         {tab === 'whatsapp' && <TemplatesTab canEdit={canEdit} onNotice={onNotice} />}
+        {tab === 'follow_up_outcomes' && <AutoCategoryPanel canEdit={canEdit} onNotice={onNotice} />}
         {tab in SIMPLE && (
           <SimpleList
             key={tab}

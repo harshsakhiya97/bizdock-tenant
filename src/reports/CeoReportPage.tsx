@@ -255,7 +255,7 @@ export function CeoReportPage() {
             accent="#f59e0b"
             big={`${pct(fast.length, total)}%`}
             status={pct(fast.length, total) >= 70 ? ['good', 'On track'] : pct(fast.length, total) >= 40 ? ['warn', 'Slow'] : ['bad', 'Too slow']}
-            sub="of leads called within 1 hour"
+            sub="of leads called by the team within 1 hour (Callyzer or follow-up call · AI calls not counted)"
             onBig={() => openLeads('Called within 1 hour', fast, (l) => `First call ${after(l.first_call_min)} after`)}
           >
             {(

@@ -2,7 +2,10 @@ import { orderNoun } from '@/business/activeType'
 import { BT, isOrderType } from '@/auth/auth-context'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
-import { ArrowLeft, Briefcase, Building2, CalendarClock, ChevronDown, ClipboardList, Clock3, FileText, GraduationCap, Handshake, History, Layers, Link2, Mail, MapPin, Package, Phone, Route, Tag, Target, UserRound, Video, Pencil, Receipt, Star, Trash2, Wallet, type LucideIcon } from 'lucide-react'
+import { LeadActivityTab } from './LeadActivityTab'
+import { ResearchTab } from './ResearchTab'
+import { autoResearch } from './research'
+import { ArrowLeft, Search, Briefcase, Building2, CalendarClock, ChevronDown, ClipboardList, Clock3, FileText, GraduationCap, Handshake, History, Layers, Link2, Mail, MapPin, Package, Phone, Route, Tag, Target, UserRound, Video, Pencil, Receipt, Star, Trash2, Wallet, type LucideIcon } from 'lucide-react'
 import { useAuth } from '@/auth/useAuth'
 import { listBookings } from '@/bookings/api'
 import { listInvoices, withInvoicePayments } from '@/invoices/api'
@@ -45,7 +48,7 @@ import { listAiCalls } from '@/aicalls/api'
 import { useAiNames } from '@/ai/insights'
 import { JourneyTab, ProfileTab } from './ParticipantTabs'
 
-type Tab = 'details' | 'followups' | 'meetings' | 'bookings' | 'webinars' | 'purchases' | 'payments' | 'ai_calls' | 'profile' | 'journey'
+type Tab = 'details' | 'followups' | 'meetings' | 'bookings' | 'webinars' | 'purchases' | 'payments' | 'ai_calls' | 'profile' | 'journey' | 'activity' | 'research'
 
 export const fmtDay = (d: string | null) =>
   d ? new Date(`${d.slice(0, 10)}T00:00:00`).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }) : '—'
@@ -68,7 +71,7 @@ export function LeadPage() {
     const t = new URLSearchParams(window.location.search).get('tab')
     // ?tab=ai_calls: AI Calls is inside Follow-ups now
     if (t === 'ai_calls') return 'followups'
-    return t === 'followups' || t === 'bookings' || t === 'meetings' || t === 'webinars' || t === 'purchases' || t === 'payments' || t === 'profile' || t === 'journey' ? t : 'details'
+    return t === 'followups' || t === 'bookings' || t === 'meetings' || t === 'webinars' || t === 'purchases' || t === 'payments' || t === 'profile' || t === 'journey' || t === 'activity' || t === 'research' ? t : 'details'
   })
   const [editing, setEditing] = useState(false)
   const [bk, setBk] = useState<{ booking: BookingRow | null; copy?: BookingRow } | null>(null)
@@ -165,6 +168,14 @@ export function LeadPage() {
     setRefresh((r) => r + 1)
     load()
   }
+
+  // Research: a lead with none yet is researched in the background once the page is open (it doesn't slow the page)
+  const leadKey = lead?.id ?? null
+  useEffect(() => {
+    if (!leadKey) return
+    const t = window.setTimeout(() => void autoResearch(leadKey), 1500)
+    return () => window.clearTimeout(t)
+  }, [leadKey])
 
   if (lead === undefined) return <div className="empty">Loading…</div>
   if (!lead)
@@ -270,6 +281,10 @@ export function LeadPage() {
         ]
       : [{ id: 'bookings' as Tab, label: isPodcast ? 'Podcasts' : isDefault ? orderNoun(leadType).many : 'Bookings', count: (bookings ?? []).filter((b) => b.status !== 'cancelled').length }]),
     ...(canPay || canInv ? [{ id: 'payments' as Tab, label: 'Payments', count: (canInv ? (invCount ?? 0) : 0) + (canPay ? directCount : 0) }] : []),
+    // category changes: the Auto category downgrades and every category change, with the date and time
+    { id: 'activity' as Tab, label: 'Activity' },
+    // the lead's public business profile (their website + Google), researched in the background
+    { id: 'research' as Tab, label: 'Research' },
   ]
 
   // each tab's icon
@@ -283,6 +298,8 @@ export function LeadPage() {
     journey: Route,
     bookings: Package,
     payments: Wallet,
+    activity: History,
+    research: Search,
   }
 
   return (
@@ -457,6 +474,8 @@ export function LeadPage() {
             openAi={openAi}
           />
         )}
+        {tab === 'activity' && <LeadActivityTab leadId={lead.id} members={members} />}
+        {tab === 'research' && <ResearchTab lead={lead} canEdit={can('leads', 'edit')} onLeadChanged={(p) => setLead({ ...lead, ...p })} />}
         {tab === 'meetings' && (
           <MeetingsTab meetings={meetings} members={members} canAdd onAdd={() => setMt({ meeting: null })} onOpen={(m) => setMt({ meeting: m })} />
         )}

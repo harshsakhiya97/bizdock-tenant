@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Act, Acts } from '@/components/Acts'
 import { useNavigate } from 'react-router'
-import { CalendarCheck, Clock3, FileText, IndianRupee, Pencil, Plus, Wallet } from 'lucide-react'
+import { CalendarCheck, Clock3, FileText, IndianRupee, Pencil, Plus, Trash2, Wallet } from 'lucide-react'
 import { useAuth } from '@/auth/useAuth'
 import { useBusiness } from '@/business/useBusiness'
-import { PageHead, StatCard } from '@/components/ui'
+import { ConfirmModal, PageHead, StatCard } from '@/components/ui'
 import { SlotCalendar, clock, fmtDay as fmt, isoDay as iso, minutesOf as minutes } from '@/components/SlotCalendar'
 import { isStudioType } from '@/business/activeType'
 import { Modal } from '@/components/Modal'
@@ -12,10 +12,10 @@ import { listLeads } from '@/leads/api'
 import { money } from '@/leads/labels'
 import type { LeadRow } from '@/leads/types'
 import { useTenant } from '@/tenant/useTenant'
-import { listBookings, studioBusy, type BusySlot } from './api'
+import { deleteBooking, listBookings, studioBusy, type BusySlot } from './api'
 import { BookingDrawer } from './BookingDrawer'
 import { useBookingRefs } from './useBookingRefs'
-import { STATUS_META, type BookingRow, type BookingStatus } from './types'
+import { STATUS_META, invoiceNo, type BookingRow, type BookingStatus } from './types'
 import { Flash } from '@/components/Flash'
 import { StatRecords, type StatShow } from '@/components/StatRecords'
 import { Select } from '@/components/Field'
@@ -46,6 +46,9 @@ export function BookingCalendarPage() {
   // Studio Rental / Paid Podcast: one podcast studio, or all
   const [studioF, setStudioF] = useState('')
   const [drawer, setDrawer] = useState<{ booking: BookingRow | null; date?: string; start?: string; end?: string } | null>(null)
+  // the booking waiting for the Delete confirm
+  const [removing, setRemoving] = useState<BookingRow | null>(null)
+  const [removingBusy, setRemovingBusy] = useState(false)
   const [notice, setNotice] = useState<{ ok?: string; error?: string }>({})
   const shared = true
   const anyStudio = studioBiz[0]?.id
@@ -266,8 +269,44 @@ export function BookingCalendarPage() {
             setNotice({ ok: msg })
             load()
           }}
+          onDelete={(b) => setRemoving(b)}
         />
       )}
+
+      {/* Delete a booking: always asked first */}
+      <ConfirmModal
+        open={!!removing}
+        icon={Trash2}
+        danger
+        title={`Delete the booking of ${removing?.client_name ?? ''}?`}
+        message={
+          removing
+            ? `${fmt(removing.booking_date, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}, ${clock(removing.start_time)} – ${clock(removing.end_time)}. ${
+                removing.invoice_id
+                  ? `Its invoice ${invoiceNo(removing) ?? ''} and that invoice’s payments are deleted too (if the invoice has other bookings, this one only comes off it).`
+                  : 'It’s deleted with its services and payments.'
+              } This can’t be undone.`
+            : ''
+        }
+        confirmLabel="Delete"
+        busy={removingBusy}
+        onConfirm={async () => {
+          if (!removing) return
+          setRemovingBusy(true)
+          try {
+            await deleteBooking(removing.id)
+            setNotice({ ok: `Booking of ${removing.client_name} deleted.` })
+            setRemoving(null)
+            setDrawer(null)
+            load()
+          } catch (e) {
+            setNotice({ error: (e as Error).message })
+            setRemoving(null)
+          }
+          setRemovingBusy(false)
+        }}
+        onCancel={() => setRemoving(null)}
+      />
     </>
   )
 }

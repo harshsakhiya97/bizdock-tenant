@@ -2494,3 +2494,31 @@ tr.is-past td { opacity: .65; }
 .ceo-page .tp-part.is-good b { color: var(--success); }
 .ceo-page .tp-part.is-bad b { color: var(--danger); }
 .ceo-compare { display: grid; gap: 2px; margin-top: 4px; padding: 8px 10px; border-radius: var(--radius-sm); background: var(--bg); font-size: 12.5px; color: #000; }
+
+/* Masters → Follow-up outcomes → Auto category */
+.auto-cat { display: grid; gap: 12px; margin: 0 0 16px; padding: 16px; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); }
+.auto-cat-rules { display: grid; gap: 8px; }
+.auto-cat-rule { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 10px; border-radius: var(--radius); background: var(--bg); }
+.auto-cat-preview { display: grid; gap: 8px; padding: 12px; border: 1px dashed var(--line-strong, var(--line)); border-radius: var(--radius); }
+.auto-cat-counts { display: grid; gap: 4px; max-width: 520px; }
+.auto-cat-counts .tp-part { grid-template-columns: 1fr auto; }
+
+/* Lead → Research */
+.rs .seg button { display: inline-flex; align-items: center; gap: 5px; }
+.rs-going { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: var(--radius); background: var(--brand-soft); font-size: 13px; }
+.rs-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; align-items: start; }
+.rs-grid .span-all { grid-column: 1 / -1; }
+.rs-card { display: grid; gap: 6px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.rs-card h4 { margin: 0 0 2px; font-size: 13px; }
+.rs-row { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; }
+.rs-row > span:last-child { text-align: right; }
+.rs-score { font-size: 15px; padding: 3px 10px; }
+.rs-list { margin: 0; padding-left: 18px; font-size: 13px; display: grid; gap: 4px; }
+.rs-profiles { display: grid; gap: 6px; }
+.rs-profile { position: relative; display: grid; gap: 2px; padding: 8px 28px 8px 10px; border-radius: var(--radius-sm); background: var(--bg); color: inherit; text-decoration: none; word-break: break-all; }
+.rs-profile:hover { background: var(--brand-soft); }
+.rs-ext { position: absolute; top: 9px; right: 9px; opacity: .6; }
+.rs-news { display: grid; gap: 2px; font-size: 13px; }
+.rs-links { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.spin { animation: rs-spin 1s linear infinite; }
+@keyframes rs-spin { to { transform: rotate(360deg); } }
