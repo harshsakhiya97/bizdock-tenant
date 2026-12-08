@@ -13,6 +13,15 @@ export type Release = {
 // Newest first. The first entry is shown as "Current".
 export const releases: Release[] = [
   {
+    version: '0.64',
+    date: '2026-12-09',
+    title: 'Google Ads: connect more than one Google login',
+    new: [
+      'System Connections → Google Ads → Connect another Google login: bring in ad accounts that only another Gmail can see, next to the ones you have.',
+      'Google Ads → View accounts: ad accounts grouped by Google login, each with its own Change accounts / Reconnect and Disconnect (asks to confirm; the numbers stay).',
+    ],
+  },
+  {
     version: '0.63',
     date: '2026-12-09',
     title: 'Drive shows Zoom recordings being uploaded',

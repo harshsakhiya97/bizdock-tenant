@@ -165,9 +165,10 @@ export function IntegrationsPage() {
   }
   // Connect Google Ads: the popup is open (Cancel stops waiting)
   const [gWait, setGWait] = useState<{ cancel: () => void } | null>(null)
-  function connectG() {
+  /** Connect Google Ads: a new Google login, or (integrationId) Change accounts / Reconnect of one already connected */
+  function connectG(integrationId?: string) {
     try {
-      const c = connectGoogle(tenant.id)
+      const c = connectGoogle(tenant.id, 'ads', integrationId)
       setGWait({ cancel: c.cancel })
       c.done
         .then((r) => setNotice(r.ok ? { ok: r.message } : r.message === 'Cancelled.' ? {} : { error: r.message }))
@@ -482,10 +483,40 @@ export function IntegrationsPage() {
                 )
               })()}
               {p.id === 'google_ads' && listFor === p.id && (
-                <Modal open onClose={() => setListFor(null)} width={640} title={`Google Ads · ${gAccounts.filter((x) => !x.is_manager).length} ad accounts`}>
+                <Modal open onClose={() => setListFor(null)} width={680} title={`Google Ads · ${gAccounts.filter((x) => !x.is_manager).length} ad accounts`}>
+                  {(() => {
+                    // one group per Google login (a workspace can connect several), then ad accounts no login reads any more
+                    const logins = allOf('google_ads')
+                    const groups = [
+                      ...logins.map((l) => ({ login: l as IntegrationRow | null, list: gAccounts.filter((x) => !x.is_manager && x.integration_id === l.id) })),
+                      { login: null, list: gAccounts.filter((x) => !x.is_manager && !logins.some((l) => l.id === x.integration_id)) },
+                    ].filter((g) => g.login || g.list.length)
+                    return groups.map((g) => (
+                  <div key={g.login?.id ?? 'none'} className="int-login-group">
+                    <div className="int-login-head">
+                      <span>
+                        <b>{g.login ? (g.login.config.auth === 'oauth' ? g.login.config.google_email || 'Google login' : 'Connected with keys') : 'Not connected any more (numbers kept)'}</b>
+                        {g.login && (
+                          <span className="muted small">
+                            {' '}
+                            · {g.list.length} ad account{g.list.length === 1 ? '' : 's'}
+                            {g.login.status === 'error' && g.login.last_error ? ` · ${g.login.last_error}` : ''}
+                          </span>
+                        )}
+                      </span>
+                      {g.login && !off && (
+                        <span className="row" style={{ gap: 6 }}>
+                          <button type="button" className="btn btn-outline btn-sm" disabled={!!gWait} onClick={() => connectG(g.login!.id)}>
+                            {g.login.config.auth === 'oauth' && g.login.status === 'connected' ? 'Change accounts' : 'Reconnect'}
+                          </button>
+                          <button type="button" className="btn btn-ghost btn-sm" onClick={() => setRemoving(g.login)}>
+                            Disconnect
+                          </button>
+                        </span>
+                      )}
+                    </div>
                   <div className="int-accounts">
-                    {gAccounts
-                      .filter((x) => !x.is_manager)
+                    {g.list
                       .map((x) => (
                         <div key={x.id} className="int-account">
                           <label className="switch" title={x.is_enabled ? 'Stop bringing in this account’s numbers' : 'Bring in this account’s numbers'}>
@@ -501,7 +532,11 @@ export function IntegrationsPage() {
                           </div>
                         </div>
                       ))}
+                    {!g.list.length && <div className="int-account muted small">No ad accounts ticked for this login: press Change accounts.</div>}
                   </div>
+                  </div>
+                    ))
+                  })()}
                 </Modal>
               )}
               {p.id === 'facebook_ads' && accounts.some((a) => a.status === 'error') && (
@@ -661,6 +696,8 @@ export function IntegrationsPage() {
                       : 'Connected · first check within 5 minutes'
                     : p.id === 'google_drive' && !off && r && r.status === 'connected'
                       ? `Connected with Google${r.config.google_email ? ` · ${r.config.google_email}` : ''}`
+                    : p.id === 'google_ads' && !off && allOf('google_ads').length > 1
+                      ? `${allOf('google_ads').length} Google logins connected · numbers every 3 hours`
                     : p.id === 'google_ads' && !off && r && r.status === 'connected' && r.config.auth === 'oauth'
                       ? `Connected with Google${r.config.google_email ? ` · ${r.config.google_email}` : ''} · numbers every 3 hours`
                     : (p.id === 'facebook_ads' && !off && accounts.length) || (p.id === 'google_ads' && !off && r && r.status === 'connected')
@@ -718,7 +755,7 @@ export function IntegrationsPage() {
                       {czBusy ? 'Checking…' : 'Sync now'}
                     </button>
                   )}
-                  {r && (
+                  {r && !(p.id === 'google_ads' && gAccounts.some((x) => !x.is_manager)) && (
                     <button type="button" className="btn btn-ghost btn-sm" onClick={() => setRemoving(r)}>
                       Disconnect
                     </button>
@@ -757,16 +794,23 @@ export function IntegrationsPage() {
                       Cancel
                     </button>
                   )}
-                  {p.id === 'google_ads' && !off && (
+                  {/* one Google login: only Reconnect (or switching a keys connection over) here; Change accounts is per login in View accounts */}
+                  {p.id === 'google_ads' && !off && r && allOf('google_ads').length === 1 && !(r.config.auth === 'oauth' && r.status === 'connected') && (
                     <button
                       type="button"
-                      className={cn('btn btn-sm', r?.config.auth === 'oauth' && r.status === 'connected' ? 'btn-outline' : 'btn-primary')}
+                      className={cn('btn btn-sm', r.config.auth === 'oauth' && r.status === 'connected' ? 'btn-outline' : 'btn-primary')}
                       disabled={!!gWait}
-                      title={r && r.config.auth !== 'oauth' ? 'Switch to Connect Google Ads (the same accounts, their numbers stay)' : undefined}
-                      onClick={() => connectG()}
+                      title={r.config.auth !== 'oauth' ? 'Switch to Connect Google Ads (the same accounts, their numbers stay)' : 'Tick or untick this Google login’s ad accounts'}
+                      onClick={() => connectG(r.config.auth === 'oauth' ? r.id : undefined)}
                     >
-                      <PlugZap size={14} />{' '}
-                      {gWait ? 'Waiting for Google…' : r?.config.auth === 'oauth' ? (r.status === 'connected' ? 'Change accounts' : 'Reconnect') : 'Connect Google Ads'}
+                      {r.config.auth !== 'oauth' && <PlugZap size={14} />}{' '}
+                      {gWait ? 'Waiting for Google…' : r.config.auth === 'oauth' ? (r.status === 'connected' ? 'Change accounts' : 'Reconnect') : 'Connect Google Ads'}
+                    </button>
+                  )}
+                  {/* another Google login (ad accounts only another Gmail can see) */}
+                  {p.id === 'google_ads' && !off && (!r || r.config.auth === 'oauth') && (
+                    <button type="button" className="btn btn-sm btn-primary" disabled={!!gWait} onClick={() => connectG()}>
+                      <PlugZap size={14} /> {gWait ? 'Waiting for Google…' : r ? 'Connect another Google login' : 'Connect Google Ads'}
                     </button>
                   )}
                 </div>
