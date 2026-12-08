@@ -13,6 +13,19 @@ export type Release = {
 // Newest first. The first entry is shown as "Current".
 export const releases: Release[] = [
   {
+    version: '0.61',
+    date: '2026-12-09',
+    title: 'Drive: drag and drop, folder sizes; Zoom recordings sooner, in BizDock / Zoom',
+    new: [
+      'Drive: drag files and folders onto a folder (or a folder in the path at the top) to move them; tick several to move them together. Files dropped from your computer onto a folder upload into it.',
+      'Drive: each folder shows its size and how many folders and files are straight inside it; the open folder’s size and counts show at the right of the path.',
+    ],
+    improved: [
+      'Zoom recordings are saved to Google Drive as soon as the AI summary is ready (no 20-minute wait).',
+      'Zoom recordings go into <your picked folder> / BizDock / Zoom / <meeting> (no folder picked: My Drive / BizDock / Zoom).',
+    ],
+  },
+  {
     version: '0.60',
     date: '2026-12-08',
     title: 'Business and personal connections; My Google Drive; folder upload',

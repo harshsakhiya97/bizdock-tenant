@@ -37,7 +37,7 @@ import { SearchSelect } from '@/components/SearchSelect'
 import { cn } from '@/lib/cn'
 import { useAuth } from '@/auth/useAuth'
 import { useTenant } from '@/tenant/useTenant'
-import { FOLDER, driveAbout, fetchFile, listDrive, listDriveAccounts, newFolder, renameFile, restoreFile, starFile, trashFile, uploadFile, type DAccount, type DFile, type DView } from './api'
+import { moveFiles, folderSizes, type FSize, FOLDER, driveAbout, fetchFile, listDrive, listDriveAccounts, newFolder, renameFile, restoreFile, starFile, trashFile, uploadFile, type DAccount, type DFile, type DView } from './api'
 
 const VIEWS: { key: DView; label: string; icon: typeof HardDrive }[] = [
   { key: 'my', label: 'My Drive', icon: HardDrive },
@@ -152,6 +152,12 @@ export function DrivePage() {
   const input = useRef<HTMLInputElement>(null)
   const folderInput = useRef<HTMLInputElement>(null)
   const [menu, setMenu] = useState(false)
+  // drag and drop inside Drive: the ticked items (or the one dragged) onto a folder / a folder in the path
+  const [sel, setSel] = useState<Set<string>>(new Set())
+  const [moving, setMoving] = useState<string[] | null>(null)
+  const [over, setOver] = useState<string | null>(null)
+  // folder sizes (Drive doesn't keep them: counted on the server, a few folders at a time)
+  const [fsizes, setFsizes] = useState<Record<string, FSize | 'loading'>>({})
 
   // search after a short pause
   useEffect(() => {
@@ -187,6 +193,53 @@ export function DrivePage() {
     )
   }, [tenant.id, accounts, driveId, view, folder, search])
   useEffect(load, [load])
+  useEffect(() => {
+    if (!files) return
+    setFsizes({})
+    const ids = files.filter((f) => isFolder(f) && view !== 'trash').map((f) => f.id)
+    if (!ids.length) return
+    let stop = false
+    setFsizes(Object.fromEntries(ids.map((i) => [i, 'loading' as const])))
+    void (async () => {
+      for (let i = 0; i < ids.length && !stop; i += 10) {
+        const part = ids.slice(i, i + 10)
+        const got = await folderSizes(tenant.id, driveId, part).catch(() => ({}) as Record<string, FSize>)
+        if (!stop) setFsizes((s) => ({ ...s, ...Object.fromEntries(part.map((p) => [p, got[p] ?? { bytes: 0, files: 0, folders: 0, partial: true }])) }))
+      }
+    })()
+    return () => {
+      stop = true
+    }
+  }, [files, tenant.id, driveId, view])
+  // the open folder's own size (right end of the path row)
+  const [here, setHere] = useState<FSize | 'loading' | null>(null)
+  useEffect(() => {
+    setHere(null)
+    if (!folder || search || view === 'trash' || !accounts?.length) return
+    let stop = false
+    setHere('loading')
+    folderSizes(tenant.id, driveId, [folder]).then(
+      (s) => !stop && setHere(s[folder] ?? null),
+      () => !stop && setHere(null),
+    )
+    return () => {
+      stop = true
+    }
+  }, [tenant.id, driveId, folder, search, view, accounts, files])
+  const plural = (n: number, w: string) => `${n.toLocaleString('en-IN')} ${w}${n === 1 ? '' : 's'}`
+  /** "3 folders · 32 files": only what is straight inside the folder */
+  const counts = (s: FSize) => [s.folders ? plural(s.folders, 'folder') : '', plural(s.files, 'file')].filter(Boolean).join(' · ')
+  const countsOf = (f: DFile) => {
+    const s = fsizes[f.id]
+    return s && s !== 'loading' && (s.files || s.folders) ? counts(s) : ''
+  }
+  const folderSize = (f: DFile) => {
+    const s = fsizes[f.id]
+    if (!s) return '—'
+    if (s === 'loading') return '…'
+    if (!s.files && !s.folders) return s.partial ? '—' : 'Empty'
+    return `${s.partial ? 'over ' : ''}${size(s.bytes)}`
+  }
   useEffect(() => {
     setAbout(null)
     if (driveId) driveAbout(tenant.id, driveId).then(setAbout, () => setAbout(null))
@@ -239,6 +292,83 @@ export function DrivePage() {
     }
   }
 
+  useEffect(() => setSel(new Set()), [driveId, view, folder, search])
+  const tick = (id: string) =>
+    setSel((s) => {
+      const n = new Set(s)
+      if (n.has(id)) n.delete(id)
+      else n.add(id)
+      return n
+    })
+  const canMove = may('edit') && view !== 'trash' && !!accounts?.length
+  const DT = 'application/x-bizdock-drive'
+  const isOurs = (e: React.DragEvent) => Array.from(e.dataTransfer.types).includes(DT)
+  const isFiles = (e: React.DragEvent) => Array.from(e.dataTransfer.types).includes('Files')
+  /** a row / tile / path folder that takes drops: our items move there, files from the computer upload there */
+  const dropOn = (to: string | null, label: string) => ({
+    onDragOver: (e: React.DragEvent) => {
+      if (!(isOurs(e) && canMove) && !(isFiles(e) && may('add'))) return
+      if (isOurs(e) && moving?.includes(to ?? 'root')) return
+      e.preventDefault()
+      e.stopPropagation()
+      e.dataTransfer.dropEffect = isOurs(e) ? 'move' : 'copy'
+      setOver(to ?? 'root')
+    },
+    onDragLeave: () => setOver((o) => (o === (to ?? 'root') ? null : o)),
+    onDrop: (e: React.DragEvent) => {
+      if (!(isOurs(e) && canMove) && !(isFiles(e) && may('add'))) return
+      e.preventDefault()
+      e.stopPropagation()
+      setOver(null)
+      setDrag(false)
+      if (isOurs(e)) {
+        const ids = (JSON.parse(e.dataTransfer.getData(DT) || '[]') as string[]).filter((x) => x !== to)
+        if (ids.length) void move(ids, to, label)
+        return
+      }
+      const entries = Array.from(e.dataTransfer.items ?? [])
+        .map((it) => (it.kind === 'file' ? it.webkitGetAsEntry?.() : null))
+        .filter(Boolean) as FileSystemEntry[]
+      if (!entries.some((en) => en.isDirectory)) return void upload(e.dataTransfer.files, to)
+      void walk(entries).then((l) => upload(l, to))
+    },
+  })
+  /** a row / tile you can pick up: the ticked ones when it is ticked, else just it */
+  const dragOf = (f: DFile) =>
+    canMove
+      ? {
+          draggable: true,
+          onDragStart: (e: React.DragEvent) => {
+            const ids = sel.has(f.id) ? [...sel] : [f.id]
+            e.dataTransfer.setData(DT, JSON.stringify(ids))
+            e.dataTransfer.effectAllowed = 'move'
+            setMoving(ids)
+          },
+          onDragEnd: () => {
+            setMoving(null)
+            setOver(null)
+          },
+        }
+      : {}
+  async function move(ids: string[], to: string | null, label: string) {
+    setBusy('move')
+    try {
+      const r = await moveFiles(tenant.id, driveId, ids, to)
+      setNotice(
+        r.failed
+          ? { error: `${r.moved} moved to ${label}; ${r.failed} couldn’t be moved (you may not have edit access to them).` }
+          : { ok: `${r.moved} item${r.moved === 1 ? '' : 's'} moved to ${label}.` },
+      )
+      setSel(new Set())
+      load()
+    } catch (e) {
+      setNotice({ error: (e as Error).message })
+    } finally {
+      setBusy(null)
+      setMoving(null)
+    }
+  }
+
   async function act(f: DFile, what: 'star' | 'restore') {
     setBusy(f.id)
     try {
@@ -274,14 +404,14 @@ export function DrivePage() {
    * files (and whole folders: each file with its path inside the picked / dropped folder) into the open folder;
    * the folders are made in Drive first, in the same shape
    */
-  async function upload(list: FileList | File[] | { file: File; path: string }[]) {
+  async function upload(list: FileList | File[] | { file: File; path: string }[], into?: string | null) {
     const all: { file: File; path: string }[] = Array.from(list as ArrayLike<File | { file: File; path: string }>).map((x) => {
       if ('file' in x && 'path' in x) return x as { file: File; path: string }
       const f = x as File & { webkitRelativePath?: string }
       return { file: f, path: f.webkitRelativePath || f.name }
     })
     if (!all.length) return
-    const parent = view === 'my' || folder ? folder : null
+    const parent = into !== undefined ? into : view === 'my' || folder ? folder : null
     setUploads(all.map((x) => ({ name: x.path, pct: 0 })))
     // the folders of a folder upload, made once each
     const made = new Map<string, string | null>([['', parent]])
@@ -343,13 +473,13 @@ export function DrivePage() {
     <div
       className={cn('drive', drag && 'is-drop')}
       onDragOver={(e) => {
-        if (!canUpload || !canPage) return
+        if (!canUpload || !canPage || !isFiles(e)) return
         e.preventDefault()
         setDrag(true)
       }}
       onDragLeave={() => setDrag(false)}
       onDrop={(e) => {
-        if (!canUpload || !canPage) return
+        if (!canUpload || !canPage || !isFiles(e)) return
         e.preventDefault()
         setDrag(false)
         // a dropped folder: walk it, keeping each file's path
@@ -489,7 +619,12 @@ export function DrivePage() {
 
         {(folder || search) && (
           <div className="drive-crumbs drive-crumbs-row">
-            <button type="button" className="link-btn" onClick={() => go(view)}>
+            <button
+              type="button"
+              className={cn('link-btn', over === 'root' && 'is-drop-target')}
+              onClick={() => go(view)}
+              {...(view === 'my' && !search ? dropOn(null, 'My Drive') : {})}
+            >
               {search ? 'Search' : title}
             </button>
             {search && (
@@ -501,11 +636,31 @@ export function DrivePage() {
               path.map((p) => (
                 <span key={p.id} className="drive-crumb">
                   <ChevronRight size={14} />
-                  <button type="button" className="link-btn" onClick={() => go(view, p.id)}>
+                  <button
+                    type="button"
+                    className={cn('link-btn', over === p.id && 'is-drop-target')}
+                    onClick={() => go(view, p.id)}
+                    {...(p.id !== folder ? dropOn(p.id, p.name) : {})}
+                  >
                     {p.name}
                   </button>
                 </span>
               ))}
+            {here && (
+              <span className="drive-here-size" title={here === 'loading' ? undefined : 'Folders and files straight inside this folder; the size counts its subfolders too'}>
+                {here === 'loading' ? 'Counting size…' : here.files || here.folders ? `${here.partial ? 'Over ' : ''}${size(here.bytes)} · ${counts(here)}` : 'Empty folder'}
+              </span>
+            )}
+          </div>
+        )}
+
+        {sel.size > 0 && (
+          <div className="drive-selbar">
+            <b>{sel.size} selected</b>
+            <span className="muted small">Drag them onto a folder (or a folder in the path above) to move them.</span>
+            <button type="button" className="link-btn" onClick={() => setSel(new Set())}>
+              Clear
+            </button>
           </div>
         )}
 
@@ -550,15 +705,25 @@ export function DrivePage() {
                   {rows.map((f) => {
                     const Icon = iconOf(f)
                     return (
-                      <div key={f.id} className="drive-tile" onDoubleClick={() => void open(f)}>
+                      <div
+                        key={f.id}
+                        className={cn('drive-tile', sel.has(f.id) && 'is-picked', moving?.includes(f.id) && 'is-moving', over === f.id && 'is-drop-target')}
+                        onDoubleClick={() => void open(f)}
+                        {...dragOf(f)}
+                        {...(isFolder(f) ? dropOn(f.id, f.name) : {})}
+                      >
+                        {canMove && (
+                          <input type="checkbox" className="drive-tick" checked={sel.has(f.id)} onChange={() => tick(f.id)} aria-label={`Select ${f.name}`} />
+                        )}
                         <button type="button" className="drive-thumb" onClick={() => void open(f)} title={isFolder(f) ? 'Open folder' : 'Open'}>
                           {f.thumbnailLink && !isFolder(f) ? <img src={f.thumbnailLink} alt="" referrerPolicy="no-referrer" loading="lazy" /> : <Icon size={34} />}
                         </button>
                         <div className="drive-tile-name" title={f.name}>
                           {f.starred && <Star size={12} className="drive-star" />} {f.name}
                         </div>
+                        {isFolder(f) && <div className="drive-counts drive-tile-counts">{countsOf(f) || '\u00a0'}</div>}
                         <div className="drive-tile-foot">
-                          <span className="muted small">{isFolder(f) ? 'Folder' : size(f.size)}</span>
+                          <span className="muted small">{isFolder(f) ? `Folder · ${folderSize(f)}` : size(f.size)}</span>
                           {rowActs(f)}
                         </div>
                       </div>
@@ -570,6 +735,16 @@ export function DrivePage() {
                   <table className="table">
                     <thead>
                       <tr>
+                        {canMove && (
+                          <th className="drive-tick-col">
+                            <input
+                              type="checkbox"
+                              aria-label="Select all"
+                              checked={rows.length > 0 && rows.every((f) => sel.has(f.id))}
+                              onChange={(e) => setSel(e.target.checked ? new Set([...sel, ...rows.map((f) => f.id)]) : new Set([...sel].filter((x) => !rows.some((f) => f.id === x))))}
+                            />
+                          </th>
+                        )}
                         <th>Name</th>
                         <th>Owner</th>
                         <th>{view === 'recent' ? 'Opened' : view === 'trash' && !folder ? 'Trashed' : 'Modified'}</th>
@@ -581,7 +756,18 @@ export function DrivePage() {
                       {rows.map((f) => {
                         const Icon = iconOf(f)
                         return (
-                          <tr key={f.id} className={isFolder(f) ? 'is-clickable' : undefined} onClick={isFolder(f) ? () => void open(f) : undefined}>
+                          <tr
+                            key={f.id}
+                            className={cn(isFolder(f) && 'is-clickable', sel.has(f.id) && 'is-picked', moving?.includes(f.id) && 'is-moving', over === f.id && 'is-drop-target')}
+                            onClick={isFolder(f) ? () => void open(f) : undefined}
+                            {...dragOf(f)}
+                            {...(isFolder(f) ? dropOn(f.id, f.name) : {})}
+                          >
+                            {canMove && (
+                              <td className="drive-tick-col" onClick={(e) => e.stopPropagation()}>
+                                <input type="checkbox" checked={sel.has(f.id)} onChange={() => tick(f.id)} aria-label={`Select ${f.name}`} />
+                              </td>
+                            )}
                             <td>
                               <span className="drive-name">
                                 <Icon size={17} className={isFolder(f) ? 'drive-folder-icon' : 'drive-file-icon'} />
@@ -591,7 +777,10 @@ export function DrivePage() {
                             </td>
                             <td className="muted">{f.ownedByMe ? 'me' : (f.owners?.[0]?.displayName ?? '—')}</td>
                             <td className="nowrap muted">{when(view === 'recent' ? f.viewedByMeTime : view === 'trash' && !folder ? (f.trashedTime ?? f.modifiedTime) : f.modifiedTime)}</td>
-                            <td className="num muted">{isFolder(f) ? '—' : size(f.size)}</td>
+                            <td className="num muted nowrap" title={isFolder(f) && typeof fsizes[f.id] === 'object' ? counts(fsizes[f.id] as FSize) : undefined}>
+                              {isFolder(f) ? folderSize(f) : size(f.size)}
+                              {isFolder(f) && countsOf(f) && <div className="drive-counts">{countsOf(f)}</div>}
+                            </td>
                             <td>{rowActs(f)}</td>
                           </tr>
                         )

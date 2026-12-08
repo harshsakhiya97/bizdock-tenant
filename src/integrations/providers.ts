@@ -314,7 +314,7 @@ export const PROVIDERS: Provider[] = [
       { key: 'host_key', label: 'Host key', placeholder: '6-digit host key', hint: 'Zoom → Profile → Host key. Shown when someone joins, to claim host if Zoom opens them as a guest.' },
       { key: 'cloud_record', label: 'Cloud-record meetings', options: ['Yes', 'No'], hint: 'Needed to fetch the in-meeting chat afterwards.' },
       { key: 'is_default', label: 'Default account', options: ['No', 'Yes'], hint: 'Picked first for new meetings and workflow steps.' },
-      { key: 'drive_id', label: 'Save recordings in Google Drive', hint: 'Every file Zoom gives (videos, audio, each person’s audio, transcript, chat…), past and new, with Zoom’s file names, in a folder per meeting (its title in BizDock · date, time) inside the picked folder (default BizDock / Zoom). Connect Google Drive first.' },
+      { key: 'drive_id', label: 'Save recordings in Google Drive', hint: 'Every file Zoom gives (videos, audio, each person’s audio, transcript, chat…), past and new, with Zoom’s file names, in <picked folder> / BizDock / Zoom / a folder per meeting (its title in BizDock · date, time). No folder picked = My Drive / BizDock / Zoom. Connect Google Drive first.' },
     ],
   },
   {

@@ -39,10 +39,17 @@ export const listDriveAccounts = (tenantId: string) => call<{ accounts: DAccount
 
 export const listDrive = (tenantId: string, driveId: string | null, view: DView, folderId: string | null, q: string, foldersOnly = false) =>
   call<{ files: DFile[]; path: { id: string; name: string }[]; email: string }>({ action: 'list', tenant_id: tenantId, drive_id: driveId, view, folder_id: folderId, q, folders_only: foldersOnly })
+/** each folder's size: every file inside it, any depth (partial: a very big folder, counted for ~15 s only) */
+export type FSize = { bytes: number; files: number; folders: number; partial: boolean }
+export const folderSizes = (tenantId: string, driveId: string | null, ids: string[]) =>
+  call<{ sizes: Record<string, FSize> }>({ action: 'sizes', tenant_id: tenantId, drive_id: driveId, ids }).then((d) => d.sizes)
 export const driveAbout = (tenantId: string, driveId: string | null) => call<{ email: string; used: number; limit: number | null }>({ action: 'about', tenant_id: tenantId, drive_id: driveId })
 export const newFolder = (tenantId: string, driveId: string | null, parentId: string | null, name: string) =>
   call<{ id: string }>({ action: 'folder', tenant_id: tenantId, drive_id: driveId, parent_id: parentId, name })
 export const renameFile = (tenantId: string, driveId: string | null, id: string, name: string) => call({ action: 'rename', tenant_id: tenantId, drive_id: driveId, id, name })
+/** drag and drop: files / folders into another folder of the same Drive (to = null: My Drive) */
+export const moveFiles = (tenantId: string, driveId: string | null, ids: string[], to: string | null) =>
+  call<{ moved: number; failed: number }>({ action: 'move', tenant_id: tenantId, drive_id: driveId, ids, to })
 export const starFile = (tenantId: string, driveId: string | null, id: string, starred: boolean) => call({ action: 'star', tenant_id: tenantId, drive_id: driveId, id, starred })
 export const trashFile = (tenantId: string, driveId: string | null, id: string) => call({ action: 'trash', tenant_id: tenantId, drive_id: driveId, id })
 export const restoreFile = (tenantId: string, driveId: string | null, id: string) => call({ action: 'restore', tenant_id: tenantId, drive_id: driveId, id })
