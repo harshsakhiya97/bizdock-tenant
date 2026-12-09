@@ -15,6 +15,8 @@ export type GroupStudent = {
   paid: number
   first_date: string
   last_date: string
+  /** when they last bought (date and time) */
+  last_bought_at?: string | null
 }
 export type GroupLead = {
   lead_id: string
@@ -28,6 +30,8 @@ export type GroupLead = {
   last_at: string
   amount: number | null
   currency: string | null
+  /** the amount in rupees (a dollar / euro try at that day's rate) */
+  amount_inr?: number | null
 }
 export type Kind = 'students' | 'leads'
 

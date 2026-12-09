@@ -6,6 +6,7 @@ import { isStaff } from '@/auth/staff'
 import { Flash } from '@/components/Flash'
 import { SearchSelect } from '@/components/SearchSelect'
 import { Empty, PageHead, Paged, SearchInput } from '@/components/ui'
+import { ALL_DATES, DateRangePicker, type Range } from '@/components/DateRange'
 import { downloadCsv } from '@/lib/csv'
 import { cn } from '@/lib/cn'
 import { db } from '@/lib/supabase'
@@ -15,6 +16,18 @@ import { ServiceDrawer } from './ServiceDrawer'
 import { TYPE_LABEL, rs, tmCall, type TmMeta, type TmType } from './tm'
 
 type Row = ProductRow & { tm_meta: TmMeta | null }
+type Stat = { product_id: string; customers: number; sales: number; earnings: number; free: number; refunds: number; leads: number }
+type SortKey = 'new' | 'customers' | 'sales' | 'earnings' | 'leads' | 'name'
+const SORTS: { value: SortKey; label: string }[] = [
+  { value: 'new', label: 'Newest first' },
+  { value: 'earnings', label: 'Highest earnings first' },
+  { value: 'customers', label: 'Most customers first' },
+  { value: 'sales', label: 'Most sales first' },
+  { value: 'leads', label: 'Most failed payments first' },
+  { value: 'name', label: 'Name A–Z' },
+]
+const n = (v: number) => Number(v ?? 0).toLocaleString('en-IN')
+const short = (v: number) => (v >= 1e7 ? `₹${(v / 1e7).toFixed(2)}Cr` : v >= 1e5 ? `₹${(v / 1e5).toFixed(2)}L` : rs(v))
 
 /**
  * Courses → Services: what students buy on TagMango ("mangoes": a batch, an Edition, Inner Circle, a 1on1…).
@@ -34,6 +47,24 @@ export function ServicesPage() {
   const [show, setShow] = useState<string | null>('visible')
   const [adding, setAdding] = useState(false)
   const [busy, setBusy] = useState<string | null>(null)
+  const [range, setRange] = useState<Range>(ALL_DATES)
+  const [sort, setSort] = useState<SortKey>('new')
+  const [stats, setStats] = useState<Map<string, Stat> | null>(null)
+  useEffect(() => {
+    let live = true
+    setStats(null)
+    void db()
+      .rpc('services_stats_all', { p_tenant: tenant.id, p_from: range.from || null, p_to: range.to || null })
+      .then(({ data, error: e }) => {
+        if (!live) return
+        if (e) return setError(e.message)
+        setStats(new Map(((data ?? []) as Stat[]).map((x) => [x.product_id, { ...x, earnings: Number(x.earnings) }])))
+      })
+    return () => {
+      live = false
+    }
+  }, [tenant.id, range.from, range.to])
+  const st = (id: string): Stat => stats?.get(id) ?? { product_id: id, customers: 0, sales: 0, earnings: 0, free: 0, refunds: 0, leads: 0 }
 
   const load = useCallback(() => {
     void db()
@@ -67,7 +98,16 @@ export function ServicesPage() {
         (!type || r.tm_meta?.type === type) &&
         (!show || (show === 'hidden' ? isHidden(r) : !isHidden(r))),
     )
-  }, [rows, q, type, show])
+    .sort((a, b) =>
+      sort === 'new' ? 0 : sort === 'name' ? a.name.localeCompare(b.name) : Number(st(b.id)[sort]) - Number(st(a.id)[sort]),
+    )
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rows, q, type, show, sort, stats])
+  const total = useMemo(
+    () => shown.reduce((a, r) => { const x = st(r.id); return { customers: a.customers + x.customers, sales: a.sales + x.sales, earnings: a.earnings + x.earnings, leads: a.leads + x.leads } }, { customers: 0, sales: 0, earnings: 0, leads: 0 }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [shown, stats],
+  )
   const counts = useMemo(() => ({ visible: (rows ?? []).filter((r) => !isHidden(r)).length, hidden: (rows ?? []).filter(isHidden).length }), [rows])
 
   async function toggle(r: Row) {
@@ -84,8 +124,11 @@ export function ServicesPage() {
     setBusy(null)
   }
   function exportCsv() {
-    const out: unknown[][] = [['Service', 'Service ID', 'Type', 'Price', 'Strike price', 'Courses it opens', 'Status', 'Checkout link']]
-    for (const r of shown) out.push([r.name, r.external_ref, r.tm_meta?.type ? TYPE_LABEL[r.tm_meta.type] : '', r.tm_meta?.price ?? r.price, r.tm_meta?.strike?.inr ?? '', opens.get(r.id) ?? 0, isHidden(r) ? 'Hidden' : 'Visible', r.tm_meta?.short_link ?? r.tm_meta?.checkout_link ?? ''])
+    const out: unknown[][] = [['Sr. No.', 'Service', 'Service ID', 'Type', 'Price', 'Strike price', 'Courses it opens', 'Customers', 'Sales', 'Earnings', 'Failed payments', 'Status', 'Checkout link']]
+    shown.forEach((r, i) => {
+      const x = st(r.id)
+      out.push([i + 1, r.name, r.external_ref, r.tm_meta?.type ? TYPE_LABEL[r.tm_meta.type] : '', r.tm_meta?.price ?? r.price, r.tm_meta?.strike?.inr ?? '', opens.get(r.id) ?? 0, x.customers, x.sales, x.earnings, x.leads, isHidden(r) ? 'Hidden' : 'Visible', r.tm_meta?.short_link ?? r.tm_meta?.checkout_link ?? ''])
+    })
     downloadCsv(out, 'services')
   }
 
@@ -123,8 +166,28 @@ export function ServicesPage() {
             ]}
             placeholder={`All · ${(rows ?? []).length}`}
           />
-          <span className="muted small" style={{ marginLeft: 'auto' }}>
-            {rows ? `${shown.length} services` : ''}
+          <div style={{ width: 220 }}>
+            <SearchSelect value={sort} onChange={(v) => setSort((v as SortKey) || 'new')} options={SORTS} ariaLabel="Sort" />
+          </div>
+          <div style={{ marginLeft: 'auto' }}>
+            <DateRangePicker value={range} onChange={setRange} allDates />
+          </div>
+        </div>
+        <div className="sv-totals">
+          <span>
+            <b>{rows ? n(shown.length) : '…'}</b> services
+          </span>
+          <span>
+            <b>{stats ? n(total.customers) : '…'}</b> customers
+          </span>
+          <span>
+            <b>{stats ? n(total.sales) : '…'}</b> sales
+          </span>
+          <span>
+            <b>{stats ? short(total.earnings) : '…'}</b> earnings <span className="muted">(billed, with GST; revoked left out)</span>
+          </span>
+          <span>
+            <b>{stats ? n(total.leads) : '…'}</b> failed payments
           </span>
         </div>
         {!rows ? (
@@ -142,6 +205,10 @@ export function ServicesPage() {
                       <th>Type</th>
                       <th className="right">Price</th>
                       <th className="right" title="Courses (recordings) this service opens">Courses</th>
+                      <th className="right">Customers</th>
+                      <th className="right">Sales</th>
+                      <th className="right">Earnings</th>
+                      <th className="right" title="Tried to pay, didn’t buy">Failed payments</th>
                       <th>Status</th>
                     </tr>
                   </thead>
@@ -176,6 +243,15 @@ export function ServicesPage() {
                             )}
                           </td>
                           <td className="right">{opens.get(r.id) ?? <span className="muted">0</span>}</td>
+                          <td className="right">{stats ? n(st(r.id).customers) : '…'}</td>
+                          <td className="right">
+                            {stats ? n(st(r.id).sales) : '…'}
+                            {!!st(r.id).free && <div className="muted small">{n(st(r.id).free)} at ₹0</div>}
+                          </td>
+                          <td className="right nowrap">
+                            <b>{stats ? short(st(r.id).earnings) : '…'}</b>
+                          </td>
+                          <td className="right">{stats ? n(st(r.id).leads) : '…'}</td>
                           <td onClick={(e) => e.stopPropagation()}>
                             {staff ? (
                               <label className={cn('tgl', !hidden && 'is-on')} title={hidden ? 'Show to customers on TagMango' : 'Hide from customers on TagMango'}>

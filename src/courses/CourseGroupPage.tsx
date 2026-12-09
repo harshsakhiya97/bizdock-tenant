@@ -6,12 +6,12 @@ import { Empty, PageFoot, PageHead, SearchInput, StatCard, Tabs } from '@/compon
 import { downloadCsv } from '@/lib/csv'
 import { DateRangePicker, presetRange, type Range, type RangeKey } from '@/components/DateRange'
 import { groupPeople, itemStats, type CourseItem, type GroupLead, type GroupStudent, type ItemStat, type Kind } from './api'
+import { TryAmount, WhenCell } from '@/lib/when'
 
 const nameOf = (r: { first_name: string; last_name: string | null }) => [r.first_name, r.last_name].filter(Boolean).join(' ') || '—'
 const day = (d: string | null) => (d ? new Date(d.length === 10 ? `${d}T00:00:00` : d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '—')
 const clock = (d: string) => new Date(d).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true })
 const rs = (v: number | null | undefined) => `₹${Number(v ?? 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`
-const money = (v: number | null, cur: string | null) => (v == null ? '—' : cur && cur !== 'INR' ? `${cur} ${v}` : rs(v))
 
 /** A major course (every batch / season of it): its students and its leads (an unpaid TagMango checkout, not bought) */
 export function CourseGroupPage() {
@@ -94,16 +94,16 @@ export function CourseGroupPage() {
       {error && <div className="alert alert-error small">{error}</div>}
       <div className="stat-grid">
         <StatCard icon={Users} tone="success" value={(stats?.students ?? 0).toLocaleString('en-IN')} label="Students" onClick={() => setTab('students')} />
-        <StatCard icon={UserPlus} tone="warning" value={(stats?.leads ?? 0).toLocaleString('en-IN')} label="Leads" hint="payment failed, not bought" onClick={() => setTab('leads')} />
+        <StatCard icon={UserPlus} tone="warning" value={(stats?.leads ?? 0).toLocaleString('en-IN')} label="Failed payments" hint="tried, not bought" onClick={() => setTab('leads')} />
         <StatCard icon={IndianRupee} tone="brand" value={rs(stats?.revenue)} label="Revenue" hint="with GST" />
         <StatCard icon={GraduationCap} tone="info" value={stats?.courses ?? 0} label="Courses" hint={courseId ? "a single course" : "batches / seasons"} />
       </div>
       <section className="panel">
         <div className="panel-filters">
           <Tabs
-            tabs={[`Students · ${(stats?.students ?? 0).toLocaleString('en-IN')}`, `Leads · ${(stats?.leads ?? 0).toLocaleString('en-IN')}`]}
-            value={`${kind === 'leads' ? 'Leads' : 'Students'} · ${((kind === 'leads' ? stats?.leads : stats?.students) ?? 0).toLocaleString('en-IN')}`}
-            onChange={(t) => setTab(t.startsWith('Leads') ? 'leads' : 'students')}
+            tabs={[`Students · ${(stats?.students ?? 0).toLocaleString('en-IN')}`, `Failed payments · ${(stats?.leads ?? 0).toLocaleString('en-IN')}`]}
+            value={`${kind === 'leads' ? 'Failed payments' : 'Students'} · ${((kind === 'leads' ? stats?.leads : stats?.students) ?? 0).toLocaleString('en-IN')}`}
+            onChange={(t) => setTab(t.startsWith('Failed') ? 'leads' : 'students')}
           />
           <SearchInput placeholder="Name, phone, email or city" value={q} onChange={setQ} width={300} />
         </div>
@@ -126,7 +126,7 @@ export function CourseGroupPage() {
                   </tr>
                 ) : (
                   <tr>
-                    <th>Lead</th>
+                    <th>Person</th>
                     <th>Course tried</th>
                     <th className="num">Tries</th>
                     <th>Last try</th>
@@ -146,7 +146,9 @@ export function CourseGroupPage() {
                         <td className="num">{r.purchases}</td>
                         <td className="num">{rs(r.paid)}</td>
                         <td className="nowrap">{day(r.first_date)}</td>
-                        <td className="nowrap">{day(r.last_date)}</td>
+                        <td className="nowrap">
+                          <WhenCell at={r.last_bought_at ?? `${r.last_date}T00:00:00`} />
+                        </td>
                       </tr>
                     ))
                   : (data.rows as GroupLead[]).map((r) => (
@@ -158,10 +160,11 @@ export function CourseGroupPage() {
                         <td className="small">{r.course}</td>
                         <td className="num">{r.tries}</td>
                         <td className="nowrap">
-                          {day(r.last_at)}
-                          <div className="muted small">{clock(r.last_at)}</div>
+                          <WhenCell at={r.last_at} />
                         </td>
-                        <td className="num">{money(r.amount, r.currency)}</td>
+                        <td className="num nowrap">
+                          <TryAmount inr={r.amount_inr} amount={r.amount} currency={r.currency} />
+                        </td>
                       </tr>
                     ))}
               </tbody>

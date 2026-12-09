@@ -5,7 +5,7 @@ import { useAuth } from '@/auth/useAuth'
 import { isStaff } from '@/auth/staff'
 import { ALL_DATES, DateRangePicker, type Range } from '@/components/DateRange'
 import { Flash } from '@/components/Flash'
-import { Empty, PageFoot, SearchInput, StatCard } from '@/components/ui'
+import { Empty, PageFoot, SearchInput } from '@/components/ui'
 import { cn } from '@/lib/cn'
 import { db } from '@/lib/supabase'
 import { LevelDrawer } from '@/masters/MastersPage'
@@ -14,6 +14,7 @@ import { useTenant } from '@/tenant/useTenant'
 import { groupPeople, type GroupLead, type GroupStudent } from './api'
 import { ServiceDrawer } from './ServiceDrawer'
 import { TYPE_LABEL, rs, tmCall, type Mango, type TmMeta } from './tm'
+import { TryAmount, WhenCell } from '@/lib/when'
 
 type Row = ProductRow & { tm_meta: TmMeta | null }
 type Stats = { customers: number; sales: number; earnings: number; paid: number; free: number; refunds: number; refund_value: number; referrals: number; referral_earnings: number; leads: number; courses: number }
@@ -22,7 +23,6 @@ type Tab = 'courses' | 'students' | 'leads'
 const n = (v: number | null | undefined) => Number(v ?? 0).toLocaleString('en-IN')
 const short = (v: number) => (v >= 1e7 ? `₹${(v / 1e7).toFixed(2)}Cr` : v >= 1e5 ? `₹${(v / 1e5).toFixed(2)}L` : v >= 1e3 ? `₹${(v / 1e3).toFixed(2)}K` : rs(v))
 const nameOf = (r: { first_name: string; last_name: string | null }) => [r.first_name, r.last_name].filter(Boolean).join(' ') || '—'
-const day = (d: string | null) => (d ? new Date(d.length === 10 ? `${d}T00:00:00` : d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '—')
 
 /** Courses → Services → one service: like TagMango's service page (card on the left, statistics and tabs on the right) */
 export function ServiceDetailPage() {
@@ -201,33 +201,33 @@ export function ServiceDetailPage() {
                 <h3 style={{ margin: 0 }}>Statistics</h3>
                 <DateRangePicker value={range} onChange={setRange} allDates />
               </div>
-              <div className="stat-grid">
-                <StatCard icon={Users} tone="success" value={stats ? n(stats.customers) : '…'} label="Total Customers" onClick={() => setTab('students')} />
-                <StatCard icon={ShoppingBag} tone="info" value={stats ? n(stats.sales) : '…'} label="Total Sales" hint={stats?.free ? `${n(stats.free)} at ₹0` : undefined} />
-                <StatCard icon={IndianRupee} tone="brand" value={stats ? short(stats.earnings) : '…'} label="Total Earnings" hint="billed, with GST" />
-                <StatCard icon={UserPlus} tone="warning" value={stats ? n(stats.leads) : '…'} label="Leads" hint="payment tried, not bought" onClick={() => setTab('leads')} />
-                <StatCard icon={Percent} tone="ink" value={conv == null ? '—' : `${conv}%`} label="Conversion" hint="customers of customers + leads" />
+              <div className="sv-kpis">
+                <Kpi icon={Users} tone="success" value={stats ? n(stats.customers) : '…'} label="Customers" onClick={() => setTab('students')} />
+                <Kpi icon={ShoppingBag} tone="info" value={stats ? n(stats.sales) : '…'} label="Sales" hint={stats?.free ? `${n(stats.free)} at ₹0` : undefined} />
+                <Kpi icon={IndianRupee} tone="brand" value={stats ? short(stats.earnings) : '…'} label="Earnings" hint="billed, with GST" />
+                <Kpi icon={UserPlus} tone="warning" value={stats ? n(stats.leads) : '…'} label="Failed payments" hint="tried, not bought" onClick={() => setTab('leads')} />
+                <Kpi icon={Percent} tone="ink" value={conv == null ? '—' : `${conv}%`} label="Conversion" hint="bought ÷ (bought + failed)" />
               </div>
-              <div className="sv-two">
-                <div>
-                  <h4>Refund</h4>
-                  <div className="stat-grid">
-                    <StatCard icon={RotateCcw} tone="danger" value={stats ? n(stats.refunds) : '…'} label="No. of Refunds" />
-                    <StatCard icon={IndianRupee} tone="danger" value={stats ? rs(stats.refund_value) : '…'} label="Total Refund Value" />
+              <div className="sv-groups">
+                <div className="sv-group">
+                  <div className="sv-group-title">Refunds</div>
+                  <div className="sv-group-row">
+                    <Kpi icon={RotateCcw} tone="danger" value={stats ? n(stats.refunds) : '…'} label="Refunds" />
+                    <Kpi icon={IndianRupee} tone="danger" value={stats ? rs(stats.refund_value) : '…'} label="Refund value" />
                   </div>
                 </div>
-                <div>
-                  <h4>Referrals</h4>
-                  <div className="stat-grid">
-                    <StatCard icon={Link2} tone="info" value={stats ? n(stats.referrals) : '…'} label="No. of Referrals" hint="through affiliate links" />
-                    <StatCard icon={IndianRupee} tone="info" value={stats ? rs(stats.referral_earnings) : '…'} label="Earnings from Affiliates" />
+                <div className="sv-group">
+                  <div className="sv-group-title">Referrals</div>
+                  <div className="sv-group-row">
+                    <Kpi icon={Link2} tone="info" value={stats ? n(stats.referrals) : '…'} label="Referrals" hint="affiliate links" />
+                    <Kpi icon={IndianRupee} tone="info" value={stats ? rs(stats.referral_earnings) : '…'} label="From affiliates" />
                   </div>
                 </div>
               </div>
             </section>
 
             <section className="panel">
-              <div className="panel-tabs">
+              <div className="panel-tabs sv-tabs">
                 <div className="tabs">
                   <button type="button" className={cn('tab', tab === 'courses' && 'is-active')} onClick={() => setTab('courses')}>
                     <BookOpen size={14} /> Courses {stats ? `· ${n(stats.courses)}` : ''}
@@ -236,7 +236,7 @@ export function ServiceDetailPage() {
                     <Users size={14} /> Students {stats ? `· ${n(stats.customers)}` : ''}
                   </button>
                   <button type="button" className={cn('tab', tab === 'leads' && 'is-active')} onClick={() => setTab('leads')}>
-                    <UserPlus size={14} /> Leads {stats ? `· ${n(stats.leads)}` : ''}
+                    <UserPlus size={14} /> Failed payments {stats ? `· ${n(stats.leads)}` : ''}
                   </button>
                 </div>
               </div>
@@ -296,7 +296,6 @@ function ServiceCourses({ tenantId, productId }: { tenantId: string; productId: 
         <thead>
           <tr>
             <th>Course</th>
-            <th className="right">Opened by</th>
             <th>Status</th>
           </tr>
         </thead>
@@ -308,7 +307,6 @@ function ServiceCourses({ tenantId, productId }: { tenantId: string; productId: 
                   <b>{c.title}</b>
                 </Link>
               </td>
-              <td className="right">{c.services} services</td>
               <td>
                 <span className={cn('badge', c.is_published === false ? 'badge-muted' : 'badge-success')}>{c.is_published === false ? 'Draft' : 'Published'}</span>
               </td>
@@ -362,7 +360,7 @@ function People({ tenantId, productId, kind, range, onOpen }: { tenantId: string
                 </tr>
               ) : (
                 <tr>
-                  <th>Lead</th>
+                  <th>{kind === 'leads' ? 'Person' : 'Lead'}</th>
                   <th className="num">Tries</th>
                   <th>Last try</th>
                   <th className="num">Amount</th>
@@ -379,7 +377,9 @@ function People({ tenantId, productId, kind, range, onOpen }: { tenantId: string
                       </td>
                       <td className="num">{r.purchases}</td>
                       <td className="num">{rs(r.paid)}</td>
-                      <td className="nowrap">{day(r.last_date)}</td>
+                      <td className="nowrap">
+                        <WhenCell at={r.last_bought_at ?? `${r.last_date}T00:00:00`} />
+                      </td>
                     </tr>
                   ))
                 : (data.rows as GroupLead[]).map((r) => (
@@ -389,8 +389,12 @@ function People({ tenantId, productId, kind, range, onOpen }: { tenantId: string
                         <div className="muted small">{[r.phone, r.city].filter(Boolean).join(' · ') || r.email || '—'}</div>
                       </td>
                       <td className="num">{r.tries}</td>
-                      <td className="nowrap">{day(r.last_at)}</td>
-                      <td className="num">{r.amount == null ? '—' : rs(r.amount, r.currency ?? 'INR')}</td>
+                      <td className="nowrap">
+                        <WhenCell at={r.last_at} />
+                      </td>
+                      <td className="num nowrap">
+                        <TryAmount inr={r.amount_inr} amount={r.amount} currency={r.currency} />
+                      </td>
                     </tr>
                   ))}
             </tbody>
@@ -399,5 +403,37 @@ function People({ tenantId, productId, kind, range, onOpen }: { tenantId: string
       )}
       {!!data?.total && <PageFoot total={data.total} page={page} perPage={perPage} onPage={setPage} onPerPage={setPerPage} />}
     </>
+  )
+}
+
+const KPI_TONE: Record<string, [string, string]> = {
+  success: ['var(--success-soft)', 'var(--success)'],
+  info: ['var(--info-soft, #e8f0fb)', 'var(--info, #2f6fb3)'],
+  brand: ['var(--brand-soft, rgba(74,21,38,.1))', 'var(--brand)'],
+  warning: ['var(--warning-soft)', 'var(--warning)'],
+  danger: ['var(--danger-soft)', 'var(--danger)'],
+  ink: ['var(--surface-2, #f3f0ea)', 'var(--ink, #1f1f1f)'],
+}
+/** a compact stat tile for the service page */
+function Kpi({ icon: Icon, tone, value, label, hint, onClick }: { icon: typeof Users; tone: string; value: string; label: string; hint?: string; onClick?: () => void }) {
+  const [bg, fg] = KPI_TONE[tone] ?? KPI_TONE.ink
+  const body = (
+    <>
+      <span className="sv-kpi-icon" style={{ background: bg, color: fg }}>
+        <Icon size={15} />
+      </span>
+      <span className="sv-kpi-text">
+        <b className="sv-kpi-value">{value}</b>
+        <span className="sv-kpi-label">{label}</span>
+        {hint && <span className="sv-kpi-hint">{hint}</span>}
+      </span>
+    </>
+  )
+  return onClick ? (
+    <button type="button" className="sv-kpi is-clickable" onClick={onClick} title={`See the ${label.toLowerCase()}`}>
+      {body}
+    </button>
+  ) : (
+    <div className="sv-kpi">{body}</div>
   )
 }

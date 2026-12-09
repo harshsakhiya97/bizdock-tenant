@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react'
 import { CreditCard } from 'lucide-react'
 import { db } from '@/lib/supabase'
+import { TryAmount, WhenCell } from '@/lib/when'
 
-export type Try = { id: string; status: string; amount: number | null; currency: string | null; attempted_at: string; product_id: string | null; course: string; bought: boolean }
+export type Try = { id: string; status: string; amount: number | null; currency: string | null; amount_inr?: number | null; attempted_at: string; product_id: string | null; course: string; bought: boolean }
 
-const when = (d: string) => new Date(d).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' })
-export const tryMoney = (t: Pick<Try, 'amount' | 'currency'>) =>
-  t.amount == null ? '' : !t.currency || t.currency === 'INR' ? `₹${Number(t.amount).toLocaleString('en-IN')}` : `${t.currency} ${t.amount}`
+export const tryMoney = (t: Pick<Try, 'amount' | 'currency' | 'amount_inr'>) =>
+  t.amount_inr != null ? `₹${Number(t.amount_inr).toLocaleString('en-IN', { maximumFractionDigits: 0 })}` : t.amount == null ? '' : !t.currency || t.currency === 'INR' ? `₹${Number(t.amount).toLocaleString('en-IN')}` : `${t.currency} ${t.amount}`
 
 /** a lead's TagMango payment tries that failed, and whether they bought that course after */
 export function usePaymentTries(leadId: string, boughtIds: string[] | null) {
@@ -16,7 +16,7 @@ export function usePaymentTries(leadId: string, boughtIds: string[] | null) {
     let live = true
     db()
       .from('course_checkouts')
-      .select('id, status, amount, currency, attempted_at, product_id, products(name)')
+      .select('id, status, amount, currency, amount_inr, attempted_at, product_id, products(name)')
       .eq('lead_id', leadId)
       .order('attempted_at', { ascending: false })
       .then(({ data }) => {
@@ -62,9 +62,13 @@ export function PaymentTriesCard({ tries }: { tries: Try[] }) {
         <tbody>
           {tries.map((t) => (
             <tr key={t.id}>
-              <td className="nowrap">{when(t.attempted_at)}</td>
+              <td className="nowrap">
+                <WhenCell at={t.attempted_at} />
+              </td>
               <td className="small">{t.course}</td>
-              <td className="num nowrap">{tryMoney(t)}</td>
+              <td className="num nowrap">
+                <TryAmount inr={t.amount_inr} amount={t.amount} currency={t.currency} />
+              </td>
               <td>{t.bought ? <span className="badge badge-success">Bought it</span> : <span className="badge badge-warning">Not bought</span>}</td>
             </tr>
           ))}

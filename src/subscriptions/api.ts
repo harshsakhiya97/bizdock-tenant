@@ -14,7 +14,7 @@ export type Plan = {
   price: number
   is_active: boolean
 }
-export type SubStatus = 'active' | 'expiring' | 'expired' | 'upcoming' | 'cancelled'
+export type SubStatus = 'active' | 'expiring' | 'expired' | 'upcoming' | 'cancelled' | 'revoked'
 export type Sub = {
   id: string
   lead_id: string
@@ -50,6 +50,7 @@ export const STATUS: Record<SubStatus, { label: string; badge: string }> = {
   upcoming: { label: 'Starts later', badge: 'badge-info' },
   expired: { label: 'Expired', badge: 'badge-muted' },
   cancelled: { label: 'Cancelled', badge: 'badge-danger' },
+  revoked: { label: 'Revoked', badge: 'badge-danger' },
 }
 
 export async function listPlans(tenantId: string): Promise<Plan[]> {
@@ -159,6 +160,8 @@ export type LeadSub = {
   source: 'crm' | 'tagmango' | 'import'
   note: string | null
   cancelled_at: string | null
+  /** 'Revoked on TagMango' when TagMango took the access away */
+  cancel_reason?: string | null
   next_due_on: string | null
   next_due_amount: number | null
   subscription_plans: { name: string; months: number } | null
@@ -171,7 +174,7 @@ export type LeadSub = {
 export async function leadSubs(leadId: string): Promise<LeadSub[]> {
   const { data, error } = await db()
     .from('subscriptions')
-    .select('id, plan_id, start_date, end_date, start_batch, amount, source, note, cancelled_at, next_due_on, next_due_amount, subscription_plans(name, months), subscription_payments(id, subscription_id, amount, paid_on, mode, note, created_at), subscription_parts(due_on, amount), subscription_grants(products(name), purchases(notes))')
+    .select('id, plan_id, start_date, end_date, start_batch, amount, source, note, cancelled_at, cancel_reason, next_due_on, next_due_amount, subscription_plans(name, months), subscription_payments(id, subscription_id, amount, paid_on, mode, note, created_at), subscription_parts(due_on, amount), subscription_grants(products(name), purchases(notes))')
     .eq('lead_id', leadId)
     .order('start_date', { ascending: false })
   if (error) throw new Error(error.message)
@@ -185,8 +188,9 @@ export async function leadSubs(leadId: string): Promise<LeadSub[]> {
 /** paid and pending: a TagMango Edition is paid in full on TagMango */
 export const paidOf = (s: LeadSub) => (s.source === 'tagmango' ? s.amount : s.subscription_payments.reduce((a, p) => a + p.amount, 0))
 export const pendingOf = (s: LeadSub) => (s.cancelled_at ? 0 : Math.max(0, s.amount - paidOf(s)))
-export function statusOf(s: { start_date: string; end_date: string; cancelled_at: string | null }): SubStatus {
+export function statusOf(s: { start_date: string; end_date: string; cancelled_at: string | null; cancel_reason?: string | null }): SubStatus {
   const t = new Date().toLocaleDateString('en-CA')
+  if (s.cancelled_at && s.cancel_reason === 'Revoked on TagMango') return 'revoked'
   if (s.cancelled_at) return 'cancelled'
   if (s.end_date < t) return 'expired'
   const in15 = new Date(Date.now() + 15 * 86400000).toLocaleDateString('en-CA')

@@ -10,6 +10,7 @@ import { db } from '@/lib/supabase'
 import { freshRange, useKept } from '@/lib/useKept'
 import { useTenant } from '@/tenant/useTenant'
 import { itemHref } from './api'
+import { StatPeopleModal, type StatKind } from './StatPeopleModal'
 
 type Row = {
   id: string
@@ -37,7 +38,7 @@ const SORTS: { value: SortKey; label: string }[] = [
   { value: 'revenue', label: 'Highest revenue first' },
   { value: 'students', label: 'Most students first' },
   { value: 'new_students', label: 'Most new students first' },
-  { value: 'leads', label: 'Most leads first' },
+  { value: 'leads', label: 'Most failed payments first' },
   { value: 'refunds', label: 'Most refunds first' },
   { value: 'last_sale', label: 'Latest sale first' },
   { value: 'name', label: 'Name A–Z' },
@@ -57,6 +58,7 @@ export function CourseReportsPage() {
   const [hideEmpty, setHideEmpty] = useState(true)
   const [page, setPage] = useState(1)
   const [perPage, setPerPage] = useState(20)
+  const [stat, setStat] = useState<StatKind | null>(null)
 
   useEffect(() => {
     let live = true
@@ -93,11 +95,29 @@ export function CourseReportsPage() {
     leads: 0,
     revenue: 0,
   })
+  const shownIds = useMemo(() => shown.map((r) => r.id), [shown])
+  // students counted once each (a student with two of these courses is one student), as in the list behind the card
+  const [people, setPeople] = useState<{ all: number; news: number } | null>(null)
+  const idsKey = shownIds.join(',')
+  useEffect(() => {
+    let live = true
+    setPeople(null)
+    if (!shownIds.length) return
+    const ask = (kind: string) =>
+      db()
+        .rpc('course_set_people', { p_tenant: tenant.id, p_ids: shownIds, p_kind: kind, p_limit: 0, p_offset: 0, p_from: range.from || null, p_to: range.to || null })
+        .then(({ data }) => Number((data as { total?: number } | null)?.total ?? 0))
+    void Promise.all([ask('students'), ask('new')]).then(([all, news]) => live && setPeople({ all, news }))
+    return () => {
+      live = false
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tenant.id, idsKey, range.from, range.to])
   const paged = shown.slice((page - 1) * perPage, page * perPage)
   const q2 = { key: range.key, from: range.from, to: range.to }
 
   function exportCsv() {
-    const out: unknown[][] = [['Course', 'Major course', 'Level', 'Price', 'Students', 'New students', 'Purchases', 'Revenue', 'Leads', 'Refunds', 'Refunded', 'First sale', 'Last sale', 'Active']]
+    const out: unknown[][] = [['Course', 'Major course', 'Level', 'Price', 'Students', 'New students', 'Purchases', 'Revenue', 'Failed payments', 'Refunds', 'Refunded', 'First sale', 'Last sale', 'Active']]
     for (const r of shown)
       out.push([r.name, r.course_group ?? '', r.level, r.price, r.students, r.new_students, r.purchases, r.revenue, r.leads, r.refunds, r.refunded, r.first_sale ?? '', r.last_sale ?? '', r.is_active ? 'Yes' : 'No'])
     downloadCsv(out, 'course-reports')
@@ -107,17 +127,20 @@ export function CourseReportsPage() {
     <>
       <PageHead
         title="Course reports"
-        subtitle="Every course and batch for the chosen dates: students, new students, leads (payment failed), revenue and refunds. Click a course for its people."
+        subtitle="Every course and batch for the chosen dates: students, new students, failed payments, revenue and refunds. Click a course for its people."
         actions={<DateRangePicker value={range} onChange={setRange} allDates />}
         onExport={exportCsv}
       />
       {error && <div className="alert alert-error small">{error}</div>}
       <div className="stat-grid">
         <StatCard icon={GraduationCap} tone="brand" value={n(shown.length)} label="Courses" hint={picks.length ? `${picks.length} picked` : 'shown below'} />
-        <StatCard icon={Users} tone="success" value={n(sum.students)} label="Students" hint={`${n(sum.news)} new`} />
-        <StatCard icon={UserPlus} tone="warning" value={n(sum.leads)} label="Leads" hint="payment failed, not bought" />
-        <StatCard icon={IndianRupee} tone="info" value={rs(sum.revenue)} label="Revenue" hint="with GST" />
+        <StatCard icon={Users} tone="success" value={n(people?.all ?? sum.students)} label="Students" hint={`${n(people?.news ?? sum.news)} new · each counted once`} onClick={() => setStat('students')} />
+        <StatCard icon={UserPlus} tone="warning" value={n(sum.leads)} label="Failed payments" hint="tried, not bought" onClick={() => setStat('leads')} />
+        <StatCard icon={IndianRupee} tone="info" value={rs(sum.revenue)} label="Revenue" hint="with GST" onClick={() => setStat('sales')} />
       </div>
+      {stat && (
+        <StatPeopleModal tenantId={tenant.id} ids={shownIds} kind={stat} from={range.from} to={range.to} onClose={() => setStat(null)} />
+      )}
       <section className="panel">
         <div className="panel-filters">
           <SearchInput placeholder="Course or batch name" value={q} onChange={setQ} width={260} />
@@ -155,7 +178,7 @@ export function CourseReportsPage() {
                   <th>Course</th>
                   <th className="num">Students</th>
                   <th className="num">New</th>
-                  <th className="num">Leads</th>
+                  <th className="num">Failed payments</th>
                   <th className="num">Revenue</th>
                   <th className="num">Refunds</th>
                   <th>Sales</th>

@@ -1,9 +1,11 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Button } from '@/components/Button'
 import { Drawer } from '@/components/Drawer'
 import { FormSection, Hint, Label, TextArea, TextInput } from '@/components/Field'
 import { SearchSelect } from '@/components/SearchSelect'
 import { cn } from '@/lib/cn'
+import { db } from '@/lib/supabase'
+import { listPlans, type Plan } from '@/subscriptions/api'
 import { PERIODS, TYPE_LABEL, tmCall, type Mango, type TmType } from './tm'
 
 /** a switch like TagMango's (Enable GST, OTP-less checkout…) */
@@ -66,6 +68,34 @@ export function ServiceDrawer({
   const [hidden, setHidden] = useState(!!mango?.isHidden)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // subscription based: purchases of this service become subscriptions of a plan, for a number of days
+  const [plans, setPlans] = useState<Plan[]>([])
+  const [subOn, setSubOn] = useState(false)
+  const [subPlan, setSubPlan] = useState<string | null>(null)
+  const [subDays, setSubDays] = useState('')
+  const [subWas, setSubWas] = useState<{ plan: string | null; days: number | null }>({ plan: null, days: null })
+  useEffect(() => {
+    listPlans(tenantId).then(setPlans, () => undefined)
+    if (!editing && !clone) return
+    const pid = productId
+    if (!pid) return
+    void db()
+      .from('products')
+      .select('sub_days')
+      .eq('id', pid)
+      .maybeSingle()
+      .then(({ data }) => {
+        const days = (data as { sub_days: number | null } | null)?.sub_days ?? null
+        void listPlans(tenantId).then((ps) => {
+          const pl = ps.find((x) => x.tm_products.includes(pid)) ?? null
+          if (!clone) setSubWas({ plan: pl?.id ?? null, days })
+          setSubOn(!!pl)
+          setSubPlan(pl?.id ?? null)
+          setSubDays(str(days ?? mango?.access?.validityDays ?? (pl ? pl.months * 30 : null)))
+        })
+      })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tenantId, productId])
 
   const charged = useMemo(() => num(discount ? discounted : selling), [discount, discounted, selling])
 
@@ -101,9 +131,18 @@ export function ServiceDrawer({
     if (!editing && start) access.startsAt = new Date(`${start}T00:00:00`).toISOString()
     data.access = access
 
+    if (subOn && !subPlan) return setError('Pick the subscription plan.')
+    if (subOn && !(Number(subDays) > 0)) return setError('Enter the subscription days.')
     setBusy(true)
     try {
       const r = await tmCall<{ product_id: string | null }>({ action: 'service_save', tenant_id: tenantId, product_id: editing ? productId : null, data })
+      const pid = r.product_id ?? productId
+      const plan = subOn ? subPlan : null
+      const days = subOn ? num(subDays) : null
+      if (pid && (plan !== subWas.plan || days !== subWas.days)) {
+        const { error: se } = await db().rpc('service_subscription_set', { p_tenant: tenantId, p_product: pid, p_plan: plan, p_days: days })
+        if (se) throw new Error(`Saved on TagMango, but the subscription setting wasn’t saved: ${se.message}`)
+      }
       onSaved(r.product_id ?? productId, editing ? `${title.trim()} saved on TagMango.` : `${title.trim()} created on TagMango.`)
     } catch (e) {
       setError((e as Error).message)
@@ -208,6 +247,30 @@ export function ServiceDrawer({
           </div>
         </FormSection>
       )}
+
+      <FormSection title="Subscription" description="A subscription based service: each purchase becomes a subscription of the plan (Subscriptions page), ending after these days.">
+        <Switch on={subOn} onChange={setSubOn} label="Subscription based" />
+        {subOn && (
+          <div className="form-grid" style={{ marginTop: 10 }}>
+            <div>
+              <Label required>Plan</Label>
+              <SearchSelect value={subPlan} onChange={setSubPlan} options={plans.map((p) => ({ value: p.id, label: p.name }))} placeholder="Pick a plan" />
+            </div>
+            <div>
+              <Label htmlFor="sv-subdays" required>
+                Days
+              </Label>
+              <TextInput id="sv-subdays" type="number" min={1} value={subDays} onChange={(e) => setSubDays(e.target.value)} placeholder="e.g. 180" />
+              {type === 'onetime' && (
+                <button type="button" className="btn btn-link btn-sm" style={{ padding: 0 }} onClick={() => setValidity(subDays)} disabled={!subDays || subDays === validity}>
+                  Use as the TagMango validity too
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+        {subOn && <Hint>New purchases from now on. Existing subscriptions keep their dates.</Hint>}
+      </FormSection>
 
       <FormSection title="Advance settings">
         <div className="stack" style={{ gap: 4 }}>

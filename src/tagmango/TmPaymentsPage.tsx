@@ -45,7 +45,8 @@ type Biz = { name: string; legal_name: string | null; address: string | null; ci
 const rs = (n: number | null | undefined, dp = 0) => `₹${Number(n ?? 0).toLocaleString('en-IN', { minimumFractionDigits: dp, maximumFractionDigits: dp })}`
 const day = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
 /** the TagMango order id is the invoice number */
-const invNo = (r: Row) => (r.external_ref ?? '').replace(/^tagmango:/, '') || r.id.slice(0, 8)
+// a TagMango order id; '—' for what has no order (Community given free, access given by hand)
+const invNo = (r: Row) => (/^tagmango:/.test(r.external_ref ?? '') ? (r.external_ref ?? '').replace(/^tagmango:/, '') : r.external_ref ? '—' : r.id.slice(0, 8))
 
 /** Invoices & Payments: every course purchase imported from TagMango, with totals and a printable invoice. */
 export function TmPaymentsPage() {

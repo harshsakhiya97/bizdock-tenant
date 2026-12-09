@@ -125,7 +125,7 @@ export function MajorCourses({ range }: { range: Range }) {
                 </button>
                 <button type="button" className="mc-num" onClick={(e) => (e.stopPropagation(), open(g, 'leads'))}>
                   <b>{n(g.leads)}</b>
-                  <span>Leads</span>
+                  <span>Failed payments</span>
                 </button>
               </div>
               <div className="muted small">
@@ -143,7 +143,7 @@ export function MajorCourses({ range }: { range: Range }) {
                 <th>Course</th>
                 <th className="num">Students</th>
                 <th>Share</th>
-                <th className="num">Leads</th>
+                <th className="num">Failed payments</th>
                 <th className="num" title="Students out of students + leads">Converted</th>
                 <th className="num">Revenue</th>
               </tr>

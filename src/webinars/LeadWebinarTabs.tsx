@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { SearchSelect } from '@/components/SearchSelect'
 import { Printer, ShoppingBag, Trash2 } from 'lucide-react'
 import { tmInvoiceHref } from '@/tagmango/TmInvoicePage'
 import { ConfirmModal, Empty, Paged } from '@/components/ui'
@@ -110,6 +111,15 @@ export function LeadWebinarsTab({ leadId }: { leadId: string }) {
   )
 }
 
+type CourseKind = 'group' | 'single' | 'community'
+const KIND_LABEL: Record<CourseKind | 'all', string> = { all: 'All', group: 'Group', single: 'Single', community: 'Community' }
+/** group = editions covering several batches (6 Month / 1 Year) and the MAA renewal, community, else single (one batch, one season, a course) */
+function courseKind(name: string): CourseKind {
+  if (/community/i.test(name)) return 'community'
+  if (/\bedition\b|\bbatches\b|\(MAA\): Renewal/i.test(name)) return 'group'
+  return 'single'
+}
+
 /** Lead → Purchases: products they bought (entered by hand), paid in parts. */
 export function PurchasesTab({
   purchases,
@@ -129,11 +139,19 @@ export function PurchasesTab({
 }) {
   const [removing, setRemoving] = useState<Purchase | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const live = (purchases ?? []).filter((p) => p.status === 'active')
+  const [kind, setKind] = useState<CourseKind | 'all'>('all')
+  const counts = useMemo(() => {
+    const c: Record<CourseKind, number> = { group: 0, single: 0, community: 0 }
+    for (const p of purchases ?? []) c[courseKind(p.name)]++
+    return c
+  }, [purchases])
+  const shown = useMemo(() => (kind === 'all' ? (purchases ?? []) : (purchases ?? []).filter((p) => courseKind(p.name) === kind)), [purchases, kind])
+  // revoked on TagMango: listed, but its amount is left out of the totals
+  const live = shown.filter((p) => p.status === 'active' && !p.tm_revoked_at)
   // newest first, by date and time
   const sortedPurchases = useMemo(
-    () => [...(purchases ?? [])].sort((a, b) => b.purchase_date.localeCompare(a.purchase_date) || (b.purchased_at ?? b.created_at ?? '').localeCompare(a.purchased_at ?? a.created_at ?? '')),
-    [purchases],
+    () => [...shown].sort((a, b) => b.purchase_date.localeCompare(a.purchase_date) || (b.purchased_at ?? b.created_at ?? '').localeCompare(a.purchased_at ?? a.created_at ?? '')),
+    [shown],
   )
   const total = live.reduce((s, p) => s + Number(p.total_amount), 0)
   const paid = live.reduce((s, p) => s + Number(p.paid_amount), 0)
@@ -144,6 +162,17 @@ export function PurchasesTab({
         <span className="muted small">
           {live.length} purchase{live.length === 1 ? '' : 's'} · {money(total)} · paid {money(paid)} · balance {money(Math.max(0, total - paid))}
         </span>
+        <div style={{ width: 220, marginLeft: 'auto', marginRight: 8 }}>
+          <SearchSelect
+            value={kind}
+            onChange={(v) => setKind(((v as CourseKind | 'all') || 'all'))}
+            options={(['all', 'group', 'single', 'community'] as const).map((k) => ({
+              value: k,
+              label: k === 'all' ? `All courses (${(purchases ?? []).length})` : `${KIND_LABEL[k]} (${counts[k]})`,
+            }))}
+            ariaLabel="Course type"
+          />
+        </div>
         {canAddNew && (
           <button type="button" className="btn btn-primary btn-sm" onClick={onAdd}>
             <ShoppingBag size={14} /> Add purchase
@@ -174,7 +203,22 @@ export function PurchasesTab({
                     <tr key={p.id} className="is-clickable" onClick={() => onOpen(p)}>
                       <td>
                         <b>{p.name}</b>
-                        {p.notes && <div className="muted small">{p.notes}</div>}
+                        {!p.tm_revoked_at && p.status === 'active' && (
+                          <span className="badge badge-success" style={{ marginLeft: 6 }}>
+                            Active
+                          </span>
+                        )}
+                        {p.tm_revoked_at && (
+                          <span className="badge badge-danger" style={{ marginLeft: 6 }} title={`Access taken away on TagMango (seen ${new Date(p.tm_revoked_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}); the purchase and payment stay`}>
+                            Revoked
+                          </span>
+                        )}
+                        {p.notes &&
+                          p.notes.split(/ · (?=Coupon \(100% off\))/).map((line, i) => (
+                            <div key={i} className="muted small">
+                              {line}
+                            </div>
+                          ))}
                         {p.currency && p.currency !== 'INR' && p.fx_total != null && (
                           <div className="muted small">
                             Paid {p.currency} {Number(p.fx_total).toLocaleString('en-IN', { maximumFractionDigits: 2 })}

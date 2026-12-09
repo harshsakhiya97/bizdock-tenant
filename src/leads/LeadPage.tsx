@@ -2,7 +2,7 @@ import { orderNoun } from '@/business/activeType'
 import { BT, isOrderType } from '@/auth/auth-context'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
-import { ArrowLeft, Briefcase, Building2, CalendarClock, ChevronDown, ClipboardList, Clock3, FileText, GraduationCap, Handshake, History, Layers, Link2, Mail, MapPin, Package, Phone, Route, Tag, Target, UserRound, Video, Pencil, Receipt, Star, Trash2, Wallet, type LucideIcon } from 'lucide-react'
+import { ArrowLeft, Briefcase, Building2, CalendarClock, ChevronDown, ClipboardList, Clock3, CreditCard, FileText, GraduationCap, Handshake, History, Layers, Link2, Mail, MapPin, Package, Phone, Route, Tag, Target, UserRound, Video, Pencil, Receipt, Star, Trash2, Wallet, type LucideIcon } from 'lucide-react'
 import { useAuth } from '@/auth/useAuth'
 import { listBookings } from '@/bookings/api'
 import { listInvoices, withInvoicePayments } from '@/invoices/api'
@@ -99,7 +99,7 @@ export function LeadPage() {
   // Razorpay payments with this lead's phone / email (Role access → Payments → view)
   const [payments, setPayments] = useState<LeadPay[] | null>(null)
   const [payError, setPayError] = useState<string | null>(null)
-  const [paySub, setPaySub] = useState<'invoice' | 'direct'>('invoice')
+  const [paySub, setPaySub] = useState<'invoice' | 'direct' | 'tries'>('invoice')
   // TagMango workspaces: invoices are the imported course purchases; no Razorpay direct payments
   const tmInvoices = !!tenant.extra_pages?.includes('courses-from-tagmango')
   // tab counts: calls (pending + done, as the Calls list) and invoices
@@ -376,7 +376,7 @@ export function LeadPage() {
             {lead.purpose && <span>{lead.purpose}</span>}
             <span className="rec-sub-time">
               <Clock3 size={13} /> {new Date(lead.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })},{' '}
-              {new Date(lead.created_at).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true })} ({ago(lead.created_at).replace(/^(\d+) (min|h|d) ago$/, '$1$2 ago')})
+              {new Date(lead.created_at).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true })} ({ago(lead.created_at).replace(/(\d+) (min|h|d|m|y)\b/g, '$1$2')})
             </span>
           </div>
         </div>
@@ -558,10 +558,17 @@ export function LeadPage() {
                   <button type="button" className={paySub === 'direct' ? 'is-active' : undefined} onClick={() => setPaySub('direct')}>
                     <Wallet size={14} /> Direct Payments <span className="muted small">{payments ? directCount : 0}</span>
                   </button>
+                  {!!tries?.length && (
+                    <button type="button" className={paySub === 'tries' ? 'is-active' : undefined} onClick={() => setPaySub('tries')}>
+                      <CreditCard size={14} /> Failed payments <span className="muted small">{tries.length}</span>
+                    </button>
+                  )}
                 </div>
               </div>
             )}
-            {tmInvoices && paySub === 'invoice' ? (
+            {paySub === 'tries' && tries?.length ? (
+              <PaymentTriesCard tries={tries} />
+            ) : tmInvoices && paySub === 'invoice' ? (
               <LeadTmInvoices purchases={purchases} lead={lead} />
             ) : !tmInvoices && canInv && (!canPay || paySub === 'invoice') ? (
               <LeadInvoices leadId={lead.id} refs={refs} onChanged={done} />
