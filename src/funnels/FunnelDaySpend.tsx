@@ -9,6 +9,8 @@ import { AdPreviewDrawer } from '@/meta/AdPreviewDrawer'
 import { GoogleAdDrawer } from '@/google/GoogleAdDrawer'
 import { funnelGoogleAdDays, type GAd, type GCampaign } from '@/google/api'
 import { DateRangePicker, presetRange, type Range } from '@/components/DateRange'
+import { tempOf } from '@/leads/labels'
+import type { Temperature } from '@/leads/types'
 
 // ---------- helpers ----------
 const inr = (n: number) => `₹${Number(n || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
@@ -241,7 +243,7 @@ export function FunnelDaySpend({
         { label: 'Lead', render: (l) => <><b>{l.name || l.phone || '—'}</b>{l.phone && <div className="muted small">{l.phone}</div>}</> },
         { label: 'Lead date', render: (l) => <span className="nowrap">{when(l.created_at)}</span> },
         { label: 'Ad', render: (l) => <><span>{l.ad || '—'}</span><div className="muted small">{[l.campaign, l.adset].filter(Boolean).join(' · ')}</div></> },
-        { label: 'Category', render: (l) => (l.temperature ? l.temperature.replace(/_/g, ' ').replace(/^\w/, (c) => c.toUpperCase()) : '—') },
+        { label: 'Category', render: (l) => (l.temperature ? (tempOf(l.temperature as Temperature)?.label ?? l.temperature) : '—') },
       ],
     })
   const key = JSON.stringify(links)

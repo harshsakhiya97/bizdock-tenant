@@ -8,7 +8,7 @@ import { Hint, Label, Select } from '@/components/Field'
 import { clearLeadFollowUps, listOutcomes, scheduleFollowUp, type Outcome } from '@/followups/api'
 import { logActivity } from '@/leads/api'
 import { setLeadCategory } from '@/leads/CategorySelect'
-import { CALL_CATEGORIES, DAY_ONLY_TIME, ENDS_FOLLOW_UPS, dayFromToday, dueText } from '@/leads/labels'
+import { DAY_ONLY_TIME, ENDS_FOLLOW_UPS, callCategoriesFor, dayFromToday, dueText, useCategoriesVersion } from '@/leads/labels'
 import type { MemberOption, Option, Temperature } from '@/leads/types'
 import { db } from '@/lib/supabase'
 import { cn } from '@/lib/cn'
@@ -99,6 +99,8 @@ export function FollowUpsTab({
   const [next, setNext] = useState('')
   // the lead's category with the call: Hot / Warm / Cold need the next call; Not interested / Closed end the follow-ups
   const [leadCat, setLeadCat] = useState<Temperature | null>(null)
+  const [leadFunnel, setLeadFunnel] = useState<string | null>(null)
+  useCategoriesVersion()
   const [cat, setCat] = useState<Temperature | ''>('')
   const ends = !!cat && ENDS_FOLLOW_UPS.includes(cat)
   const [error, setError] = useState<string | null>(null)
@@ -132,7 +134,8 @@ export function FollowUpsTab({
       else setStudioLead(null)
       const t = (l?.temperature ?? null) as Temperature | null
       setLeadCat(t)
-      setCat(t && CALL_CATEGORIES.some((c) => c.value === t) ? t : '')
+      setLeadFunnel((l?.funnel_id as string | null) ?? null)
+      setCat(t && callCategoriesFor((l?.funnel_id as string | null) ?? null, t).some((c) => c.value === t) ? t : '')
       const ph = String(l?.phone ?? '').replace(/\D/g, '').slice(-10)
       setLeadPhone(ph.length === 10 ? ph : '')
       if (ph.length < 10) return setPhoneCalls([])
@@ -273,7 +276,7 @@ export function FollowUpsTab({
                   </Label>
                   <Select id="fc-cat" value={cat} onChange={(e) => setCat(e.target.value as Temperature | '')}>
                     <option value="">— select —</option>
-                    {CALL_CATEGORIES.map((c) => (
+                    {callCategoriesFor(leadFunnel, leadCat).map((c) => (
                       <option key={c.value} value={c.value}>
                         {c.label}
                       </option>

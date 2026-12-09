@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { allCategories, isBuiltinCategory, toneColor, useCategoriesVersion } from '@/leads/labels'
 import { useNavigate } from 'react-router'
 import { StatRecords, type StatCol, type StatShow } from '@/components/StatRecords'
 import { cn } from '@/lib/cn'
@@ -61,6 +62,14 @@ export function FunnelLeadFlow({
   const [show, setShow] = useState<StatShow<FlowLead> | null>(null)
   const byId = useMemo(() => new Map(leads.map((l) => [l.id, l])), [leads])
 
+  // built-in categories + the ones this workspace added (only those its leads have)
+  useCategoriesVersion()
+  const cats = [
+    ...CAT,
+    ...allCategories()
+      .filter((t) => !isBuiltinCategory(t.value) && leads.some((l) => l.temperature === t.value))
+      .map((t) => ({ key: t.value as string, label: t.label, color: toneColor(t.tone) })),
+  ]
   const cols = useMemo<Col[]>(() => {
     const group = (defs: { key: string; label: string; color: string }[], of: (l: FlowLead) => string) =>
       defs.map((d) => ({ ...d, ids: leads.filter((l) => of(l) === d.key).map((l) => l.id) })).filter((n) => n.ids.length)
@@ -86,7 +95,7 @@ export function FunnelLeadFlow({
           (l) => (showed.has(l.id) ? 'showed' : booked.has(l.id) ? 'noshow' : 'none'),
         ),
       },
-      { title: 'Category', nodes: group(CAT, (l) => (CAT.some((c) => c.key === l.temperature) ? String(l.temperature) : 'new')) },
+      { title: 'Category', nodes: group(cats, (l) => (cats.some((c) => c.key === l.temperature) ? String(l.temperature) : 'new')) },
       {
         title: 'Outcome',
         nodes: group(
@@ -159,7 +168,7 @@ export function FunnelLeadFlow({
         </>
       ),
     },
-    { label: 'Category', render: (l) => CAT.find((c) => c.key === l.temperature)?.label ?? 'New' },
+    { label: 'Category', render: (l) => cats.find((c) => c.key === l.temperature)?.label ?? 'New' },
     { label: 'Revenue', num: true, render: (l) => (revenue(l.id) ? inr(revenue(l.id)) : <span className="muted">—</span>) },
     { label: 'Lead date', render: (l) => <span className="nowrap">{new Date(l.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</span> },
   ]

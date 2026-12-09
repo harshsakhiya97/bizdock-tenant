@@ -17,6 +17,7 @@ import { AiInsights } from '@/ai/AiInsights'
 import { NotificationBell } from './NotificationBell'
 import { navSections, pageMeta, tabNames, type NavItem } from './nav'
 import { useTenant } from '@/tenant/useTenant'
+import { loadAddedCategories } from '@/leads/categories'
 
 const STORAGE_KEY = 'bizdock.sidebarCollapsed'
 
@@ -50,6 +51,10 @@ function Shell() {
   const Icon = meta.icon
   const name = displayName(profile?.full_name, user?.email)
   const email = profile?.email ?? user?.email ?? ''
+  // the lead categories this workspace added to its funnels (shown in every category pick-list)
+  useEffect(() => {
+    void loadAddedCategories(tenant.id)
+  }, [tenant.id])
 
   // pages turned off for this workspace: listed in hidden_pages, or opt-in pages it doesn't list in extra_pages
   const hiddenPages = [

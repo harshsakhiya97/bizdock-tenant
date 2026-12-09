@@ -5,7 +5,7 @@ import { StatRecords, type StatShow } from '@/components/StatRecords'
 import { AlarmClock, CalendarCheck, CalendarDays, Download, ListTodo, Plus } from 'lucide-react'
 import { useAuth } from '@/auth/useAuth'
 import { Empty, PageHead, SearchInput, StatCard } from '@/components/ui'
-import { dueText, fullName, TEMPERATURES } from '@/leads/labels'
+import { dueText, fullName, allCategories } from '@/leads/labels'
 import { cn } from '@/lib/cn'
 import { CompleteModal } from './CompleteModal'
 import { FollowUpTable } from './FollowUpTable'
@@ -200,7 +200,7 @@ export function FollowUpsPage() {
           </Select>
           <Select className="input input-sm filter-select" value={cat} onChange={(e) => setCat(e.target.value)} aria-label="Category">
             <option value="">Category</option>
-            {TEMPERATURES.map((t) => (
+            {allCategories().map((t) => (
               <option key={t.value} value={t.value}>
                 {t.label}
               </option>

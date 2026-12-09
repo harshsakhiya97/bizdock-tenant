@@ -1,5 +1,7 @@
 /** the lead's category (stored as temperature) */
-export type Temperature = 'new' | 'hot' | 'warm' | 'cold' | 'not_interested' | 'closed'
+export type BuiltinTemperature = 'new' | 'hot' | 'warm' | 'cold' | 'not_interested' | 'closed'
+/** a built-in category, or one the workspace added to a funnel (Masters → Follow-up outcomes → Lead categories): key c_… */
+export type Temperature = BuiltinTemperature | `c_${string}`
 
 export type LeadRow = {
   id: string

@@ -1,5 +1,6 @@
 import type { ConditionData, FlowContext } from './types'
 import { STEP_VAR_LABEL } from './varGroups'
+import { allCategories } from '@/leads/labels'
 
 /**
  * What a Switch path / Yes-No / Bulk WhatsApp stop condition can check.
@@ -113,7 +114,7 @@ export function choicesFor(field: string, ctx: FlowContext): { value: string; la
   if (field === 'stage') return (ctx.stages.length ? ctx.stages : ctx.lookupStages?.length ? ctx.lookupStages : ctx.funnels.flatMap((f) => f.stages)).map((s) => ({ value: s.id, label: s.name }))
   if (field === 'source') return (ctx.sources ?? []).map((s) => ({ value: s.id, label: s.name }))
   if (field === 'owner') return ctx.members.map((m) => ({ value: m.id, label: m.name }))
-  if (field === 'temperature') return TEMPERATURES
+  if (field === 'temperature') return allCategories().map((t) => ({ value: t.value, label: t.label }))
   // the webinar's lead categories (by name), else every webinar's
   if (field === 'webinar_category') {
     const cats = ctx.webinar?.categories ?? (ctx.webinars ?? []).flatMap((w) => w.categories ?? [])

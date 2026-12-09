@@ -28,7 +28,8 @@ import type { FunnelRow, FunnelSheet, FunnelWebhook, LandingPage, SubmissionRow 
 import { Flash } from '@/components/Flash'
 import { DateRangePicker, isoDay, presetRange, type Range } from '@/components/DateRange'
 import { SpendLines, type Line } from './SpendLines'
-import { TEMPERATURES } from '@/leads/labels'
+import { allCategories, tempOf } from '@/leads/labels'
+import type { Temperature } from '@/leads/types'
 import { Select } from '@/components/Field'
 
 const TABS = [
@@ -93,7 +94,7 @@ export function FunnelPage() {
       return v
     }
     const lines: Line[] = [{ key: 'all', name: 'All leads', values: count(() => true) }]
-    for (const t of TEMPERATURES) if (rangedLeads.some((l) => l.temperature === t.value)) lines.push({ key: t.value, name: t.label, values: count((l) => l.temperature === t.value) })
+    for (const t of allCategories()) if (rangedLeads.some((l) => l.temperature === t.value)) lines.push({ key: t.value, name: t.label, values: count((l) => l.temperature === t.value) })
     if (rangedLeads.some((l) => !l.temperature)) lines.push({ key: 'none', name: 'No category', values: count((l) => !l.temperature) })
     return { days, lines }
   }, [rangedLeads, leadRange])
@@ -343,12 +344,12 @@ export function FunnelPage() {
           {tab === 'leads' && leads && leads.length > 0 && (
             <div className="row-between" style={{ flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
               <span className="muted small">
-                {rangedLeads.length} lead{rangedLeads.length === 1 ? '' : 's'}{leadTemp ? ` (${TEMPERATURES.find((t) => t.value === leadTemp)?.label})` : ''} in these dates (lead date)
+                {rangedLeads.length} lead{rangedLeads.length === 1 ? '' : 's'}{leadTemp ? ` (${tempOf(leadTemp as Temperature)?.label})` : ''} in these dates (lead date)
               </span>
               <div className="row" style={{ flexWrap: 'wrap', gap: 6 }}>
                 <Select className="input input-sm filter-select" value={leadTemp} onChange={(e) => setLeadTemp(e.target.value)} aria-label="Category">
                   <option value="">Category</option>
-                  {TEMPERATURES.map((t) => (
+                  {allCategories().map((t) => (
                     <option key={t.value} value={t.value}>
                       {t.label}
                     </option>

@@ -8,7 +8,7 @@ import { ConfirmModal } from '@/components/ui'
 import { FormSection, Hint, Label, Select, TextArea, TextInput } from '@/components/Field'
 import { SearchSelect } from '@/components/SearchSelect'
 import { clock, fmtDay, minutesOf } from '@/components/SlotCalendar'
-import { fullName, TEMPERATURES } from '@/leads/labels'
+import { callCategoriesFor, fullName, useCategoriesVersion } from '@/leads/labels'
 import { setLeadCategory } from '@/leads/CategorySelect'
 import type { LeadRow, MemberOption, Temperature } from '@/leads/types'
 import { useTenant } from '@/tenant/useTenant'
@@ -202,6 +202,7 @@ export function MeetingDrawer({
 
   const guest = leads.find((l) => l.id === f.lead_id) ?? lead ?? null
   const doneCat = cat || leadCat()
+  useCategoriesVersion()
   const options = useMemo(() => leads.filter((l) => !l.is_archived).map((l) => ({ value: l.id, label: `${fullName(l)} · ${l.phone}` })), [leads])
   const moved =
     !!meeting && (meeting.meeting_date !== f.meeting_date || hm(meeting.start_time) !== f.start_time || hm(meeting.end_time) !== f.end_time)
@@ -725,7 +726,7 @@ export function MeetingDrawer({
                     id="mt-cat"
                     value={doneCat || null}
                     onChange={(v) => setCat((v ?? '') as Temperature | '')}
-                    options={TEMPERATURES.filter((t) => t.value !== 'new').map((t) => ({ value: t.value, label: t.label }))}
+                    options={callCategoriesFor(guest?.funnel_id, leadCat() || null).map((t) => ({ value: t.value, label: t.label }))}
                     placeholder="— select —"
                     searchPlaceholder="Search…"
                   />

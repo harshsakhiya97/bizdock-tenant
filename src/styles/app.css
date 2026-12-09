@@ -2498,6 +2498,12 @@ tr.is-past td { opacity: .65; }
 /* Masters → Follow-up outcomes → Auto category */
 .auto-cat { display: grid; gap: 12px; margin: 0 0 16px; padding: 16px; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); }
 .auto-cat-rules { display: grid; gap: 8px; }
+.lc-list { display: grid; gap: 6px; }
+.lc-row { display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 6px 10px; border-radius: var(--radius); background: var(--bg); }
+.lc-row .badge { min-width: 110px; justify-content: center; }
+.lc-added { margin-left: 24px; border: 1px dashed var(--line-strong); background: var(--surface); }
+.lc-added.is-hidden { opacity: .55; }
+.lc-acts { margin-left: auto; }
 .auto-cat-rule { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 10px; border-radius: var(--radius); background: var(--bg); }
 .auto-cat-preview { display: grid; gap: 8px; padding: 12px; border: 1px dashed var(--line-strong, var(--line)); border-radius: var(--radius); }
 .auto-cat-counts { display: grid; gap: 4px; max-width: 520px; }
@@ -2506,12 +2512,26 @@ tr.is-past td { opacity: .65; }
 /* Lead → Research */
 .rs .seg button { display: inline-flex; align-items: center; gap: 5px; }
 .rs-going { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: var(--radius); background: var(--brand-soft); font-size: 13px; }
-.rs-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; align-items: start; }
+.rs-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; align-items: stretch; }
 .rs-grid .span-all { grid-column: 1 / -1; }
-.rs-card { display: grid; gap: 6px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
-.rs-card h4 { margin: 0 0 2px; font-size: 13px; }
-.rs-row { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; }
-.rs-row > span:last-child { text-align: right; }
+.rs-card { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.rs-card h4 { margin: 0 0 4px; padding-bottom: 8px; border-bottom: 1px solid var(--line); font-size: 11.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--text-muted); }
+.rs-card .badge { align-self: flex-start; }
+.rs-card .tag-chip { height: auto; min-height: 20px; padding: 2px 8px; white-space: normal; overflow-wrap: anywhere; line-height: 1.35; }
+.rs-row { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 10px; align-items: baseline; font-size: 13px; }
+.rs-row > span { min-width: 0; overflow-wrap: anywhere; }
+.rs-row > span:first-child { color: var(--text-muted); }
+.rs-contact { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 13px; }
+.rs-contact > span { min-width: 0; overflow-wrap: anywhere; }
+.rs-summary { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 16px; }
+.rs-summary p { margin: 0; font-size: 13.5px; line-height: 1.55; }
+.rs-summary-head { font-size: 15px; font-weight: 700; margin-bottom: 6px; }
+.rs-match { display: flex; flex-direction: column; gap: 6px; padding-left: 16px; border-left: 1px solid var(--line); font-size: 12.5px; color: var(--text-muted); line-height: 1.5; }
+@media (max-width: 760px) { .rs-summary { grid-template-columns: 1fr; } .rs-match { padding-left: 0; border-left: 0; } }
+.rs-notfound { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; font-size: 12.5px; color: var(--text-muted); }
+.rs-notfound li { display: flex; gap: 8px; align-items: baseline; overflow-wrap: anywhere; }
+.rs-notfound li::before { content: ''; flex: none; width: 5px; height: 5px; border-radius: 50%; background: var(--line-strong); transform: translateY(-2px); }
+.rs-tabs { align-self: flex-start; }
 .rs-score { font-size: 15px; padding: 3px 10px; }
 .rs-list { margin: 0; padding-left: 18px; font-size: 13px; display: grid; gap: 4px; }
 .rs-profiles { display: grid; gap: 6px; }

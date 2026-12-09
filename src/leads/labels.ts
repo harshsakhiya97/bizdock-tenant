@@ -1,7 +1,8 @@
-import type { Temperature } from './types'
+import { useSyncExternalStore } from 'react'
+import type { BuiltinTemperature, Temperature } from './types'
 
 /** the lead's category: New, Hot, Warm, Cold, Not interested, Closed (Won → Closed, Lost → Not interested, automatically) */
-export const TEMPERATURES: { value: Temperature; label: string; tone: string }[] = [
+export const TEMPERATURES: { value: BuiltinTemperature; label: string; tone: string }[] = [
   { value: 'new', label: 'New', tone: 'badge-brand' },
   { value: 'hot', label: 'Hot', tone: 'badge-danger' },
   { value: 'warm', label: 'Warm', tone: 'badge-warning' },
@@ -9,9 +10,59 @@ export const TEMPERATURES: { value: Temperature; label: string; tone: string }[]
   { value: 'not_interested', label: 'Not interested', tone: 'badge-muted' },
   { value: 'closed', label: 'Closed', tone: 'badge-success' },
 ]
-export const tempOf = (t: Temperature | null) => TEMPERATURES.find((x) => x.value === t)
+
+/** a category the workspace added to a funnel (table lead_categories) */
+export type AddedCategory = { id: string; funnel_id: string; key: Temperature; label: string; tone: string; after_key: Temperature; is_active: boolean }
+type Cat = { value: Temperature; label: string; tone: string }
+let added: AddedCategory[] = []
+let version = 0
+const listeners = new Set<() => void>()
+/** set by LeadCategoriesLoader (app start) and by the master after a change */
+export function setAddedCategories(list: AddedCategory[]) {
+  added = list
+  version++
+  listeners.forEach((f) => f())
+}
+export const addedCategories = () => added
+/** re-render when the added categories change */
+export function useCategoriesVersion() {
+  return useSyncExternalStore(
+    (f) => {
+      listeners.add(f)
+      return () => listeners.delete(f)
+    },
+    () => version,
+  )
+}
+/** built-ins in order, each followed by the added ones placed after it */
+function merge(list: AddedCategory[]): Cat[] {
+  const out: Cat[] = []
+  for (const b of TEMPERATURES) {
+    out.push(b)
+    for (const a of list) if (a.after_key === b.value && !out.some((x) => x.value === a.key)) out.push({ value: a.key, label: a.label, tone: a.tone })
+  }
+  return out
+}
+/** the categories to pick from for a lead of this funnel (hidden ones left out, except the lead's own) */
+export const categoriesFor = (funnelId: string | null | undefined, current?: Temperature | null): Cat[] =>
+  merge(added.filter((a) => a.funnel_id === funnelId && (a.is_active || a.key === current)))
+/** every category of the workspace (for filters) */
+export const allCategories = (): Cat[] => merge(added.filter((a) => a.is_active))
+
+export const tempOf = (t: Temperature | null): Cat | undefined => {
+  const b = TEMPERATURES.find((x) => x.value === t)
+  if (b || !t) return b
+  const a = added.find((x) => x.key === t)
+  return a ? { value: a.key, label: a.label, tone: a.tone } : { value: t, label: t.replace(/^c_/, '').replace(/_/g, ' '), tone: 'badge-muted' }
+}
+const TONE_COLOR: Record<string, string> = { 'badge-brand': '#6366f1', 'badge-danger': '#dc2626', 'badge-warning': '#f59e0b', 'badge-info': '#0ea5e9', 'badge-muted': '#94a3b8', 'badge-success': '#16a34a' }
+/** a category's colour for charts */
+export const toneColor = (tone: string | undefined) => TONE_COLOR[tone ?? ''] ?? '#94a3b8'
+const BUILTIN = new Set(TEMPERATURES.map((t) => t.value as string))
+export const isBuiltinCategory = (t: string | null | undefined) => !!t && BUILTIN.has(t)
 /** picked when a call / follow-up is logged */
 export const CALL_CATEGORIES = TEMPERATURES.filter((t) => t.value !== 'new')
+export const callCategoriesFor = (funnelId: string | null | undefined, current?: Temperature | null) => categoriesFor(funnelId, current).filter((t) => t.value !== 'new')
 /** these end the follow-ups: no next call needed (any pending one is cancelled) */
 export const ENDS_FOLLOW_UPS: Temperature[] = ['not_interested', 'closed']
 

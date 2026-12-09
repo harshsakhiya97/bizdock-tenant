@@ -9,7 +9,7 @@ import { useAuth } from '@/auth/useAuth'
 import { Button } from '@/components/Button'
 import { Hint, Label, Select, TextArea, TextInput } from '@/components/Field'
 import { setLeadCategory } from '@/leads/CategorySelect'
-import { CALL_CATEGORIES, DAY_ONLY_TIME, ENDS_FOLLOW_UPS, dayFromToday } from '@/leads/labels'
+import { DAY_ONLY_TIME, ENDS_FOLLOW_UPS, callCategoriesFor, dayFromToday, useCategoriesVersion } from '@/leads/labels'
 import type { Temperature } from '@/leads/types'
 import { Modal } from '@/components/Modal'
 import type { Option } from '@/leads/types'
@@ -41,7 +41,9 @@ export function CompleteModal({
   const [outcome, setOutcome] = useState('')
   const [note, setNote] = useState('')
   const current = followUp.leads?.temperature as Temperature | null | undefined
-  const [cat, setCat] = useState<Temperature | ''>(current && CALL_CATEGORIES.some((c) => c.value === current) ? current : '')
+  useCategoriesVersion()
+  const cats = callCategoriesFor(followUp.leads?.funnel_id, current)
+  const [cat, setCat] = useState<Temperature | ''>(current && cats.some((c) => c.value === current) ? current : '')
   const ends = !!cat && ENDS_FOLLOW_UPS.includes(cat)
   const [next, setNext] = useState({ due_at: '', mode: followUp.mode as FollowUpMode, purpose: '' })
   const [error, setError] = useState<string | null>(null)
@@ -184,7 +186,7 @@ export function CompleteModal({
           </Label>
           <Select id="c-cat" value={cat} onChange={(e) => setCat(e.target.value as Temperature | '')}>
             <option value="">— select —</option>
-            {CALL_CATEGORIES.map((c) => (
+            {cats.map((c) => (
               <option key={c.value} value={c.value}>
                 {c.label}
               </option>

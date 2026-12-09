@@ -23,7 +23,7 @@ function Row({ label, value }: { label: string; value: unknown }) {
   if (!has(value)) return null
   return (
     <div className="rs-row">
-      <span className="muted">{label}</span>
+      <span>{label}</span>
       <span>{Array.isArray(value) ? value.join(', ') : String(value)}</span>
     </div>
   )
@@ -153,7 +153,7 @@ export function ResearchTab({ lead, canEdit, onLeadChanged }: { lead: LeadRow; c
         <>
           {shown.search_used === false && <div className="alert small">Web search was not used for this research (the AI key isn’t allowed to search): only their website and what the AI already knows.</div>}
 
-          <div className="seg seg-sm" role="tablist" aria-label="Research">
+          <div className="seg seg-sm rs-tabs" role="tablist" aria-label="Research">
             {SUBS.map((s) => (
               <button key={s.id} type="button" role="tab" aria-selected={sub === s.id} className={sub === s.id ? 'is-active' : ''} onClick={() => setSub(s.id)}>
                 <s.icon size={13} /> {s.label}
@@ -163,14 +163,21 @@ export function ResearchTab({ lead, canEdit, onLeadChanged }: { lead: LeadRow; c
 
           {sub === 'basic' && (
             <div className="rs-grid">
-              <Card title="Summary">
-                {shown.headline && <b>{shown.headline}</b>}
-                <p className="small" style={{ margin: '6px 0' }}>
-                  {r?.summary || '—'}
-                </p>
-                <span className={cn('badge', r?.match_confidence === 'high' ? 'badge-success' : r?.match_confidence === 'medium' ? 'badge-warning' : 'badge-muted')}>Match: {r?.match_confidence ?? '—'}</span>
-                {r?.match_note && <div className="muted small">{r.match_note}</div>}
-              </Card>
+              <section className="rs-card span-all">
+                <h4>Summary</h4>
+                <div className="rs-summary">
+                  <div>
+                    {shown.headline && r?.match_confidence !== 'low' && <div className="rs-summary-head">{shown.headline}</div>}
+                    <p>{r?.summary || '—'}</p>
+                  </div>
+                  <div className="rs-match">
+                    <span className={cn('badge', r?.match_confidence === 'high' ? 'badge-success' : r?.match_confidence === 'medium' ? 'badge-warning' : 'badge-muted')} style={{ alignSelf: 'flex-start' }}>
+                      Match: {r?.match_confidence ?? '—'}
+                    </span>
+                    {r?.match_note && <span>{r.match_note}</span>}
+                  </div>
+                </div>
+              </section>
               <Card title="Basic details" empty={!has(r?.basic?.name) && !has(r?.basic?.city) && !has(r?.basic?.website)}>
                 <Row label="Name" value={r?.basic?.name || r?.person?.name} />
                 <Row label="City" value={r?.basic?.city || r?.person?.city} />
@@ -179,7 +186,7 @@ export function ResearchTab({ lead, canEdit, onLeadChanged }: { lead: LeadRow; c
               </Card>
               <Card title="Contact found in public" empty={!foundEmails.length && !foundPhones.length}>
                 {foundEmails.map((e) => (
-                  <div key={e} className="rs-row">
+                  <div key={e} className="rs-contact">
                     <span>{e}</span>
                     {canEdit && !lead.email && (
                       <button type="button" className="link-btn small" onClick={() => void addToLead('email', e)}>
@@ -189,7 +196,7 @@ export function ResearchTab({ lead, canEdit, onLeadChanged }: { lead: LeadRow; c
                   </div>
                 ))}
                 {foundPhones.map((p) => (
-                  <div key={p} className="rs-row">
+                  <div key={p} className="rs-contact">
                     <span>{p}</span>
                     {canEdit && !lead.whatsapp && (
                       <button type="button" className="link-btn small" onClick={() => void addToLead('whatsapp', p)}>
@@ -201,7 +208,11 @@ export function ResearchTab({ lead, canEdit, onLeadChanged }: { lead: LeadRow; c
                 <div className="muted small">Never added by itself — only when you click.</div>
               </Card>
               <Card title="Not found" empty={!r?.not_found?.length}>
-                <Chips items={r?.not_found ?? []} />
+                <ul className="rs-notfound">
+                  {(r?.not_found ?? []).map((x: string) => (
+                    <li key={x}>{x}</li>
+                  ))}
+                </ul>
               </Card>
             </div>
           )}

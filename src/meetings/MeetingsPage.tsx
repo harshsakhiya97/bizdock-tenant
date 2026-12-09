@@ -12,7 +12,7 @@ import { SlotCalendar, clock, fmtDay, isoDay } from '@/components/SlotCalendar'
 import { ConfirmModal, Empty, PageHead, Paged, StatCard } from '@/components/ui'
 import { StatRecords, type StatShow } from '@/components/StatRecords'
 import { listLeads, listMemberOptions } from '@/leads/api'
-import { fullName, TEMPERATURES } from '@/leads/labels'
+import { fullName, allCategories } from '@/leads/labels'
 import type { LeadRow, MemberOption } from '@/leads/types'
 import { cn } from '@/lib/cn'
 import { db } from '@/lib/supabase'
@@ -358,7 +358,7 @@ export function MeetingsPage() {
             {typeF === 'lead' && (
               <Select className="input input-sm filter-select cal-filter" value={catF} onChange={(e) => setCatF(e.target.value)} aria-label="Lead category">
                 <option value="">All categories</option>
-                {TEMPERATURES.map((t) => (
+                {allCategories().map((t) => (
                   <option key={t.value} value={t.value}>
                     {t.label}
                   </option>

@@ -25,7 +25,7 @@ import { useTenant } from '@/tenant/useTenant'
 import { deleteLeads, listLeadExtras, listLeads, listLostReasons, listMemberOptions, listSources, logActivity, updateLeads, type LeadExtras } from './api'
 import { QuickAddLead } from './QuickAddLead'
 import { ImportLeadsModal } from './ImportLeadsModal'
-import { TEMPERATURES, followUp, fullName, leadSource, money, tempOf } from './labels'
+import { allCategories, followUp, isBuiltinCategory, useCategoriesVersion, fullName, leadSource, money, tempOf } from './labels'
 import { StageMoveModal } from './StageMoveModal'
 import type { LeadRow, MemberOption, Option, Temperature } from './types'
 import { Flash } from '@/components/Flash'
@@ -93,6 +93,8 @@ const formStep = (l: LeadRow, x: LeadExtras | undefined): 'optin' | 'vsl' | 'mee
 /** Leads, or (customers) leads with a confirmed / completed booking and their revenue. */
 export function LeadsPage({ customers = false }: { customers?: boolean }) {
   const tenant = useTenant()
+  // the workspace's added lead categories: counts and filters include them
+  const catVersion = useCategoriesVersion()
   const { can, scope, membership, businesses } = useAuth()
   const { selected, sub, inScope } = useBusiness()
   const me = membership?.id
@@ -453,16 +455,16 @@ export function LeadsPage({ customers = false }: { customers?: boolean }) {
       overdue: due.filter((l) => new Date(l.next_follow_up_at!) < now).length,
       hot: base.filter((l) => l.temperature === 'hot').length,
       // per category (the Category filter's numbers)
-      temps: Object.fromEntries(TEMPERATURES.map((t) => [t.value, base.filter((l) => l.temperature === t.value).length])) as Record<string, number>,
+      temps: Object.fromEntries(allCategories().map((t) => [t.value, base.filter((l) => l.temperature === t.value).length])) as Record<string, number>,
       // every category's count (the Leads card)
-      cats: [...TEMPERATURES.map((t) => `${base.filter((l) => l.temperature === t.value).length} ${t.label.toLowerCase()}`), ...(base.some((l) => !l.temperature) ? [`${base.filter((l) => !l.temperature).length} no category`] : [])].join(' · '),
+      cats: [...allCategories().map((t) => ({ t, n: base.filter((l) => l.temperature === t.value).length })).filter(({ t, n }) => n || isBuiltinCategory(t.value)).map(({ t, n }) => `${n} ${t.label.toLowerCase()}`), ...(base.some((l) => !l.temperature) ? [`${base.filter((l) => !l.temperature).length} no category`] : [])].join(' · '),
       won: base.filter((l) => kindOf(l) === 'won').length,
       bookings: base.reduce((n, l) => n + (revenue?.get(l.id)?.count ?? 0), 0),
       billed: base.reduce((n, l) => n + (revenue?.get(l.id)?.billed ?? 0), 0),
       paid: base.reduce((n, l) => n + (revenue?.get(l.id)?.paid ?? 0), 0),
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [base, stageById, revenue])
+  }, [base, stageById, revenue, catVersion])
 
   // while the list is still loading: the cards from lead_stats (filters apply once everything is in)
   const cards =
@@ -474,9 +476,9 @@ export function LeadsPage({ customers = false }: { customers?: boolean }) {
           due: srvStats.due,
           overdue: srvStats.overdue,
           hot: srvStats.temps.hot ?? 0,
-          temps: Object.fromEntries(TEMPERATURES.map((t) => [t.value, srvStats.temps[t.value] ?? 0])) as Record<string, number>,
+          temps: Object.fromEntries(allCategories().map((t) => [t.value, srvStats.temps[t.value] ?? 0])) as Record<string, number>,
           won: srvStats.won,
-          cats: [...TEMPERATURES.map((t) => `${srvStats.temps[t.value] ?? 0} ${t.label.toLowerCase()}`), ...(srvStats.temps.none ? [`${srvStats.temps.none} no category`] : [])].join(' · '),
+          cats: [...allCategories().filter((t) => srvStats.temps[t.value] || isBuiltinCategory(t.value)).map((t) => `${srvStats.temps[t.value] ?? 0} ${t.label.toLowerCase()}`), ...(srvStats.temps.none ? [`${srvStats.temps.none} no category`] : [])].join(' · '),
         }
       : stats
 
@@ -665,7 +667,7 @@ export function LeadsPage({ customers = false }: { customers?: boolean }) {
           {!customers && (
           <Select className="input input-sm filter-select" value={filters.temp} onChange={(e) => setF('temp', e.target.value)} aria-label="Category">
             <option value="">Category</option>
-            {TEMPERATURES.map((t) => (
+            {allCategories().map((t) => (
               <option key={t.value} value={t.value}>
                 {t.label} ({(cards.temps[t.value] ?? 0).toLocaleString('en-IN')})
               </option>
@@ -757,7 +759,7 @@ export function LeadsPage({ customers = false }: { customers?: boolean }) {
               <span className="bulk-group">
                 <Select className="input input-sm" value={bulk.temp} onChange={(e) => setBulk((b) => ({ ...b, temp: e.target.value }))} aria-label="Category">
                   <option value="">Category…</option>
-                  {TEMPERATURES.map((t) => (
+                  {allCategories().map((t) => (
                     <option key={t.value} value={t.value}>
                       {t.label}
                     </option>

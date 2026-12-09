@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { cn } from '@/lib/cn'
 import { logActivity, updateLeads } from './api'
-import { TEMPERATURES, tempOf } from './labels'
+import { categoriesFor, tempOf, useCategoriesVersion } from './labels'
 import type { Temperature } from './types'
 import { Select } from '@/components/Field'
 
@@ -16,6 +16,7 @@ export function CategorySelect({
   tenantId,
   memberId,
   leadId,
+  funnelId,
   value,
   canEdit,
   onChanged,
@@ -23,11 +24,14 @@ export function CategorySelect({
   tenantId: string
   memberId: string | undefined
   leadId: string
+  /** the lead's funnel: its added categories show too */
+  funnelId: string | null
   value: Temperature | null
   canEdit: boolean
   onChanged: (v: Temperature) => void
 }) {
   const [busy, setBusy] = useState(false)
+  useCategoriesVersion()
   const t = tempOf(value)
   // a Closed lead is a customer: its category stays
   if (!canEdit || value === 'closed') return t ? <span className={cn('badge', t.tone)}>{t.label}</span> : null
@@ -50,7 +54,7 @@ export function CategorySelect({
       }}
     >
       {!value && <option value="">Category</option>}
-      {TEMPERATURES.map((x) => (
+      {categoriesFor(funnelId, value).map((x) => (
         <option key={x.value} value={x.value}>
           {x.label}
         </option>

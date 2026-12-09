@@ -326,6 +326,7 @@ export function LeadPage() {
               tenantId={tenant.id}
               memberId={membership?.id}
               leadId={lead.id}
+              funnelId={lead.funnel_id}
               value={lead.temperature}
               canEdit={canEdit}
               onChanged={(v) => {

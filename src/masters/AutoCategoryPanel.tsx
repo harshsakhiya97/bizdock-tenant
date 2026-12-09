@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router'
-import { Eye, TrendingDown } from 'lucide-react'
+import { Eye, Power, TrendingDown } from 'lucide-react'
 import { Button } from '@/components/Button'
 import { StatRecords, type StatShow } from '@/components/StatRecords'
+import { ConfirmModal } from '@/components/ui'
 import { tempOf } from '@/leads/labels'
 import type { Temperature } from '@/leads/types'
 import { cn } from '@/lib/cn'
@@ -51,6 +52,8 @@ export function AutoCategoryPanel({ canEdit, onNotice }: { canEdit: boolean; onN
   const [busy, setBusy] = useState(false)
   const [preview, setPreview] = useState<Candidate[] | null>(null)
   const [show, setShow] = useState<StatShow<Candidate> | null>(null)
+  /** the On / Off popup: how many leads move at the first run (null = still counting) */
+  const [ask, setAsk] = useState<{ on: boolean; count: number | null } | null>(null)
 
   useEffect(() => {
     void db()
@@ -92,7 +95,33 @@ export function AutoCategoryPanel({ canEdit, onNotice }: { canEdit: boolean; onN
     setBusy(false)
     if (error) return onNotice({ error: error.message })
     setRules((r) => ({ ...(r ?? { enabled: false }), hot_to_warm_hours: val('hot_to_warm_hours'), warm_to_cold_hours: val('warm_to_cold_hours'), cold_to_ni_days: val('cold_to_ni_days') }))
-    onNotice({ ok: 'Auto category times saved. Nothing changes on the leads until Auto category is switched on.' })
+    onNotice({ ok: 'Auto category times saved. Nothing changes on the leads while Auto category is Off.' })
+  }
+
+  /** the saved times (the switch works on these, not on unsaved typing) */
+  const saved = !!rules && (rules.hot_to_warm_hours != null || rules.warm_to_cold_hours != null || rules.cold_to_ni_days != null)
+  const unsaved = !!rules && RULES.some((r) => val(r.key) !== (rules[r.key] ?? null))
+
+  async function askSwitch() {
+    if (!rules) return
+    const on = !rules.enabled
+    if (on && !saved) return onNotice({ error: 'Save at least one time before switching auto category on.' })
+    if (on && unsaved) return onNotice({ error: 'Save the times first — the switch uses the saved times.' })
+    setAsk({ on, count: null })
+    if (on) {
+      const { data } = await db().rpc('auto_category_preview', { p_tenant: tenant.id, p_hot: rules.hot_to_warm_hours, p_warm: rules.warm_to_cold_hours, p_cold_days: rules.cold_to_ni_days })
+      setAsk({ on, count: ((data ?? []) as Candidate[]).length })
+    }
+  }
+  async function doSwitch() {
+    if (!ask) return
+    setBusy(true)
+    const { error } = await db().rpc('auto_category_set_enabled', { p_tenant: tenant.id, p_on: ask.on })
+    setBusy(false)
+    if (error) return onNotice({ error: error.message })
+    setRules((r) => (r ? { ...r, enabled: ask.on } : r))
+    onNotice({ ok: ask.on ? 'Auto category is On. It checks the leads every hour (at minute 7).' : 'Auto category is Off. No lead’s category changes by itself now.' })
+    setAsk(null)
   }
 
   const open = (title: string, rows: Candidate[]) =>
@@ -134,9 +163,17 @@ export function AutoCategoryPanel({ canEdit, onNotice }: { canEdit: boolean; onN
             A lead’s category goes down by itself when nobody follows it up in time. The owner never changes. Each change is kept on the lead (its Activity tab).
           </p>
         </div>
-        <span className={cn('badge', rules?.enabled ? 'badge-success' : 'badge-muted')} title="Switched on when the system goes live (at deploy)">
-          {rules?.enabled ? 'On' : 'Off — switched on at deploy'}
-        </span>
+        {canEdit ? (
+          <label className={cn('tgl', rules?.enabled && 'is-on')} title={rules?.enabled ? 'Turn auto category off' : 'Turn auto category on'}>
+            <input type="checkbox" role="switch" checked={!!rules?.enabled} disabled={!rules || busy} onChange={() => void askSwitch()} aria-label="Auto category on" />
+            <span className="tgl-track" aria-hidden="true">
+              <span className="tgl-knob" />
+            </span>
+            {rules?.enabled ? 'On' : 'Off'}
+          </label>
+        ) : (
+          <span className={cn('badge', rules?.enabled ? 'badge-success' : 'badge-muted')}>{rules?.enabled ? 'On' : 'Off'}</span>
+        )}
       </div>
 
       <div className="auto-cat-rules">
@@ -194,6 +231,28 @@ export function AutoCategoryPanel({ canEdit, onNotice }: { canEdit: boolean; onN
           </div>
         </div>
       )}
+      <ConfirmModal
+        open={!!ask}
+        icon={Power}
+        title={ask?.on ? 'Switch auto category on?' : 'Switch auto category off?'}
+        message={
+          ask?.on ? (
+            <>
+              From now on, every hour, a lead’s category goes down by itself when nobody follows it up in the saved time. The owner never changes, and each change is kept on the lead (its Activity tab).
+              <br />
+              <br />
+              <b>{ask.count == null ? 'Counting the leads that move at the first run…' : `${ask.count.toLocaleString('en-IN')} leads move at the first run`}</b> (within the next hour) — the ones already past the time today. This is the live system.
+            </>
+          ) : (
+            'No lead’s category will change by itself any more. Changes already made stay as they are.'
+          )
+        }
+        confirmLabel={ask?.on ? 'Switch on' : 'Switch off'}
+        danger={!ask?.on}
+        busy={busy || (ask?.on && ask.count == null)}
+        onConfirm={() => void doSwitch()}
+        onCancel={() => setAsk(null)}
+      />
       <StatRecords show={show} onClose={() => setShow(null)} rowKey={(c) => c.lead_id} onRow={(c) => navigate(`/leads/${c.lead_id}`)} />
     </section>
   )

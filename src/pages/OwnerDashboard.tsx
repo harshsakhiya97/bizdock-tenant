@@ -4,8 +4,8 @@ import { AlertTriangle, ArrowDown, ArrowUp, Bell, CalendarClock, CheckCircle2, C
 import { DateRangePicker, presetRange, type Range } from '@/components/DateRange'
 import { PageHead } from '@/components/ui'
 import { StatRecords, type StatShow } from '@/components/StatRecords'
-import { TEMPERATURES, tempOf } from '@/leads/labels'
-import type { Temperature } from '@/leads/types'
+import { allCategories, isBuiltinCategory, tempOf, toneColor, useCategoriesVersion } from '@/leads/labels'
+import type { BuiltinTemperature, Temperature } from '@/leads/types'
 import { useBusiness } from '@/business/useBusiness'
 import { db } from '@/lib/supabase'
 import { freshRange, useKept } from '@/lib/useKept'
@@ -941,7 +941,7 @@ function Share({ rows, onOpen }: { rows: { name: string; v: number }[]; onOpen?:
 
 // ---------- one business ----------
 type Focus = {
-  categories: Partial<Record<Temperature, number>>
+  categories: Partial<Record<BuiltinTemperature, number>>
   first_touch: { median_min: number | null; within_1h: number; touched: number; leads: number }
   outcomes: { name: string; n: number }[]
   invoices: { count: number; total: number; paid: number; top: { name: string; total: number; paid: number }[] }
@@ -949,7 +949,7 @@ type Focus = {
   bookings: { count: number; cancelled: number; hours: number; value: number }
   orders: Record<string, number>
 }
-const TEMP_COLOR: Record<Temperature, string> = { new: '#6366f1', hot: '#dc2626', warm: '#f59e0b', cold: '#0ea5e9', not_interested: '#94a3b8', closed: '#16a34a' }
+const TEMP_COLOR: Record<BuiltinTemperature, string> = { new: '#6366f1', hot: '#dc2626', warm: '#f59e0b', cold: '#0ea5e9', not_interested: '#94a3b8', closed: '#16a34a' }
 const ORDER_LABEL: Record<string, string> = { not_started: 'Not started', in_progress: 'In progress', review: 'In review', delivered: 'Delivered', completed: 'Completed', cancelled: 'Cancelled' }
 const ago = (min: number | null) => (min == null ? '—' : min < 60 ? `${min} min` : min < 60 * 48 ? `${(min / 60).toFixed(1)} h` : `${(min / 1440).toFixed(1)} days`)
 
@@ -972,6 +972,7 @@ function BusinessFocus({
   onLoad?: (f: Focus | null) => void
 }) {
   const [f, setF] = useState<Focus | null>(null)
+  useCategoriesVersion()
   useEffect(() => {
     setF(null)
     onLoad?.(null)
@@ -984,7 +985,7 @@ function BusinessFocus({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tenantId, businessId, from, to])
   if (!f) return null
-  const cats = TEMPERATURES.map((t) => ({ ...t, n: num(f.categories[t.value]) }))
+  const cats = allCategories().map((t) => ({ ...t, n: num((f.categories as Record<string, number | undefined>)[t.value]), color: isBuiltinCategory(t.value) ? TEMP_COLOR[t.value as BuiltinTemperature] : toneColor(t.tone) }))
   const totalLeads = cats.reduce((a, c) => a + c.n, 0)
   const m = f.meetings
   const showUp = m.done + m.no_show ? pct(m.done, m.done + m.no_show) : null
@@ -1000,7 +1001,7 @@ function BusinessFocus({
               {cats
                 .filter((c) => c.n)
                 .map((c) => (
-                  <i key={c.value} style={{ width: `${pct(c.n, totalLeads)}%`, background: TEMP_COLOR[c.value] }} title={`${c.label} ${c.n}`} />
+                  <i key={c.value} style={{ width: `${pct(c.n, totalLeads)}%`, background: c.color }} title={`${c.label} ${c.n}`} />
                 ))}
             </div>
             <div className="od-chips">
@@ -1008,7 +1009,7 @@ function BusinessFocus({
                 .filter((c) => c.n)
                 .map((c) => (
                   <span key={c.value} className="od-chip">
-                    <i style={{ background: TEMP_COLOR[c.value] }} /> {c.label}{' '}
+                    <i style={{ background: c.color }} /> {c.label}{' '}
                     <N n={c.n} onClick={() => void onLeads(`${c.label} leads`, { p_business: businessId, p_step: `temp:${c.value}` })} />
                     <span className="muted">{pct(c.n, totalLeads)}%</span>
                   </span>

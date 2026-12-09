@@ -13,7 +13,7 @@ import { bubbleOf } from '@/integrations/WaTemplatesPage'
 import { nicePhone, sendWaTemplate } from '@/integrations/waLogs'
 import { listLeads, listMemberOptions, listSources } from '@/leads/api'
 import { listCustomerRevenue } from '@/leads/customers'
-import { TEMPERATURES, fullName } from '@/leads/labels'
+import { allCategories, fullName } from '@/leads/labels'
 import type { LeadRow, MemberOption, Option } from '@/leads/types'
 import { cn } from '@/lib/cn'
 import { parseCsv } from '@/lib/csv'
@@ -393,7 +393,7 @@ export function NewCampaignDrawer({ onClose, onDone }: { onClose: () => void; on
                     <Label htmlFor="c-temp">Category</Label>
                     <Select id="c-temp" className="input" value={lf.temp} onChange={(e) => setL('temp', e.target.value)}>
                       <option value="">All categories</option>
-                      {TEMPERATURES.map((t) => (
+                      {allCategories().map((t) => (
                         <option key={t.value} value={t.value}>
                           {t.label}
                         </option>
