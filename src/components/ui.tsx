@@ -95,7 +95,10 @@ export function StatCard({
   hint,
   tone = 'ink',
   onClick,
+  className,
 }: {
+  /** extra classes on the card */
+  className?: string
   icon: LucideIcon
   value: ReactNode
   label: string
@@ -107,7 +110,7 @@ export function StatCard({
   const [bg, fg] = TONES[tone]
   return (
     <div
-      className={onClick ? 'stat is-clickable' : 'stat'}
+      className={[onClick ? 'stat is-clickable' : 'stat', className].filter(Boolean).join(' ')}
       onClick={onClick}
       role={onClick ? 'button' : undefined}
       tabIndex={onClick ? 0 : undefined}

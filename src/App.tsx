@@ -25,6 +25,11 @@ import { MyDayPage } from '@/pages/MyDay'
 import { LeadPage } from '@/leads/LeadPage'
 import { CourseGroupPage } from '@/courses/CourseGroupPage'
 import { CourseReportsPage } from '@/courses/CourseReportsPage'
+import { DmmPage, SampannPage } from '@/mgmt/SampannPage'
+import { MembershipPage } from '@/mgmt/MembershipPage'
+import { ExpiredPage } from '@/mgmt/ExpiredPage'
+import { UpgradePage } from '@/mgmt/UpgradePage'
+import { GrowthPage } from '@/mgmt/GrowthPage'
 import { ServicesPage } from '@/courses/ServicesPage'
 import { ServiceDetailPage } from '@/courses/ServiceDetailPage'
 import { CoursesCatalogPage } from '@/courses/CoursesCatalogPage'
@@ -141,6 +146,13 @@ export default function App() {
                 <Route path="/courses" element={<RequirePermission area="leads"><CoursesCatalogPage /></RequirePermission>} />
                 <Route path="/courses/:id" element={<RequirePermission area="leads"><CourseEditorPage /></RequirePermission>} />
                 <Route path="/course-reports" element={<RequirePermission area="leads"><CourseReportsPage /></RequirePermission>} />
+                <Route path="/mgmt/sampann-sadhana" element={<RequirePermission module="mgmt_reports"><SampannPage /></RequirePermission>} />
+                <Route path="/mgmt/21-days" element={<RequirePermission module="mgmt_reports"><DmmPage /></RequirePermission>} />
+                <Route path="/mgmt/academy" element={<RequirePermission module="mgmt_reports"><MembershipPage program="academy" /></RequirePermission>} />
+                <Route path="/mgmt/inner-circle" element={<RequirePermission module="mgmt_reports"><MembershipPage program="inner" /></RequirePermission>} />
+                <Route path="/mgmt/expired" element={<RequirePermission module="mgmt_reports"><ExpiredPage /></RequirePermission>} />
+                <Route path="/mgmt/upgrade" element={<RequirePermission module="mgmt_reports"><UpgradePage /></RequirePermission>} />
+                <Route path="/mgmt/growth" element={<RequirePermission module="mgmt_reports"><GrowthPage /></RequirePermission>} />
                 <Route path="/major-courses/:group" element={<RequirePermission area="leads"><CourseGroupPage /></RequirePermission>} />
                 <Route path="/invoices" element={<RequirePermission module="bookings"><InvoicesPage /></RequirePermission>} />
                 <Route path="/reports/team" element={<RequirePermission module="team_report"><TeamReportPage /></RequirePermission>} />

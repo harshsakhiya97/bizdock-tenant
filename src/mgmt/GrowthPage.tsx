@@ -1,0 +1,143 @@
+import { IndianRupee, Repeat, ShoppingBag, UserPlus, Users } from 'lucide-react'
+import { PageHead, StatCard } from '@/components/ui'
+import { downloadCsv } from '@/lib/csv'
+import { Bars, C, Panel, Story, change, monthName, n, pct, rs, usePeople, useRpc, type Point } from './parts'
+
+type Month = { m: string; purchases: number; people: number; new: number; repeat: number; paid_people: number; revenue: number }
+type Data = { today: string; months: Month[] }
+
+/** Growth (Amiett, CEO view): month by month, how many people bought and how many of them were really new. */
+export function GrowthPage() {
+  const { data, error } = useRpc<Data>('mgmt_growth', {}, [])
+  const people = usePeople()
+  const months = data?.months ?? []
+  const thisM = data?.today.slice(0, 7)
+  const full = months.filter((m) => m.m !== thisM)
+  const last = full.at(-1)
+  const before = full.at(-2)
+  const prev6 = full.slice(-7, -1)
+  const avgNew = prev6.length ? Math.round(prev6.reduce((s, m) => s + m.new, 0) / prev6.length) : 0
+  const yearNew = full.slice(-12).reduce((s, m) => s + m.new, 0)
+  // a month's buyers: all / new / repeat, with switch buttons at the top of the list
+  const open = (m: string, b: string, _title?: string) => {
+    const row = months.find((x) => x.m === m)
+    const v = (k: string, title: string, tab: string, count?: number) => ({ title: `${monthName(m)} · ${title}`, kind: 'growth', a: m, b: k, dateLabel: 'First purchase in month', tab, count })
+    const views = [v('all', 'People', 'All', row?.people), v('new', 'New (first purchase)', 'New', row?.new), v('repeat', 'Repeat', 'Repeat', row?.repeat)]
+    people.openAt(views, Math.max(['all', 'new', 'repeat'].indexOf(b), 0))
+  }
+
+  const points: Point[] = []
+  if (last) {
+    points.push({
+      tone: 'info',
+      text: (
+        <>
+          {monthName(last.m)}: <b>{n(last.purchases)}</b> course purchases by <b>{n(last.people)}</b> people — but only <b>{n(last.new)}</b> ({pct(last.new, last.people)}%) were buying from us for the first time.
+        </>
+      ),
+    })
+    const ch = change(last.new, avgNew)
+    points.push({
+      tone: ch >= 0 ? 'good' : 'bad',
+      text: (
+        <>
+          New people in {monthName(last.m)} are <b>{ch >= 0 ? `${ch}% above` : `${-ch}% below`}</b> the 6-month average ({n(avgNew)} a month){before ? <>; {monthName(before.m)} had {n(before.new)}</> : null}.
+        </>
+      ),
+    })
+    points.push({
+      tone: 'info',
+      text: (
+        <>
+          The other <b>{n(last.repeat)}</b> were repeat buyers — the same people counted again. A big "people came" number is mostly them.
+        </>
+      ),
+    })
+    points.push({ tone: 'info', text: <>Last 12 full months: <b>{n(yearNew)}</b> genuinely new students.</> })
+  }
+
+  const exportCsv = () => {
+    const out: unknown[][] = [['Month', 'Purchases', 'People', 'New (first purchase)', 'Repeat', 'Revenue']]
+    for (const m of months) out.push([m.m, m.purchases, m.people, m.new, m.repeat, m.revenue])
+    downloadCsv(out, 'growth-new-vs-repeat')
+  }
+
+  return (
+    <>
+      <PageHead title="Growth: New vs Repeat" subtitle="Month by month: how many people bought, and how many of them were really new." onExport={exportCsv} />
+      {error && <div className="alert alert-error small">{error}</div>}
+      {!data ? (
+        <div className="card empty">Loading…</div>
+      ) : (
+        <>
+          {last && <Story title={`${monthName(last.m)}: ${n(last.people)} buyers, ${n(last.new)} really new`} points={points} />}
+          {last && (
+            <div className="stat-grid">
+              <StatCard icon={ShoppingBag} tone="brand" value={n(last.purchases)} label={`Purchases · ${monthName(last.m)}`} />
+              <StatCard icon={Users} tone="info" value={n(last.people)} label="People" onClick={() => open(last.m, 'all', 'People')} />
+              <StatCard icon={UserPlus} tone="success" value={n(last.new)} label="New (first purchase)" hint={`${pct(last.new, last.people)}%`} onClick={() => open(last.m, 'new', 'New')} />
+              <StatCard icon={Repeat} tone="warning" value={n(last.repeat)} label="Repeat" hint={`${pct(last.repeat, last.people)}%`} onClick={() => open(last.m, 'repeat', 'Repeat')} />
+              <StatCard icon={IndianRupee} tone="teal" value={rs(last.revenue)} label="Revenue" />
+            </div>
+          )}
+          <div style={{ marginTop: 16 }}>
+            <Panel title="People who bought, each month" hint="Green = first purchase ever · brown = bought before. Click a bar for its new people.">
+              <Bars
+                legend={[
+                  { name: 'New', color: C.new },
+                  { name: 'Repeat', color: C.repeat },
+                ]}
+                bars={months.map((m) => ({
+                  label: monthName(m.m),
+                  dim: m.m === thisM,
+                  note: `${pct(m.new, m.people)}% new`,
+                  onClick: () => open(m.m, 'new', 'New'),
+                  parts: [
+                    { value: m.new, color: C.new, name: 'New' },
+                    { value: m.repeat, color: C.repeat, name: 'Repeat' },
+                  ],
+                }))}
+              />
+              <div className="table-wrap" style={{ marginTop: 16 }}>
+                <table className="table table-compact">
+                  <thead>
+                    <tr>
+                      <th>Month</th>
+                      <th className="num">Purchases</th>
+                      <th className="num">People</th>
+                      <th className="num">New</th>
+                      <th className="num">Repeat</th>
+                      <th className="num">Revenue</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {[...months].reverse().map((m) => (
+                      <tr key={m.m}>
+                        <td>
+                          {monthName(m.m)}
+                          {m.m === thisM && <span className="badge badge-muted" style={{ marginLeft: 6 }}>so far</span>}
+                        </td>
+                        <td className="num">{n(m.purchases)}</td>
+                        <td className="num">
+                          <span className="mg-num" onClick={() => open(m.m, 'all', 'People')}>{n(m.people)}</span>
+                        </td>
+                        <td className="num">
+                          <span className="mg-num" onClick={() => open(m.m, 'new', 'New')}>{n(m.new)}</span> <span className="muted small">{pct(m.new, m.people)}%</span>
+                        </td>
+                        <td className="num">
+                          <span className="mg-num" onClick={() => open(m.m, 'repeat', 'Repeat')}>{n(m.repeat)}</span>
+                        </td>
+                        <td className="num">{rs(m.revenue)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </Panel>
+          </div>
+        </>
+      )}
+      {people.modal}
+    </>
+  )
+}

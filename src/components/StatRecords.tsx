@@ -6,7 +6,7 @@ import { Empty, Paged } from './ui'
 export type StatCol<T> = { label: string; num?: boolean; render: (r: T) => ReactNode }
 
 /** a stat card's records: what the number counts, in a modal (20 a page) */
-export type StatShow<T> = { title: string; rows: T[]; cols: StatCol<T>[]; foot?: ReactNode }
+export type StatShow<T> = { title: string; rows: T[]; cols: StatCol<T>[]; foot?: ReactNode; /** shown above the list */ head?: ReactNode }
 
 export function StatRecords<T>({
   show,
@@ -23,6 +23,7 @@ export function StatRecords<T>({
   if (!show) return null
   return (
     <Modal open onClose={onClose} width={900} title={`${show.title} · ${show.rows.length}`}>
+      {show.head && <div style={{ marginBottom: 12 }}>{show.head}</div>}
       {!show.rows.length ? (
         <Empty>Nothing here.</Empty>
       ) : (

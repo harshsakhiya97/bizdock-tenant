@@ -2452,3 +2452,54 @@ tr.is-over td { box-shadow: inset 0 2px 0 var(--brand); }
 @media (max-width: 960px) { .ce-drip-types { grid-template-columns: 1fr 1fr; } }
 .ce-drip-type { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
 .ce-drip-type.is-on { border-color: var(--brand); box-shadow: 0 0 0 1px var(--brand); }
+
+/* Management reports (Amiett, CEO view) */
+.mg-story { padding: 18px 20px; margin-bottom: 16px; border-left: 4px solid var(--brand); }
+.mg-story-title { font-size: 18px; font-weight: 700; margin-bottom: 10px; line-height: 1.35; }
+.mg-story-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.mg-story-list li { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; line-height: 1.45; }
+.mg-grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 16px; margin-top: 16px; }
+.mg-grid-2 > .panel { margin: 0; }
+.mg-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12.5px; }
+.mg-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.mg-legend i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+.mg-bars { display: flex; align-items: flex-end; gap: 6px; overflow-x: auto; padding-top: 6px; }
+.mg-bar { flex: 1 0 34px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; min-width: 34px; height: 100%; }
+.mg-bar.is-clickable { cursor: pointer; }
+.mg-bar.is-clickable:hover .mg-bar-col { outline: 2px solid var(--brand); outline-offset: 1px; }
+.mg-bar-col { width: 70%; max-width: 46px; display: flex; flex-direction: column-reverse; border-radius: 5px 5px 0 0; overflow: hidden; background: var(--surface-muted); }
+.mg-bar-val { font-size: 11px; font-weight: 600; margin-bottom: 3px; white-space: nowrap; }
+.mg-bar-label { font-size: 11px; color: var(--text-muted); margin-top: 5px; white-space: nowrap; }
+.mg-bar-note { font-size: 10.5px; color: var(--text-muted); white-space: nowrap; }
+.mg-share { display: flex; height: 16px; border-radius: 8px; overflow: hidden; background: var(--surface-muted); }
+.mg-share > div.is-clickable, .mg-legend .is-clickable { cursor: pointer; }
+.mg-num { cursor: pointer; color: var(--brand); font-weight: 600; }
+.mg-num:hover { text-decoration: underline; }
+.mg-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+.mg-chip { padding: 5px 11px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); font-size: 12.5px; cursor: pointer; }
+.mg-chip.is-on { background: var(--brand); color: #fff; border-color: var(--brand); }
+.mg-row-title { font-size: 12.5px; font-weight: 600; margin: 16px 0 6px; }
+.mg-big { font-size: 15px; }
+.mg-big b { font-size: 22px; margin-right: 4px; }
+.mg-big.is-clickable { cursor: pointer; }
+.mg-bar { position: relative; }
+.mg-tip { display: none; position: absolute; bottom: calc(100% - 8px); left: 50%; transform: translateX(-50%); z-index: 5; width: max-content; max-width: 240px; white-space: normal; text-align: center; background: var(--ink, #1f1a17); color: #fff; font-size: 11.5px; line-height: 1.35; padding: 6px 9px; border-radius: 7px; box-shadow: 0 6px 18px rgba(0,0,0,.18); pointer-events: none; }
+.mg-bar:hover .mg-tip { display: block; }
+.mg-bars { padding-top: 46px; }
+/* charts never scroll sideways: bars shrink to fit; the tooltip opens inwards at the ends */
+.mg-bars { overflow: visible; }
+.mg-bar { min-width: 0; flex: 1 1 0; }
+.mg-bar-label, .mg-bar-note, .mg-bar-val { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.mg-bar.tip-left .mg-tip { left: 0; transform: none; }
+.mg-bar.tip-right .mg-tip { left: auto; right: 0; transform: none; }
+/* "Left after the last batch": a red border on hover, so the people who left stand out */
+.stat-grid > .stat.is-clickable.mg-stat-left:hover { background: var(--surface); color: inherit; border: 2px solid var(--danger); box-shadow: 0 10px 26px color-mix(in srgb, var(--danger) 22%, transparent); }
+.stat-grid > .stat.is-clickable.mg-stat-left:hover :is(.stat-label, .stat-hint) { color: var(--text-muted); }
+.stat-grid > .stat.is-clickable.mg-stat-left:hover .stat-value { color: var(--danger); }
+.stat-grid > .stat.is-clickable.mg-stat-left:hover .stat-icon { background: var(--danger-soft) !important; color: var(--danger) !important; }
+/* side menu: a long page name stays on one line (ends with …; the full name shows on hover) */
+.sidebar .nav-sub .nav-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+/* the reports' summary card, in the AI Insights card's look */
+.glance-card.ai-card.mg-story { padding: 16px 18px; margin-bottom: 16px; border-left-width: 1px; gap: 8px; }
+.mg-story .glance-title { margin: 0; font-size: 13px; color: var(--brand); }
+.mg-story .mg-story-title { margin: 0 0 2px; font-size: 17px; }

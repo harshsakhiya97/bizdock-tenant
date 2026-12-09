@@ -1,0 +1,490 @@
+import { useMemo, useState } from 'react'
+import { Target, Crown, GraduationCap, IndianRupee, Repeat, UserMinus, UserPlus, Users, Sparkles } from 'lucide-react'
+import { PageHead, StatCard } from '@/components/ui'
+import { downloadCsv } from '@/lib/csv'
+import { Bars, C, Panel, ShareBar, Story, addDays, change, day, n, pct, rs, usePeople, useRpc, type Point } from './parts'
+
+type Batch = {
+  batch: number
+  open: string
+  close: string | null
+  last_sale: string
+  participants: number
+  single: number
+  e6: number
+  e1: number
+  new: number
+  returning: number
+  from_prev: number
+  dropped: number
+  academy: number
+  /** participants who have Inner Circle (subscription or the course) */
+  inner: number
+  only_ss: number
+  revenue: number
+  d1: number
+  d2: number
+  d3: number
+  early: number
+  first3: number
+  last3: number
+  after_close: number
+  weeks: number[]
+  cum: number[]
+  /** registrations by kind: single batch, and 6-month / 1-year editions bought to start at this batch */
+  reg: Partial<Record<Via, Reg>>
+  from_prev_single: number
+  from_prev_edition: number
+  dropped_single: number
+  dropped_edition: number
+  only_ss_new: number
+  /** weeks in the sale window (start → last registration, or today while open) */
+  nweeks: number
+  /** the batch's new people (first purchase ever): how they joined, week by week (key = week index from 0) and in the last 3 days */
+  newreg: Partial<Record<Via, { n: number; last3: number; last7?: number; weeks: Record<string, number> | null }>>
+}
+type Via = 'batch' | '6m' | '1y'
+type Reg = { n: number; d1: number; d2: number; d3: number; early: number; first3: number; last3: number; after_close: number; weeks: number[] }
+const VIAS: { via: Via; name: string; color: string }[] = [
+  { via: 'batch', name: 'Single batch', color: '#3a7bd5' },
+  { via: '6m', name: '6-month edition', color: '#c9a227' },
+  { via: '1y', name: '1-year edition', color: '#7b4fb3' },
+]
+type Data = { today: string; batches: Batch[] }
+
+const daysBetween = (a: string, b: string) => Math.round((new Date(`${b}T00:00:00`).getTime() - new Date(`${a}T00:00:00`).getTime()) / 86400000)
+
+/** the batch programs: Sampann Sadhana ('ss', the "Sampann Sadhana" course group) and 21 Days of Manifestation Mastery ('dmm') */
+export type BatchProg = 'ss' | 'dmm'
+const PROGS: Record<BatchProg, { name: string; none: string }> = {
+  ss: { name: 'Sampann Sadhana', none: 'No Sampann Sadhana batches yet (courses in the "Sampann Sadhana" group whose name starts with "Batch").' },
+  dmm: { name: '21 Days of Manifestation Mastery', none: 'No "Batch N: 21 Days of Manifestation Mastery" courses yet.' },
+}
+
+export function SampannPage() {
+  return <BatchProgramPage prog="ss" />
+}
+export function DmmPage() {
+  return <BatchProgramPage prog="dmm" />
+}
+
+/** A batch program (Amiett, CEO view): every batch one under another, who is new / came back / left, when people register, and where the open batch is heading. */
+function BatchProgramPage({ prog }: { prog: BatchProg }) {
+  const P = PROGS[prog]
+  const { data, error } = useRpc<Data>('mgmt_batches', { p_prog: prog }, [prog])
+  const people = usePeople()
+  const [pick, setPick] = useState<number | null>(null)
+
+  const all = useMemo(() => data?.batches ?? [], [data])
+  const closed = all.filter((b) => b.close)
+  const openB = all.find((b) => !b.close) ?? null
+  const sel = all.find((b) => b.batch === pick) ?? closed.at(-1) ?? all.at(-1) ?? null
+  const prev = sel ? all.find((b) => b.batch === sel.batch - 1) ?? null : null
+  // the 3 closed batches before the one picked: their usual timing
+  const before = sel ? closed.filter((b) => b.batch < sel.batch).slice(-3) : []
+  // new people: total, by week, in the last 3 days; usual = average share of the 3 batches before
+  const newWeek = (b: Batch, w: number, via?: Via) => VIAS.filter((v) => !via || v.via === via).reduce((s, v) => s + (b.newreg?.[v.via]?.weeks?.[String(w)] ?? 0), 0)
+  const newLast3 = (b: Batch) => VIAS.reduce((s, v) => s + (b.newreg?.[v.via]?.last3 ?? 0), 0)
+  const newTotal = (b: Batch) => VIAS.reduce((s, v) => s + (b.newreg?.[v.via]?.n ?? 0), 0)
+  const newLast7 = (b: Batch) => VIAS.reduce((s, v) => s + (b.newreg?.[v.via]?.last7 ?? 0), 0)
+  const usualLast3 = before.length ? Math.round(before.reduce((s, b) => s + pct(newLast3(b), newTotal(b)), 0) / before.length) : 0
+  const usualLastWeek = before.length ? Math.round(before.reduce((s, b) => s + pct(newLast7(b), newTotal(b)), 0) / before.length) : 0
+
+  // the open batch. Expected (where people come from): the last batch keeps the share of its people that went on to the next
+  // batch on average over the last 6 batches, plus the average number of new people of those 6; target: what it takes to beat it.
+  const forecast = useMemo(() => {
+    const last = closed.at(-1)
+    if (!openB || !data || !last?.close) return null
+    const beforeLast = all.find((b) => b.batch === last.batch - 1)
+    const d = Math.max(daysBetween(openB.open, data.today), 0)
+    const daysSoFar = d + 1
+    const saleDays = daysBetween(last.open, last.close) + 1
+    const end = addDays(openB.open, saleDays - 1)
+    const daysLeft = Math.max(daysBetween(data.today, end), 0)
+    const soFar = openB.single
+    const perDay = soFar / daysSoFar
+    const sameDayLast = last.cum[Math.min(d, 34)] ?? 0
+    const editions = openB.participants - openB.single
+    // expected = people continuing from the last batch + new people
+    const six = closed.slice(-6)
+    const rates = six.map((b) => ({ b, p: all.find((x) => x.batch === b.batch - 1) })).filter((x) => x.p?.participants)
+    const stayRate = rates.length ? rates.reduce((t, x) => t + x.b.from_prev / x.p!.participants, 0) / rates.length : 0
+    const expStay = Math.round(last.participants * stayRate)
+    const expNew = six.length ? Math.round(six.reduce((t, b) => t + b.new, 0) / six.length) : 0
+    const total = expStay + expNew
+    // target: beat the last batch
+    const target = last.participants + 1
+    const need = Math.max(target - openB.participants, 0)
+    const needPerDay = daysLeft ? Math.ceil(need / daysLeft) : need
+    return { d, daysSoFar, saleDays, end, daysLeft, perDay, soFar, sameDayLast, editions, stayRate, expStay, expNew, total, target, need, needPerDay, last, beforeLast, six }
+  }, [openB, closed, all, data])
+
+  const ask = (b: Batch, kind: string, title: string, tab?: string, count?: number) => ({ title: `Batch ${b.batch} · ${title}`, kind: prog, a: String(b.batch), b: kind, dateLabel: 'Registered', tab, count })
+  const open = (b: Batch, kind: string, title: string) => people.open(ask(b, kind, title))
+  /** a box with two (or more) sides: switch buttons at the top of its list */
+  const openSides = (b: Batch, sides: [kind: string, title: string, tab: string, count: number][]) =>
+    people.open(ask(b, ...sides[0]), sides.slice(1).map((x) => ask(b, ...x)))
+
+  const points: Point[] = []
+  if (sel && prev) {
+    const ch = change(sel.participants, prev.participants)
+    points.push({
+      tone: ch > 2 ? 'good' : ch < -2 ? 'bad' : 'flat',
+      text: (
+        <>
+          <b>Batch {sel.batch}</b> has <b>{n(sel.participants)}</b> participants, <b>{ch > 0 ? `${ch}% more` : ch < 0 ? `${-ch}% fewer` : 'the same as'}</b> {ch ? 'than' : ''} Batch {prev.batch} ({n(prev.participants)}).
+        </>
+      ),
+    })
+    points.push({
+      tone: pct(sel.new, sel.participants) >= 20 ? 'good' : 'warn',
+      text: (
+        <>
+          Only <b>{n(sel.new)}</b> ({pct(sel.new, sel.participants)}%) are new to Manifest Anything; <b>{n(sel.returning)}</b> had bought before — the batch runs mostly on returning people.
+        </>
+      ),
+    })
+    points.push({
+      tone: sel.dropped > sel.new ? 'bad' : 'warn',
+      text: (
+        <>
+          <b>{n(sel.dropped)}</b> people from Batch {prev.batch} did not continue to Batch {sel.batch}
+          {sel.dropped > sel.new ? <> — more people left than came in new. These are the people to nurture.</> : '.'}
+        </>
+      ),
+    })
+    const nt = newTotal(sel)
+    if (nt && sel.close)
+      points.push({
+        tone: 'info',
+        text: (
+          <>
+            New people come late: of the <b>{n(nt)}</b> new people, <b>{pct(newLast7(sel), nt)}%</b> registered in the last 7 days of the sale (usually {usualLastWeek}%) and <b>{n(newLast3(sel))}</b> ({pct(newLast3(sel), nt)}%) in the last 3 days (usually {usualLast3}%).
+          </>
+        ),
+      })
+  }
+  if (openB && forecast) {
+    points.push({
+      tone: forecast.perDay >= forecast.needPerDay ? 'good' : 'warn',
+      text: (
+        <>
+          <b>Batch {openB.batch}</b> (sale open {forecast.daysSoFar} days, ends ≈ {day(forecast.end)}): {n(openB.participants)} in so far. Expected ≈ <b>{n(forecast.total)}</b>. To beat Batch {forecast.last.batch} ({n(forecast.last.participants)}) it needs <b>≈ {n(forecast.needPerDay)} registrations a day</b> for the next {forecast.daysLeft} days — it is getting ≈ {Math.round(forecast.perDay * 10) / 10} a day now.
+        </>
+      ),
+    })
+  }
+
+  const exportCsv = () => {
+    const out: unknown[][] = [['Batch', 'Sale start', 'Sale end', 'Participants', 'Change %', 'New', 'Old', 'Carried forward from last batch', 'Carried forward %', 'Not carried forward', 'Have Academy', 'No Academy', 'Revenue (single)']]
+    for (const b of all) {
+      const p = all.find((x) => x.batch === b.batch - 1)
+      out.push([b.batch, b.open, b.close ?? '', b.participants, p && b.close ? change(b.participants, p.participants) : '', b.new, b.returning, p ? b.from_prev : '', p ? pct(b.from_prev, p.participants) : '', p && b.close ? b.dropped : '', b.academy, b.participants - b.academy, b.revenue])
+    }
+    downloadCsv(out, `${P.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-batches`)
+  }
+
+  return (
+    <>
+      <PageHead title={P.name} subtitle="Every batch one under another: who joined, who is new, who came back, who left, and when people register." onExport={exportCsv} />
+      {error && <div className="alert alert-error small">{error}</div>}
+      {!data ? (
+        <div className="card empty">Loading…</div>
+      ) : !sel ? (
+        <div className="card empty">{P.none}</div>
+      ) : (
+        <>
+          <Story title={<>{P.name} — Batch {sel.batch}{sel.close ? '' : ' (sale open)'}</>} points={points} />
+
+          <div className="mg-tabs" style={{ marginBottom: 12 }}>
+            {all.map((b) => (
+              <button key={b.batch} type="button" className={b.batch === sel.batch ? 'mg-chip is-on' : 'mg-chip'} onClick={() => setPick(b.batch)}>
+                Batch {b.batch}
+                {b.close ? '' : ' · open'}
+              </button>
+            ))}
+          </div>
+
+          <div className="stat-grid">
+            <StatCard icon={Users} tone="brand" value={n(sel.participants)} label="Participants" hint={`${n(sel.single)} batch · ${n(sel.e6 + sel.e1)} editions`} onClick={() => open(sel, 'all', 'Participants')} />
+            <StatCard icon={UserPlus} tone="success" value={n(sel.new)} label="New to Manifest Anything" hint={`first purchase ever, in this batch · ${pct(sel.new, sel.participants)}%`} onClick={() =>
+                openSides(sel, [
+                  ['new', 'New to Manifest Anything (first purchase ever)', 'New', sel.new],
+                  ['returning', 'Old: bought from us before', 'Old', sel.returning],
+                ])
+              }
+            />
+            <StatCard icon={Repeat} tone="info" value={n(sel.from_prev)} label={`Continued from Batch ${sel.batch - 1}`} hint={`${n(sel.from_prev_single)} bought Batch ${sel.batch} again · ${n(sel.from_prev_edition)} on an edition`} onClick={() =>
+                openSides(sel, [
+                  ['from_prev', `Continued from Batch ${sel.batch - 1}`, 'All continued', sel.from_prev],
+                  ['from_prev_single', `Continued from Batch ${sel.batch - 1}: bought Batch ${sel.batch} again`, 'Bought again', sel.from_prev_single],
+                  ['from_prev_edition', `Continued from Batch ${sel.batch - 1}: on their edition`, 'On their edition', sel.from_prev_edition],
+                ])
+              }
+            />
+            <StatCard className="mg-stat-left" icon={UserMinus} tone="danger" value={n(sel.dropped)} label={sel.close ? `Left after Batch ${sel.batch - 1}` : `From Batch ${sel.batch - 1}, not in yet`} hint={`${n(sel.dropped_single)} bought Batch ${sel.batch - 1}, not ${sel.batch} · ${n(sel.dropped_edition)} edition ended`} onClick={() =>
+                openSides(sel, [
+                  ['dropped', `In Batch ${sel.batch - 1}, not in Batch ${sel.batch}`, 'All who left', sel.dropped],
+                  ['dropped_single', `Bought Batch ${sel.batch - 1}, not Batch ${sel.batch}`, `Bought Batch ${sel.batch - 1} only`, sel.dropped_single],
+                  ['dropped_edition', `Edition ended with Batch ${sel.batch - 1}`, 'Edition ended', sel.dropped_edition],
+                ])
+              }
+            />
+            <StatCard
+              icon={GraduationCap}
+              tone="purple"
+              value={n(sel.participants - sel.academy)}
+              label="Not taken Academy (MAA) yet"
+              hint={`${n(sel.academy)} have taken Manifest Anything Academy`}
+              onClick={() =>
+                openSides(sel, [
+                  ['no_academy', 'Not taken Manifest Anything Academy (MAA) yet', 'Not taken', sel.participants - sel.academy],
+                  ['academy', 'Have taken Manifest Anything Academy (MAA)', 'Taken', sel.academy],
+                ])
+              }
+            />
+            <StatCard
+              icon={Crown}
+              tone="warning"
+              value={n(sel.participants - (sel.inner ?? 0))}
+              label="Not taken Inner Circle yet"
+              hint={`${n(sel.inner ?? 0)} have taken Inner Circle`}
+              onClick={() =>
+                openSides(sel, [
+                  ['no_inner', 'Not taken Inner Circle yet', 'Not taken', sel.participants - (sel.inner ?? 0)],
+                  ['inner', 'Have taken Inner Circle', 'Taken', sel.inner ?? 0],
+                ])
+              }
+            />
+            <StatCard icon={Sparkles} tone="orange" value={n(sel.only_ss)} label={`Only ever bought ${P.name}`} hint={`no other course, ever · ${n(sel.only_ss_new)} new + ${n(sel.only_ss - sel.only_ss_new)} from earlier batches`} onClick={() =>
+                openSides(sel, [
+                  ['only_ss', `Only ever bought ${P.name}`, 'All', sel.only_ss],
+                  ['only_ss_new', `Only ever bought ${P.name}: new in this batch`, 'New', sel.only_ss_new],
+                  ['only_ss_old', `Only ever bought ${P.name}: from earlier batches`, 'From earlier batches', sel.only_ss - sel.only_ss_new],
+                ])
+              }
+            />
+            <StatCard icon={IndianRupee} tone="teal" value={rs(sel.revenue)} label="Revenue" hint="single-batch purchases" />
+          </div>
+
+          <div className="mg-grid-2">
+            <Panel title={`Batch ${sel.batch} at a glance`} hint="Who the participants are — click a part for the people">
+              <div className="mg-row-title">New to us, or bought before?</div>
+              <ShareBar
+                parts={[
+                  { name: 'New to Manifest Anything', value: sel.new, color: C.new, onClick: () => open(sel, 'new', 'New to Manifest Anything') },
+                  { name: 'Bought from us before', value: sel.returning, color: C.repeat, onClick: () => open(sel, 'returning', 'Bought from us before') },
+                ]}
+              />
+              <div className="mg-row-title">How they joined this batch</div>
+              <ShareBar
+                parts={[
+                  { name: 'Bought this batch', value: sel.single, color: C.info, onClick: () => open(sel, 'single', 'Bought this batch') },
+                  { name: '6-month edition', value: sel.e6, color: C.e6, onClick: () => open(sel, 'e6', '6-month edition') },
+                  { name: '1-year edition', value: sel.e1, color: C.e1, onClick: () => open(sel, 'e1', '1-year edition') },
+                ]}
+              />
+              <div className="mg-row-title">Have they taken the Academy (MAA)?</div>
+              <ShareBar
+                parts={[
+                  { name: 'Took Academy', value: sel.academy, color: C.e1, onClick: () => open(sel, 'academy', 'Also took Manifest Anything Academy (MAA)') },
+                  { name: 'Never took Academy', value: sel.participants - sel.academy, color: C.muted },
+                ]}
+              />
+              {prev && (
+                <>
+                  <div className="mg-row-title">What Batch {prev.batch}&apos;s {n(prev.participants)} people did</div>
+                  <ShareBar
+                    parts={[
+                      { name: `Bought Batch ${sel.batch} again`, value: sel.from_prev_single, color: C.info, onClick: () => open(sel, 'from_prev_single', `From Batch ${prev.batch}: bought Batch ${sel.batch} again`) },
+                      { name: 'Continued on their edition', value: sel.from_prev_edition, color: C.e6, onClick: () => open(sel, 'from_prev_edition', `From Batch ${prev.batch}: continued on their edition`) },
+                      { name: sel.close ? 'Did not buy again' : 'Not bought yet', value: sel.dropped_single, color: C.bad, onClick: () => open(sel, 'dropped_single', `Bought Batch ${prev.batch}, not Batch ${sel.batch}`) },
+                      { name: 'Edition ended', value: sel.dropped_edition, color: C.muted, onClick: () => open(sel, 'dropped_edition', `Edition ended with Batch ${prev.batch}`) },
+                    ]}
+                  />
+                </>
+              )}
+            </Panel>
+
+            <Panel
+              title="When new people register"
+              hint={`Only the ${n(newTotal(sel))} people buying from us for the first time · sale ${day(sel.open)} – ${sel.close ? day(sel.close) : 'open'} (start = service made on TagMango, end = last registration)`}
+            >
+              <div className="mg-row-title" style={{ marginTop: 0 }}>Week by week</div>
+              <Bars
+                height={120}
+                legend={VIAS.filter((v) => sel.newreg?.[v.via]?.n).map((v) => ({ name: `${v.name} ${n(sel.newreg?.[v.via]?.n ?? 0)}`, color: v.color }))}
+                bars={Array.from({ length: Math.max(sel.nweeks, 1) }, (_, w) => {
+                  // the week's days: from the sale start, 7 days each; the last week ends at the last registration (or today)
+                  const from = addDays(sel.open, w * 7)
+                  const endAll = sel.close ?? data.today
+                  const to = addDays(from, 6) < endAll ? addDays(from, 6) : endAll
+                  const parts = VIAS.map((v) => ({ value: newWeek(sel, w, v.via), color: v.color, name: v.name }))
+                  return {
+                    label: `Week ${w + 1}`,
+                    note: `${pct(newWeek(sel, w), newTotal(sel))}%`,
+                    tip: `Week ${w + 1}: ${day(from)} – ${day(to)} · ${n(newWeek(sel, w))} new people${parts.filter((x) => x.value).length > 1 ? ` (${parts.filter((x) => x.value).map((x) => `${x.name} ${n(x.value)}`).join(', ')})` : ''} · click for the list`,
+                    onClick: () => people.open({ title: `Batch ${sel.batch} · new people, week ${w + 1} (${day(from)} – ${day(to)})`, kind: prog, a: String(sel.batch), b: 'new_between', from, to, dateLabel: 'Registered' }),
+                    parts,
+                  }
+                })}
+              />
+              <div className="mg-row-title">Last 3 days before the last registration</div>
+              {sel.close ? (
+                <div
+                  className="mg-big is-clickable"
+                  title="Click for the list"
+                  onClick={() =>
+                    people.open({ title: `Batch ${sel.batch} · new people in the last 3 days (${day(addDays(sel.close!, -2))} – ${day(sel.close)})`, kind: prog, a: String(sel.batch), b: 'new_between', from: addDays(sel.close!, -2), to: sel.close, dateLabel: 'Registered' })
+                  }
+                >
+                  <b className="mg-num">{n(newLast3(sel))}</b> new people <span className="muted">({pct(newLast3(sel), newTotal(sel))}% · usual {usualLast3}%)</span>
+                  <div className="muted small">
+                    {day(addDays(sel.close, -2))} – {day(sel.close)}
+                  </div>
+                </div>
+              ) : (
+                <div className="muted small">The sale is still open.</div>
+              )}
+            </Panel>
+          </div>
+
+          {openB && forecast && (
+            <div style={{ marginTop: 16 }}>
+              <Panel
+                title={`Batch ${openB.batch}: where it is heading`}
+                hint={`Sale open ${forecast.daysSoFar} days (since ${day(openB.open)}) · expected end ≈ ${day(forecast.end)} (Batch ${forecast.last.batch}'s sale ran ${forecast.saleDays} days) · ${forecast.daysLeft} days left`}
+              >
+                <div className="stat-grid">
+                  <StatCard icon={Users} tone="brand" value={n(forecast.soFar)} label={`Bought Batch ${openB.batch} so far`} hint={`single-batch registrations in ${forecast.daysSoFar} days · ≈ ${Math.round(forecast.perDay * 10) / 10} a day`} onClick={() => open(openB, 'single', 'Bought this batch so far')} />
+                  <StatCard
+                    icon={Repeat}
+                    tone="info"
+                    value={n(forecast.sameDayLast)}
+                    label={`Batch ${forecast.last.batch} at the same point`}
+                    hint={`in its first ${forecast.daysSoFar} days · ${forecast.soFar >= forecast.sameDayLast ? `${n(forecast.soFar - forecast.sameDayLast)} ahead now` : `${n(forecast.sameDayLast - forecast.soFar)} behind now`}`}
+                  />
+                  <StatCard icon={Crown} tone="purple" value={n(forecast.editions)} label="Already in through their plan" hint={`6-month / 1-year edition holders: Batch ${openB.batch} is included, no new purchase`} onClick={() => open(openB, 'editions', 'Already in through their 6-month / 1-year plan')} />
+                  <StatCard
+                    icon={Sparkles}
+                    tone="success"
+                    value={`≈ ${n(forecast.total)}`}
+                    label={`Expected by ${day(forecast.end)}`}
+                    hint={`≈ ${n(forecast.expStay)} from Batch ${forecast.last.batch} + ≈ ${n(forecast.expNew)} new (last ${forecast.six.length} batches' average)`}
+                  />
+                  <StatCard
+                    icon={Target}
+                    tone={forecast.perDay >= forecast.needPerDay ? 'teal' : 'danger'}
+                    value={`${n(forecast.needPerDay)} / day`}
+                    label={`To beat Batch ${forecast.last.batch}`}
+                    hint={`${n(forecast.need)} more by ${day(forecast.end)} (${forecast.daysLeft} days) · now ≈ ${Math.round(forecast.perDay * 10) / 10} / day`}
+                  />
+                </div>
+                <div className="muted small" style={{ marginTop: 12, lineHeight: 1.6 }}>
+                  <div>
+                    <b>Where the expected number comes from:</b> over the last {forecast.six.length} batches (Batch {forecast.six[0]?.batch}–{forecast.last.batch}), on average <b>{Math.round(forecast.stayRate * 100)}%</b> of a batch&apos;s people went on to the next batch, and each batch brought about <b>{n(forecast.expNew)}</b> new people. {Math.round(forecast.stayRate * 100)}% of Batch {forecast.last.batch}&apos;s {n(forecast.last.participants)} ≈ <b>{n(forecast.expStay)}</b>, plus ≈ {n(forecast.expNew)} new = <b>≈ {n(forecast.total)}</b>. So far: {n(openB.from_prev)} have come from Batch {forecast.last.batch} and {n(openB.new)} are new.
+                  </div>
+                  <div style={{ marginTop: 4 }}>
+                    <b>Target:</b> to beat Batch {forecast.last.batch} ({n(forecast.last.participants)}), Batch {openB.batch} needs {n(forecast.target)}: {n(openB.participants)} are in, so {n(forecast.need)} more in the {forecast.daysLeft} days left = <b>{n(forecast.needPerDay)} registrations a day</b>.
+                  </div>
+                </div>
+              </Panel>
+            </div>
+          )}
+
+          <div style={{ marginTop: 16 }}>
+            <Panel title="Batch by batch" hint="Click a bar or a row to open that batch">
+              <Bars
+                legend={[
+                  { name: 'Single batch', color: C.info },
+                  { name: '6-month edition', color: C.e6 },
+                  { name: '1-year edition', color: C.e1 },
+                ]}
+                bars={all.map((b) => ({
+                  label: `B${b.batch}`,
+                  dim: !b.close,
+                  onClick: () => setPick(b.batch),
+                  parts: [
+                    { value: b.single, color: C.info, name: 'Single batch' },
+                    { value: b.e6, color: C.e6, name: '6-month edition' },
+                    { value: b.e1, color: C.e1, name: '1-year edition' },
+                  ],
+                }))}
+              />
+              <div className="table-wrap" style={{ marginTop: 16 }}>
+                <table className="table table-compact">
+                  <thead>
+                    <tr>
+                      <th>Batch</th>
+                      <th>Sale</th>
+                      <th className="num">Participants</th>
+                      <th className="num">Change</th>
+                      <th className="num" title="First purchase ever is this batch: never bought anything from us before">New</th>
+                      <th className="num" title="Had bought from us before this batch (an earlier batch or any other course)">Old</th>
+                      <th className="num" title="People of the last batch who are in this batch too (and the % of the last batch)">Carried forward</th>
+                      <th className="num" title="People of the last batch who are not in this batch">Not carried forward</th>
+                      <th className="num" title="Have Manifest Anything Academy (MAA)">Have Academy</th>
+                      <th className="num" title="Never took Manifest Anything Academy">No Academy</th>
+                      <th className="num">Revenue</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {[...all].reverse().map((b) => {
+                      const p = all.find((x) => x.batch === b.batch - 1)
+                      const ch = p ? change(b.participants, p.participants) : 0
+                      return (
+                        <tr key={b.batch} className={b.batch === sel.batch ? 'is-clickable is-active' : 'is-clickable'} onClick={() => setPick(b.batch)}>
+                          <td>
+                            <b>Batch {b.batch}</b>
+                            {!b.close && <span className="badge badge-warning" style={{ marginLeft: 6 }}>open</span>}
+                          </td>
+                          <td className="nowrap small">
+                            {day(b.open)} – {b.close ? day(b.close) : 'now'}
+                          </td>
+                          <td className="num">
+                            <b>{n(b.participants)}</b>
+                          </td>
+                          <td className={`num ${ch > 0 ? 'text-success' : ch < 0 ? 'text-danger' : ''}`}>{p && b.close ? `${ch > 0 ? '+' : ''}${ch}%` : '—'}</td>
+                          <td className="num">
+                            {n(b.new)} <span className="muted small">{pct(b.new, b.participants)}%</span>
+                          </td>
+                          <td className="num">
+                            {n(b.returning)} <span className="muted small">{pct(b.returning, b.participants)}%</span>
+                          </td>
+                          <td className="num">
+                            {p ? (
+                              <>
+                                {n(b.from_prev)} <span className="muted small">{pct(b.from_prev, p.participants)}%</span>
+                              </>
+                            ) : (
+                              '—'
+                            )}
+                          </td>
+                          <td className="num">
+                            {p && b.close ? (
+                              <>
+                                {n(b.dropped)} <span className="muted small">{pct(b.dropped, p.participants)}%</span>
+                              </>
+                            ) : (
+                              '—'
+                            )}
+                          </td>
+                          <td className="num">
+                            {n(b.academy)} <span className="muted small">{pct(b.academy, b.participants)}%</span>
+                          </td>
+                          <td className="num">{n(b.participants - b.academy)}</td>
+                          <td className="num">{rs(b.revenue)}</td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </Panel>
+          </div>
+        </>
+      )}
+      {people.modal}
+    </>
+  )
+}
