@@ -13,6 +13,87 @@ export type Release = {
 // Newest first. The first entry is shown as "Current".
 export const releases: Release[] = [
   {
+    version: '0.64',
+    date: '2026-12-09',
+    title: 'Google Ads: connect more than one Google login',
+    new: [
+      'System Connections → Google Ads → Connect another Google login: bring in ad accounts that only another Gmail can see, next to the ones you have.',
+      'Google Ads → View accounts: ad accounts grouped by Google login, each with its own Change accounts / Reconnect and Disconnect (asks to confirm; the numbers stay).',
+    ],
+  },
+  {
+    version: '0.63',
+    date: '2026-12-09',
+    title: 'Drive shows Zoom recordings being uploaded',
+    new: [
+      'Drive: a folder BizDock is saving a Zoom recording into shows an “Uploading” badge (and so do the folders above it); inside it, the files still on their way with their progress. The page refreshes itself every 20 seconds while anything is uploading.',
+    ],
+    fixed: [
+      'Zoom recordings: Zoom’s AI summary file now reaches Google Drive too (it failed before, so the recording never finished).',
+      'Meeting panel: the guest’s name isn’t repeated in the title when the meeting’s title already has it.',
+    ],
+  },
+  {
+    version: '0.62',
+    date: '2026-12-09',
+    title: 'Delete Zoom recordings after they are in Google Drive',
+    new: [
+      'System Connections → Zoom → account Settings → “Delete from Zoom after it is in Drive” (asks to confirm): once every file of a recording is in Google Drive, it goes to Zoom’s trash (Zoom deletes it after 30 days). Only recordings saved to Drive after it is ticked; BizDock keeps its own copy, summary and transcript.',
+      'Meeting → Recording: shows “Deleted from Zoom” (or why it couldn’t be deleted).',
+    ],
+  },
+  {
+    version: '0.61',
+    date: '2026-12-09',
+    title: 'Drive: drag and drop, folder sizes; Zoom recordings sooner, in BizDock / Zoom',
+    new: [
+      'Drive: drag files and folders onto a folder (or a folder in the path at the top) to move them; tick several to move them together. Files dropped from your computer onto a folder upload into it.',
+      'Drive: each folder shows its size and how many folders and files are straight inside it; the open folder’s size and counts show at the right of the path.',
+    ],
+    improved: [
+      'Zoom recordings are saved to Google Drive as soon as the AI summary is ready (no 20-minute wait).',
+      'Zoom recordings go into <your picked folder> / BizDock / Zoom / <meeting> (no folder picked: My Drive / BizDock / Zoom).',
+    ],
+  },
+  {
+    version: '0.60',
+    date: '2026-12-08',
+    title: 'Business and personal connections; My Google Drive; folder upload',
+    summary: 'Each team member can connect their own Google Drive (private to them), business Drives can be limited to chosen team members, and Drive uploads whole folders.',
+    new: [
+      'My Profile → My connections: connect your own Google Drive (Google’s login → Allow). Private: only you see and use it, not the Owner or anyone else. It shows on the Drive page under “My own (private)”.',
+      'System Connections → Google Drive → View accounts → Who can use: tick the team members who may use that Drive (Select all / Clear); nobody ticked = everyone with Drive access.',
+      'Drive → Upload → Upload files or Upload folder (with its subfolders); dropping a folder works too.',
+      'Access Control → Drive: “Connect their own Google Drive”.',
+    ],
+    improved: [
+      'Drive: the eye button opens the file in Google Drive; Trash shows only what was trashed itself (like Google Drive), newest first, with the date trashed; grid tiles tidied (photos inside their tile, actions in one row).',
+      'Zoom recordings go only to a business Drive.',
+    ],
+  },
+  {
+    version: '0.59',
+    date: '2026-12-08',
+    title: 'Zoom recordings in Drive: a folder per meeting, Zoom’s file names; Drive storage ring',
+    summary: 'Recordings now go into BizDock / Zoom (or your picked folder), one folder per meeting named after the meeting in BizDock, with Zoom’s own file names and each person’s audio.',
+    improved: [
+      'Zoom recordings → Google Drive: BizDock / Zoom / <meeting title · date, time> (or that folder inside the folder you picked), named after the meeting in BizDock once AI has named it; files keep Zoom’s names (GMT…_Recording…); each person’s audio too; a file already in the folder isn’t uploaded again.',
+      'Drive: storage used with a small ring (% used and free on hover); amber from 75%, red with “Almost full” from 90%. Big Drives show TB.',
+    ],
+  },
+  {
+    version: '0.58',
+    date: '2026-12-08',
+    title: 'Google Drive inside BizDock, and Zoom recordings saved into it',
+    summary: 'Connect your Google Drives and use them from the new Drive page, without opening Google Drive. Each Zoom account can save every recording into the Drive and folder you pick.',
+    new: [
+      'System Connections → Google Drive → Connect Google Drive: Google’s login → Allow. Connect as many Drives as you use (Connect another Drive); View accounts → Reconnect / Remove.',
+      'Drive (side menu, and in Access Control): search on top with New folder and Upload; the Drive picker and My Drive · Shared with me · Recent · Starred · Trash; folders, list or grid, open / preview, download (Google Docs as PDF), star, rename; drag files in to upload. Move to trash asks first and can be restored from Trash.',
+      'Zoom account → Settings → Save recordings in Google Drive: pick the Drive, then a folder (browse, or create a new one). Every file Zoom gives (video, audio, transcript, chat…), past and new, goes into <folder> / month / date · meeting.',
+      'Each recording shows “Saving to Google Drive…” or “Saved to Google Drive · Open folder”.',
+    ],
+  },
+  {
     version: '0.57',
     date: '2026-12-08',
     title: 'Connect Google Ads in one click; removing a Zoom account',

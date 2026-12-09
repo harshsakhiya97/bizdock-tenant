@@ -41,6 +41,15 @@ const nowHm = () => {
  */
 export type MeetingAction = 'done' | 'reschedule' | 'no_show' | 'cancelled'
 
+
+/** "Meeting · <title> · <guest>", without the guest's name twice when the title already has it ("Meeting with Aashish shah") */
+function meetingTitle(title: string | null | undefined, guest: string) {
+  const t = String(title ?? '').trim()
+  const g = guest.trim()
+  const parts = [t, g && !t.toLowerCase().includes(g.toLowerCase()) ? g : ''].filter(Boolean)
+  return ['Meeting', ...parts].join(' · ')
+}
+
 export function MeetingDrawer({
   meeting,
   initialAction,
@@ -315,7 +324,7 @@ export function MeetingDrawer({
       open
       onClose={zoomWait ? () => undefined : savedMsg !== null ? () => onSaved(savedMsg) : onClose}
       width={620}
-      title={meeting ? (imported ? (meeting.title ?? 'Meeting') : meeting.kind === 'team' ? `Team meeting · ${meeting.title ?? ''}` : `Meeting · ${meeting.title ? `${meeting.title} · ` : ''}${guest ? fullName(guest) : ''}`) : onWebinar ? 'Schedule' : 'Schedule meeting'}
+      title={meeting ? (imported ? (meeting.title ?? 'Meeting') : meeting.kind === 'team' ? `Team meeting · ${meeting.title ?? ''}` : meetingTitle(meeting.title, guest ? fullName(guest) : '')) : onWebinar ? 'Schedule' : 'Schedule meeting'}
       footer={
         <>
           {canDelete ? (

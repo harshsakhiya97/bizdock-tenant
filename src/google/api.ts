@@ -168,13 +168,13 @@ export async function funnelGoogleAdDays(tenantId: string, campaignIds: string[]
 
 /** one ad account a Google login sees (Connect Google Ads): via = the manager account it's read through ('' = directly) */
 export type GFound = { id: string; name: string | null; currency: string | null; via: string; via_name: string | null; already: boolean }
-export type GConnectResult = { ok?: boolean; pick?: boolean; message?: string; email?: string | null; accounts?: GFound[] }
+export type GConnectResult = { kind?: 'ads' | 'drive'; ok?: boolean; pick?: boolean; message?: string; email?: string | null; accounts?: GFound[] }
 
 /**
  * Connect Google Ads: a popup to Google's login (BizDock's Google app), where the person presses Allow; it ends on the
  * app's /google-connect page, where they tick the ad accounts to bring in. The app waits for the result here.
  */
-export function connectGoogle(tenantId: string) {
+export function connectGoogle(tenantId: string, kind: 'ads' | 'drive' = 'ads', integrationId?: string | null, personal = false) {
   let stop = () => {}
   const cancel = () => stop()
   // opened straight from the click, so the browser doesn't block it
@@ -205,7 +205,7 @@ export function connectGoogle(tenantId: string) {
     window.addEventListener('message', onMsg)
     db()
       .functions.invoke('google-oauth', {
-        body: { action: 'start', tenant_id: tenantId, back: `${window.location.origin}${import.meta.env.BASE_URL.replace(/\/$/, '')}/google-connect` },
+        body: { action: 'start', kind, personal, integration_id: integrationId ?? null, tenant_id: tenantId, back: `${window.location.origin}${import.meta.env.BASE_URL.replace(/\/$/, '')}/google-connect` },
       })
       .then(async ({ data, error }) => {
         if (error || data?.error) throw new Error(await errText(error, data))
