@@ -16,6 +16,7 @@ import { LogoutDialog } from '@/components/LogoutDialog'
 import { APP_VERSION } from '@/config'
 import { cn } from '@/lib/cn'
 import { AiInsights } from '@/ai/AiInsights'
+import { SupportSwitch } from '@/auth/SupportSwitch'
 import { NotificationBell } from './NotificationBell'
 import { menuFor, navSections, pageMeta, tabNames, type NavItem } from './nav'
 import { useTenant } from '@/tenant/useTenant'
@@ -224,6 +225,7 @@ function Shell() {
               <small>{term(meta.crumb)}</small>
             </div>
             <div className="topbar-right">
+              <SupportSwitch />
               {(!tenant.extra_pages?.includes('single-business') || businesses.length > 1) && <BusinessSwitcher />}
               <NotificationBell />
             </div>

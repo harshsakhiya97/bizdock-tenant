@@ -1,4 +1,4 @@
-import { ShoppingBag, Link2, Presentation, Crown, Award, ClipboardCheck, FileCheck2, Gauge, Target, BarChart3, BadgeIndianRupee, Zap, Blocks, GraduationCap, TrendingUp, Wallet, Building2, CalendarCheck, CalendarClock, Clock3, Contact, CreditCard, Database, FileText, Handshake, LayoutGrid, Megaphone, MessageCircle, MessageSquareText, MessagesSquare, Network, PackageCheck, Phone, PhoneCall, PhoneOutgoing, Plug, ScrollText, ShieldCheck, Sparkles, Sun, User, Users, Users2, Workflow, Repeat, type LucideIcon } from 'lucide-react'
+import { BookOpen, Library, Package, ShoppingBag, Link2, Presentation, Crown, Award, ClipboardCheck, FileCheck2, Gauge, Target, BarChart3, BadgeIndianRupee, Zap, Blocks, GraduationCap, TrendingUp, Wallet, Building2, CalendarCheck, CalendarClock, Clock3, Contact, CreditCard, Database, FileText, Handshake, LayoutGrid, Megaphone, MessageCircle, MessageSquareText, MessagesSquare, Network, PackageCheck, Phone, PhoneCall, PhoneOutgoing, Plug, ScrollText, ShieldCheck, Sparkles, Sun, User, Users, Users2, Workflow, Repeat, type LucideIcon } from 'lucide-react'
 import { type SubBusinessType } from '@/auth/auth-context'
 
 /** `module` (+ `action`, default view): only shown to people with that permission */
@@ -109,6 +109,16 @@ export const navSections: { title: string; /** no heading shown in the side menu
       { to: '/team-dashboard', label: 'Team Dashboard', icon: Gauge, optIn: true },
       { to: '/performance', label: 'Performance', icon: TrendingUp, optIn: true },
       { to: '/tm-payments', label: 'Invoices & Payments', icon: BadgeIndianRupee, optIn: true },
+      {
+        // TagMango: Services (what's bought) and Courses (the recordings they open)
+        to: '/course-catalog',
+        label: 'Courses',
+        icon: Library,
+        children: [
+          { to: '/services', label: 'Services', icon: Package, area: 'leads', optIn: true },
+          { to: '/courses', label: 'Courses', icon: BookOpen, area: 'leads', optIn: true },
+        ],
+      },
       { to: '/inner-circle', label: 'Inner Circle', icon: Crown, area: 'leads', optIn: true },
       { to: '/course-reports', label: 'Course reports', icon: BarChart3, area: 'leads', optIn: true },
       { to: '/subscriptions', label: 'Subscriptions', icon: Repeat, area: 'leads', optIn: true },
@@ -158,7 +168,7 @@ export type LayoutItem = string | { to: string; label?: string; icon?: LucideIco
 export const menuLayouts: Record<string, { title: string; items: LayoutItem[] }[]> = {
   manifest: [
     { title: 'Overview', items: ['/dashboard', '/my-day', { to: '/meetings', label: 'Calendar' }] },
-    { title: 'Students', items: ['/leads', '/customers', '/inner-circle', '/subscriptions', '/access-review', '/course-reports', '/webinars', '/consultations', '/follow-ups'] },
+    { title: 'Students', items: ['/leads', '/customers', '/course-catalog', '/inner-circle', '/subscriptions', '/access-review', '/course-reports', '/webinars', '/consultations', '/follow-ups'] },
     { title: 'Billing', items: [{ to: '/tm-payments', label: 'Invoices', icon: FileText }, '/tm-payment-rows', '/all-purchases', '/affiliate-links', { to: '/payments/logs', label: 'Razorpay' }] },
     { title: 'Team', items: [{ to: '/performance', label: 'Performance' }, '/team-members', '/tasks', '/requests', '/attendance'] },
     // Automation as in Pride: Funnels and Workflows under it
@@ -169,7 +179,7 @@ export const menuLayouts: Record<string, { title: string; items: LayoutItem[] }[
   // All businesses (Manifest Anything + Personal Branding): Manifest Anything's menu, and Personal Branding's podcasts
   'manifest:all': [
     { title: 'Overview', items: ['/dashboard', '/my-day', { to: '/meetings', label: 'Calendar' }] },
-    { title: 'Students', items: ['/leads', '/customers', '/inner-circle', '/subscriptions', '/access-review', '/course-reports', '/webinars', '/consultations', '/follow-ups'] },
+    { title: 'Students', items: ['/leads', '/customers', '/course-catalog', '/inner-circle', '/subscriptions', '/access-review', '/course-reports', '/webinars', '/consultations', '/follow-ups'] },
     { title: 'Billing', items: [{ to: '/tm-payments', label: 'Invoices', icon: FileText }, '/tm-payment-rows', '/all-purchases', '/affiliate-links', { to: '/payments/logs', label: 'Razorpay' }] },
     { title: 'Personal Branding', items: [{ to: '/booking-list', label: 'Podcasts' }, { to: '/invoices', label: 'Podcast invoices' }, { to: '/invoice-payments', label: 'Podcast payments' }] },
     { title: 'Team', items: [{ to: '/performance', label: 'Performance' }, '/team-members', '/tasks', '/requests', '/attendance'] },
@@ -223,6 +233,8 @@ export const pageMeta: Record<string, { title: string; crumb: string; icon: Luci
   '/all-purchases': { title: 'Purchases', crumb: 'Paid, given free and added in the CRM', icon: ShoppingBag },
   '/affiliate-links': { title: 'Affiliate links', crumb: 'Links for a course, and the purchases they brought', icon: Link2 },
   '/teams-roles': { title: 'Teams & Roles', crumb: 'Teams, roles & KRAs', icon: Users2 },
+  '/services': { title: 'Courses', crumb: 'Services: what students buy on TagMango', icon: Package },
+  '/courses': { title: 'Courses', crumb: 'Courses and the services that open them', icon: BookOpen },
   '/inner-circle': { title: 'Inner Circle', crumb: 'Inner Circle members', icon: Crown },
   '/access-review': { title: 'Rectify Data', crumb: 'TagMango manual accesses: subscription, free or course', icon: ShieldCheck },
   '/subscriptions': { title: 'Subscriptions', crumb: '6-month and 1-year plans', icon: Repeat },

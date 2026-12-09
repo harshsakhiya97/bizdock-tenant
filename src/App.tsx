@@ -25,6 +25,10 @@ import { MyDayPage } from '@/pages/MyDay'
 import { LeadPage } from '@/leads/LeadPage'
 import { CourseGroupPage } from '@/courses/CourseGroupPage'
 import { CourseReportsPage } from '@/courses/CourseReportsPage'
+import { ServicesPage } from '@/courses/ServicesPage'
+import { ServiceDetailPage } from '@/courses/ServiceDetailPage'
+import { CoursesCatalogPage } from '@/courses/CoursesCatalogPage'
+import { CourseEditorPage } from '@/courses/CourseEditorPage'
 import { SubscriptionsPage } from '@/subscriptions/SubscriptionsPage'
 import { AccessReviewPage } from '@/subscriptions/AccessReviewPage'
 import { BookingCalendarPage } from '@/bookings/BookingCalendarPage'
@@ -132,6 +136,10 @@ export default function App() {
                 <Route path="/customers/:id" element={<RequirePermission area="leads"><LeadPage /></RequirePermission>} />
                 <Route path="/access-review" element={<AccessReviewPage />} />
                 <Route path="/subscriptions" element={<RequirePermission area="leads"><SubscriptionsPage /></RequirePermission>} />
+                <Route path="/services" element={<RequirePermission area="leads"><ServicesPage /></RequirePermission>} />
+                <Route path="/services/:id" element={<RequirePermission area="leads"><ServiceDetailPage /></RequirePermission>} />
+                <Route path="/courses" element={<RequirePermission area="leads"><CoursesCatalogPage /></RequirePermission>} />
+                <Route path="/courses/:id" element={<RequirePermission area="leads"><CourseEditorPage /></RequirePermission>} />
                 <Route path="/course-reports" element={<RequirePermission area="leads"><CourseReportsPage /></RequirePermission>} />
                 <Route path="/major-courses/:group" element={<RequirePermission area="leads"><CourseGroupPage /></RequirePermission>} />
                 <Route path="/invoices" element={<RequirePermission module="bookings"><InvoicesPage /></RequirePermission>} />

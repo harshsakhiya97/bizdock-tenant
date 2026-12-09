@@ -67,7 +67,9 @@ export function MastersPage() {
   const studios = !single && businesses.some((b) => isStudioType(b.type))
   // its Paid Podcast business sells services (podcast packages)
   const podcast = businesses.some((b) => b.type === BT.PAID_PODCAST)
-  const tabs = TABS.map((t) => (t.id === 'goods' ? { ...t, label: term(t.label) } : t)).filter((t) => (webinar || !WEBINAR_TABS.includes(t.id)) && (brandDeals || t.id !== 'deal_steps') && (studios || t.id !== 'podcast_studios') && !(single && SINGLE_HIDDEN.includes(t.id) && !(podcast && t.id === 'products')))
+  // the courses (TagMango services) have their own page in the side menu (Courses → Services): not here
+  const ownServices = !!useTenant().extra_pages?.includes('/services')
+  const tabs = TABS.map((t) => (t.id === 'goods' ? { ...t, label: term(t.label) } : t)).filter((t) => (webinar || !WEBINAR_TABS.includes(t.id)) && (brandDeals || t.id !== 'deal_steps') && (studios || t.id !== 'podcast_studios') && !(single && SINGLE_HIDDEN.includes(t.id) && !(podcast && t.id === 'products')) && !(ownServices && t.id === 'goods'))
   const tab = (tabs.find((t) => t.id === params.get('tab'))?.id ?? 'overview') as Tab
   const [notice, setNotice] = useState<{ ok?: string; error?: string }>({})
   const go = (t: Tab) => {
@@ -92,7 +94,7 @@ export function MastersPage() {
             ))}
           </div>
         </div>
-        {tab === 'overview' && <Overview go={go} webinar={webinar} brandDeals={brandDeals} studios={studios} />}
+        {tab === 'overview' && <Overview go={go} webinar={webinar && !ownServices} brandDeals={brandDeals} studios={studios} />}
         {tab === 'companies' && <CompaniesTab canEdit={canEdit} onNotice={onNotice} />}
         {tab === 'business_types' && <BusinessTypesTab canEdit={canEdit} onNotice={onNotice} />}
         {tab === 'products' && <ProductsTab key="services" canEdit={canEdit} onNotice={onNotice} />}
@@ -193,10 +195,25 @@ function Overview({ go, webinar, brandDeals, studios }: { go: (t: Tab) => void; 
   )
 }
 
-function ProductsTab({ canEdit, onNotice, kind = 'service' }: { canEdit: boolean; onNotice: (n: { ok?: string; error?: string }) => void; kind?: ProductRow['kind'] }) {
+export function ProductsTab({
+  canEdit,
+  onNotice,
+  kind = 'service',
+  names,
+  opens,
+}: {
+  canEdit: boolean
+  onNotice: (n: { ok?: string; error?: string }) => void
+  kind?: ProductRow['kind']
+  /** other words for the list (Courses → Services: "service" / "Services") */
+  names?: { one: string; many: string }
+  /** how many courses each one opens (Courses → Services) */
+  opens?: Map<string, number>
+}) {
   const term = useTerm()
-  const word = kind === 'product' ? term('product') : 'service'
-  const Words = kind === 'product' ? term('Products') : 'Services'
+  const word = names?.one ?? (kind === 'product' ? term('product') : 'service')
+  const Words = names?.many ?? (kind === 'product' ? term('Products') : 'Services')
+  const One = word.charAt(0).toUpperCase() + word.slice(1)
   const tenant = useTenant()
   const { businesses } = useAuth()
   const { selected, sub } = useBusiness()
@@ -263,11 +280,12 @@ function ProductsTab({ canEdit, onNotice, kind = 'service' }: { canEdit: boolean
           <table className="table">
             <thead>
               <tr>
-                <th>{kind === 'product' ? term('Product') : 'Service'}</th>
+                <th>{names ? One : kind === 'product' ? term('Product') : 'Service'}</th>
                 {!selected && <th>Business</th>}
                 <th className="right">Price</th>
                 <th>GST</th>
                 <th className="right">With GST</th>
+                {opens && <th className="right" title="Courses (recordings) this service opens on TagMango">Courses</th>}
                 {courses && <th>Major course</th>}
                 {courses && <th className="right">Level</th>}
                 <th>Status</th>
@@ -292,6 +310,7 @@ function ProductsTab({ canEdit, onNotice, kind = 'service' }: { canEdit: boolean
                     <td className="right nowrap">{money(p.price)}</td>
                     <td>{p.gst_applicable ? `${Number(p.gst_rate)}%` : <span className="muted">No GST</span>}</td>
                     <td className="right nowrap">{money(total)}</td>
+                    {opens && <td className="right">{opens.get(p.id) ?? <span className="muted">0</span>}</td>}
                     {courses && <td>{p.course_group ?? <span className="muted">—</span>}</td>}
                     {courses && <td className="right">L{p.level ?? 0}</td>}
                     <td>
@@ -345,7 +364,7 @@ function ProductsTab({ canEdit, onNotice, kind = 'service' }: { canEdit: boolean
 }
 
 /** A TagMango course's level (its other details come from TagMango and stay read only here) */
-function LevelDrawer({ course, groups, onClose, onSaved }: { course: ProductRow; groups: string[]; onClose: () => void; onSaved: (msg: string) => void }) {
+export function LevelDrawer({ course, groups, onClose, onSaved }: { course: ProductRow; groups: string[]; onClose: () => void; onSaved: (msg: string) => void }) {
   const [level, setLevel] = useState(String(course.level ?? 0))
   const [group, setGroup] = useState<string | null>(course.course_group ?? null)
   const [busy, setBusy] = useState(false)
