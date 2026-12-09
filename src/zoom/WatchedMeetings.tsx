@@ -1,15 +1,31 @@
 import { useEffect, useState } from 'react'
-import { Plus, Trash2 } from 'lucide-react'
+import { History, Plus, Trash2 } from 'lucide-react'
 import { Button } from '@/components/Button'
 import { Hint, Label, TextInput } from '@/components/Field'
 import { SearchSelect } from '@/components/SearchSelect'
 import { ConfirmModal } from '@/components/ui'
+import { Modal } from '@/components/Modal'
 import { listMemberOptions } from '@/leads/api'
 import type { MemberOption } from '@/leads/types'
 import { db } from '@/lib/supabase'
 import { useTenant } from '@/tenant/useTenant'
 
 type Watched = { id: string; zoom_meeting_id: string; member_id: string }
+/** a cloud recording of a watched meeting ID on Zoom (Import past recordings) */
+type Past = { uuid: string; topic: string; start_time: string; duration: number; size: number; ready: boolean; imported: boolean }
+
+async function zoomCall<T>(body: Record<string, unknown>): Promise<T> {
+  const { data, error } = await db().functions.invoke('zoom', { body })
+  if (error || data?.error) {
+    const ctx = (error as { context?: Response } | null)?.context
+    const payload = ctx && typeof ctx.json === 'function' ? await ctx.json().catch(() => null) : null
+    throw new Error(String(payload?.error ?? data?.error ?? error?.message ?? 'Something went wrong'))
+  }
+  return data as T
+}
+const when = (iso: string) =>
+  new Date(iso).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' })
+const mb = (n: number) => (n >= 1024 ** 3 ? `${(n / 1024 ** 3).toFixed(2)} GB` : `${Math.max(1, Math.round(n / 1024 ** 2))} MB`)
 
 /** 82320530268 → 823 2053 0268 */
 const showId = (id: string) => (id.length === 11 ? `${id.slice(0, 3)} ${id.slice(3, 7)} ${id.slice(7)}` : id.length === 10 ? `${id.slice(0, 3)} ${id.slice(3, 6)} ${id.slice(6)}` : id)
@@ -28,6 +44,38 @@ export function WatchedMeetings({ integrationId }: { integrationId: string }) {
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [removing, setRemoving] = useState<Watched | null>(null)
+  // Import past recordings: one watched meeting ID's recordings on Zoom (last 60 days), tick → import
+  const [past, setPast] = useState<{ row: Watched; list: Past[] | null; error?: string } | null>(null)
+  const [pick, setPick] = useState<Set<string>>(new Set())
+  const [importing, setImporting] = useState(false)
+  const [done, setDone] = useState<string | null>(null)
+
+  async function openPast(row: Watched) {
+    setPast({ row, list: null })
+    setPick(new Set())
+    setDone(null)
+    try {
+      const r = await zoomCall<{ recordings: Past[] }>({ action: 'past_list', integration_id: integrationId, zoom_meeting_id: row.zoom_meeting_id })
+      setPast({ row, list: r.recordings })
+    } catch (e) {
+      setPast({ row, list: [], error: (e as Error).message })
+    }
+  }
+  async function importPast() {
+    if (!past || !pick.size) return
+    setImporting(true)
+    try {
+      const r = await zoomCall<{ imported: number }>({ action: 'past_import', integration_id: integrationId, zoom_meeting_id: past.row.zoom_meeting_id, uuids: [...pick] })
+      setDone(`${r.imported} recording${r.imported === 1 ? '' : 's'} imported into ${nameOf(past.row.member_id)}’s account: video, AI summary and transcript follow in a few minutes.`)
+      setPick(new Set())
+      const again = await zoomCall<{ recordings: Past[] }>({ action: 'past_list', integration_id: integrationId, zoom_meeting_id: past.row.zoom_meeting_id })
+      setPast({ row: past.row, list: again.recordings })
+    } catch (e) {
+      setPast({ ...past, error: (e as Error).message })
+    } finally {
+      setImporting(false)
+    }
+  }
 
   async function load() {
     const { data, error: e } = await db()
@@ -83,6 +131,9 @@ export function WatchedMeetings({ integrationId }: { integrationId: string }) {
             <div key={r.id} className="zw-row">
               <span className="zw-id">{showId(r.zoom_meeting_id)}</span>
               <span className="zw-member">{nameOf(r.member_id)}</span>
+              <button type="button" className="btn btn-outline btn-sm" title="Recordings of this meeting from before it was added" onClick={() => void openPast(r)}>
+                <History size={14} /> Import past
+              </button>
               <button type="button" className="btn btn-ghost btn-sm" title="Remove" onClick={() => setRemoving(r)}>
                 <Trash2 size={14} />
               </button>
@@ -105,6 +156,68 @@ export function WatchedMeetings({ integrationId }: { integrationId: string }) {
         </Button>
       </div>
       {error && <p className="err-text">{error}</p>}
+      <Modal
+        open={!!past}
+        onClose={() => setPast(null)}
+        width={640}
+        title={past ? `Import past recordings · ${showId(past.row.zoom_meeting_id)}` : ''}
+        footer={
+          past?.list?.some((x) => !x.imported && x.ready) ? (
+            <>
+              <Button variant="outline" onClick={() => setPast(null)}>
+                Close
+              </Button>
+              <div className="foot-end">
+                <Button onClick={() => void importPast()} disabled={importing || !pick.size}>
+                  {importing ? 'Importing…' : `Import ${pick.size || ''} recording${pick.size === 1 ? '' : 's'}`}
+                </Button>
+              </div>
+            </>
+          ) : undefined
+        }
+      >
+        <p className="muted small" style={{ marginTop: 0 }}>
+          Cloud recordings of this meeting on Zoom from the last 60 days. Each one you import becomes a Done meeting in {past ? nameOf(past.row.member_id) : ''}’s account, with video, AI summary and transcript — like a new recording.
+        </p>
+        {done && <div className="alert alert-success" style={{ marginBottom: 10 }}>{done}</div>}
+        {past?.error && <div className="alert alert-error" style={{ marginBottom: 10 }}>{past.error}</div>}
+        {past && past.list === null ? (
+          <p className="muted small">Asking Zoom…</p>
+        ) : past && !past.list?.length && !past.error ? (
+          <p className="muted small">No cloud recordings of this meeting on Zoom in the last 60 days.</p>
+        ) : (
+          <div className="int-accounts">
+            {past?.list?.map((x) => (
+              <label key={x.uuid} className="int-account" style={{ cursor: x.imported || !x.ready ? 'default' : 'pointer' }}>
+                <input
+                  type="checkbox"
+                  disabled={x.imported || !x.ready}
+                  checked={x.imported || pick.has(x.uuid)}
+                  onChange={() =>
+                    setPick((s) => {
+                      const n = new Set(s)
+                      if (n.has(x.uuid)) n.delete(x.uuid)
+                      else n.add(x.uuid)
+                      return n
+                    })
+                  }
+                />
+                <span className="int-account-main">
+                  <b>{x.topic || 'Zoom meeting'}</b>
+                  <span className="muted small">
+                    {when(x.start_time)} · {x.duration} min{x.size ? ` · ${mb(x.size)}` : ''}
+                  </span>
+                </span>
+                {x.imported ? (
+                  <span className="badge badge-muted">Already in BizDock</span>
+                ) : !x.ready ? (
+                  <span className="badge badge-muted">Zoom is still processing it</span>
+                ) : null}
+              </label>
+            ))}
+          </div>
+        )}
+      </Modal>
       <ConfirmModal
         open={!!removing}
         icon={Trash2}

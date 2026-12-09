@@ -13,6 +13,17 @@ export type Release = {
 // Newest first. The first entry is shown as "Current".
 export const releases: Release[] = [
   {
+    version: '0.66',
+    date: '2026-12-09',
+    title: 'Zoom: Import past recordings; auto-import working again',
+    new: [
+      'System Connections → Zoom → account Settings → Auto-import recordings → Import past: that meeting ID’s cloud recordings on Zoom from the last 60 days; tick and import — each becomes a Done meeting with video, AI summary and transcript (and goes to Drive / out of Zoom when set).',
+    ],
+    fixed: [
+      'Auto-import recordings: new recordings from Zoom accounts connected with their own app come in again.',
+    ],
+  },
+  {
     version: '0.65',
     date: '2026-12-09',
     title: 'CEO Report, lead touchpoints, studio visits, auto category, lead research',
