@@ -21,6 +21,8 @@ type Data = {
   full: number
   part: number
   none: number
+  /** nothing billed (₹0 Inner Circle course, no subscription) */
+  zero?: number
   maa: number
   ss: number
   dmm: number
@@ -66,6 +68,7 @@ export function IcPage() {
         ask('full', 'Fully paid', 'Fully paid', data.full),
         ask('part', 'Partly paid', 'Partly paid', data.part),
         ask('none', 'No payment recorded', 'Nothing recorded', data.none),
+        ask('zero', 'No charge (₹0)', 'No charge (₹0)', data.zero ?? 0),
       ],
       at,
     )
@@ -163,6 +166,7 @@ export function IcPage() {
                   { name: 'Fully paid', value: data.full, color: C.new, onClick: () => money(1) },
                   { name: 'Partly paid', value: data.part, color: C.e6, onClick: () => money(2) },
                   { name: 'Nothing recorded', value: data.none, color: C.bad, onClick: () => money(3) },
+                  { name: 'No charge (₹0)', value: data.zero ?? 0, color: C.muted, onClick: () => money(4) },
                 ]}
               />
               <div className="mg-row-title">Today</div>
