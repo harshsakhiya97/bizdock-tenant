@@ -12,6 +12,8 @@ type Month = {
   other: number
   new: number
   free: number
+  /** of them, have Inner Circle (subscription or course) */
+  inner?: number
   first_revenue: number
   active: number
   renewed: number
@@ -76,6 +78,8 @@ export function MaaPage() {
   const status = (m: Month, at: number) =>
     people.openAt([ask(m.m, 'active', 'Active now', 'Active', m.active), ask(m.m, 'renewed', 'Renewed', 'Renewed', m.renewed), ask(m.m, 'ended', 'Ended, not renewed', 'Ended', m.ended)], at)
   const paidFree = (m: Month, at: number) => people.openAt([ask(m.m, 'paid', 'Paid', 'Paid', m.joined - m.free), ask(m.m, 'free', 'Free (₹0)', 'Free', m.free)], at)
+  const inner = (m: Month, at: number) =>
+    people.openAt([ask(m.m, 'no_inner', 'Not taken Inner Circle yet', 'Not taken', m.joined - (m.inner ?? 0)), ask(m.m, 'inner', 'Have taken Inner Circle', 'Taken', m.inner ?? 0)], at)
   const timing = (m: Month, at: number) =>
     people.openAt(
       [
@@ -182,6 +186,7 @@ export function MaaPage() {
             <StatCard icon={GraduationCap} tone="purple" value={n(sel.other)} label="From other courses" hint={`${pct(sel.other, sel.joined)}%`} onClick={() => sources(sel, 3)} />
             <StatCard icon={UserPlus} tone="success" value={n(sel.new)} label="MAA was their first purchase" hint={`${pct(sel.new, sel.joined)}% · new to us`} onClick={() => sources(sel, 4)} />
             <StatCard icon={Crown} tone="orange" value={n(sel.free)} label="Got MAA free (₹0)" hint={`${n(sel.joined - sel.free)} paid`} onClick={() => paidFree(sel, 1)} />
+            <StatCard icon={Crown} tone="warning" value={n(sel.joined - (sel.inner ?? 0))} label="Not taken Inner Circle yet" hint={`${n(sel.inner ?? 0)} have taken Inner Circle`} onClick={() => inner(sel, 0)} />
             <StatCard icon={IndianRupee} tone="teal" value={rs(sel.first_revenue)} label="Joining revenue" hint={`their first Academy purchase · ${rs(sel.revenue)} Academy sales this month`} />
             <StatCard icon={UserCheck} tone="success" value={n(sel.active)} label="Still active" hint={`of the ${n(sel.joined)} who joined`} onClick={() => status(sel, 0)} />
             <StatCard icon={Repeat} tone="info" value={n(sel.renewed)} label="Renewed" hint="2 or more terms" onClick={() => status(sel, 1)} />
