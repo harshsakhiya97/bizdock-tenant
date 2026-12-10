@@ -28,7 +28,7 @@ import { CourseReportsPage } from '@/courses/CourseReportsPage'
 import { DmmPage, MogPage, SampannPage } from '@/mgmt/SampannPage'
 import { ExpiredPage } from '@/mgmt/ExpiredPage'
 import { ProductPage } from '@/mgmt/ProductPage'
-import { OtherCoursesPage } from '@/mgmt/OtherCoursesPage'
+import { AadhyaaShaktiPage, AdvancedPage, DarkMeditationPage, OtherCoursesPage } from '@/mgmt/OtherCoursesPage'
 import { GrowthPage } from '@/mgmt/GrowthPage'
 import { MaaPage } from '@/mgmt/MaaPage'
 import { IcPage } from '@/mgmt/IcPage'
@@ -154,6 +154,9 @@ export default function App() {
                 <Route path="/mgmt/inner-circle" element={<RequirePermission module="mgmt_reports"><IcPage /></RequirePermission>} />
                 <Route path="/mgmt/expired" element={<RequirePermission module="mgmt_reports"><ExpiredPage /></RequirePermission>} />
                 <Route path="/mgmt/magic-of-gratitude" element={<RequirePermission module="mgmt_reports"><MogPage /></RequirePermission>} />
+                <Route path="/mgmt/dark-meditation" element={<RequirePermission module="mgmt_reports"><DarkMeditationPage /></RequirePermission>} />
+                <Route path="/mgmt/aadhyaa-shakti" element={<RequirePermission module="mgmt_reports"><AadhyaaShaktiPage /></RequirePermission>} />
+                <Route path="/mgmt/advanced-courses" element={<RequirePermission module="mgmt_reports"><AdvancedPage /></RequirePermission>} />
                 <Route path="/mgmt/other-courses" element={<RequirePermission module="mgmt_reports"><OtherCoursesPage /></RequirePermission>} />
                 <Route path="/mgmt/vision-board-2027" element={<RequirePermission module="mgmt_reports"><ProductPage name="VISION BOARD 2027" title="Vision Board" label="Vision Board 2027" prev={{ name: 'Power of Vision Board', label: 'Vision Board 2026' }} /></RequirePermission>} />
                 <Route path="/mgmt/growth" element={<RequirePermission module="mgmt_reports"><GrowthPage /></RequirePermission>} />
