@@ -1,174 +1,173 @@
-import { PageHead } from '@/components/ui'
+import { CalendarClock, CalendarX2, UserCheck } from 'lucide-react'
+import { PageHead, StatCard } from '@/components/ui'
 import { downloadCsv } from '@/lib/csv'
-import { Bars, C, Panel, Story, monthName, n, pct, usePeople, useRpc, type Point } from './parts'
+import { Bars, Panel, Story, monthName, n, pct, usePeople, useRpc, type Ask, type Point } from './parts'
 
-type Prog = { prog: 'ss' | 'academy' | 'inner'; ended: number; came_back: number; not_back: number; ending30: number; active: number }
-type Data = { today: string; programs: Prog[]; months: { m: string; ss: number; academy: number; inner: number }[] }
+type ProgKey = 'ss6' | 'ss1' | 'maa' | 'ic'
+type Prog = { prog: ProgKey; total: number; active: number; later: number; ending30: number; ending90: number; ending180: number; ended: number; came_back: number; not_back: number; renewed: number }
+type Data = { today: string; programs: Prog[]; months: ({ m: string } & Record<ProgKey, number>)[] }
 
-const NAME = { ss: 'Sampann Sadhana editions', academy: 'MAA', inner: 'Inner Circle' }
-const COLOR = { ss: C.e6, academy: C.e1, inner: C.brand }
+const PROG: Record<ProgKey, { name: string; color: string }> = {
+  ss6: { name: 'Sampann Sadhana 6-month', color: '#c9a227' },
+  ss1: { name: 'Sampann Sadhana 1-year', color: '#7b4fb3' },
+  maa: { name: 'MAA', color: '#3a7bd5' },
+  ic: { name: 'Inner Circle', color: '#8a1c3b' },
+}
+const ORDER: ProgKey[] = ['ss6', 'ss1', 'maa', 'ic']
 
-/** Expired & renewals (Amiett, CEO view): whose access ended, who came back, who didn't (retarget), who ends soon. */
+/** Expired & Renewals (Amiett, CEO view): for Sampann Sadhana 6-month / 1-year, MAA and Inner Circle — who is active, who ends soon, who ended and whether they came back. */
 export function ExpiredPage() {
-  const { data, error } = useRpc<Data>('mgmt_expiry', {}, [])
+  const { data, error } = useRpc<Data>('mgmt_renewals', {}, [])
   const people = usePeople()
-  const thisM = data?.today.slice(0, 7)
+  const thisM = data?.today.slice(0, 7) ?? ''
+  const progs = data?.programs ?? []
+  const sum = (k: keyof Omit<Prog, 'prog'>) => progs.reduce((s, p) => s + p[k], 0)
+  // Sampann Sadhana editions: someone can come back after an edition ends; MAA / Inner Circle: an ended membership was not renewed
+  const canComeBack = (p: ProgKey) => p === 'ss6' || p === 'ss1'
 
-  const ask = (p: Prog['prog'], what: 'ended' | 'came_back' | 'not_back' | 'ending30' | 'active' | 'month', title: string, month?: string) => {
-    const t = (x: string) => `${NAME[p]} · ${x}`
-    if (what === 'month') {
-      if (p === 'ss') return people.open({ title: t(title), kind: 'expiry', a: 'ss', b: month, dateLabel: 'Ends' })
-      return people.open({ title: t(title), kind: p, a: 'ending', b: month ?? null, dateLabel: 'Valid till' })
-    }
-    // a membership's people, several ways: switch buttons at the top of the list
-    const row = (data?.programs ?? []).find((x) => x.prog === p)
-    const v = (k: typeof what, x: string, tab: string, count?: number) =>
-      p === 'ss'
-        ? { title: t(x), kind: 'expiry', a: 'ss', b: k, dateLabel: 'Ends', tab, count }
-        : { title: t(x), kind: p, a: { ended: 'expired', not_back: 'expired', came_back: 'renewed', ending30: 'expiring30', active: 'active', month: 'ending' }[k], dateLabel: 'Valid till', tab, count }
-    const views =
-      p === 'ss'
-        ? [v('active', 'Active now', 'Active', row?.active), v('ended', 'Ended', 'Ended', row?.ended), v('came_back', 'Came back', 'Came back', row?.came_back), v('not_back', 'Not back', 'Not back', row?.not_back), v('ending30', 'Ending in 30 days', 'Ending in 30 days', row?.ending30)]
-        : [v('active', 'Active now', 'Active', row?.active), v('not_back', 'Ended, not renewed', 'Ended', row?.not_back), v('ending30', 'Ending in 30 days', 'Ending in 30 days', row?.ending30)]
-    const keys = p === 'ss' ? ['active', 'ended', 'came_back', 'not_back', 'ending30'] : ['active', what === 'ended' ? 'ended' : 'not_back', 'ending30']
-    const at = p === 'ss' ? keys.indexOf(what) : what === 'active' ? 0 : what === 'ending30' ? 2 : 1
-    people.openAt(views, Math.max(at, 0))
-    void title
+  const ask = (p: ProgKey, b: string, title: string, tab?: string, count?: number): Ask => ({ title: `${PROG[p].name} · ${title}`, kind: 'renew', a: p, b, dateLabel: 'Ends', tab, count })
+  const ending = (p: Prog, at: number) =>
+    people.openAt([ask(p.prog, 'ending30', 'End in the next 30 days', 'Next 30 days', p.ending30), ask(p.prog, 'ending90', 'End in the next 3 months', 'Next 3 months', p.ending90), ask(p.prog, 'ending180', 'End in the next 6 months', 'Next 6 months', p.ending180)], at)
+  const ended = (p: Prog, at: number) =>
+    people.openAt(
+      canComeBack(p.prog)
+        ? [ask(p.prog, 'ended', 'Ended', 'All ended', p.ended), ask(p.prog, 'came_back', 'Ended, came back', 'Came back', p.came_back), ask(p.prog, 'not_back', 'Ended, not back', 'Not back', p.not_back)]
+        : [ask(p.prog, 'ended', 'Ended, not renewed', 'Ended', p.ended)],
+      at,
+    )
+  const active = (p: Prog) => people.openAt([ask(p.prog, 'active', 'Active now', 'Active', p.active), ask(p.prog, 'renewed', 'Renewed', 'Renewed', p.renewed)], 0)
+  // a month across the four: switch buttons
+  const month = (m: string) => {
+    const row = data?.months.find((x) => x.m === m)
+    people.openAt(
+      ORDER.map((p) => ({ ...ask(p, 'month', `${m > thisM ? 'Ending' : m === thisM ? 'Ending / ended' : 'Ended'} in ${monthName(m)}`, PROG[p].name, row?.[p]), from: `${m}-01` })),
+      Math.max(ORDER.findIndex((p) => (row?.[p] ?? 0) > 0), 0),
+    )
   }
 
-  const progs = data?.programs ?? []
-  const notBack = progs.reduce((s, p) => s + p.not_back, 0)
-  const soon = progs.reduce((s, p) => s + p.ending30, 0)
   const points: Point[] = data
     ? [
         {
-          tone: notBack ? 'bad' : 'good',
+          tone: 'warn',
           text: (
             <>
-              <b>{n(notBack)}</b> people's access has ended and they have not come back: {progs.map((p) => `${NAME[p.prog]} ${n(p.not_back)}`).join(' · ')}.
+              <b>{n(sum('ending30'))}</b> memberships end in the next 30 days and <b>{n(sum('ending90'))}</b> in the next 3 months — {ORDER.map((k) => progs.find((p) => p.prog === k))
+                .filter((p): p is Prog => !!p && p.ending90 > 0)
+                .map((p) => `${PROG[p.prog].name} ${n(p.ending90)}`)
+                .join(', ')}
+              . Reach them before the date.
+            </>
+          ),
+        },
+        {
+          tone: 'bad',
+          text: (
+            <>
+              <b>{n(sum('not_back'))}</b> people's membership ended and they did not come back / renew: {progs.filter((p) => p.not_back).map((p) => `${PROG[p.prog].name} ${n(p.not_back)}`).join(', ')}. They already paid once — the easiest people to win back.
             </>
           ),
         },
         ...progs
-          .filter((p) => p.prog === 'ss' && p.ended)
+          .filter((p) => canComeBack(p.prog) && p.ended)
           .map<Point>((p) => ({
             tone: pct(p.came_back, p.ended) >= 50 ? 'good' : 'warn',
             text: (
               <>
-                Of <b>{n(p.ended)}</b> Sampann Sadhana editions that ended, <b>{n(p.came_back)}</b> ({pct(p.came_back, p.ended)}%) came back for another batch or edition.
+                {PROG[p.prog].name}: of {n(p.ended)} ended, <b>{n(p.came_back)}</b> ({pct(p.came_back, p.ended)}%) came back for another batch or edition.
               </>
             ),
           })),
-        {
-          tone: soon ? 'warn' : 'flat',
-          text: (
-            <>
-              <b>{n(soon)}</b> more end in the next 30 days — reach them before their access stops.
-            </>
-          ),
-        },
-        { tone: 'info', text: <>These people already paid us once. A renewal message or call to them costs far less than finding a new student.</> },
       ]
     : []
 
   const exportCsv = () => {
-    const out: unknown[][] = [['Membership', 'Active', 'Ended', 'Came back', 'Not back (retarget)', 'Ending in 30 days']]
-    for (const p of progs) out.push([NAME[p.prog], p.active, p.ended, p.came_back, p.not_back, p.ending30])
+    const out: unknown[][] = [['Membership', 'Active now', 'End in 30 days', 'End in 3 months', 'End in 6 months', 'Ended', 'Came back', 'Not back / not renewed', 'Renewed (ever)']]
+    for (const p of progs) out.push([PROG[p.prog].name, p.active, p.ending30, p.ending90, p.ending180, p.ended, canComeBack(p.prog) ? p.came_back : '', p.not_back, p.renewed])
     downloadCsv(out, 'expired-and-renewals')
   }
 
+  const num = (value: number, go: () => void, cls = '') =>
+    value ? (
+      <span className={`mg-num ${cls}`} onClick={go}>
+        {n(value)}
+      </span>
+    ) : (
+      <span className="muted">0</span>
+    )
+
   return (
     <>
-      <PageHead title="Expired & Renewals" subtitle="Sampann Sadhana editions, MAA and Inner Circle: whose access ended, who came back, who to retarget, and who ends soon." onExport={exportCsv} />
+      <PageHead title="Expired & Renewals" subtitle="Sampann Sadhana 6-month and 1-year, MAA and Inner Circle: who is active, whose membership ends soon, and who ended and didn't come back." onExport={exportCsv} />
       {error && <div className="alert alert-error small">{error}</div>}
       {!data ? (
         <div className="card empty">Loading…</div>
       ) : (
         <>
-          <Story title={`${n(notBack)} people to win back · ${n(soon)} ending in 30 days`} points={points} />
-          <section className="panel">
-            <div className="table-wrap">
-              <table className="table">
-                <thead>
-                  <tr>
-                    <th>Membership</th>
-                    <th className="num">Active now</th>
-                    <th className="num">Ended</th>
-                    <th className="num">Came back</th>
-                    <th className="num">Not back — retarget</th>
-                    <th className="num">Ending in 30 days</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {progs.map((p) => (
-                    <tr key={p.prog}>
-                      <td>
-                        <b>{NAME[p.prog]}</b>
-                      </td>
-                      <td className="num">
-                        <span className="mg-num" onClick={() => ask(p.prog, 'active', 'Active now')}>{n(p.active)}</span>
-                      </td>
-                      <td className="num">
-                        <span className="mg-num" onClick={() => ask(p.prog, 'ended', 'Ended')}>{n(p.ended)}</span>
-                      </td>
-                      <td className="num">
-                        {p.prog === 'ss' ? (
-                          <span className="mg-num" onClick={() => ask(p.prog, 'came_back', 'Came back')}>{n(p.came_back)}</span>
-                        ) : (
-                          <span className="muted small">renewals count as active</span>
-                        )}
-                      </td>
-                      <td className="num">
-                        <span className="mg-num text-danger" onClick={() => ask(p.prog, 'not_back', 'Not back')}>{n(p.not_back)}</span>
-                      </td>
-                      <td className="num">
-                        <span className="mg-num" onClick={() => ask(p.prog, 'ending30', 'Ending in 30 days')}>{n(p.ending30)}</span>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </section>
+          <Story title={`${n(sum('ending30'))} ending in 30 days · ${n(sum('not_back'))} to win back`} points={points} />
+
+          <div className="stat-grid">
+            <StatCard icon={UserCheck} tone="success" value={n(sum('active'))} label="Active memberships" hint="all four together" />
+            <StatCard icon={CalendarClock} tone="warning" value={n(sum('ending30'))} label="End in the next 30 days" />
+            <StatCard icon={CalendarClock} tone="warning" value={n(sum('ending90'))} label="End in the next 3 months" />
+            <StatCard icon={CalendarClock} tone="orange" value={n(sum('ending180'))} label="End in the next 6 months" />
+            <StatCard className="mg-stat-left" icon={CalendarX2} tone="danger" value={n(sum('not_back'))} label="Ended, didn't come back" hint="win them back" />
+          </div>
+
           <div style={{ marginTop: 16 }}>
-            <Panel title="Endings month by month" hint="Past months: ended · coming months: due to end. Click a number in the table for the people.">
-              <Bars
-                legend={(['ss', 'academy', 'inner'] as const).map((p) => ({ name: NAME[p], color: COLOR[p] }))}
-                bars={data.months.map((m) => ({
-                  label: monthName(m.m),
-                  note: thisM && m.m > thisM ? 'coming' : undefined,
-                  parts: (['ss', 'academy', 'inner'] as const).map((p) => ({ value: m[p], color: COLOR[p], name: NAME[p] })),
-                }))}
-              />
-              <div className="table-wrap" style={{ marginTop: 14 }}>
-                <table className="table table-compact">
+            <Panel title="By membership" hint="Click a number for the people">
+              <div className="table-wrap">
+                <table className="table mg-table">
                   <thead>
                     <tr>
-                      <th>Month</th>
-                      {(['ss', 'academy', 'inner'] as const).map((p) => (
-                        <th key={p} className="num">
-                          {NAME[p]}
-                        </th>
-                      ))}
+                      <th>Membership</th>
+                      <th className="num">Active now</th>
+                      <th className="num">End in 30 days</th>
+                      <th className="num">End in 3 months</th>
+                      <th className="num">End in 6 months</th>
+                      <th className="num">Ended</th>
+                      <th className="num">Came back</th>
+                      <th className="num">Didn&apos;t come back / renew</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {[...data.months].reverse().map((m) => (
-                      <tr key={m.m}>
-                        <td>
-                          {monthName(m.m)}
-                          {thisM && m.m > thisM && <span className="badge badge-warning" style={{ marginLeft: 6 }}>coming</span>}
-                        </td>
-                        {(['ss', 'academy', 'inner'] as const).map((p) => (
-                          <td key={p} className="num">
-                            {m[p] ? <span className="mg-num" onClick={() => ask(p, 'month', `Ending in ${monthName(m.m)}`, m.m)}>{n(m[p])}</span> : '—'}
+                    {ORDER.map((k) => progs.find((p) => p.prog === k))
+                      .filter((p): p is Prog => !!p)
+                      .map((p) => (
+                        <tr key={p.prog}>
+                          <td>
+                            <span style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 3, background: PROG[p.prog].color, marginRight: 8 }} />
+                            <b>{PROG[p.prog].name}</b>
                           </td>
-                        ))}
-                      </tr>
-                    ))}
+                          <td className="num">{num(p.active, () => active(p))}</td>
+                          <td className="num">{num(p.ending30, () => ending(p, 0))}</td>
+                          <td className="num">{num(p.ending90, () => ending(p, 1))}</td>
+                          <td className="num">{num(p.ending180, () => ending(p, 2))}</td>
+                          <td className="num">{num(p.ended, () => ended(p, 0))}</td>
+                          <td className="num">{canComeBack(p.prog) ? <>{num(p.came_back, () => ended(p, 1))} {p.ended ? <span className="muted small">{pct(p.came_back, p.ended)}%</span> : null}</> : <span className="muted small">—</span>}</td>
+                          <td className="num">{num(p.not_back, () => ended(p, canComeBack(p.prog) ? 2 : 0), 'text-danger')}</td>
+                        </tr>
+                      ))}
                   </tbody>
                 </table>
               </div>
+              <div className="muted small" style={{ marginTop: 8 }}>
+                Sampann Sadhana: "came back" = bought a batch or another edition again. MAA / Inner Circle: renewing extends the membership, so an ended one was not renewed.
+              </div>
+            </Panel>
+          </div>
+
+          <div style={{ marginTop: 16 }}>
+            <Panel title="Month by month" hint="Last 6 months: ended · this and the next 6 months: ending. Click a bar for the people">
+              <Bars
+                legend={ORDER.map((k) => ({ name: PROG[k].name, color: PROG[k].color }))}
+                bars={data.months.map((m) => ({
+                  label: monthName(m.m),
+                  note: m.m > thisM ? 'coming' : m.m === thisM ? 'now' : undefined,
+                  tip: `${monthName(m.m)}: ${ORDER.map((k) => `${PROG[k].name} ${n(m[k])}`).join(' · ')} · click for the list`,
+                  onClick: () => month(m.m),
+                  parts: ORDER.map((k) => ({ value: m[k], color: PROG[k].color, name: PROG[k].name })),
+                }))}
+              />
             </Panel>
           </div>
         </>
