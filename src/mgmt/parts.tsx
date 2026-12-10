@@ -22,6 +22,9 @@ export const monthName = (m: string) => new Date(`${m}-01T00:00:00`).toLocaleDat
 /** change from b to a in %, rounded */
 export const change = (a: number, b: number) => (b ? Math.round(((a - b) / b) * 100) : 0)
 
+/** report functions the server keeps ready (public.mgmt_report) */
+const CACHED = ['mgmt_batches', 'mgmt_maa', 'mgmt_ic', 'mgmt_renewals', 'mgmt_growth', 'mgmt_product', 'mgmt_group']
+
 export function useRpc<T>(fn: string, args: Record<string, unknown>, deps: unknown[]) {
   const tenant = useTenant()
   const [data, setData] = useState<T | null>(null)
@@ -30,8 +33,12 @@ export function useRpc<T>(fn: string, args: Record<string, unknown>, deps: unkno
     let live = true
     setData(null)
     setError(null)
-    db()
-      .rpc(fn, { p_tenant: tenant.id, ...args })
+    // the reports are kept ready on the server (refreshed in the background): read the ready one
+    const arg = Object.values(args)[0]
+    const call = CACHED.includes(fn) && arg !== ''
+      ? db().rpc('mgmt_report', { p_tenant: tenant.id, p_fn: fn, p_arg: arg == null ? '' : String(arg) })
+      : db().rpc(fn, { p_tenant: tenant.id, ...args })
+    call
       .then(({ data: d, error: e }) => {
         if (!live) return
         if (e) setError(e.message)
