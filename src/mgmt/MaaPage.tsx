@@ -54,6 +54,8 @@ const daysIn = (m: string) => new Date(Number(m.slice(0, 4)), Number(m.slice(5, 
 /** MAA (Amiett, CEO view): month by month like the Sampann Sadhana batches — who joined, where from, paid or free, renewed or ended. */
 export function MaaPage() {
   const { data, error } = useRpc<Data>('mgmt_maa', {}, [])
+  // Sampann Sadhana batches: of each batch's participants, who has taken MAA and who hasn't (same numbers as its batch table)
+  const ssb = useRpc<{ batches: { batch: number; close: string | null; participants: number; academy: number }[] }>('mgmt_batches', { p_prog: 'ss' }, [])
   const people = usePeople()
   const [pick, setPick] = useState<string | null>(null)
 
@@ -244,36 +246,51 @@ export function MaaPage() {
           )}
 
           <div style={{ marginTop: 16 }}>
-            <Panel title="From which Sampann Sadhana batch" hint="Members who came from Sampann Sadhana, by the last batch they were in before joining MAA">
-              <div className="table-wrap">
-                <table className="table table-compact mg-table">
-                  <thead>
-                    <tr>
-                      <th>Batch</th>
-                      <th className="num">Participants</th>
-                      <th className="num">Took MAA</th>
-                      <th className="num">Took MAA within 30 days</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {data.ss_batches.map((b) => (
-                      <tr key={b.batch}>
-                        <td>
-                          <b>Batch {b.batch}</b>
-                        </td>
-                        <td className="num">{b.participants != null ? n(b.participants) : '—'}</td>
-                        <td className="num">
-                          <span className="mg-num" onClick={() => people.open(ask('all', `ssbatch:${b.batch}`, `From Sampann Sadhana Batch ${b.batch}`))}>
-                            {n(b.members)}
-                          </span>{' '}
-                          {b.participants ? <span className="muted small">{pct(b.members, b.participants)}%</span> : null}
-                        </td>
-                        <td className="num">{n(b.within30)}</td>
+            <Panel title="Sampann Sadhana batches: took MAA or not" hint="Of each batch's participants, how many have taken MAA and how many haven't — click a number for the people">
+              {!ssb.data ? (
+                <div className="empty">Loading…</div>
+              ) : (
+                <div className="table-wrap">
+                  <table className="table table-compact mg-table">
+                    <thead>
+                      <tr>
+                        <th>Batch</th>
+                        <th className="num">Participants</th>
+                        <th className="num">Took MAA</th>
+                        <th className="num">Not taken MAA</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                    </thead>
+                    <tbody>
+                      {[...ssb.data.batches].reverse().map((b) => {
+                        const views = (at: number) =>
+                          people.openAt(
+                            [
+                              { title: `Sampann Sadhana Batch ${b.batch} · Took MAA`, kind: 'ss', a: String(b.batch), b: 'academy', dateLabel: 'Registered', tab: 'Took MAA', count: b.academy },
+                              { title: `Sampann Sadhana Batch ${b.batch} · Not taken MAA`, kind: 'ss', a: String(b.batch), b: 'no_academy', dateLabel: 'Registered', tab: 'Not taken MAA', count: b.participants - b.academy },
+                            ],
+                            at,
+                          )
+                        return (
+                          <tr key={b.batch}>
+                            <td>
+                              <b>Batch {b.batch}</b>
+                              {!b.close && <span className="badge badge-warning" style={{ marginLeft: 6 }}>open</span>}
+                            </td>
+                            <td className="num">{n(b.participants)}</td>
+                            <td className="num">
+                              <span className="mg-num" onClick={() => views(0)}>{n(b.academy)}</span> <span className="muted small">{pct(b.academy, b.participants)}%</span>
+                            </td>
+                            <td className="num">
+                              <span className="mg-num text-danger" onClick={() => views(1)}>{n(b.participants - b.academy)}</span>{' '}
+                              <span className="muted small">{pct(b.participants - b.academy, b.participants)}%</span>
+                            </td>
+                          </tr>
+                        )
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
             </Panel>
           </div>
 
