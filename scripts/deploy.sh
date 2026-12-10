@@ -7,17 +7,22 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-if [ ! -f deploy.config ]; then
-  echo "No deploy.config here. Switch to the client's branch first, e.g.  git checkout deploy/pride"
+# another config for the same code (e.g. the BizDock Demo workspace):  DEPLOY_CONFIG=deploy.demo.config
+CONFIG="${DEPLOY_CONFIG:-deploy.config}"
+if [ ! -f "$CONFIG" ]; then
+  echo "No $CONFIG here. Switch to the client's branch first, e.g.  git checkout deploy/pride"
   exit 1
 fi
-# shellcheck disable=SC1091
-source ./deploy.config
+# shellcheck disable=SC1090
+source "./$CONFIG"
 : "${FTP_HOST:?FTP_HOST missing in deploy.config}" "${FTP_USER:?FTP_USER missing}" "${FTP_PATH:?FTP_PATH missing}" "${BASE_PATH:?BASE_PATH missing}"
 
 PASS="${FTP_PASS:-}"
 # the password file: the BizDock folder above (shared by all client folders), else this folder
-for f in ../deploy.password.local deploy.password.local; do
+# PASS_FILES in the config: another FTP account's password files (e.g. bizdock.in's local.password); ASK_PASSWORD="yes": typed in
+[ "${ASK_PASSWORD:-no}" = "yes" ] && PASS="" && SKIP_FILES=1
+for f in ${PASS_FILES:-../deploy.password.local deploy.password.local}; do
+  [ -n "${SKIP_FILES:-}" ] && break
   if [ -z "$PASS" ] && [ -s "$f" ]; then PASS="$(tr -d '\r\n' < "$f")"; fi
 done
 if [ -z "$PASS" ]; then read -rsp "FTP password for $FTP_USER@$FTP_HOST: " PASS; echo; fi
