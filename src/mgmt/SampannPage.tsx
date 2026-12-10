@@ -34,6 +34,8 @@ type Batch = {
   /** registrations by kind: single batch, and 6-month / 1-year editions bought to start at this batch */
   reg: Partial<Record<Via, Reg>>
   from_prev_single: number
+  /** carried forward from the last batch and have Academy */
+  from_prev_academy?: number
   from_prev_edition: number
   dropped_single: number
   dropped_edition: number
@@ -176,10 +178,10 @@ function BatchProgramPage({ prog }: { prog: BatchProg }) {
   }
 
   const exportCsv = () => {
-    const out: unknown[][] = [['Batch', 'Sale start', 'Sale end', 'Participants', 'Change %', 'New', 'Old', 'Carried forward from last batch', 'Carried forward %', 'Not carried forward', 'Have Academy', 'No Academy', 'Revenue (single)']]
+    const out: unknown[][] = [['Batch', 'Sale start', 'Sale end', 'Participants', 'Change %', 'New', 'Old', 'Carried forward from last batch', 'Carried forward %', 'Not carried forward', 'Have Academy', 'No Academy', 'Carried forward + Academy', 'Revenue (single)']]
     for (const b of all) {
       const p = all.find((x) => x.batch === b.batch - 1)
-      out.push([b.batch, b.open, b.close ?? '', b.participants, p && b.close ? change(b.participants, p.participants) : '', b.new, b.returning, p ? b.from_prev : '', p ? pct(b.from_prev, p.participants) : '', p && b.close ? b.dropped : '', b.academy, b.participants - b.academy, b.revenue])
+      out.push([b.batch, b.open, b.close ?? '', b.participants, p && b.close ? change(b.participants, p.participants) : '', b.new, b.returning, p ? b.from_prev : '', p ? pct(b.from_prev, p.participants) : '', p && b.close ? b.dropped : '', b.academy, b.participants - b.academy, p ? (b.from_prev_academy ?? 0) : '', b.revenue])
     }
     downloadCsv(out, `${P.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-batches`)
   }
@@ -425,6 +427,7 @@ function BatchProgramPage({ prog }: { prog: BatchProg }) {
                       <th className="num" title="People of the last batch who are not in this batch">Not carried forward</th>
                       <th className="num" title="Have Manifest Anything Academy (MAA)">Have Academy</th>
                       <th className="num" title="Never took Manifest Anything Academy">No Academy</th>
+                      <th className="num" title="Carried forward from the last batch and have Manifest Anything Academy">Carried fwd + Academy</th>
                       <th className="num">Revenue</th>
                     </tr>
                   </thead>
@@ -432,6 +435,33 @@ function BatchProgramPage({ prog }: { prog: BatchProg }) {
                     {[...all].reverse().map((b) => {
                       const p = all.find((x) => x.batch === b.batch - 1)
                       const ch = p ? change(b.participants, p.participants) : 0
+                      // a number in the table → its people (with the other side of the same column pair as switch buttons)
+                      const num = (value: number, go: () => void, cls = '') => (
+                        <span
+                          className={`mg-num ${cls}`}
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            go()
+                          }}
+                        >
+                          {n(value)}
+                        </span>
+                      )
+                      const newOld = (at: number) =>
+                        people.openAt([ask(b, 'new', 'New to Manifest Anything (first purchase ever)', 'New', b.new), ask(b, 'returning', 'Old: bought from us before', 'Old', b.returning)], at)
+                      const carried = (at: number) =>
+                        people.openAt(
+                          [
+                            ask(b, 'from_prev', `Carried forward from Batch ${b.batch - 1}`, 'Carried forward', b.from_prev),
+                            ask(b, 'dropped', `In Batch ${b.batch - 1}, not in Batch ${b.batch}`, 'Not carried forward', b.dropped),
+                          ],
+                          at,
+                        )
+                      const academy = (at: number) =>
+                        people.openAt(
+                          [ask(b, 'academy', 'Have Manifest Anything Academy (MAA)', 'Have Academy', b.academy), ask(b, 'no_academy', 'No Manifest Anything Academy (MAA)', 'No Academy', b.participants - b.academy)],
+                          at,
+                        )
                       return (
                         <tr key={b.batch} className={b.batch === sel.batch ? 'is-clickable is-active' : 'is-clickable'} onClick={() => setPick(b.batch)}>
                           <td>
@@ -442,19 +472,19 @@ function BatchProgramPage({ prog }: { prog: BatchProg }) {
                             {day(b.open)} – {b.close ? day(b.close) : 'now'}
                           </td>
                           <td className="num">
-                            <b>{n(b.participants)}</b>
+                            <b>{num(b.participants, () => open(b, 'all', 'Participants'))}</b>
                           </td>
                           <td className={`num ${ch > 0 ? 'text-success' : ch < 0 ? 'text-danger' : ''}`}>{p && b.close ? `${ch > 0 ? '+' : ''}${ch}%` : '—'}</td>
                           <td className="num">
-                            {n(b.new)} <span className="muted small">{pct(b.new, b.participants)}%</span>
+                            {num(b.new, () => newOld(0))} <span className="muted small">{pct(b.new, b.participants)}%</span>
                           </td>
                           <td className="num">
-                            {n(b.returning)} <span className="muted small">{pct(b.returning, b.participants)}%</span>
+                            {num(b.returning, () => newOld(1))} <span className="muted small">{pct(b.returning, b.participants)}%</span>
                           </td>
                           <td className="num">
                             {p ? (
                               <>
-                                {n(b.from_prev)} <span className="muted small">{pct(b.from_prev, p.participants)}%</span>
+                                {num(b.from_prev, () => carried(0))} <span className="muted small">{pct(b.from_prev, p.participants)}%</span>
                               </>
                             ) : (
                               '—'
@@ -463,16 +493,34 @@ function BatchProgramPage({ prog }: { prog: BatchProg }) {
                           <td className="num">
                             {p && b.close ? (
                               <>
-                                {n(b.dropped)} <span className="muted small">{pct(b.dropped, p.participants)}%</span>
+                                {num(b.dropped, () => carried(1))} <span className="muted small">{pct(b.dropped, p.participants)}%</span>
                               </>
                             ) : (
                               '—'
                             )}
                           </td>
                           <td className="num">
-                            {n(b.academy)} <span className="muted small">{pct(b.academy, b.participants)}%</span>
+                            {num(b.academy, () => academy(0))} <span className="muted small">{pct(b.academy, b.participants)}%</span>
                           </td>
-                          <td className="num">{n(b.participants - b.academy)}</td>
+                          <td className="num">{num(b.participants - b.academy, () => academy(1))}</td>
+                          <td className="num">
+                            {p ? (
+                              <>
+                                {num(b.from_prev_academy ?? 0, () =>
+                                  people.openAt(
+                                    [
+                                      ask(b, 'from_prev_academy', `Carried forward from Batch ${b.batch - 1} and have Academy`, 'Carried fwd + Academy', b.from_prev_academy ?? 0),
+                                      ask(b, 'from_prev', `Carried forward from Batch ${b.batch - 1}`, 'All carried forward', b.from_prev),
+                                    ],
+                                    0,
+                                  ),
+                                )}{' '}
+                                <span className="muted small">{pct(b.from_prev_academy ?? 0, b.from_prev)}%</span>
+                              </>
+                            ) : (
+                              '—'
+                            )}
+                          </td>
                           <td className="num">{rs(b.revenue)}</td>
                         </tr>
                       )
