@@ -36,6 +36,13 @@ export function ExpiredPage() {
       at,
     )
   const active = (p: Prog) => people.openAt([ask(p.prog, 'active', 'Active now', 'Active', p.active), ask(p.prog, 'renewed', 'Renewed', 'Renewed', p.renewed)], 0)
+  // a card: the same list for each of the four, with switch buttons
+  const across = (b: 'active' | 'ending30' | 'ending90' | 'ending180' | 'not_back', title: string) => {
+    const views = ORDER.map((k) => progs.find((p) => p.prog === k))
+      .filter((p): p is Prog => !!p)
+      .map((p) => ask(p.prog, b, title, PROG[p.prog].name, p[b]))
+    people.openAt(views, Math.max(views.findIndex((v) => (v.count ?? 0) > 0), 0))
+  }
   // a month across the four: switch buttons
   const month = (m: string) => {
     const row = data?.months.find((x) => x.m === m)
@@ -106,11 +113,11 @@ export function ExpiredPage() {
           <Story title={`${n(sum('ending30'))} ending in 30 days · ${n(sum('not_back'))} to win back`} points={points} />
 
           <div className="stat-grid">
-            <StatCard icon={UserCheck} tone="success" value={n(sum('active'))} label="Active memberships" hint="all four together" />
-            <StatCard icon={CalendarClock} tone="warning" value={n(sum('ending30'))} label="End in the next 30 days" />
-            <StatCard icon={CalendarClock} tone="warning" value={n(sum('ending90'))} label="End in the next 3 months" />
-            <StatCard icon={CalendarClock} tone="orange" value={n(sum('ending180'))} label="End in the next 6 months" />
-            <StatCard className="mg-stat-left" icon={CalendarX2} tone="danger" value={n(sum('not_back'))} label="Ended, didn't come back" hint="win them back" />
+            <StatCard icon={UserCheck} tone="success" value={n(sum('active'))} label="Active memberships" hint="all four together" onClick={() => across('active', 'Active now')} />
+            <StatCard icon={CalendarClock} tone="warning" value={n(sum('ending30'))} label="End in the next 30 days" onClick={() => across('ending30', 'End in the next 30 days')} />
+            <StatCard icon={CalendarClock} tone="warning" value={n(sum('ending90'))} label="End in the next 3 months" onClick={() => across('ending90', 'End in the next 3 months')} />
+            <StatCard icon={CalendarClock} tone="orange" value={n(sum('ending180'))} label="End in the next 6 months" onClick={() => across('ending180', 'End in the next 6 months')} />
+            <StatCard className="mg-stat-left" icon={CalendarX2} tone="danger" value={n(sum('not_back'))} label="Ended, didn't come back" hint="win them back" onClick={() => across('not_back', "Ended, didn't come back / renew")} />
           </div>
 
           <div style={{ marginTop: 16 }}>
