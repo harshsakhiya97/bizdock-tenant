@@ -34,8 +34,6 @@ type Batch = {
   /** registrations by kind: single batch, and 6-month / 1-year editions bought to start at this batch */
   reg: Partial<Record<Via, Reg>>
   from_prev_single: number
-  /** carried forward from the last batch and have Academy */
-  from_prev_academy?: number
   from_prev_edition: number
   dropped_single: number
   dropped_edition: number
@@ -178,10 +176,10 @@ function BatchProgramPage({ prog }: { prog: BatchProg }) {
   }
 
   const exportCsv = () => {
-    const out: unknown[][] = [['Batch', 'Sale start', 'Sale end', 'Participants', 'Change %', 'New', 'Old', 'Carried forward from last batch', 'Carried forward %', 'Not carried forward', 'Have Academy', 'No Academy', 'Carried forward + Academy', 'Revenue (single)']]
+    const out: unknown[][] = [['Batch', 'Sale start', 'Sale end', 'Participants', 'Change %', 'New', 'Old', 'Prev batch carried forward', 'Carried forward % of prev batch', 'Other old', 'Prev batch not carried forward', 'Have Academy', 'No Academy', 'Revenue (single)']]
     for (const b of all) {
       const p = all.find((x) => x.batch === b.batch - 1)
-      out.push([b.batch, b.open, b.close ?? '', b.participants, p && b.close ? change(b.participants, p.participants) : '', b.new, b.returning, p ? b.from_prev : '', p ? pct(b.from_prev, p.participants) : '', p && b.close ? b.dropped : '', b.academy, b.participants - b.academy, p ? (b.from_prev_academy ?? 0) : '', b.revenue])
+      out.push([b.batch, b.open, b.close ?? '', b.participants, p && b.close ? change(b.participants, p.participants) : '', b.new, b.returning, p ? b.from_prev : '', p ? pct(b.from_prev, p.participants) : '', b.returning - (p ? b.from_prev : 0), p && b.close ? b.dropped : '', b.academy, b.participants - b.academy, b.revenue])
     }
     downloadCsv(out, `${P.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-batches`)
   }
@@ -423,11 +421,11 @@ function BatchProgramPage({ prog }: { prog: BatchProg }) {
                       <th className="num">Change</th>
                       <th className="num" title="First purchase ever is this batch: never bought anything from us before">New</th>
                       <th className="num" title="Had bought from us before this batch (an earlier batch or any other course)">Old</th>
-                      <th className="num" title="People of the last batch who are in this batch too (and the % of the last batch)">Carried forward</th>
-                      <th className="num" title="People of the last batch who are not in this batch">Not carried forward</th>
+                      <th className="num" title="Old people who were in the previous batch too (and the % of the previous batch)">Prev batch carried forward</th>
+                      <th className="num" title="Old people who were not in the previous batch: came back from an earlier batch, or bought another course before">Other old</th>
+                      <th className="num" title="People of the previous batch who are not in this batch">Prev batch not carried forward</th>
                       <th className="num" title="Have Manifest Anything Academy (MAA)">Have Academy</th>
                       <th className="num" title="Never took Manifest Anything Academy">No Academy</th>
-                      <th className="num" title="Carried forward from the last batch and have Manifest Anything Academy">Carried fwd + Academy</th>
                       <th className="num">Revenue</th>
                     </tr>
                   </thead>
@@ -449,6 +447,17 @@ function BatchProgramPage({ prog }: { prog: BatchProg }) {
                       )
                       const newOld = (at: number) =>
                         people.openAt([ask(b, 'new', 'New to Manifest Anything (first purchase ever)', 'New', b.new), ask(b, 'returning', 'Old: bought from us before', 'Old', b.returning)], at)
+                      const otherOld = b.returning - (p ? b.from_prev : 0)
+                      // Old = previous batch carried forward + other old
+                      const oldParts = (at: number) =>
+                        people.openAt(
+                          [
+                            ask(b, 'returning', 'Old: bought from us before', 'All old', b.returning),
+                            ...(p ? [ask(b, 'from_prev', `Old: carried forward from Batch ${b.batch - 1}`, `From Batch ${b.batch - 1}`, b.from_prev)] : []),
+                            ask(b, 'other_old', p ? `Old: not in Batch ${b.batch - 1} (earlier batches or other courses)` : 'Old: bought from us before', 'Other old', otherOld),
+                          ],
+                          at,
+                        )
                       const carried = (at: number) =>
                         people.openAt(
                           [
@@ -484,11 +493,14 @@ function BatchProgramPage({ prog }: { prog: BatchProg }) {
                           <td className="num">
                             {p ? (
                               <>
-                                {num(b.from_prev, () => carried(0))} <span className="muted small">{pct(b.from_prev, p.participants)}%</span>
+                                {num(b.from_prev, () => oldParts(1))} <span className="muted small">{pct(b.from_prev, p.participants)}%</span>
                               </>
                             ) : (
                               '—'
                             )}
+                          </td>
+                          <td className="num">
+                            {num(otherOld, () => oldParts(p ? 2 : 1))} <span className="muted small">{pct(otherOld, b.participants)}%</span>
                           </td>
                           <td className="num">
                             {p && b.close ? (
@@ -503,24 +515,6 @@ function BatchProgramPage({ prog }: { prog: BatchProg }) {
                             {num(b.academy, () => academy(0))} <span className="muted small">{pct(b.academy, b.participants)}%</span>
                           </td>
                           <td className="num">{num(b.participants - b.academy, () => academy(1))}</td>
-                          <td className="num">
-                            {p ? (
-                              <>
-                                {num(b.from_prev_academy ?? 0, () =>
-                                  people.openAt(
-                                    [
-                                      ask(b, 'from_prev_academy', `Carried forward from Batch ${b.batch - 1} and have Academy`, 'Carried fwd + Academy', b.from_prev_academy ?? 0),
-                                      ask(b, 'from_prev', `Carried forward from Batch ${b.batch - 1}`, 'All carried forward', b.from_prev),
-                                    ],
-                                    0,
-                                  ),
-                                )}{' '}
-                                <span className="muted small">{pct(b.from_prev_academy ?? 0, b.from_prev)}%</span>
-                              </>
-                            ) : (
-                              '—'
-                            )}
-                          </td>
                           <td className="num">{rs(b.revenue)}</td>
                         </tr>
                       )
