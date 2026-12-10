@@ -1,12 +1,11 @@
-import { BookOpen, IndianRupee, Repeat, TrendingUp, UserPlus, Users } from 'lucide-react'
+import { BookOpen, IndianRupee, Repeat, UserPlus, Users } from 'lucide-react'
 import { useState } from 'react'
 import { PageHead, StatCard } from '@/components/ui'
 import { downloadCsv } from '@/lib/csv'
-import { Bars, C, Num, Panel, ShareBar, Story, day, n, pct, rs, usePeople, useRpc, type Ask, type Point } from './parts'
+import { Bars, C, Num, Panel, ShareBar, Story, day, monthName, n, pct, rs, usePeople, useRpc, type Ask, type Point } from './parts'
 
 type Course = { name: string; buyers: number; new: number; old: number; revenue: number; free: number; first: string; last: string }
 type Src = 'ic' | 'maa' | 'ss' | 'mog' | 'dmm' | 'other' | 'new'
-type After = 'ss' | 'mog' | 'maa' | 'ic'
 type Data = {
   today: string
   people: number
@@ -15,8 +14,7 @@ type Data = {
   repeat: number
   revenue: number
   src: Record<Src, number>
-  after: Record<After | 'any', number>
-  new_after: number
+  months: { m: string; people: number; new: number; revenue: number }[]
   courses: Course[]
 }
 
@@ -32,14 +30,8 @@ const SOURCES: { key: Src; name: string; tab: string; color: string }[] = [
   { key: 'other', name: 'Other courses only', tab: 'Other courses', color: C.repeat },
   { key: 'new', name: 'First purchase from us', tab: 'First purchase', color: C.new },
 ]
-const AFTER: { key: After; name: string }[] = [
-  { key: 'ss', name: 'Sampann Sadhana' },
-  { key: 'mog', name: 'Magic of Gratitude' },
-  { key: 'maa', name: 'MAA' },
-  { key: 'ic', name: 'Inner Circle' },
-]
 
-/** A group of courses (Amiett, CEO view): who bought, new or old, where they came from, what they bought later, course by course. */
+/** A group of courses (Amiett, CEO view): who bought, new or old, where they came from, month by month, course by course. */
 export function GroupPage({ group, title, subtitle, unit, byRevenue }: { group: Group; title: string; subtitle: string; unit: string; byRevenue?: boolean }) {
   const { data, error } = useRpc<Data>('mgmt_group', { p_group: group }, [group])
   const people = usePeople()
@@ -52,8 +44,15 @@ export function GroupPage({ group, title, subtitle, unit, byRevenue }: { group: 
   const everyone = (at: number) =>
     data && people.openAt([g('all', 'Everyone', 'All', data.people), g('new', 'New to Manifest Anything', 'New', data.new), g('old', 'Bought from us before', 'Old', data.old), g('repeat', `Came to 2+ ${units}`, `2+ ${units}`, data.repeat)], at)
   const sources = (at: number) => data && people.openAt(SOURCES.map((s) => g(`src:${s.key}`, s.name, s.tab, data.src[s.key])), at)
-  const later = (at: number) =>
-    data && people.openAt([g('after:any', 'Bought one of them later', 'Any', data.after.any), ...AFTER.map((a) => g(`after:${a.key}`, `Bought ${a.name} later`, a.name, data.after[a.key]))], at)
+  // one month's buyers: all / new
+  const month = (m: { m: string; people: number; new: number }, at: number) =>
+    people.openAt(
+      [
+        { title: `${title} · ${monthName(m.m)} · bought`, kind: 'group_month', a: group, b: 'all', from: `${m.m}-01`, dateLabel: 'Bought on', tab: 'All', count: m.people },
+        { title: `${title} · ${monthName(m.m)} · first purchase from us`, kind: 'group_month', a: group, b: 'new', from: `${m.m}-01`, dateLabel: 'Bought on', tab: 'New', count: m.new },
+      ],
+      at,
+    )
 
   const ask = (c: Course, b: string, t: string, tab?: string, count?: number): Ask => ({ title: `${c.name} · ${t}`, kind: 'product', a: c.name, b, dateLabel: 'Bought on', tab, count })
   const course = (c: Course, at: number) =>
@@ -78,15 +77,6 @@ export function GroupPage({ group, title, subtitle, unit, byRevenue }: { group: 
           text: (
             <>
               For <Num v={data.new} go={() => everyone(1)} /> ({pct(data.new, data.people)}%) this was their first purchase from us; <Num v={data.old} go={() => everyone(2)} /> had bought before.
-            </>
-          ),
-        },
-        {
-          tone: 'good',
-          text: (
-            <>
-              After it, <Num v={data.after.any} go={() => later(0)} /> ({pct(data.after.any, data.people)}%) bought Sampann Sadhana, Magic of Gratitude, MAA or Inner Circle; of the new people,{' '}
-              <Num v={data.new_after} go={() => people.open(g('new_after', 'New people who later bought a main program'))} /> did.
             </>
           ),
         },
@@ -138,7 +128,6 @@ export function GroupPage({ group, title, subtitle, unit, byRevenue }: { group: 
             <StatCard icon={Users} tone="info" value={n(data.people)} label="People" hint="each counted once" onClick={() => everyone(0)} />
             <StatCard icon={UserPlus} tone="success" value={n(data.new)} label="New to Manifest Anything" hint={`first purchase from us · ${pct(data.new, data.people)}%`} onClick={() => everyone(1)} />
             <StatCard icon={Repeat} tone="warning" value={n(data.repeat)} label={`Came to 2+ ${units}`} onClick={() => everyone(3)} />
-            <StatCard icon={TrendingUp} tone="purple" value={n(data.after.any)} label="Bought a main program later" hint="Sampann Sadhana, Magic of Gratitude, MAA or Inner Circle" onClick={() => later(0)} />
             <StatCard icon={IndianRupee} tone="teal" value={rs(data.revenue)} label="Revenue" onClick={() => everyone(0)} />
           </div>
 
@@ -155,32 +144,42 @@ export function GroupPage({ group, title, subtitle, unit, byRevenue }: { group: 
               <ShareBar parts={SOURCES.map((s, i) => ({ name: s.name, value: data.src[s.key], color: s.color, onClick: () => sources(i) }))} />
             </Panel>
 
-            <Panel title="What they bought later" hint="After their first purchase here. A person can be in more than one row">
-              <div className="table-wrap">
+            <Panel title="Month by month" hint="People who bought here each month (cyan = first purchase from us). Click a bar for the people">
+              <Bars
+                height={150}
+                legend={[
+                  { name: 'New', color: C.new },
+                  { name: 'Old', color: C.repeat },
+                ]}
+                bars={data.months.map((m) => ({
+                  label: monthName(m.m),
+                  tip: `${monthName(m.m)}\n${n(m.people)} people\nNew ${n(m.new)}\n${rs(m.revenue)}\nClick for the list`,
+                  onClick: () => month(m, 0),
+                  parts: [
+                    { value: m.new, color: C.new, name: 'New' },
+                    { value: m.people - m.new, color: C.repeat, name: 'Old' },
+                  ],
+                }))}
+              />
+              <div className="table-wrap" style={{ marginTop: 12 }}>
                 <table className="table mg-table">
                   <thead>
                     <tr>
-                      <th>Bought later</th>
+                      <th>Month</th>
                       <th className="num">People</th>
+                      <th className="num">New</th>
+                      <th className="num">Revenue</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {AFTER.map((a, i) => (
-                      <tr key={a.key}>
-                        <td>{a.name}</td>
-                        <td className="num">
-                          {num(data.after[a.key], () => later(i + 1))} <span className="muted small">{pct(data.after[a.key], data.people)}%</span>
-                        </td>
+                    {[...data.months].reverse().map((m) => (
+                      <tr key={m.m}>
+                        <td>{monthName(m.m)}</td>
+                        <td className="num">{num(m.people, () => month(m, 0))}</td>
+                        <td className="num">{num(m.new, () => month(m, 1))}</td>
+                        <td className="num">{num(Number(m.revenue), () => month(m, 0), true)}</td>
                       </tr>
                     ))}
-                    <tr>
-                      <td>
-                        <b>Any of these</b>
-                      </td>
-                      <td className="num">
-                        <b>{num(data.after.any, () => later(0))}</b> <span className="muted small">{pct(data.after.any, data.people)}%</span>
-                      </td>
-                    </tr>
                   </tbody>
                 </table>
               </div>
