@@ -144,9 +144,8 @@ export function GroupPage({ group, title, subtitle, unit, byRevenue }: { group: 
               <ShareBar parts={SOURCES.map((s, i) => ({ name: s.name, value: data.src[s.key], color: s.color, onClick: () => sources(i) }))} />
             </Panel>
 
-            <Panel title="Month by month" hint="People who bought here each month (cyan = first purchase from us). Click a bar for the people">
+            <Panel title="Month by month" hint="People who bought here each month (cyan = first purchase from us). Hover a bar for its revenue, click it for the people">
               <Bars
-                height={150}
                 legend={[
                   { name: 'New', color: C.new },
                   { name: 'Old', color: C.repeat },
@@ -161,28 +160,6 @@ export function GroupPage({ group, title, subtitle, unit, byRevenue }: { group: 
                   ],
                 }))}
               />
-              <div className="table-wrap" style={{ marginTop: 12 }}>
-                <table className="table mg-table">
-                  <thead>
-                    <tr>
-                      <th>Month</th>
-                      <th className="num">People</th>
-                      <th className="num">New</th>
-                      <th className="num">Revenue</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {[...data.months].reverse().map((m) => (
-                      <tr key={m.m}>
-                        <td>{monthName(m.m)}</td>
-                        <td className="num">{num(m.people, () => month(m, 0))}</td>
-                        <td className="num">{num(m.new, () => month(m, 1))}</td>
-                        <td className="num">{num(Number(m.revenue), () => month(m, 0), true)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
             </Panel>
           </div>
 
