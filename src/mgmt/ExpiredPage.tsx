@@ -19,13 +19,13 @@ const ORDER: ProgKey[] = ['ss6', 'ss1', 'maa', 'ic']
 export function ExpiredPage() {
   const { data, error } = useRpc<Data>('mgmt_renewals', {}, [])
   const xr = useRpc<{ risk: Record<ProgKey, { r30: number; r90: number }>; trend: { m: string; prog: 'ss' | 'maa' | 'ic'; n: number; ok: number }[] }>('mgmt_x_renewals', {}, [])
-  // money of memberships ending soon (at their last price)
+  // money we can earn if the memberships ending soon renew (at their last price)
   const risk = (k: ProgKey, b: 'r30' | 'r90') =>
-    people.open({ title: `${PROG[k].name} · money ending in the next ${b === 'r30' ? '30 days' : '3 months'}`, kind: 'rv', a: k, b, dateLabel: 'Ends' })
+    people.open({ title: `${PROG[k].name} · can earn from renewals: membership ends in the next ${b === 'r30' ? '30 days' : '3 months'}`, kind: 'rv', a: k, b, dateLabel: 'Ends' })
   const riskAll = (b: 'r30' | 'r90') =>
     xr.data &&
     people.openAt(
-      ORDER.map((k) => ({ title: `${PROG[k].name} · money ending in the next ${b === 'r30' ? '30 days' : '3 months'}`, kind: 'rv', a: k, b, dateLabel: 'Ends', tab: PROG[k].name })),
+      ORDER.map((k) => ({ title: `${PROG[k].name} · can earn from renewals: membership ends in the next ${b === 'r30' ? '30 days' : '3 months'}`, kind: 'rv', a: k, b, dateLabel: 'Ends', tab: PROG[k].name })),
       Math.max(ORDER.findIndex((k) => Number(xr.data!.risk[k]?.[b] ?? 0) > 0), 0),
     )
   const riskSum = (b: 'r30' | 'r90') => (xr.data ? ORDER.reduce((s, k) => s + Number(xr.data!.risk[k]?.[b] ?? 0), 0) : 0)
@@ -160,8 +160,8 @@ export function ExpiredPage() {
             <StatCard icon={CalendarClock} tone="warning" value={n(sum('ending30'))} label="End in the next 30 days" onClick={() => across('ending30', 'End in the next 30 days')} />
             <StatCard icon={CalendarClock} tone="warning" value={n(sum('ending90'))} label="End in the next 3 months" onClick={() => across('ending90', 'End in the next 3 months')} />
             <StatCard icon={CalendarClock} tone="orange" value={n(sum('ending180'))} label="End in the next 6 months" onClick={() => across('ending180', 'End in the next 6 months')} />
-            {xr.data && <StatCard icon={Wallet} tone="warning" value={rs(riskSum('r30'))} label="Money ending in 30 days" hint="memberships at their last price" onClick={() => riskAll('r30')} />}
-            {xr.data && <StatCard icon={Wallet} tone="orange" value={rs(riskSum('r90'))} label="Money ending in 3 months" hint="memberships at their last price" onClick={() => riskAll('r90')} />}
+            {xr.data && <StatCard icon={Wallet} tone="warning" value={rs(riskSum('r30'))} label="Can earn from renewals: next 30 days" hint="if everyone whose membership ends renews at their last price" onClick={() => riskAll('r30')} />}
+            {xr.data && <StatCard icon={Wallet} tone="orange" value={rs(riskSum('r90'))} label="Can earn from renewals: next 3 months" hint="if everyone whose membership ends renews at their last price" onClick={() => riskAll('r90')} />}
             <StatCard className="mg-stat-left" icon={CalendarX2} tone="danger" value={n(sum('not_back'))} label="Ended, didn't come back" hint="win them back" onClick={() => across('not_back', "Ended, didn't come back / renew")} />
           </div>
 
@@ -179,8 +179,8 @@ export function ExpiredPage() {
                       <th className="num">Ended</th>
                       <th className="num">Came back</th>
                       <th className="num">Didn&apos;t come back / renew</th>
-                      <th className="num">₹ ending in 30 days</th>
-                      <th className="num">₹ ending in 3 months</th>
+                      <th className="num">Can earn from renewals: 30 days</th>
+                      <th className="num">Can earn from renewals: 3 months</th>
                     </tr>
                   </thead>
                   <tbody>

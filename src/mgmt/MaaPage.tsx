@@ -250,8 +250,8 @@ export function MaaPage() {
                 <StatCard icon={UserCheck} tone="success" value={n(data.active)} label="Active members today" hint={`of ${n(data.total)} ever joined`} onClick={() => everyone(0)} />
                 {xr.data && (
                   <>
-                    <StatCard icon={Wallet} tone="teal" value={rs(xr.data.due30_rs)} label="Renewal money, next 30 days" hint={`if all ${n(xr.data.due30)} renew at their last price`} onClick={() => ending(0)} />
-                    <StatCard icon={Wallet} tone="teal" value={rs(xr.data.due90_rs)} label="Renewal money, next 3 months" hint={`if all ${n(xr.data.due90)} renew at their last price`} onClick={() => ending(1)} />
+                    <StatCard icon={Wallet} tone="teal" value={rs(xr.data.due30_rs)} label="Can earn from renewals: next 30 days" hint={`${n(xr.data.due30)} memberships end · if all renew at their last price`} onClick={() => ending(0)} />
+                    <StatCard icon={Wallet} tone="teal" value={rs(xr.data.due90_rs)} label="Can earn from renewals: next 3 months" hint={`${n(xr.data.due90)} memberships end · if all renew at their last price`} onClick={() => ending(1)} />
                   </>
                 )}
               </div>
