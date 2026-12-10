@@ -1,0 +1,266 @@
+import { CalendarClock, CalendarX2, GraduationCap, IndianRupee, Repeat, UserCheck, Users, Wallet } from 'lucide-react'
+import { PageHead, StatCard } from '@/components/ui'
+import { downloadCsv } from '@/lib/csv'
+import { Bars, C, Panel, ShareBar, Story, monthName, n, pct, rs, usePeople, useRpc, type Ask, type Point } from './parts'
+
+type Month = { m: string; joined: number; active: number; ended: number; renewed: number; billed: number; paid: number; ending: number }
+type Data = {
+  today: string
+  total: number
+  active: number
+  ended: number
+  renewed: number
+  expiring30: number
+  expiring90: number
+  expiring180: number
+  term_over: number
+  term_over_renewed: number
+  billed: number
+  paid: number
+  pending: number
+  full: number
+  part: number
+  none: number
+  maa: number
+  ss: number
+  dmm: number
+  other: number
+  new: number
+  upsell: number
+  months: Month[]
+}
+
+const SOURCES = [
+  { key: 'maa', name: 'Had MAA', color: C.e1 },
+  { key: 'ss', name: 'From Sampann Sadhana', color: C.info },
+  { key: 'dmm', name: 'From 21 Days', color: C.e6 },
+  { key: 'other', name: 'From other courses', color: C.muted },
+  { key: 'new', name: 'Inner Circle was their first purchase', color: C.new },
+] as const
+
+/** Inner Circle (Amiett, CEO view): members, renewals and endings, money billed / paid / pending, where they came from, who to offer it to. */
+export function IcPage() {
+  const { data, error } = useRpc<Data>('mgmt_ic', {}, [])
+  const people = usePeople()
+  const ask = (b: string, title: string, tab?: string, count?: number, month = 'all'): Ask => ({
+    title: `Inner Circle · ${month === 'all' ? '' : `${monthName(month)} · `}${title}`,
+    kind: 'ic',
+    a: month,
+    b,
+    dateLabel: 'Joined',
+    tab,
+    count,
+  })
+
+  const members = (at: number) =>
+    data &&
+    people.openAt(
+      [ask('all', 'All members', 'All', data.total), ask('active', 'Active', 'Active', data.active), ask('renewed', 'Renewed', 'Renewed', data.renewed), ask('ended', 'Ended, not renewed', 'Ended', data.ended)],
+      at,
+    )
+  const money = (at: number) =>
+    data &&
+    people.openAt(
+      [
+        ask('pending', 'Payment pending', 'Pending', data.part + data.none),
+        ask('full', 'Fully paid', 'Fully paid', data.full),
+        ask('part', 'Partly paid', 'Partly paid', data.part),
+        ask('none', 'No payment recorded', 'Nothing recorded', data.none),
+      ],
+      at,
+    )
+  const sources = (at: number) => data && people.openAt(SOURCES.map((s) => ask(s.key, s.name, s.name.replace('Inner Circle was their first purchase', 'First purchase'), data[s.key])), at)
+  const ending = (at: number) =>
+    data &&
+    people.openAt(
+      [ask('expiring30', 'End in the next 30 days', 'Next 30 days', data.expiring30), ask('expiring90', 'End in the next 3 months', 'Next 3 months', data.expiring90), ask('expiring180', 'End in the next 6 months', 'Next 6 months', data.expiring180)],
+      at,
+    )
+  const renewal = (at: number) =>
+    data && people.openAt([ask('term_over_renewed', 'Renewed after 12 months', 'Renewed', data.term_over_renewed), ask('term_over_not', 'Did not renew after 12 months', 'Not renewed', data.term_over - data.term_over_renewed)], at)
+
+  const thisM = data?.today.slice(0, 7) ?? ''
+  const shown = (data?.months ?? []).filter((m) => m.joined || m.ending)
+
+  const points: Point[] = data
+    ? [
+        {
+          tone: 'info',
+          text: (
+            <>
+              <b>{n(data.active)}</b> active Inner Circle members today, out of <b>{n(data.total)}</b> who ever joined.
+            </>
+          ),
+        },
+        {
+          tone: pct(data.term_over_renewed, data.term_over) >= 50 ? 'good' : 'warn',
+          text: (
+            <>
+              Of the <b>{n(data.term_over)}</b> members whose first year is over, <b>{n(data.term_over_renewed)}</b> ({pct(data.term_over_renewed, data.term_over)}%) renewed. <b>{n(data.expiring90)}</b> more end in the next 3 months.
+            </>
+          ),
+        },
+        {
+          tone: data.pending ? 'bad' : 'good',
+          text: (
+            <>
+              Billed <b>{rs(data.billed)}</b>, paid <b>{rs(data.paid)}</b> — <b>{rs(data.pending)}</b> is still pending from {n(data.part + data.none)} members.
+            </>
+          ),
+        },
+        {
+          tone: 'info',
+          text: (
+            <>
+              For <b>{n(data.new)}</b> members ({pct(data.new, data.total)}%) Inner Circle was their first purchase; {n(data.maa)} had MAA before, {n(data.dmm)} came from 21 Days, {n(data.ss)} from Sampann Sadhana.
+            </>
+          ),
+        },
+        {
+          tone: 'good',
+          text: (
+            <>
+              <b>{n(data.upsell)}</b> active MAA members don&apos;t have Inner Circle — the closest people to offer it to.
+            </>
+          ),
+        },
+      ]
+    : []
+
+  const exportCsv = () => {
+    const out: unknown[][] = [['Month', 'Joined', 'Billed', 'Paid', 'Pending', 'Active now', 'Renewed', 'Ended', 'Memberships ending this month']]
+    for (const m of data?.months ?? []) out.push([m.m, m.joined, m.billed, m.paid, Math.max(m.billed - m.paid, 0), m.active, m.renewed, m.ended, m.ending])
+    downloadCsv(out, 'inner-circle-by-month')
+  }
+
+  return (
+    <>
+      <PageHead title="Inner Circle" subtitle="Yearly membership: who is in, renewals and endings, money billed / paid / pending, where members came from and who to offer it to." onExport={exportCsv} />
+      {error && <div className="alert alert-error small">{error}</div>}
+      {!data ? (
+        <div className="card empty">Loading…</div>
+      ) : (
+        <>
+          <Story title={`Inner Circle today: ${n(data.active)} active · ${rs(data.pending)} pending`} points={points} />
+
+          <div className="stat-grid">
+            <StatCard icon={Users} tone="brand" value={n(data.total)} label="Members (ever)" onClick={() => members(0)} />
+            <StatCard icon={UserCheck} tone="success" value={n(data.active)} label="Active today" onClick={() => members(1)} />
+            <StatCard icon={Repeat} tone="info" value={n(data.renewed)} label="Renewed" hint="2 or more years" onClick={() => members(2)} />
+            <StatCard className="mg-stat-left" icon={CalendarX2} tone="danger" value={n(data.ended)} label="Ended, not renewed" hint="win them back" onClick={() => members(3)} />
+            <StatCard icon={IndianRupee} tone="teal" value={rs(data.billed)} label="Billed" hint="all memberships" onClick={() => members(0)} />
+            <StatCard icon={Wallet} tone="success" value={rs(data.paid)} label="Paid" hint={`${n(data.full)} fully paid`} onClick={() => money(1)} />
+            <StatCard className="mg-stat-left" icon={Wallet} tone="danger" value={rs(data.pending)} label="Payment pending" hint={`${n(data.part)} partly paid · ${n(data.none)} nothing recorded`} onClick={() => money(0)} />
+          </div>
+
+          <div className="mg-grid-2">
+            <Panel title="Members at a glance" hint="Click a part for the people">
+              <div className="mg-row-title" style={{ marginTop: 0 }}>Where they came from</div>
+              <ShareBar parts={SOURCES.map((s, i) => ({ name: s.name, value: data[s.key], color: s.color, onClick: () => sources(i) }))} />
+              <div className="mg-row-title">Payments</div>
+              <ShareBar
+                parts={[
+                  { name: 'Fully paid', value: data.full, color: C.new, onClick: () => money(1) },
+                  { name: 'Partly paid', value: data.part, color: C.e6, onClick: () => money(2) },
+                  { name: 'Nothing recorded', value: data.none, color: C.bad, onClick: () => money(3) },
+                ]}
+              />
+              <div className="mg-row-title">Today</div>
+              <ShareBar
+                parts={[
+                  { name: 'Active', value: data.active, color: C.new, onClick: () => members(1) },
+                  { name: 'Ended, not renewed', value: data.ended, color: C.bad, onClick: () => members(3) },
+                ]}
+              />
+            </Panel>
+
+            <Panel title="Renewals & who to offer it to" hint="Members whose first year is over, who ends next, and MAA members without Inner Circle">
+              <div className="stat-grid">
+                <StatCard icon={Repeat} tone="info" value={`${pct(data.term_over_renewed, data.term_over)}%`} label="Renewed after 12 months" hint={`${n(data.term_over_renewed)} of ${n(data.term_over)}`} onClick={() => renewal(0)} />
+                <StatCard className="mg-stat-left" icon={CalendarX2} tone="danger" value={n(data.term_over - data.term_over_renewed)} label="Did not renew" hint="win them back" onClick={() => renewal(1)} />
+                <StatCard icon={CalendarClock} tone="warning" value={n(data.expiring30)} label="End in the next 30 days" onClick={() => ending(0)} />
+                <StatCard icon={CalendarClock} tone="warning" value={n(data.expiring90)} label="End in the next 3 months" onClick={() => ending(1)} />
+                <StatCard icon={CalendarClock} tone="orange" value={n(data.expiring180)} label="End in the next 6 months" onClick={() => ending(2)} />
+                <StatCard icon={GraduationCap} tone="purple" value={n(data.upsell)} label="MAA members without Inner Circle" hint="active MAA · offer Inner Circle" onClick={() => people.open({ ...ask('upsell', 'Active MAA members without Inner Circle'), dateLabel: 'MAA joined' })} />
+              </div>
+            </Panel>
+          </div>
+
+          <div style={{ marginTop: 16 }}>
+            <Panel title="Month by month" hint="By the month members joined; months with no one joining or ending are left out. Click a number for its people">
+              <Bars
+                bars={shown.map((m) => ({
+                  label: monthName(m.m),
+                  dim: m.m > thisM,
+                  tip: `${monthName(m.m)}: ${n(m.joined)} joined · billed ${rs(m.billed)} · paid ${rs(m.paid)}${m.ending ? ` · ${n(m.ending)} end this month` : ''}`,
+                  onClick: m.joined ? () => people.openAt([ask('all', 'Joined', 'Joined', m.joined, m.m), ask('active', 'Active now', 'Active', m.active, m.m), ask('ended', 'Ended', 'Ended', m.ended, m.m)], 0) : undefined,
+                  parts: [
+                    { value: m.active, color: C.new, name: 'Still active' },
+                    { value: m.ended, color: C.bad, name: 'Ended' },
+                  ],
+                }))}
+                legend={[
+                  { name: 'Joined, still active', color: C.new },
+                  { name: 'Joined, ended', color: C.bad },
+                ]}
+              />
+              <div className="table-wrap" style={{ marginTop: 16 }}>
+                <table className="table table-compact mg-table">
+                  <thead>
+                    <tr>
+                      <th>Month</th>
+                      <th className="num">Joined</th>
+                      <th className="num">Billed</th>
+                      <th className="num">Paid</th>
+                      <th className="num">Pending</th>
+                      <th className="num">Active now</th>
+                      <th className="num">Renewed</th>
+                      <th className="num">Ended</th>
+                      <th className="num">Ending this month</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {[...shown].reverse().map((m) => {
+                      const num = (value: number, go: () => void, cls = '') =>
+                        value ? (
+                          <span className={`mg-num ${cls}`} onClick={go}>
+                            {n(value)}
+                          </span>
+                        ) : (
+                          '0'
+                        )
+                      const views = (at: number) =>
+                        people.openAt(
+                          [ask('all', 'Joined', 'Joined', m.joined, m.m), ask('active', 'Active now', 'Active', m.active, m.m), ask('renewed', 'Renewed', 'Renewed', m.renewed, m.m), ask('ended', 'Ended', 'Ended', m.ended, m.m)],
+                          at,
+                        )
+                      return (
+                        <tr key={m.m}>
+                          <td>
+                            <b>{monthName(m.m)}</b>
+                            {m.m === thisM && <span className="badge badge-warning" style={{ marginLeft: 6 }}>now</span>}
+                          </td>
+                          <td className="num">
+                            <b>{num(m.joined, () => views(0))}</b>
+                          </td>
+                          <td className="num">{rs(m.billed)}</td>
+                          <td className="num">{rs(m.paid)}</td>
+                          <td className={`num ${m.billed > m.paid ? 'text-danger' : ''}`}>{rs(Math.max(m.billed - m.paid, 0))}</td>
+                          <td className="num">{num(m.active, () => views(1))}</td>
+                          <td className="num">{num(m.renewed, () => views(2))}</td>
+                          <td className="num">{num(m.ended, () => views(3), 'text-danger')}</td>
+                          <td className="num">{m.ending ? <span className="mg-num" onClick={() => people.open({ ...ask('ending', `Ending in ${monthName(m.m)}`), from: `${m.m}-01` })}>{n(m.ending)}</span> : '—'}</td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </Panel>
+          </div>
+        </>
+      )}
+      {people.modal}
+    </>
+  )
+}
