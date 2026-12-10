@@ -80,16 +80,6 @@ export function MaaPage() {
   const paidFree = (m: Month, at: number) => people.openAt([ask(m.m, 'paid', 'Paid', 'Paid', m.joined - m.free), ask(m.m, 'free', 'Free (₹0)', 'Free', m.free)], at)
   const inner = (m: Month, at: number) =>
     people.openAt([ask(m.m, 'no_inner', 'Not taken Inner Circle yet', 'Not taken', m.joined - (m.inner ?? 0)), ask(m.m, 'inner', 'Have taken Inner Circle', 'Taken', m.inner ?? 0)], at)
-  const timing = (m: Month, at: number) =>
-    people.openAt(
-      [
-        { ...ask(m.m, 't30', 'Took MAA within 30 days of their first purchase', 'Within 30 days', m.t30), dateLabel: 'First purchase' },
-        { ...ask(m.m, 't90', 'Took MAA 1–3 months after their first purchase', '1–3 months', m.t90), dateLabel: 'First purchase' },
-        { ...ask(m.m, 't365', 'Took MAA 3–12 months after their first purchase', '3–12 months', m.t365), dateLabel: 'First purchase' },
-        { ...ask(m.m, 't365p', 'Took MAA more than a year after their first purchase', '1 year +', m.t365p), dateLabel: 'First purchase' },
-      ],
-      at,
-    )
 
   // this month: so far vs the last month by the same day, and what it takes to beat the last month
   const target = useMemo(() => {
@@ -209,15 +199,6 @@ export function MaaPage() {
                 parts={[
                   { name: 'Active', value: sel.active, color: C.new, onClick: () => status(sel, 0) },
                   { name: 'Ended, not renewed', value: sel.ended, color: C.bad, onClick: () => status(sel, 2) },
-                ]}
-              />
-              <div className="mg-row-title">How long after their first purchase they took MAA</div>
-              <ShareBar
-                parts={[
-                  { name: 'Within 30 days', value: sel.t30, color: C.new, onClick: () => timing(sel, 0) },
-                  { name: '1–3 months', value: sel.t90, color: C.info, onClick: () => timing(sel, 1) },
-                  { name: '3–12 months', value: sel.t365, color: C.e6, onClick: () => timing(sel, 2) },
-                  { name: '1 year +', value: sel.t365p, color: C.e1, onClick: () => timing(sel, 3) },
                 ]}
               />
             </Panel>
