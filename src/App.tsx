@@ -27,6 +27,7 @@ import { CourseGroupPage } from '@/courses/CourseGroupPage'
 import { CourseReportsPage } from '@/courses/CourseReportsPage'
 import { DmmPage, SampannPage } from '@/mgmt/SampannPage'
 import { ExpiredPage } from '@/mgmt/ExpiredPage'
+import { ProductPage } from '@/mgmt/ProductPage'
 import { GrowthPage } from '@/mgmt/GrowthPage'
 import { MaaPage } from '@/mgmt/MaaPage'
 import { IcPage } from '@/mgmt/IcPage'
@@ -151,6 +152,7 @@ export default function App() {
                 <Route path="/mgmt/academy" element={<RequirePermission module="mgmt_reports"><MaaPage /></RequirePermission>} />
                 <Route path="/mgmt/inner-circle" element={<RequirePermission module="mgmt_reports"><IcPage /></RequirePermission>} />
                 <Route path="/mgmt/expired" element={<RequirePermission module="mgmt_reports"><ExpiredPage /></RequirePermission>} />
+                <Route path="/mgmt/vision-board-2027" element={<RequirePermission module="mgmt_reports"><ProductPage name="VISION BOARD 2027" title="Vision Board 2027" /></RequirePermission>} />
                 <Route path="/mgmt/growth" element={<RequirePermission module="mgmt_reports"><GrowthPage /></RequirePermission>} />
                 <Route path="/major-courses/:group" element={<RequirePermission area="leads"><CourseGroupPage /></RequirePermission>} />
                 <Route path="/invoices" element={<RequirePermission module="bookings"><InvoicesPage /></RequirePermission>} />

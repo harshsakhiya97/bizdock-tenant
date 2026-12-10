@@ -114,7 +114,7 @@ export const MODULE_SECTIONS: { title: string; modules: ModuleDef[] }[] = [
       {
         key: 'mgmt_reports',
         label: 'Management reports',
-        open: { kind: 'action', module: 'mgmt_reports', action: 'view', hint: 'Reports: Sampann Sadhana, 21 Days of Manifestation Mastery, MAA, Inner Circle, Expired & Renewals, New vs Repeat (CEO view)' },
+        open: { kind: 'action', module: 'mgmt_reports', action: 'view', hint: 'Reports: Sampann Sadhana, 21 Days of Manifestation Mastery, MAA, Inner Circle, Expired & Renewals, New vs Repeat, Vision Board 2027 (CEO view)' },
         actions: [],
       },
       { key: 'team_report', label: 'Team Report', open: { kind: 'action', module: 'team_report', action: 'view', hint: 'Reports → Team Report: each team member’s follow-ups over the dates picked' }, actions: [] },
@@ -299,7 +299,7 @@ export const scopeTone: Record<Scope, string> = {
  */
 const LOOK_SECTIONS: Record<string, { title: string; modules: [key: string, label?: string][] }[]> = {
   manifest: [
-    { title: 'Overview', modules: [['dashboards', 'Dashboard'], ['my_day'], ['calendar', 'Calendar, webinars & 1-1 consultations'], ['mgmt_reports', 'Reports (Sampann Sadhana, 21 Days of Manifestation Mastery, MAA, Inner Circle, Expired & Renewals, New vs Repeat)']] },
+    { title: 'Overview', modules: [['dashboards', 'Dashboard'], ['my_day'], ['calendar', 'Calendar, webinars & 1-1 consultations'], ['mgmt_reports', 'Reports (Sampann Sadhana, 21 Days of Manifestation Mastery, MAA, Inner Circle, Expired & Renewals, New vs Repeat, Vision Board 2027)']] },
     { title: 'Students', modules: [['leads', 'Leads'], ['customers', 'Students, Courses (Services & Courses), Inner Circle, Subscriptions & Course reports'], ['follow_ups']] },
     { title: 'Billing', modules: [['invoices', 'Invoices & Purchases'], ['invoice_payments', 'Payments'], ['affiliates', 'Affiliate links'], ['payments', 'Razorpay']] },
     { title: 'Team', modules: [['access', 'Team Members (people, teams & access)'], ['team_report', 'Performance → Follow-ups'], ['attendance']] },
