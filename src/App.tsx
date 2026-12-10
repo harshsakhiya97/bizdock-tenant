@@ -30,6 +30,7 @@ import { MembershipPage } from '@/mgmt/MembershipPage'
 import { ExpiredPage } from '@/mgmt/ExpiredPage'
 import { UpgradePage } from '@/mgmt/UpgradePage'
 import { GrowthPage } from '@/mgmt/GrowthPage'
+import { MaaPage } from '@/mgmt/MaaPage'
 import { ServicesPage } from '@/courses/ServicesPage'
 import { ServiceDetailPage } from '@/courses/ServiceDetailPage'
 import { CoursesCatalogPage } from '@/courses/CoursesCatalogPage'
@@ -148,7 +149,7 @@ export default function App() {
                 <Route path="/course-reports" element={<RequirePermission area="leads"><CourseReportsPage /></RequirePermission>} />
                 <Route path="/mgmt/sampann-sadhana" element={<RequirePermission module="mgmt_reports"><SampannPage /></RequirePermission>} />
                 <Route path="/mgmt/21-days" element={<RequirePermission module="mgmt_reports"><DmmPage /></RequirePermission>} />
-                <Route path="/mgmt/academy" element={<RequirePermission module="mgmt_reports"><MembershipPage program="academy" /></RequirePermission>} />
+                <Route path="/mgmt/academy" element={<RequirePermission module="mgmt_reports"><MaaPage /></RequirePermission>} />
                 <Route path="/mgmt/inner-circle" element={<RequirePermission module="mgmt_reports"><MembershipPage program="inner" /></RequirePermission>} />
                 <Route path="/mgmt/expired" element={<RequirePermission module="mgmt_reports"><ExpiredPage /></RequirePermission>} />
                 <Route path="/mgmt/upgrade" element={<RequirePermission module="mgmt_reports"><UpgradePage /></RequirePermission>} />

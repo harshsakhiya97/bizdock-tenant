@@ -1,0 +1,361 @@
+import { useMemo, useState } from 'react'
+import { CalendarClock, CalendarX2, Crown, GraduationCap, IndianRupee, Repeat, Sparkles, Target, UserCheck, UserPlus, Users } from 'lucide-react'
+import { PageHead, StatCard } from '@/components/ui'
+import { downloadCsv } from '@/lib/csv'
+import { Bars, C, Panel, ShareBar, Story, change, monthName, n, pct, rs, usePeople, useRpc, type Ask, type Point } from './parts'
+
+type Month = {
+  m: string
+  joined: number
+  ss: number
+  dmm: number
+  other: number
+  new: number
+  free: number
+  first_revenue: number
+  active: number
+  renewed: number
+  ended: number
+  t30: number
+  t90: number
+  t365: number
+  t365p: number
+  purchases: number
+  revenue: number
+  /** new members on each day of the month */
+  days: number[]
+}
+type Data = {
+  today: string
+  total: number
+  active: number
+  ended: number
+  renewed: number
+  expiring30: number
+  expiring90: number
+  term_over: number
+  term_over_renewed: number
+  ending_next: { m: string; n: number }[]
+  months: Month[]
+  ss_batches: { batch: number; members: number; within30: number; participants: number | null }[]
+}
+
+const SOURCES = [
+  { key: 'ss', name: 'From Sampann Sadhana', tab: 'Sampann Sadhana', color: C.info },
+  { key: 'dmm', name: 'From 21 Days', tab: '21 Days', color: C.e6 },
+  { key: 'other', name: 'From other courses', tab: 'Other courses', color: C.e1 },
+  { key: 'new', name: 'MAA was their first purchase', tab: 'First purchase', color: C.new },
+] as const
+const daysIn = (m: string) => new Date(Number(m.slice(0, 4)), Number(m.slice(5, 7)), 0).getDate()
+
+/** MAA (Amiett, CEO view): month by month like the Sampann Sadhana batches — who joined, where from, paid or free, renewed or ended. */
+export function MaaPage() {
+  const { data, error } = useRpc<Data>('mgmt_maa', {}, [])
+  const people = usePeople()
+  const [pick, setPick] = useState<string | null>(null)
+
+  const months = useMemo(() => data?.months ?? [], [data])
+  const thisM = data?.today.slice(0, 7) ?? ''
+  const full = months.filter((m) => m.m < thisM)
+  const sel = months.find((m) => m.m === pick) ?? full.at(-1) ?? months.at(-1) ?? null
+  const prev = sel ? months[months.indexOf(sel) - 1] ?? null : null
+  const cur = months.find((m) => m.m === thisM) ?? null
+  const lastFull = full.at(-1) ?? null
+
+  const ask = (month: string, b: string, title: string, tab?: string, count?: number): Ask => ({
+    title: `MAA · ${month === 'all' ? 'all members' : monthName(month)} · ${title}`,
+    kind: 'maa',
+    a: month,
+    b,
+    dateLabel: 'Joined',
+    tab,
+    count,
+  })
+  const sources = (m: Month, at: number) =>
+    people.openAt([ask(m.m, 'all', 'Joined', 'All', m.joined), ...SOURCES.map((s) => ask(m.m, s.key, s.name, s.tab, m[s.key]))], at)
+  const status = (m: Month, at: number) =>
+    people.openAt([ask(m.m, 'active', 'Active now', 'Active', m.active), ask(m.m, 'renewed', 'Renewed', 'Renewed', m.renewed), ask(m.m, 'ended', 'Ended, not renewed', 'Ended', m.ended)], at)
+  const paidFree = (m: Month, at: number) => people.openAt([ask(m.m, 'paid', 'Paid', 'Paid', m.joined - m.free), ask(m.m, 'free', 'Free (₹0)', 'Free', m.free)], at)
+  const timing = (m: Month, at: number) =>
+    people.openAt(
+      [
+        ask(m.m, 't30', 'Took MAA within 30 days of their first purchase', 'Within 30 days', m.t30),
+        ask(m.m, 't90', 'Took MAA 1–3 months after their first purchase', '1–3 months', m.t90),
+        ask(m.m, 't365', 'Took MAA 3–12 months after their first purchase', '3–12 months', m.t365),
+        ask(m.m, 't365p', 'Took MAA more than a year after their first purchase', '1 year +', m.t365p),
+      ],
+      at,
+    )
+
+  // this month: so far vs the last month by the same day, and what it takes to beat the last month
+  const target = useMemo(() => {
+    if (!cur || !lastFull || !data) return null
+    const day = Number(data.today.slice(8, 10))
+    const soFar = cur.days.slice(0, day).reduce((s, x) => s + x, 0)
+    const sameDayLast = lastFull.days.slice(0, day).reduce((s, x) => s + x, 0)
+    const left = daysIn(cur.m) - day
+    const need = Math.max(lastFull.joined + 1 - soFar, 0)
+    const perDay = soFar / Math.max(day, 1)
+    return { day, soFar, sameDayLast, left, need, needPerDay: left ? Math.ceil(need / left) : need, perDay }
+  }, [cur, lastFull, data])
+
+  const points: Point[] = []
+  if (data && sel) {
+    if (prev) {
+      const ch = change(sel.joined, prev.joined)
+      points.push({
+        tone: ch > 2 ? 'good' : ch < -2 ? 'bad' : 'flat',
+        text: (
+          <>
+            {monthName(sel.m)}: <b>{n(sel.joined)}</b> new MAA members, {ch > 0 ? `${ch}% more` : ch < 0 ? `${-ch}% fewer` : 'the same as'} {ch ? 'than' : ''} {monthName(prev.m)} ({n(prev.joined)}).
+          </>
+        ),
+      })
+    }
+    points.push({
+      tone: 'info',
+      text: (
+        <>
+          <b>{pct(sel.ss, sel.joined)}%</b> came from Sampann Sadhana, {pct(sel.dmm, sel.joined)}% from 21 Days, {pct(sel.other, sel.joined)}% from other courses; for only <b>{n(sel.new)}</b> was MAA their first purchase.
+        </>
+      ),
+    })
+    if (sel.free)
+      points.push({
+        tone: 'warn',
+        text: (
+          <>
+            <b>{n(sel.free)}</b> of them ({pct(sel.free, sel.joined)}%) got MAA free (₹0) — {rs(sel.first_revenue)} came from the {n(sel.joined - sel.free)} who paid.
+          </>
+        ),
+      })
+    points.push({
+      tone: pct(data.term_over_renewed, data.term_over) >= 40 ? 'good' : 'bad',
+      text: (
+        <>
+          Renewals: of the <b>{n(data.term_over)}</b> members whose first 12 months are over, only <b>{n(data.term_over_renewed)}</b> ({pct(data.term_over_renewed, data.term_over)}%) renewed. <b>{n(data.expiring90)}</b> more end in the next 90 days.
+        </>
+      ),
+    })
+    if (target && cur)
+      points.push({
+        tone: target.perDay >= target.needPerDay ? 'good' : 'warn',
+        text: (
+          <>
+            {monthName(cur.m)} so far: <b>{n(target.soFar)}</b> new members (vs {n(target.sameDayLast)} by the same day of {monthName(lastFull!.m)}). To beat {monthName(lastFull!.m)} ({n(lastFull!.joined)}) it needs <b>≈ {n(target.needPerDay)} a day</b> for the {target.left} days left.
+          </>
+        ),
+      })
+  }
+
+  const exportCsv = () => {
+    const out: unknown[][] = [['Month', 'Joined', 'From Sampann Sadhana', 'From 21 Days', 'From other courses', 'MAA first purchase', 'Free (₹0)', 'Joining revenue', 'Active now', 'Renewed', 'Ended', 'Academy revenue in month']]
+    for (const m of months) out.push([m.m, m.joined, m.ss, m.dmm, m.other, m.new, m.free, m.first_revenue, m.active, m.renewed, m.ended, m.revenue])
+    downloadCsv(out, 'maa-by-month')
+  }
+
+  return (
+    <>
+      <PageHead title="MAA (Manifest Anything Academy)" subtitle="Month by month: who joined the Academy, where they came from, paid or free, and who renewed or left." onExport={exportCsv} />
+      {error && <div className="alert alert-error small">{error}</div>}
+      {!data ? (
+        <div className="card empty">Loading…</div>
+      ) : !sel ? (
+        <div className="card empty">No Academy members yet (courses in the "Academy" group).</div>
+      ) : (
+        <>
+          <Story title={<>MAA — {monthName(sel.m)}{sel.m === thisM ? ' (so far)' : ''}</>} points={points} />
+
+          <div className="mg-tabs" style={{ marginBottom: 12 }}>
+            {months.map((m) => (
+              <button key={m.m} type="button" className={m.m === sel.m ? 'mg-chip is-on' : 'mg-chip'} onClick={() => setPick(m.m)}>
+                {monthName(m.m)}
+                {m.m === thisM ? ' · now' : ''}
+              </button>
+            ))}
+          </div>
+
+          <div className="stat-grid">
+            <StatCard icon={Users} tone="brand" value={n(sel.joined)} label="Joined MAA" hint={`${n(sel.joined - sel.free)} paid · ${n(sel.free)} free`} onClick={() => sources(sel, 0)} />
+            <StatCard icon={Sparkles} tone="info" value={n(sel.ss)} label="From Sampann Sadhana" hint={`${pct(sel.ss, sel.joined)}% · bought a batch before`} onClick={() => sources(sel, 1)} />
+            <StatCard icon={Sparkles} tone="warning" value={n(sel.dmm)} label="From 21 Days" hint={`${pct(sel.dmm, sel.joined)}% · did 21 Days before`} onClick={() => sources(sel, 2)} />
+            <StatCard icon={GraduationCap} tone="purple" value={n(sel.other)} label="From other courses" hint={`${pct(sel.other, sel.joined)}%`} onClick={() => sources(sel, 3)} />
+            <StatCard icon={UserPlus} tone="success" value={n(sel.new)} label="MAA was their first purchase" hint={`${pct(sel.new, sel.joined)}% · new to us`} onClick={() => sources(sel, 4)} />
+            <StatCard icon={Crown} tone="orange" value={n(sel.free)} label="Got MAA free (₹0)" hint={`${n(sel.joined - sel.free)} paid`} onClick={() => paidFree(sel, 1)} />
+            <StatCard icon={IndianRupee} tone="teal" value={rs(sel.first_revenue)} label="Joining revenue" hint={`their first Academy purchase · ${rs(sel.revenue)} Academy sales this month`} />
+            <StatCard icon={UserCheck} tone="success" value={n(sel.active)} label="Still active" hint={`of the ${n(sel.joined)} who joined`} onClick={() => status(sel, 0)} />
+            <StatCard icon={Repeat} tone="info" value={n(sel.renewed)} label="Renewed" hint="2 or more terms" onClick={() => status(sel, 1)} />
+            <StatCard className="mg-stat-left" icon={CalendarX2} tone="danger" value={n(sel.ended)} label="Ended, not renewed" hint="retarget" onClick={() => status(sel, 2)} />
+          </div>
+
+          <div className="mg-grid-2">
+            <Panel title={`${monthName(sel.m)} at a glance`} hint="Click a part for the people">
+              <div className="mg-row-title" style={{ marginTop: 0 }}>Where they came from</div>
+              <ShareBar parts={SOURCES.map((s, i) => ({ name: s.tab, value: sel[s.key], color: s.color, onClick: () => sources(sel, i + 1) }))} />
+              <div className="mg-row-title">Paid or free</div>
+              <ShareBar
+                parts={[
+                  { name: 'Paid', value: sel.joined - sel.free, color: C.new, onClick: () => paidFree(sel, 0) },
+                  { name: 'Free (₹0)', value: sel.free, color: C.muted, onClick: () => paidFree(sel, 1) },
+                ]}
+              />
+              <div className="mg-row-title">Today</div>
+              <ShareBar
+                parts={[
+                  { name: 'Active', value: sel.active, color: C.new, onClick: () => status(sel, 0) },
+                  { name: 'Ended, not renewed', value: sel.ended, color: C.bad, onClick: () => status(sel, 2) },
+                ]}
+              />
+              <div className="mg-row-title">How long after their first purchase they took MAA</div>
+              <ShareBar
+                parts={[
+                  { name: 'Within 30 days', value: sel.t30, color: C.new, onClick: () => timing(sel, 0) },
+                  { name: '1–3 months', value: sel.t90, color: C.info, onClick: () => timing(sel, 1) },
+                  { name: '3–12 months', value: sel.t365, color: C.e6, onClick: () => timing(sel, 2) },
+                  { name: '1 year +', value: sel.t365p, color: C.e1, onClick: () => timing(sel, 3) },
+                ]}
+              />
+            </Panel>
+
+            <Panel title="Renewals" hint="Members whose first 12 months are over, and who ends next">
+              <div className="stat-grid">
+                <StatCard icon={Repeat} tone="info" value={`${pct(data.term_over_renewed, data.term_over)}%`} label="Renewed after 12 months" hint={`${n(data.term_over_renewed)} of ${n(data.term_over)}`} onClick={() => people.openAt([ask('all', 'term_over_renewed', 'Renewed after their first 12 months', 'Renewed', data.term_over_renewed), ask('all', 'term_over_not', 'Did not renew after 12 months', 'Not renewed', data.term_over - data.term_over_renewed)], 0)} />
+                <StatCard className="mg-stat-left" icon={CalendarX2} tone="danger" value={n(data.term_over - data.term_over_renewed)} label="Did not renew" hint="win them back" onClick={() => people.openAt([ask('all', 'term_over_renewed', 'Renewed after their first 12 months', 'Renewed', data.term_over_renewed), ask('all', 'term_over_not', 'Did not renew after 12 months', 'Not renewed', data.term_over - data.term_over_renewed)], 1)} />
+                <StatCard icon={CalendarClock} tone="warning" value={n(data.expiring30)} label="End in 30 days" hint={`${n(data.expiring90)} in 90 days`} onClick={() => people.openAt([ask('all', 'expiring30', 'End in 30 days', 'In 30 days', data.expiring30), ask('all', 'expiring90', 'End in 90 days', 'In 90 days', data.expiring90)], 0)} />
+                <StatCard icon={UserCheck} tone="success" value={n(data.active)} label="Active members today" hint={`of ${n(data.total)} ever joined`} onClick={() => people.open(ask('all', 'active', 'Active members today'))} />
+              </div>
+              <div className="mg-row-title">Ending in the next 3 months</div>
+              <Bars
+                height={90}
+                bars={data.ending_next.map((e) => ({
+                  label: monthName(e.m),
+                  tip: `${monthName(e.m)}: ${n(e.n)} memberships end · click for the list`,
+                  onClick: () => people.open({ ...ask('all', 'ending', `Ending in ${monthName(e.m)}`), from: `${e.m}-01`, dateLabel: 'Joined' }),
+                  parts: [{ value: e.n, color: C.e6, name: 'Ending' }],
+                }))}
+              />
+            </Panel>
+          </div>
+
+          {target && cur && lastFull && (
+            <div style={{ marginTop: 16 }}>
+              <Panel title={`${monthName(cur.m)}: where it is heading`} hint={`Day ${target.day} of ${daysIn(cur.m)} · ${target.left} days left`}>
+                <div className="stat-grid">
+                  <StatCard icon={Users} tone="brand" value={n(target.soFar)} label={`Joined in ${monthName(cur.m)} so far`} hint={`≈ ${Math.round(target.perDay * 10) / 10} a day`} onClick={() => sources(cur, 0)} />
+                  <StatCard icon={Repeat} tone="info" value={n(target.sameDayLast)} label={`${monthName(lastFull.m)} by the same day`} hint={target.soFar >= target.sameDayLast ? `${n(target.soFar - target.sameDayLast)} ahead now` : `${n(target.sameDayLast - target.soFar)} behind now`} />
+                  <StatCard icon={GraduationCap} tone="purple" value={n(lastFull.joined)} label={`${monthName(lastFull.m)} total`} />
+                  <StatCard icon={Target} tone={target.perDay >= target.needPerDay ? 'teal' : 'danger'} value={`${n(target.needPerDay)} / day`} label={`To beat ${monthName(lastFull.m)}`} hint={`${n(target.need)} more in ${target.left} days · now ≈ ${Math.round(target.perDay * 10) / 10} / day`} />
+                </div>
+              </Panel>
+            </div>
+          )}
+
+          <div style={{ marginTop: 16 }}>
+            <Panel title="From which Sampann Sadhana batch" hint="Members who came from Sampann Sadhana, by the last batch they were in before joining MAA">
+              <div className="table-wrap">
+                <table className="table table-compact mg-table">
+                  <thead>
+                    <tr>
+                      <th>Batch</th>
+                      <th className="num">Participants</th>
+                      <th className="num">Took MAA</th>
+                      <th className="num">Took MAA within 30 days</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {data.ss_batches.map((b) => (
+                      <tr key={b.batch}>
+                        <td>
+                          <b>Batch {b.batch}</b>
+                        </td>
+                        <td className="num">{b.participants != null ? n(b.participants) : '—'}</td>
+                        <td className="num">
+                          <span className="mg-num" onClick={() => people.open(ask('all', `ssbatch:${b.batch}`, `From Sampann Sadhana Batch ${b.batch}`))}>
+                            {n(b.members)}
+                          </span>{' '}
+                          {b.participants ? <span className="muted small">{pct(b.members, b.participants)}%</span> : null}
+                        </td>
+                        <td className="num">{n(b.within30)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </Panel>
+          </div>
+
+          <div style={{ marginTop: 16 }}>
+            <Panel title="Month by month" hint="Click a bar or a row to open that month; click a number for its people">
+              <Bars
+                legend={SOURCES.map((s) => ({ name: s.tab, color: s.color }))}
+                bars={months.map((m) => ({
+                  label: monthName(m.m),
+                  dim: m.m === thisM,
+                  onClick: () => setPick(m.m),
+                  tip: `${monthName(m.m)}: ${n(m.joined)} joined · ${SOURCES.map((s) => `${s.tab} ${n(m[s.key])}`).join(' · ')}`,
+                  parts: SOURCES.map((s) => ({ value: m[s.key], color: s.color, name: s.tab })),
+                }))}
+              />
+              <div className="table-wrap" style={{ marginTop: 16 }}>
+                <table className="table table-compact mg-table">
+                  <thead>
+                    <tr>
+                      <th>Month</th>
+                      <th className="num">Joined</th>
+                      <th className="num">From Sampann Sadhana</th>
+                      <th className="num">From 21 Days</th>
+                      <th className="num">From other courses</th>
+                      <th className="num">First purchase</th>
+                      <th className="num">Free (₹0)</th>
+                      <th className="num">Joining revenue</th>
+                      <th className="num">Active now</th>
+                      <th className="num">Renewed</th>
+                      <th className="num">Ended</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {[...months].reverse().map((m) => {
+                      const num = (value: number, go: () => void, cls = '') => (
+                        <span
+                          className={`mg-num ${cls}`}
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            go()
+                          }}
+                        >
+                          {n(value)}
+                        </span>
+                      )
+                      return (
+                        <tr key={m.m} className={m.m === sel.m ? 'is-clickable is-active' : 'is-clickable'} onClick={() => setPick(m.m)}>
+                          <td>
+                            <b>{monthName(m.m)}</b>
+                            {m.m === thisM && <span className="badge badge-warning" style={{ marginLeft: 6 }}>now</span>}
+                          </td>
+                          <td className="num">
+                            <b>{num(m.joined, () => sources(m, 0))}</b>
+                          </td>
+                          {SOURCES.map((s, i) => (
+                            <td key={s.key} className="num">
+                              {num(m[s.key], () => sources(m, i + 1))} <span className="muted small">{pct(m[s.key], m.joined)}%</span>
+                            </td>
+                          ))}
+                          <td className="num">{num(m.free, () => paidFree(m, 1))}</td>
+                          <td className="num">{rs(m.first_revenue)}</td>
+                          <td className="num">{num(m.active, () => status(m, 0))}</td>
+                          <td className="num">{num(m.renewed, () => status(m, 1))}</td>
+                          <td className="num">{num(m.ended, () => status(m, 2), 'text-danger')}</td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </Panel>
+          </div>
+        </>
+      )}
+      {people.modal}
+    </>
+  )
+}
