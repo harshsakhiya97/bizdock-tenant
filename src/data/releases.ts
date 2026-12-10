@@ -13,6 +13,17 @@ export type Release = {
 // Newest first. The first entry is shown as "Current".
 export const releases: Release[] = [
   {
+    version: '0.67',
+    date: '2026-12-10',
+    title: 'Zoom accounts with keys: Webhook Secret Token and Webhook URL',
+    new: [
+      'System Connections → Zoom → an account connected with keys → Settings: Webhook Secret Token (from that Zoom app) and its own Webhook URL on your site (…/api/zoom-webhook.php?account=…) with Copy, for Auto-import recordings.',
+    ],
+    fixed: [
+      'Auto-import recordings: recordings stopped coming in on 9 Dec evening (a start-up error); fixed on 10 Dec. Use Import past for any missed in between.',
+    ],
+  },
+  {
     version: '0.66',
     date: '2026-12-09',
     title: 'Zoom: Import past recordings; auto-import working again',

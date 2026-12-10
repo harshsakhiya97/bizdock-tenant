@@ -29,6 +29,7 @@ import { MetaTokenConnect } from '@/meta/MetaTokenConnect'
 import { SavedKey } from './SavedKey'
 import { AiOrderCard } from './AiOrder'
 import { WatchedMeetings } from '@/zoom/WatchedMeetings'
+import { ZoomWebhookBox } from '@/zoom/ZoomWebhookBox'
 import { FundsLine } from '@/meta/FundsLine'
 import { DrivePicker } from '@/drive/DrivePicker'
 import { MembersDrawer } from '@/connections/MembersDrawer'
@@ -244,9 +245,9 @@ export function IntegrationsPage() {
   }
 
   // Add with keys (a Zoom Server-to-Server app): only its three keys; recording on, default when it's the first
-  const zoomKeys = (p: Provider): Provider => ({ ...p, fields: p.fields.filter((f) => ['account_id', 'client_id', 'client_secret'].includes(f.key)) })
+  const zoomKeys = (p: Provider): Provider => ({ ...p, fields: p.fields.filter((f) => ['account_id', 'client_id', 'client_secret', 'webhook_secret'].includes(f.key)) })
   // Settings of a Zoom account: its keys (a Server-to-Server app) and the host key; connected with Zoom: just the host key
-  const zoomSettings = (p: Provider, oauth: boolean): Provider => ({ ...p, fields: p.fields.filter((f) => (oauth ? [] : ['account_id', 'client_id', 'client_secret']).concat('host_key', 'drive_id').includes(f.key)) })
+  const zoomSettings = (p: Provider, oauth: boolean): Provider => ({ ...p, fields: p.fields.filter((f) => (oauth ? [] : ['account_id', 'client_id', 'client_secret', 'webhook_secret']).concat('host_key', 'drive_id').includes(f.key)) })
 
   // the Zoom account picked first for new meetings and workflow steps (only one)
   async function makeDefault(r: IntegrationRow) {
@@ -1328,6 +1329,9 @@ function ConnectDrawer({
           </div>
         ))}
         {showForm && existing && provider.id === 'whatsapp' && vendor === 'wati' && <WaWebhookBox />}
+        {showForm && existing && provider.id === 'zoom' && existing.config.auth !== 'oauth' && (
+          <ZoomWebhookBox integrationId={existing.id} hasSecret={!!existing.config.webhook_secret} />
+        )}
         {showForm && existing && provider.id === 'zoom' && <WatchedMeetings integrationId={existing.id} />}
         <ConfirmModal
           open={askZoomDel}
