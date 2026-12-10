@@ -1,7 +1,7 @@
 import { CalendarDays, GraduationCap, IndianRupee, Repeat, Sparkles, UserMinus, UserPlus, Users } from 'lucide-react'
 import { PageHead, StatCard } from '@/components/ui'
 import { downloadCsv } from '@/lib/csv'
-import { Bars, C, Num, Panel, ShareBar, Story, day, n, pct, rs, usePeople, useRpc, type Ask, type Point } from './parts'
+import { Bars, C, Num, Panel, ShareBar, Story, addDays, change, day, n, pct, rs, usePeople, useRpc, type Ask, type Point } from './parts'
 
 type Src = 'ic' | 'maa' | 'ss' | 'dmm' | 'other' | 'new'
 type Data = {
@@ -37,10 +37,35 @@ const SOURCES: { key: Src; name: string; tab: string; color: string }[] = [
   { key: 'new', name: 'First purchase from us', tab: 'First purchase', color: C.new },
 ]
 
-/** One product's buyers (Amiett, CEO view), e.g. "VISION BOARD 2027": how many bought, new or old, where they came from, sales day by day. */
-export function ProductPage({ name, title }: { name: string; title: string }) {
+const daysBetween = (a: string, b: string) => Math.round((new Date(`${b}T00:00:00`).getTime() - new Date(`${a}T00:00:00`).getTime()) / 86400000)
+// buyers and money in the first `k` days of a sale
+const firstDays = (x: Data, k: number) => x.days.slice(0, k).reduce((s, d) => ({ n: s.n + d.n, amount: s.amount + Number(d.amount) }), { n: 0, amount: 0 })
+
+/** One product's buyers (Amiett, CEO view), e.g. "VISION BOARD 2027": how many bought, new or old, where they came from, sales day by day;
+ *  with `prev` (last year's edition) a same-days-of-the-sale comparison. */
+export function ProductPage({ name, title, label, prev }: { name: string; title: string; label?: string; prev?: { name: string; label: string } }) {
   const { data, error } = useRpc<Data>('mgmt_product', { p_name: name }, [name])
+  const old = useRpc<Data>('mgmt_product', { p_name: prev?.name ?? '' }, [prev?.name])
   const people = usePeople()
+  const me = label ?? title
+  // the same number of sale days in both years: from each one's first sale up to today's day of this sale
+  const cmp =
+    data?.first && prev && old.data?.first
+      ? (() => {
+          const k = daysBetween(data.first, data.today) + 1
+          return { k, cur: firstDays(data, k), old: firstDays(old.data, k), oldEnd: addDays(old.data.first, k - 1), o: old.data }
+        })()
+      : null
+  const askOf = (pname: string, ptitle: string, b: string, t: string, from?: string): Ask => ({ title: `${ptitle} · ${t}`, kind: 'product', a: pname, b, dateLabel: 'Bought on', from: from ?? null })
+  const both = (b: string, t: string, at: number, fromOld?: string, fromCur?: string, nOld?: number, nCur?: number) =>
+    prev &&
+    people.openAt(
+      [
+        { ...askOf(prev.name, prev.label, b, t, fromOld), tab: prev.label, count: nOld },
+        { ...askOf(name, me, b, t, fromCur), tab: me, count: nCur },
+      ],
+      at,
+    )
 
   const ask = (b: string, t: string, tab?: string, count?: number): Ask => ({ title: `${title} · ${t}`, kind: 'product', a: name, b, dateLabel: 'Bought on', tab, count })
   const buyers = (at: number) =>
@@ -54,6 +79,28 @@ export function ProductPage({ name, title }: { name: string; title: string }) {
   const top = data ? [...SOURCES].sort((a, b) => data.src[b.key] - data.src[a.key])[0] : null
   const points: Point[] = data
     ? [
+        ...(cmp && prev
+          ? [
+              {
+                tone: (cmp.cur.n >= cmp.old.n ? 'good' : 'bad') as Point['tone'],
+                text: (
+                  <>
+                    First {cmp.k} days of the sale: <Num v={cmp.cur.n} go={() => both('by', `Bought in the first ${cmp.k} days`, 1, cmp.oldEnd, data.today, cmp.old.n, cmp.cur.n)} /> buyers in {me} vs{' '}
+                    <Num v={cmp.old.n} go={() => both('by', `Bought in the first ${cmp.k} days`, 0, cmp.oldEnd, data.today, cmp.old.n, cmp.cur.n)} /> in {prev.label}
+                    {cmp.old.n ? ` (${change(cmp.cur.n, cmp.old.n) >= 0 ? '+' : ''}${change(cmp.cur.n, cmp.old.n)}%)` : ''}; revenue {rs(cmp.cur.amount)} vs {rs(cmp.old.amount)}.
+                  </>
+                ),
+              },
+              {
+                tone: 'info' as const,
+                text: (
+                  <>
+                    <Num v={data.had_pvb} go={() => had('had_pvb', `Bought ${prev.label} too`)} /> of {prev.label}&apos;s <Num v={cmp.o.buyers} go={() => both('all', 'All buyers', 0, undefined, undefined, cmp.o.buyers, data.buyers)} /> buyers have bought {me} so far.
+                  </>
+                ),
+              },
+            ]
+          : []),
         {
           tone: 'info',
           text: (
@@ -127,7 +174,7 @@ export function ProductPage({ name, title }: { name: string; title: string }) {
             <StatCard icon={IndianRupee} tone="teal" value={rs(data.revenue)} label="Revenue" hint={`${n(data.paid)} paid · ${n(data.free)} free`} onClick={() => money(0)} />
             <StatCard icon={GraduationCap} tone="purple" value={n(data.maa_now)} label="MAA active now" onClick={() => maa(1)} />
             <StatCard className="mg-stat-left" icon={UserMinus} tone="danger" value={n(data.no_maa)} label="Not in MAA" hint="offer the Academy" onClick={() => maa(0)} />
-            {data.had_pvb > 0 && <StatCard icon={Sparkles} tone="orange" value={n(data.had_pvb)} label="Bought Power of Vision Board before" onClick={() => had('had_pvb', 'Bought Power of Vision Board before')} />}
+            {data.had_pvb > 0 && <StatCard icon={Sparkles} tone="orange" value={n(data.had_pvb)} label={prev ? `Bought ${prev.label} too` : 'Bought Power of Vision Board before'} onClick={() => had('had_pvb', prev ? `Bought ${prev.label} too` : 'Bought Power of Vision Board before')} />}
           </div>
 
           <div className="mg-grid-2">
@@ -188,6 +235,52 @@ export function ProductPage({ name, title }: { name: string; title: string }) {
               </div>
             </Panel>
           </div>
+
+          {cmp && prev && (
+            <div style={{ marginTop: 16 }}>
+              <Panel title={`${prev.label} vs ${me}`} hint={`Same number of sale days: ${prev.label} from ${day(cmp.o.first)}, ${me} from ${day(data.first)}. Click a number for the people`}>
+                <div className="table-wrap">
+                  <table className="table mg-table">
+                    <thead>
+                      <tr>
+                        <th></th>
+                        <th className="num">{prev.label}</th>
+                        <th className="num">{me}</th>
+                        <th className="num">Change</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {(
+                        [
+                          [`Buyers, first ${cmp.k} days`, cmp.old.n, cmp.cur.n, false, () => both('by', `Bought in the first ${cmp.k} days`, 0, cmp.oldEnd, data.today, cmp.old.n, cmp.cur.n), () => both('by', `Bought in the first ${cmp.k} days`, 1, cmp.oldEnd, data.today, cmp.old.n, cmp.cur.n)],
+                          [`Revenue, first ${cmp.k} days`, cmp.old.amount, cmp.cur.amount, true, () => both('by', `Bought in the first ${cmp.k} days`, 0, cmp.oldEnd, data.today, cmp.old.n, cmp.cur.n), () => both('by', `Bought in the first ${cmp.k} days`, 1, cmp.oldEnd, data.today, cmp.old.n, cmp.cur.n)],
+                          ['Buyers, all so far', cmp.o.buyers, data.buyers, false, () => both('all', 'All buyers', 0, undefined, undefined, cmp.o.buyers, data.buyers), () => both('all', 'All buyers', 1, undefined, undefined, cmp.o.buyers, data.buyers)],
+                          ['Revenue, all so far', cmp.o.revenue, data.revenue, true, () => both('paid', 'Paid', 0, undefined, undefined, cmp.o.paid, data.paid), () => both('paid', 'Paid', 1, undefined, undefined, cmp.o.paid, data.paid)],
+                          ['New to Manifest Anything', cmp.o.new, data.new, false, () => both('new', 'New to Manifest Anything', 0, undefined, undefined, cmp.o.new, data.new), () => both('new', 'New to Manifest Anything', 1, undefined, undefined, cmp.o.new, data.new)],
+                          ['Bought from us before', cmp.o.old, data.old, false, () => both('old', 'Bought from us before', 0, undefined, undefined, cmp.o.old, data.old), () => both('old', 'Bought from us before', 1, undefined, undefined, cmp.o.old, data.old)],
+                          ['Free (₹0)', cmp.o.free, data.free, false, () => both('free', 'Free (₹0)', 0, undefined, undefined, cmp.o.free, data.free), () => both('free', 'Free (₹0)', 1, undefined, undefined, cmp.o.free, data.free)],
+                        ] as const
+                      ).map(([label2, a, b, money, goA, goB]) => {
+                        const ch = change(Number(b), Number(a))
+                        const show = (v: number, go: () => void) => (v ? <span className="mg-num" onClick={go}>{money ? rs(v) : n(v)}</span> : money ? rs(0) : '0')
+                        return (
+                          <tr key={label2}>
+                            <td>{label2}</td>
+                            <td className="num">{show(Number(a), goA)}</td>
+                            <td className="num">{show(Number(b), goB)}</td>
+                            <td className={`num ${a ? (ch > 0 ? 'text-success' : ch < 0 ? 'text-danger' : '') : ''}`}>{a ? `${ch > 0 ? '+' : ''}${ch}%` : '-'}</td>
+                          </tr>
+                        )
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+                <div className="muted small" style={{ marginTop: 8 }}>
+                  {prev.label} was a live event in December and sold later as a recording, so &quot;all so far&quot; includes its sales through the year. The first-days rows compare the same stretch of both sales.
+                </div>
+              </Panel>
+            </div>
+          )}
 
           <div style={{ marginTop: 16 }}>
             <Panel title="Sales day by day" hint="Click a bar for that day's buyers">
