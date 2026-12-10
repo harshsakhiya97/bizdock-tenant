@@ -115,7 +115,7 @@ export function IcPage() {
           tone: data.pending ? 'bad' : 'good',
           text: (
             <>
-              Billed <b>{rs(data.billed)}</b>, paid <b>{rs(data.paid)}</b> — <b>{rs(data.pending)}</b> is still pending from {n(data.part + data.none)} members.
+              Billed <b>{rs(data.billed)}</b>, paid <b>{rs(data.paid)}</b>, and <b>{rs(data.pending)}</b> is still pending from {n(data.part + data.none)} members.
             </>
           ),
         },
@@ -131,7 +131,7 @@ export function IcPage() {
           tone: 'good',
           text: (
             <>
-              <b>{n(data.upsell)}</b> active MAA members don&apos;t have Inner Circle — the closest people to offer it to.
+              <b>{n(data.upsell)}</b> active MAA members don&apos;t have Inner Circle, the closest people to offer it to.
             </>
           ),
         },
@@ -206,7 +206,7 @@ export function IcPage() {
                 bars={shown.map((m) => ({
                   label: monthName(m.m),
                   dim: m.m > thisM,
-                  tip: `${monthName(m.m)}: ${n(m.joined)} joined · billed ${rs(m.billed)} · paid ${rs(m.paid)}${m.ending ? ` · ${n(m.ending)} end this month` : ''}`,
+                  tip: `${monthName(m.m)}\n${n(m.joined)} joined\nBilled ${rs(m.billed)}\nPaid ${rs(m.paid)}${m.ending ? `\n${n(m.ending)} end this month` : ''}`,
                   onClick: m.joined ? () => people.openAt([ask('all', 'Joined', 'Joined', m.joined, m.m), ask('active', 'Active now', 'Active', m.active, m.m), ask('ended', 'Ended', 'Ended', m.ended, m.m)], 0) : undefined,
                   parts: [
                     { value: m.active, color: C.new, name: 'Still active' },
@@ -263,7 +263,7 @@ export function IcPage() {
                           <td className="num">{num(m.active, () => views(1))}</td>
                           <td className="num">{num(m.renewed, () => views(2))}</td>
                           <td className="num">{num(m.ended, () => views(3), 'text-danger')}</td>
-                          <td className="num">{m.ending ? <span className="mg-num" onClick={() => people.open({ ...ask('ending', `Ending in ${monthName(m.m)}`), from: `${m.m}-01` })}>{n(m.ending)}</span> : '—'}</td>
+                          <td className="num">{m.ending ? <span className="mg-num" onClick={() => people.open({ ...ask('ending', `Ending in ${monthName(m.m)}`), from: `${m.m}-01` })}>{n(m.ending)}</span> : '-'}</td>
                         </tr>
                       )
                     })}

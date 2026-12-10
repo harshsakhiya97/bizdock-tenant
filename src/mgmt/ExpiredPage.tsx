@@ -15,7 +15,7 @@ const PROG: Record<ProgKey, { name: string; color: string }> = {
 }
 const ORDER: ProgKey[] = ['ss6', 'ss1', 'maa', 'ic']
 
-/** Expired & Renewals (Amiett, CEO view): for Sampann Sadhana 6-month / 1-year, MAA and Inner Circle — who is active, who ends soon, who ended and whether they came back. */
+/** Expired & Renewals (Amiett, CEO view): for Sampann Sadhana 6-month / 1-year, MAA and Inner Circle: who is active, who ends soon, who ended and whether they came back. */
 export function ExpiredPage() {
   const { data, error } = useRpc<Data>('mgmt_renewals', {}, [])
   const people = usePeople()
@@ -58,7 +58,7 @@ export function ExpiredPage() {
           tone: 'warn',
           text: (
             <>
-              <b>{n(sum('ending30'))}</b> memberships end in the next 30 days and <b>{n(sum('ending90'))}</b> in the next 3 months — {ORDER.map((k) => progs.find((p) => p.prog === k))
+              <b>{n(sum('ending30'))}</b> memberships end in the next 30 days and <b>{n(sum('ending90'))}</b> in the next 3 months: {ORDER.map((k) => progs.find((p) => p.prog === k))
                 .filter((p): p is Prog => !!p && p.ending90 > 0)
                 .map((p) => `${PROG[p.prog].name} ${n(p.ending90)}`)
                 .join(', ')}
@@ -70,7 +70,7 @@ export function ExpiredPage() {
           tone: 'bad',
           text: (
             <>
-              <b>{n(sum('not_back'))}</b> people's membership ended and they did not come back / renew: {progs.filter((p) => p.not_back).map((p) => `${PROG[p.prog].name} ${n(p.not_back)}`).join(', ')}. They already paid once — the easiest people to win back.
+              <b>{n(sum('not_back'))}</b> people's membership ended and they did not come back / renew: {progs.filter((p) => p.not_back).map((p) => `${PROG[p.prog].name} ${n(p.not_back)}`).join(', ')}. They already paid once, so they are the easiest people to win back.
             </>
           ),
         },
@@ -150,7 +150,7 @@ export function ExpiredPage() {
                           <td className="num">{num(p.ending90, () => ending(p, 1))}</td>
                           <td className="num">{num(p.ending180, () => ending(p, 2))}</td>
                           <td className="num">{num(p.ended, () => ended(p, 0))}</td>
-                          <td className="num">{canComeBack(p.prog) ? <>{num(p.came_back, () => ended(p, 1))} {p.ended ? <span className="muted small">{pct(p.came_back, p.ended)}%</span> : null}</> : <span className="muted small">—</span>}</td>
+                          <td className="num">{canComeBack(p.prog) ? <>{num(p.came_back, () => ended(p, 1))} {p.ended ? <span className="muted small">{pct(p.came_back, p.ended)}%</span> : null}</> : <span className="muted small">-</span>}</td>
                           <td className="num">{num(p.not_back, () => ended(p, canComeBack(p.prog) ? 2 : 0), 'text-danger')}</td>
                         </tr>
                       ))}
@@ -170,7 +170,7 @@ export function ExpiredPage() {
                 bars={data.months.map((m) => ({
                   label: monthName(m.m),
                   note: m.m > thisM ? 'coming' : m.m === thisM ? 'now' : undefined,
-                  tip: `${monthName(m.m)}: ${ORDER.map((k) => `${PROG[k].name} ${n(m[k])}`).join(' · ')} · click for the list`,
+                  tip: `${monthName(m.m)}\n${ORDER.map((k) => `${PROG[k].name} ${n(m[k])}`).join('\n')}\nClick for the list`,
                   onClick: () => month(m.m),
                   parts: ORDER.map((k) => ({ value: m[k], color: PROG[k].color, name: PROG[k].name })),
                 }))}

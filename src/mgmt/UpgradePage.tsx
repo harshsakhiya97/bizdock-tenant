@@ -8,7 +8,7 @@ import { Panel, Story, n, pct, rs, usePeople, useRpc, type Point } from './parts
 type Row = { key: string; buyers: number; upgraded: number; called: number; open: number; open_not_called: number; revenue: number }
 type Data = { buyers: number; upgraded: number; called: number; open_not_called: number; courses: Row[] }
 
-/** Upgrade to Academy (Amiett, CEO view): people who bought another paid course while not in the Academy — did they upgrade, were they called? */
+/** Upgrade to Academy (Amiett, CEO view): people who bought another paid course while not in the Academy: did they upgrade, were they called? */
 export function UpgradePage() {
   const [range, setRange] = useState<Range>(() => presetRange('last30'))
   const { data, error } = useRpc<Data>('mgmt_upgrade', { p_from: range.from || null, p_to: range.to || null }, [range.from, range.to])
@@ -30,7 +30,7 @@ export function UpgradePage() {
           tone: 'info',
           text: (
             <>
-              <b>{n(data.buyers)}</b> people bought a paid course in these dates without being in the Academy — each one is an Academy upgrade chance.
+              <b>{n(data.buyers)}</b> people bought a paid course in these dates without being in the Academy. Each one is an Academy upgrade chance.
             </>
           ),
         },

@@ -2483,7 +2483,7 @@ tr.is-over td { box-shadow: inset 0 2px 0 var(--brand); }
 .mg-big b { font-size: 22px; margin-right: 4px; }
 .mg-big.is-clickable { cursor: pointer; }
 .mg-bar { position: relative; }
-.mg-tip { display: none; position: absolute; bottom: calc(100% - 8px); left: 50%; transform: translateX(-50%); z-index: 5; width: max-content; max-width: 240px; white-space: normal; text-align: center; background: var(--ink, #1f1a17); color: #fff; font-size: 11.5px; line-height: 1.35; padding: 6px 9px; border-radius: 7px; box-shadow: 0 6px 18px rgba(0,0,0,.18); pointer-events: none; }
+.mg-tip { display: none; position: absolute; bottom: calc(100% - 8px); left: 50%; transform: translateX(-50%); z-index: 5; width: max-content; max-width: 260px; white-space: pre-line; text-align: left; background: var(--ink, #1f1a17); color: #fff; font-size: 11.5px; line-height: 1.35; padding: 6px 9px; border-radius: 7px; box-shadow: 0 6px 18px rgba(0,0,0,.18); pointer-events: none; }
 .mg-bar:hover .mg-tip { display: block; }
 .mg-bars { padding-top: 46px; }
 /* charts never scroll sideways: bars shrink to fit; the tooltip opens inwards at the ends */
@@ -2541,3 +2541,5 @@ tr.is-over td { box-shadow: inset 0 2px 0 var(--brand); }
 .sv-totals b { font-size: 15px; }
 /* report tables: long headings wrap onto two lines instead of widening the column */
 .mg-table th { white-space: normal; max-width: 120px; line-height: 1.25; vertical-align: bottom; }
+/* report table headings: right-aligned, every line */
+.mg-table th, .mg-table th.num { text-align: right; }

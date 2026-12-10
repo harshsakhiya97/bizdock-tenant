@@ -32,7 +32,7 @@ export function GrowthPage() {
       tone: 'info',
       text: (
         <>
-          {monthName(last.m)}: <b>{n(last.purchases)}</b> course purchases by <b>{n(last.people)}</b> people — but only <b>{n(last.new)}</b> ({pct(last.new, last.people)}%) were buying from us for the first time.
+          {monthName(last.m)}: <b>{n(last.purchases)}</b> course purchases by <b>{n(last.people)}</b> people, but only <b>{n(last.new)}</b> ({pct(last.new, last.people)}%) were buying from us for the first time.
         </>
       ),
     })
@@ -49,7 +49,7 @@ export function GrowthPage() {
       tone: 'info',
       text: (
         <>
-          The other <b>{n(last.repeat)}</b> were repeat buyers — the same people counted again. A big "people came" number is mostly them.
+          The other <b>{n(last.repeat)}</b> were repeat buyers, the same people counted again. A big "people came" number is mostly them.
         </>
       ),
     })

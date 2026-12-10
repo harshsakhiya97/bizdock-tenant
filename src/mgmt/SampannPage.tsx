@@ -144,7 +144,7 @@ function BatchProgramPage({ prog }: { prog: BatchProg }) {
       tone: pct(sel.new, sel.participants) >= 20 ? 'good' : 'warn',
       text: (
         <>
-          Only <b>{n(sel.new)}</b> ({pct(sel.new, sel.participants)}%) are new to Manifest Anything; <b>{n(sel.returning)}</b> had bought before — the batch runs mostly on returning people.
+          Only <b>{n(sel.new)}</b> ({pct(sel.new, sel.participants)}%) are new to Manifest Anything; <b>{n(sel.returning)}</b> had bought before, so the batch runs mostly on returning people.
         </>
       ),
     })
@@ -153,7 +153,7 @@ function BatchProgramPage({ prog }: { prog: BatchProg }) {
       text: (
         <>
           <b>{n(sel.dropped)}</b> people from Batch {prev.batch} did not continue to Batch {sel.batch}
-          {sel.dropped > sel.new ? <> — more people left than came in new. These are the people to nurture.</> : '.'}
+          {sel.dropped > sel.new ? <>. More people left than came in new. These are the people to nurture.</> : '.'}
         </>
       ),
     })
@@ -173,7 +173,7 @@ function BatchProgramPage({ prog }: { prog: BatchProg }) {
       tone: forecast.perDay >= forecast.needPerDay ? 'good' : 'warn',
       text: (
         <>
-          <b>Batch {openB.batch}</b> (sale open {forecast.daysSoFar} days, ends ≈ {day(forecast.end)}): {n(openB.participants)} in so far. Expected ≈ <b>{n(forecast.total)}</b>. To beat Batch {forecast.last.batch} ({n(forecast.last.participants)}) it needs <b>≈ {n(forecast.needPerDay)} registrations a day</b> for the next {forecast.daysLeft} days — it is getting ≈ {Math.round(forecast.perDay * 10) / 10} a day now.
+          <b>Batch {openB.batch}</b> (sale open {forecast.daysSoFar} days, ends ≈ {day(forecast.end)}): {n(openB.participants)} in so far. Expected ≈ <b>{n(forecast.total)}</b>. To beat Batch {forecast.last.batch} ({n(forecast.last.participants)}) it needs <b>≈ {n(forecast.needPerDay)} registrations a day</b> for the next {forecast.daysLeft} days. It is getting ≈ {Math.round(forecast.perDay * 10) / 10} a day now.
         </>
       ),
     })
@@ -198,7 +198,7 @@ function BatchProgramPage({ prog }: { prog: BatchProg }) {
         <div className="card empty">{P.none}</div>
       ) : (
         <>
-          <Story title={<>{P.name} — Batch {sel.batch}{sel.close ? '' : ' (sale open)'}</>} points={points} />
+          <Story title={<>{P.name}: Batch {sel.batch}{sel.close ? '' : ' (sale open)'}</>} points={points} />
 
           <div className="mg-tabs" style={{ marginBottom: 12 }}>
             {all.map((b) => (
@@ -298,7 +298,7 @@ function BatchProgramPage({ prog }: { prog: BatchProg }) {
           </div>
 
           <div className="mg-grid-2">
-            <Panel title={`Batch ${sel.batch} at a glance`} hint="Who the participants are — click a part for the people">
+            <Panel title={`Batch ${sel.batch} at a glance`} hint="Who the participants are. Click a part for the people">
               <div className="mg-row-title">New to us, or bought before?</div>
               <ShareBar
                 parts={[
@@ -353,7 +353,7 @@ function BatchProgramPage({ prog }: { prog: BatchProg }) {
                   return {
                     label: `Week ${w + 1}`,
                     note: `${pct(newWeek(sel, w), newTotal(sel))}%`,
-                    tip: `Week ${w + 1}: ${day(from)} – ${day(to)} · ${n(newWeek(sel, w))} new people${parts.filter((x) => x.value).length > 1 ? ` (${parts.filter((x) => x.value).map((x) => `${x.name} ${n(x.value)}`).join(', ')})` : ''} · click for the list`,
+                    tip: `Week ${w + 1}: ${day(from)} – ${day(to)}\n${n(newWeek(sel, w))} new people${parts.filter((x) => x.value).length > 1 ? `\n${parts.filter((x) => x.value).map((x) => `${x.name} ${n(x.value)}`).join('\n')}` : ''}\nClick for the list`,
                     onClick: () => people.open({ title: `Batch ${sel.batch} · new people, week ${w + 1} (${day(from)} – ${day(to)})`, kind: prog, a: String(sel.batch), b: 'new_between', from, to, dateLabel: 'Registered' }),
                     parts,
                   }
@@ -514,7 +514,7 @@ function BatchProgramPage({ prog }: { prog: BatchProg }) {
                           <td className="num">
                             <b>{num(b.participants, () => open(b, 'all', 'Participants'))}</b>
                           </td>
-                          <td className={`num ${ch > 0 ? 'text-success' : ch < 0 ? 'text-danger' : ''}`}>{p && b.close ? `${ch > 0 ? '+' : ''}${ch}%` : '—'}</td>
+                          <td className={`num ${ch > 0 ? 'text-success' : ch < 0 ? 'text-danger' : ''}`}>{p && b.close ? `${ch > 0 ? '+' : ''}${ch}%` : '-'}</td>
                           <td className="num">
                             {num(b.new, () => newOld(0))} <span className="muted small">{pct(b.new, b.participants)}%</span>
                           </td>
@@ -527,7 +527,7 @@ function BatchProgramPage({ prog }: { prog: BatchProg }) {
                                 {num(b.from_prev, () => oldParts(1))} <span className="muted small">{pct(b.from_prev, p.participants)}%</span>
                               </>
                             ) : (
-                              '—'
+                              '-'
                             )}
                           </td>
                           <td className="num">
@@ -542,7 +542,7 @@ function BatchProgramPage({ prog }: { prog: BatchProg }) {
                                 {num(b.dropped, () => carried(1))} <span className="muted small">{pct(b.dropped, p.participants)}%</span>
                               </>
                             ) : (
-                              '—'
+                              '-'
                             )}
                           </td>
                           <td className="num">

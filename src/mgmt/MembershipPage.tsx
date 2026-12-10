@@ -63,7 +63,7 @@ export function MembershipPage({ program }: { program: 'academy' | 'inner' }) {
       tone: data.expired ? 'bad' : 'good',
       text: (
         <>
-          <b>{n(data.expired)}</b> memberships have ended and were not renewed — they already trust us and are the easiest people to bring back.
+          <b>{n(data.expired)}</b> memberships have ended and were not renewed. They already trust us and are the easiest people to bring back.
         </>
       ),
     })
@@ -72,7 +72,7 @@ export function MembershipPage({ program }: { program: 'academy' | 'inner' }) {
         tone: 'warn',
         text: (
           <>
-            <b>{n(data.expiring30)}</b> end in the next 30 days and <b>{n(data.expiring60)}</b> in 60 days — talk to them before the date, not after.
+            <b>{n(data.expiring30)}</b> end in the next 30 days and <b>{n(data.expiring60)}</b> in 60 days. Talk to them before the date, not after.
           </>
         ),
       })

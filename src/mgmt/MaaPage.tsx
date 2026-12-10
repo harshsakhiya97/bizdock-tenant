@@ -51,7 +51,7 @@ const SOURCES = [
 ] as const
 const daysIn = (m: string) => new Date(Number(m.slice(0, 4)), Number(m.slice(5, 7)), 0).getDate()
 
-/** MAA (Amiett, CEO view): month by month like the Sampann Sadhana batches — who joined, where from, paid or free, renewed or ended. */
+/** MAA (Amiett, CEO view): month by month like the Sampann Sadhana batches: who joined, where from, paid or free, renewed or ended. */
 export function MaaPage() {
   const { data, error } = useRpc<Data>('mgmt_maa', {}, [])
   // Sampann Sadhana batches: of each batch's participants, who has taken MAA and who hasn't (same numbers as its batch table)
@@ -136,7 +136,7 @@ export function MaaPage() {
         tone: 'warn',
         text: (
           <>
-            <b>{n(sel.free)}</b> of them ({pct(sel.free, sel.joined)}%) got MAA free (₹0) — {rs(sel.first_revenue)} came from the {n(sel.joined - sel.free)} who paid.
+            <b>{n(sel.free)}</b> of them ({pct(sel.free, sel.joined)}%) got MAA free (₹0). {rs(sel.first_revenue)} came from the {n(sel.joined - sel.free)} who paid.
           </>
         ),
       })
@@ -175,7 +175,7 @@ export function MaaPage() {
         <div className="card empty">No Academy members yet (courses in the "Academy" group).</div>
       ) : (
         <>
-          <Story title={<>MAA — {monthName(sel.m)}{sel.m === thisM ? ' (so far)' : ''}</>} points={points} />
+          <Story title={<>MAA: {monthName(sel.m)}{sel.m === thisM ? ' (so far)' : ''}</>} points={points} />
 
           <div className="mg-tabs" style={{ marginBottom: 12 }}>
             {months.map((m) => (
@@ -246,7 +246,7 @@ export function MaaPage() {
           )}
 
           <div style={{ marginTop: 16 }}>
-            <Panel title="Sampann Sadhana batches: took MAA or not" hint="Of each batch's participants, how many have taken MAA and how many haven't — click a number for the people">
+            <Panel title="Sampann Sadhana batches: took MAA or not" hint="Of each batch's participants, how many have taken MAA and how many haven't. Click a number for the people">
               {!ssb.data ? (
                 <div className="empty">Loading…</div>
               ) : (
@@ -302,7 +302,7 @@ export function MaaPage() {
                   label: monthName(m.m),
                   dim: m.m === thisM,
                   onClick: () => setPick(m.m),
-                  tip: `${monthName(m.m)}: ${n(m.joined)} joined · ${SOURCES.map((s) => `${s.tab} ${n(m[s.key])}`).join(' · ')}`,
+                  tip: `${monthName(m.m)}\n${n(m.joined)} joined\n${SOURCES.map((s) => `${s.tab} ${n(m[s.key])}`).join('\n')}`,
                   parts: SOURCES.map((s) => ({ value: m[s.key], color: s.color, name: s.tab })),
                 }))}
               />

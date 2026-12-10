@@ -6,7 +6,7 @@ import { downloadCsv } from '@/lib/csv'
 import { db } from '@/lib/supabase'
 import { useTenant } from '@/tenant/useTenant'
 
-/** Management reports (Amiett, CEO view): shared parts — the story card, bar charts, and the people behind a number. */
+/** Management reports (Amiett, CEO view): shared parts: the story card, bar charts, and the people behind a number. */
 
 export const n = (v: number | null | undefined) => Number(v ?? 0).toLocaleString('en-IN')
 export const rs = (v: number | null | undefined) => {
@@ -15,7 +15,7 @@ export const rs = (v: number | null | undefined) => {
   return Number(v ?? 0) < 0 ? `−${s}` : s
 }
 export const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0)
-export const day = (d: string | null | undefined) => (d ? new Date(`${d}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : '—')
+export const day = (d: string | null | undefined) => (d ? new Date(`${d}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : '-')
 /** a date (YYYY-MM-DD) plus some days */
 export const addDays = (d: string, k: number) => new Date(new Date(`${d}T00:00:00Z`).getTime() + k * 86400000).toISOString().slice(0, 10)
 export const monthName = (m: string) => new Date(`${m}-01T00:00:00`).toLocaleDateString('en-IN', { month: 'short', year: '2-digit' })
@@ -105,7 +105,7 @@ export function Bars({ bars, height = 180, legend }: { bars: Bar[]; height?: num
               onClick={b.onClick}
               style={{ opacity: b.dim ? 0.55 : 1 }}
             >
-              <div className="mg-tip">{b.tip ?? `${b.label}: ${b.parts.map((p) => `${p.name} ${n(p.value)}`).join(' · ')}`}</div>
+              <div className="mg-tip">{b.tip ?? `${b.label}\n${b.parts.map((p) => `${p.name} ${n(p.value)}`).join('\n')}`}</div>
               <div className="mg-bar-val">{n(total)}</div>
               <div className="mg-bar-col" style={{ height: (total / max) * height }}>
                 {b.parts.map((p) => (
@@ -223,10 +223,10 @@ export function usePeople() {
       title: q.title,
       rows,
       cols: [
-        { label: 'Name', render: (r) => <b>{r.name || '—'}</b> },
-        { label: 'Phone', render: (r) => r.phone ?? '—' },
-        { label: 'Email', render: (r) => <span className="small">{r.email ?? '—'}</span> },
-        { label: dateLabel, render: (r) => fmt(r.d) || '—' },
+        { label: 'Name', render: (r) => <b>{r.name || '-'}</b> },
+        { label: 'Phone', render: (r) => r.phone ?? '-' },
+        { label: 'Email', render: (r) => <span className="small">{r.email ?? '-'}</span> },
+        { label: dateLabel, render: (r) => fmt(r.d) || '-' },
         { label: 'Details', render: (r) => <span className="small muted">{r.info ?? ''}</span> },
       ],
       head,
