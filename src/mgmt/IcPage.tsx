@@ -149,7 +149,7 @@ export function IcPage() {
           <div className="stat-grid">
             <StatCard icon={Users} tone="brand" value={n(data.total)} label="Members (ever)" onClick={() => members(0)} />
             <StatCard icon={UserCheck} tone="success" value={n(data.active)} label="Active today" onClick={() => members(1)} />
-            <StatCard icon={Repeat} tone="info" value={n(data.renewed)} label="Renewed" hint="2 or more years" onClick={() => members(2)} />
+            <StatCard icon={Repeat} tone="info" value={n(data.renewed)} label="Renewed (in their 2nd year +)" hint={`took Inner Circle again after their first year · part of the ${n(data.active)} active`} onClick={() => members(2)} />
             <StatCard className="mg-stat-left" icon={CalendarX2} tone="danger" value={n(data.ended)} label="Ended, not renewed" hint="win them back" onClick={() => members(3)} />
             <StatCard icon={IndianRupee} tone="teal" value={rs(data.billed)} label="Billed" hint="all memberships" onClick={() => members(0)} />
             <StatCard icon={Wallet} tone="success" value={rs(data.paid)} label="Paid" hint={`${n(data.full)} fully paid`} onClick={() => money(1)} />
