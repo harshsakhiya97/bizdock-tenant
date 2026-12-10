@@ -1311,6 +1311,12 @@ function ConnectDrawer({
               </>
             )}
             {f.hint && <Hint>{f.hint}</Hint>}
+            {/* a Zoom account with its own app: its webhook address, right under its Secret Token */}
+            {provider.id === 'zoom' && f.key === 'webhook_secret' && existing && existing.config.auth !== 'oauth' && (
+              <div style={{ marginTop: 14 }}>
+                <ZoomWebhookBox integrationId={existing.id} hasSecret={!!existing.config.webhook_secret} />
+              </div>
+            )}
             {provider.id === 'zoom' && f.key === 'drive_id' && values.drive_id ? (
               <label className="check-row" style={{ marginTop: 10 }}>
                 <input
@@ -1329,9 +1335,6 @@ function ConnectDrawer({
           </div>
         ))}
         {showForm && existing && provider.id === 'whatsapp' && vendor === 'wati' && <WaWebhookBox />}
-        {showForm && existing && provider.id === 'zoom' && existing.config.auth !== 'oauth' && (
-          <ZoomWebhookBox integrationId={existing.id} hasSecret={!!existing.config.webhook_secret} />
-        )}
         {showForm && existing && provider.id === 'zoom' && <WatchedMeetings integrationId={existing.id} />}
         <ConfirmModal
           open={askZoomDel}
