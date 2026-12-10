@@ -412,7 +412,7 @@ function BatchProgramPage({ prog }: { prog: BatchProg }) {
                 }))}
               />
               <div className="table-wrap" style={{ marginTop: 16 }}>
-                <table className="table table-compact">
+                <table className="table table-compact mg-table">
                   <thead>
                     <tr>
                       <th>Batch</th>
