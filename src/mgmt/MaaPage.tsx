@@ -83,10 +83,10 @@ export function MaaPage() {
   const timing = (m: Month, at: number) =>
     people.openAt(
       [
-        ask(m.m, 't30', 'Took MAA within 30 days of their first purchase', 'Within 30 days', m.t30),
-        ask(m.m, 't90', 'Took MAA 1–3 months after their first purchase', '1–3 months', m.t90),
-        ask(m.m, 't365', 'Took MAA 3–12 months after their first purchase', '3–12 months', m.t365),
-        ask(m.m, 't365p', 'Took MAA more than a year after their first purchase', '1 year +', m.t365p),
+        { ...ask(m.m, 't30', 'Took MAA within 30 days of their first purchase', 'Within 30 days', m.t30), dateLabel: 'First purchase' },
+        { ...ask(m.m, 't90', 'Took MAA 1–3 months after their first purchase', '1–3 months', m.t90), dateLabel: 'First purchase' },
+        { ...ask(m.m, 't365', 'Took MAA 3–12 months after their first purchase', '3–12 months', m.t365), dateLabel: 'First purchase' },
+        { ...ask(m.m, 't365p', 'Took MAA more than a year after their first purchase', '1 year +', m.t365p), dateLabel: 'First purchase' },
       ],
       at,
     )
