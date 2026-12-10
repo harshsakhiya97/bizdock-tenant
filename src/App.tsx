@@ -28,6 +28,7 @@ import { CourseReportsPage } from '@/courses/CourseReportsPage'
 import { DmmPage, MogPage, SampannPage } from '@/mgmt/SampannPage'
 import { ExpiredPage } from '@/mgmt/ExpiredPage'
 import { ProductPage } from '@/mgmt/ProductPage'
+import { LeadsPage as MgmtLeadsPage } from '@/mgmt/LeadsPage'
 import { AadhyaaShaktiPage, AdvancedPage, DarkMeditationPage, OtherCoursesPage } from '@/mgmt/OtherCoursesPage'
 import { GrowthPage } from '@/mgmt/GrowthPage'
 import { MaaPage } from '@/mgmt/MaaPage'
@@ -157,6 +158,7 @@ export default function App() {
                 <Route path="/mgmt/dark-meditation" element={<RequirePermission module="mgmt_reports"><DarkMeditationPage /></RequirePermission>} />
                 <Route path="/mgmt/aadhyaa-shakti" element={<RequirePermission module="mgmt_reports"><AadhyaaShaktiPage /></RequirePermission>} />
                 <Route path="/mgmt/advanced-courses" element={<RequirePermission module="mgmt_reports"><AdvancedPage /></RequirePermission>} />
+                <Route path="/mgmt/leads" element={<RequirePermission module="mgmt_reports"><MgmtLeadsPage /></RequirePermission>} />
                 <Route path="/mgmt/other-courses" element={<RequirePermission module="mgmt_reports"><OtherCoursesPage /></RequirePermission>} />
                 <Route path="/mgmt/vision-board-2027" element={<RequirePermission module="mgmt_reports"><ProductPage name="VISION BOARD 2027" title="Vision Board" label="Vision Board 2027" prev={{ name: 'Power of Vision Board', label: 'Vision Board 2026' }} /></RequirePermission>} />
                 <Route path="/mgmt/growth" element={<RequirePermission module="mgmt_reports"><GrowthPage /></RequirePermission>} />

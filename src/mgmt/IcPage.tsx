@@ -1,4 +1,4 @@
-import { CalendarClock, CalendarX2, GraduationCap, IndianRupee, Repeat, UserCheck, Users, Wallet } from 'lucide-react'
+import { CalendarClock, CalendarX2, GraduationCap, Hourglass, IndianRupee, Repeat, UserCheck, Users, Wallet } from 'lucide-react'
 import { PageHead, StatCard } from '@/components/ui'
 import { downloadCsv } from '@/lib/csv'
 import { Bars, C, Num, Panel, ShareBar, Story, monthName, n, pct, rs, usePeople, useRpc, type Ask, type Point } from './parts'
@@ -45,6 +45,13 @@ const SOURCES = [
 /** Inner Circle (Amiett, CEO view): members, renewals and endings, money billed / paid / pending, where they came from, who to offer it to. */
 export function IcPage() {
   const { data, error } = useRpc<Data>('mgmt_ic', {}, [])
+  const xr = useRpc<{ a1: number; a1_rs: number; a2: number; a2_rs: number; a3: number; a3_rs: number; a4: number; a4_rs: number }>('mgmt_x_ic', {}, [])
+  const AGES = [
+    { k: 'a1', name: 'Joined in the last 30 days' },
+    { k: 'a2', name: 'Joined 1 to 3 months ago' },
+    { k: 'a3', name: 'Joined 3 to 6 months ago' },
+    { k: 'a4', name: 'Joined over 6 months ago' },
+  ] as const
   const people = usePeople()
   const ask = (b: string, title: string, tab?: string, count?: number, month = 'all'): Ask => ({
     title: `Inner Circle · ${month === 'all' ? '' : `${monthName(month)} · `}${title}`,
@@ -200,6 +207,27 @@ export function IcPage() {
             </Panel>
           </div>
 
+          {xr.data && (
+            <div style={{ marginTop: 16 }}>
+              <Panel title="Pending money: how old is it?" hint="No due dates are recorded, so this goes by when the member joined. The older it is, the less likely it comes in. Click for the people">
+                <div className="stat-grid">
+                  {AGES.map((a) => (
+                    <StatCard
+                      key={a.k}
+                      className={a.k === 'a4' ? 'mg-stat-left' : undefined}
+                      icon={Hourglass}
+                      tone={a.k === 'a4' ? 'danger' : a.k === 'a3' ? 'orange' : 'warning'}
+                      value={rs(xr.data![`${a.k}_rs`])}
+                      label={a.name}
+                      hint={`${n(xr.data![a.k])} members`}
+                      onClick={() => people.open({ title: `Inner Circle · pending · ${a.name.toLowerCase()}`, kind: 'icx', b: a.k, dateLabel: 'Joined' })}
+                    />
+                  ))}
+                </div>
+              </Panel>
+            </div>
+          )}
+
           <div style={{ marginTop: 16 }}>
             <Panel title="Month by month" hint="By the month members joined; months with no one joining or ending are left out. Click a number for its people">
               <Bars
@@ -227,6 +255,7 @@ export function IcPage() {
                       <th className="num">Billed</th>
                       <th className="num">Paid</th>
                       <th className="num">Pending</th>
+                      <th className="num">Collected</th>
                       <th className="num">Active now</th>
                       <th className="num">Renewed</th>
                       <th className="num">Ended</th>
@@ -268,6 +297,7 @@ export function IcPage() {
                               rs(0)
                             )}
                           </td>
+                          <td className={`num ${m.billed && m.paid < m.billed ? 'text-danger' : ''}`}>{m.billed ? `${pct(m.paid, m.billed)}%` : '-'}</td>
                           <td className="num">{num(m.active, () => views(1))}</td>
                           <td className="num">{num(m.renewed, () => views(2))}</td>
                           <td className="num">{num(m.ended, () => views(3), 'text-danger')}</td>

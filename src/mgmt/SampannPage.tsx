@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Target, Crown, GraduationCap, IndianRupee, Repeat, UserMinus, UserPlus, Users, Sparkles } from 'lucide-react'
+import { Target, Crown, GraduationCap, IndianRupee, Repeat, UserMinus, UserPlus, Users, Sparkles, CreditCard, Ticket, Gift, Wallet, HeartHandshake, Award } from 'lucide-react'
 import { PageHead, StatCard } from '@/components/ui'
 import { downloadCsv } from '@/lib/csv'
 import { Bars, C, Num, Panel, ShareBar, Story, addDays, change, day, n, pct, rs, usePeople, useRpc, type Point } from './parts'
@@ -55,6 +55,9 @@ const VIAS: { via: Via; name: string; color: string }[] = [
   { via: '1y', name: '1-year edition', color: C.e1 },
 ]
 type Data = { today: string; batches: Batch[] }
+/** more numbers per batch (mgmt_x_batches) */
+type XBatch = { batch: number; failed: number; coupons: number; codes: string | null; paid: number; free: number; b1: number; b2: number; b3: number; new: number; new_ltv: number; stay: number; overlap: number; latest: number | null }
+type XData = { loyal5: number; loyal10: number; batches: XBatch[] }
 
 const daysBetween = (a: string, b: string) => Math.round((new Date(`${b}T00:00:00`).getTime() - new Date(`${a}T00:00:00`).getTime()) / 86400000)
 
@@ -83,6 +86,7 @@ function BatchProgramPage({ prog }: { prog: BatchProg }) {
   const P = PROGS[prog]
   const U = P.unit
   const { data, error } = useRpc<Data>('mgmt_batches', { p_prog: prog }, [prog])
+  const xr = useRpc<XData>('mgmt_x_batches', { p_prog: prog }, [prog])
   const people = usePeople()
   const [pick, setPick] = useState<number | null>(null)
 
@@ -91,6 +95,10 @@ function BatchProgramPage({ prog }: { prog: BatchProg }) {
   const openB = all.find((b) => !b.close) ?? null
   const sel = all.find((b) => b.batch === pick) ?? closed.at(-1) ?? all.at(-1) ?? null
   const prev = sel ? all.find((b) => b.batch === sel.batch - 1) ?? null : null
+  const xOf = (b: Batch | null) => (b ? xr.data?.batches.find((x) => x.batch === b.batch) ?? null : null)
+  const xs = xOf(sel)
+  // the other big program this one overlaps with most
+  const otherName = prog === 'ss' ? 'Magic of Gratitude' : 'Sampann Sadhana'
   // the 3 closed batches before the one picked: their usual timing
   const before = sel ? closed.filter((b) => b.batch < sel.batch).slice(-3) : []
   // new people: total, by week, in the last 3 days; usual = average share of the 3 batches before
@@ -133,6 +141,17 @@ function BatchProgramPage({ prog }: { prog: BatchProg }) {
   const ask = (b: Batch, kind: string, title: string, tab?: string, count?: number) => ({ title: `${U} ${b.batch} · ${title}`, kind: prog, a: String(b.batch), b: kind, dateLabel: 'Registered', tab, count })
   const open = (b: Batch, kind: string, title: string, from?: string) => people.open({ ...ask(b, kind, title), from: from ?? null })
   /** a box with two (or more) sides: switch buttons at the top of its list */
+  // the people behind the money & follow-up numbers (mgmt_report_people kind 'bx')
+  const bx = (b: Batch, what: string, title: string) => people.open({ title: `${U} ${b.batch} · ${title}`, kind: 'bx', a: `${prog}:${b.batch}`, b: what, dateLabel: 'Date' })
+  const loyal = (at: number) =>
+    xr.data &&
+    people.openAt(
+      [
+        { title: `${P.name} · 5 or more ${U.toLowerCase()}s`, kind: 'bx', a: prog, b: 'loyal5', tab: '5+', count: xr.data.loyal5 },
+        { title: `${P.name} · 10 or more ${U.toLowerCase()}s`, kind: 'bx', a: prog, b: 'loyal10', tab: '10+', count: xr.data.loyal10 },
+      ],
+      at,
+    )
   const openSides = (b: Batch, sides: [kind: string, title: string, tab: string, count: number][]) =>
     people.open(ask(b, ...sides[0]), sides.slice(1).map((x) => ask(b, ...x)))
 
@@ -304,6 +323,40 @@ function BatchProgramPage({ prog }: { prog: BatchProg }) {
             <StatCard icon={IndianRupee} tone="teal" value={rs(sel.revenue)} label="Revenue" hint="single-batch purchases" onClick={() => open(sel, 'single', 'Revenue: bought this batch')} />
           </div>
 
+          {xs && (
+            <div style={{ marginTop: 16 }}>
+              <Panel title={`${U} ${sel.batch}: money & follow-up`} hint="Click a number for the people">
+                <div className="stat-grid">
+                  <StatCard icon={CreditCard} tone="danger" className="mg-stat-left" value={n(xs.failed)} label="Failed payments" hint="tried to buy, did not: call them" onClick={() => bx(sel, 'failed', 'Failed payments: tried, did not buy')} />
+                  <StatCard icon={Ticket} tone="warning" value={n(xs.coupons)} label="Used a coupon" hint={xs.codes ? `top codes: ${xs.codes}` : 'mostly one-time 100% off codes'} onClick={() => bx(sel, 'coupon', 'Used a coupon')} />
+                  <StatCard icon={Gift} tone="info" value={n(xs.free)} label="Got it free (₹0)" onClick={() => bx(sel, 'free', 'Got it free (₹0)')} />
+                  <StatCard icon={Wallet} tone="teal" value={xs.paid ? rs(Math.round(sel.revenue / xs.paid)) : rs(0)} label="Average paid" hint={`per paying single buyer · ${n(xs.paid)} paid`} onClick={() => open(sel, 'single', 'Bought this batch')} />
+                  <StatCard icon={IndianRupee} tone="success" value={rs(xs.new_ltv)} label="New people's spend so far" hint={xs.new ? `${n(xs.new)} new · ≈ ${rs(Math.round(xs.new_ltv / xs.new))} each, all courses` : undefined} onClick={() => bx(sel, 'new_ltv', 'New people: spent with us so far')} />
+                  {xs.latest != null && xs.latest !== sel.batch && (
+                    <StatCard icon={HeartHandshake} tone="purple" value={n(xs.stay)} label={`New people still here in ${U} ${xs.latest}`} hint={`${pct(xs.stay, xs.new)}% of ${n(xs.new)} new`} onClick={() => bx(sel, 'stay', `New people still here in ${U} ${xs.latest}`)} />
+                  )}
+                  <StatCard icon={Users} tone="info" value={n(xs.overlap)} label={`Also in ${otherName}`} hint={`${pct(xs.overlap, sel.participants)}% of participants`} onClick={() => bx(sel, 'overlap', `Also in ${otherName}`)} />
+                  {xr.data && (
+                    <StatCard icon={Award} tone="orange" value={n(xr.data.loyal5)} label={`Loyal: 5+ ${P.name} ${U.toLowerCase()}s`} hint={`${n(xr.data.loyal10)} did 10+ · all ${U.toLowerCase()}s`} onClick={() => loyal(0)} />
+                  )}
+                </div>
+                {prog === 'mog' && (
+                  <>
+                    <div className="mg-row-title">Pay What You Want: what single buyers paid</div>
+                    <ShareBar
+                      parts={[
+                        { name: 'Free (₹0)', value: xs.free, color: C.muted, onClick: () => bx(sel, 'free', 'Paid ₹0') },
+                        { name: '₹1 to ₹99', value: xs.b1, color: C.e6, onClick: () => bx(sel, 'b1', 'Paid ₹1 to ₹99') },
+                        { name: '₹100 to ₹499', value: xs.b2, color: C.info, onClick: () => bx(sel, 'b2', 'Paid ₹100 to ₹499') },
+                        { name: '₹500 and more', value: xs.b3, color: C.e1, onClick: () => bx(sel, 'b3', 'Paid ₹500 and more') },
+                      ]}
+                    />
+                  </>
+                )}
+              </Panel>
+            </div>
+          )}
+
           <div className="mg-grid-2">
             <Panel title={`${U} ${sel.batch} at a glance`} hint="Who the participants are. Click a part for the people">
               <div className="mg-row-title">New to us, or bought before?</div>
@@ -466,6 +519,8 @@ function BatchProgramPage({ prog }: { prog: BatchProg }) {
                       <th className="num" title="Have Manifest Anything Academy (MAA)">Have Academy</th>
                       <th className="num" title="Never took Manifest Anything Academy">No Academy</th>
                       <th className="num">Revenue</th>
+                      <th className="num">Avg paid</th>
+                      <th className="num">Failed payments</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -558,6 +613,8 @@ function BatchProgramPage({ prog }: { prog: BatchProg }) {
                           </td>
                           <td className="num">{num(b.participants - b.academy, () => academy(1))}</td>
                           <td className="num">{b.revenue ? <span className="mg-num" onClick={() => open(b, 'single', 'Revenue: bought this batch')}>{rs(b.revenue)}</span> : rs(0)}</td>
+                          <td className="num">{xOf(b)?.paid ? rs(Math.round(b.revenue / xOf(b)!.paid)) : '-'}</td>
+                          <td className="num">{xOf(b)?.failed ? num(xOf(b)!.failed, () => bx(b, 'failed', 'Failed payments: tried, did not buy')) : '0'}</td>
                         </tr>
                       )
                     })}

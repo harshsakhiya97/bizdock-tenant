@@ -1,4 +1,4 @@
-import { IndianRupee, Repeat, ShoppingBag, UserPlus, Users } from 'lucide-react'
+import { Crown, DoorOpen, IndianRupee, Moon, Repeat, ShoppingBag, UserPlus, Users } from 'lucide-react'
 import { PageHead, StatCard } from '@/components/ui'
 import { downloadCsv } from '@/lib/csv'
 import { Bars, C, Num, Panel, Story, change, monthName, n, pct, rs, usePeople, useRpc, type Point } from './parts'
@@ -9,6 +9,8 @@ type Data = { today: string; months: Month[] }
 /** Growth (Amiett, CEO view): month by month, how many people bought and how many of them were really new. */
 export function GrowthPage() {
   const { data, error } = useRpc<Data>('mgmt_growth', {}, [])
+  const xr = useRpc<{ customers: number; doors: { name: string; n: number }[]; dormant: number; dormant_rs: number; top20_rs: number; all_rs: number; months: { m: string; new_rs: number; rep_rs: number }[] }>('mgmt_x_growth', {}, [])
+  const gx = (b: string, t: string, dateLabel = 'First bought') => people.open({ title: t, kind: 'gx', b, dateLabel })
   const people = usePeople()
   const months = data?.months ?? []
   const thisM = data?.today.slice(0, 7)
@@ -79,6 +81,63 @@ export function GrowthPage() {
               <StatCard icon={Repeat} tone="warning" value={n(last.repeat)} label="Repeat" hint={`${pct(last.repeat, last.people)}%`} onClick={() => open(last.m, 'repeat', 'Repeat')} />
               <StatCard icon={IndianRupee} tone="teal" value={rs(last.revenue)} label="Revenue" onClick={() => open(last.m, 'all', 'People')} />
             </div>
+          )}
+          {xr.data && (
+            <>
+              <div className="stat-grid" style={{ marginTop: 16 }}>
+                <StatCard icon={Users} tone="brand" value={n(xr.data.customers)} label="Customers (ever)" hint={`${rs(xr.data.all_rs)} spent in all`} onClick={() => gx('top20', 'Top 20 customers by spend')} />
+                <StatCard className="mg-stat-left" icon={Moon} tone="danger" value={n(xr.data.dormant)} label="Sleeping customers" hint={`nothing bought in 6 months · they spent ${rs(xr.data.dormant_rs)} before`} onClick={() => gx('dormant', 'Sleeping customers: nothing bought in 6 months', 'Last bought')} />
+                <StatCard icon={Crown} tone="purple" value={rs(xr.data.top20_rs)} label="Top 20 customers" hint={`${pct(Number(xr.data.top20_rs), Number(xr.data.all_rs))}% of all revenue`} onClick={() => gx('top20', 'Top 20 customers by spend')} />
+              </div>
+              <div className="mg-grid-2">
+                <Panel title="The door: first course people buy" hint="Each customer's first purchase from us. Batches, seasons and events count as one course. Click for the people">
+                  <div className="table-wrap">
+                    <table className="table mg-table">
+                      <thead>
+                        <tr>
+                          <th>First course</th>
+                          <th className="num">Customers</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {xr.data.doors.map((d) => (
+                          <tr key={d.name}>
+                            <td>
+                              <DoorOpen size={13} style={{ marginRight: 6, verticalAlign: -2 }} />
+                              {d.name}
+                            </td>
+                            <td className="num">
+                              <span className="mg-num" onClick={() => gx(`door:${d.name}`, `First course: ${d.name}`)}>
+                                {n(d.n)}
+                              </span>{' '}
+                              <span className="muted small">{pct(d.n, xr.data!.customers)}%</span>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </Panel>
+                <Panel title="Revenue: new vs repeat" hint="Month by month: money from people buying for the first time that month vs people who bought before. Click a bar for the people">
+                  <Bars
+                    money
+                    legend={[
+                      { name: 'New', color: C.new },
+                      { name: 'Repeat', color: C.repeat },
+                    ]}
+                    bars={xr.data.months.slice(-12).map((m) => ({
+                      label: monthName(m.m),
+                      tip: `${monthName(m.m)}\nNew ${rs(m.new_rs)}\nRepeat ${rs(m.rep_rs)}\nClick for the people`,
+                      onClick: () => open(m.m, 'new'),
+                      parts: [
+                        { value: Number(m.new_rs), color: C.new, name: 'New' },
+                        { value: Number(m.rep_rs), color: C.repeat, name: 'Repeat' },
+                      ],
+                    }))}
+                  />
+                </Panel>
+              </div>
+            </>
           )}
           <div style={{ marginTop: 16 }}>
             <Panel title="People who bought, each month" hint="Cyan = first purchase ever, brown = bought before. Click a bar for its new people.">

@@ -1,7 +1,7 @@
-import { CalendarClock, CalendarX2, UserCheck } from 'lucide-react'
+import { CalendarClock, CalendarX2, UserCheck, Wallet } from 'lucide-react'
 import { PageHead, StatCard } from '@/components/ui'
 import { downloadCsv } from '@/lib/csv'
-import { Bars, C, Num, Panel, Story, monthName, n, pct, usePeople, useRpc, type Ask, type Point } from './parts'
+import { Bars, C, Num, Panel, Story, monthName, n, pct, rs, usePeople, useRpc, type Ask, type Point } from './parts'
 
 type ProgKey = 'ss6' | 'ss1' | 'maa' | 'ic'
 type Prog = { prog: ProgKey; total: number; active: number; later: number; ending30: number; ending90: number; ending180: number; ended: number; came_back: number; not_back: number; renewed: number }
@@ -18,6 +18,35 @@ const ORDER: ProgKey[] = ['ss6', 'ss1', 'maa', 'ic']
 /** Expired & Renewals (Amiett, CEO view): for Sampann Sadhana 6-month / 1-year, MAA and Inner Circle: who is active, who ends soon, who ended and whether they came back. */
 export function ExpiredPage() {
   const { data, error } = useRpc<Data>('mgmt_renewals', {}, [])
+  const xr = useRpc<{ risk: Record<ProgKey, { r30: number; r90: number }>; trend: { m: string; prog: 'ss' | 'maa' | 'ic'; n: number; ok: number }[] }>('mgmt_x_renewals', {}, [])
+  // money of memberships ending soon (at their last price)
+  const risk = (k: ProgKey, b: 'r30' | 'r90') =>
+    people.open({ title: `${PROG[k].name} · money ending in the next ${b === 'r30' ? '30 days' : '3 months'}`, kind: 'rv', a: k, b, dateLabel: 'Ends' })
+  const riskAll = (b: 'r30' | 'r90') =>
+    xr.data &&
+    people.openAt(
+      ORDER.map((k) => ({ title: `${PROG[k].name} · money ending in the next ${b === 'r30' ? '30 days' : '3 months'}`, kind: 'rv', a: k, b, dateLabel: 'Ends', tab: PROG[k].name })),
+      Math.max(ORDER.findIndex((k) => Number(xr.data!.risk[k]?.[b] ?? 0) > 0), 0),
+    )
+  const riskSum = (b: 'r30' | 'r90') => (xr.data ? ORDER.reduce((s, k) => s + Number(xr.data!.risk[k]?.[b] ?? 0), 0) : 0)
+  // renewal rate by month: Sampann Sadhana editions (came back), MAA / Inner Circle (renewed after the first 12 months)
+  const TREND = [
+    { k: 'ss', name: 'Sampann Sadhana editions' },
+    { k: 'maa', name: 'MAA' },
+    { k: 'ic', name: 'Inner Circle' },
+  ] as const
+  const trendMonths = xr.data ? [...new Set(xr.data.trend.map((t) => t.m))].sort().reverse() : []
+  const trendCell = (m: string, k: 'ss' | 'maa' | 'ic') => xr.data?.trend.find((t) => t.m === m && t.prog === k)
+  const trendOpen = (m: string, k: 'ss' | 'maa' | 'ic', name: string, at: number) => {
+    const c = trendCell(m, k)
+    people.openAt(
+      [
+        { title: `${name} · ${monthName(m)} · renewed / came back`, kind: 'rx', a: k, b: 'ok', from: `${m}-01`, dateLabel: 'Month', tab: 'Renewed', count: c?.ok },
+        { title: `${name} · ${monthName(m)} · did not renew`, kind: 'rx', a: k, b: 'no', from: `${m}-01`, dateLabel: 'Month', tab: 'Did not', count: c ? c.n - c.ok : undefined },
+      ],
+      at,
+    )
+  }
   const people = usePeople()
   const thisM = data?.today.slice(0, 7) ?? ''
   const progs = data?.programs ?? []
@@ -107,10 +136,10 @@ export function ExpiredPage() {
     downloadCsv(out, 'expired-and-renewals')
   }
 
-  const num = (value: number, go: () => void, cls = '') =>
+  const num = (value: number, go: () => void, cls = '', money = false) =>
     value ? (
       <span className={`mg-num ${cls}`} onClick={go}>
-        {n(value)}
+        {money ? rs(value) : n(value)}
       </span>
     ) : (
       <span className="muted">0</span>
@@ -131,6 +160,8 @@ export function ExpiredPage() {
             <StatCard icon={CalendarClock} tone="warning" value={n(sum('ending30'))} label="End in the next 30 days" onClick={() => across('ending30', 'End in the next 30 days')} />
             <StatCard icon={CalendarClock} tone="warning" value={n(sum('ending90'))} label="End in the next 3 months" onClick={() => across('ending90', 'End in the next 3 months')} />
             <StatCard icon={CalendarClock} tone="orange" value={n(sum('ending180'))} label="End in the next 6 months" onClick={() => across('ending180', 'End in the next 6 months')} />
+            {xr.data && <StatCard icon={Wallet} tone="warning" value={rs(riskSum('r30'))} label="Money ending in 30 days" hint="memberships at their last price" onClick={() => riskAll('r30')} />}
+            {xr.data && <StatCard icon={Wallet} tone="orange" value={rs(riskSum('r90'))} label="Money ending in 3 months" hint="memberships at their last price" onClick={() => riskAll('r90')} />}
             <StatCard className="mg-stat-left" icon={CalendarX2} tone="danger" value={n(sum('not_back'))} label="Ended, didn't come back" hint="win them back" onClick={() => across('not_back', "Ended, didn't come back / renew")} />
           </div>
 
@@ -148,6 +179,8 @@ export function ExpiredPage() {
                       <th className="num">Ended</th>
                       <th className="num">Came back</th>
                       <th className="num">Didn&apos;t come back / renew</th>
+                      <th className="num">₹ ending in 30 days</th>
+                      <th className="num">₹ ending in 3 months</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -166,6 +199,8 @@ export function ExpiredPage() {
                           <td className="num">{num(p.ended, () => ended(p, 0))}</td>
                           <td className="num">{canComeBack(p.prog) ? <>{num(p.came_back, () => ended(p, 1))} {p.ended ? <span className="muted small">{pct(p.came_back, p.ended)}%</span> : null}</> : <span className="muted small">-</span>}</td>
                           <td className="num">{num(p.not_back, () => ended(p, canComeBack(p.prog) ? 2 : 0), 'text-danger')}</td>
+                          <td className="num">{xr.data ? num(Number(xr.data.risk[p.prog]?.r30 ?? 0), () => risk(p.prog, 'r30'), '', true) : '-'}</td>
+                          <td className="num">{xr.data ? num(Number(xr.data.risk[p.prog]?.r90 ?? 0), () => risk(p.prog, 'r90'), '', true) : '-'}</td>
                         </tr>
                       ))}
                   </tbody>
@@ -191,6 +226,52 @@ export function ExpiredPage() {
               />
             </Panel>
           </div>
+
+          {trendMonths.length > 0 && (
+            <div style={{ marginTop: 16 }}>
+              <Panel title="Renewal rate, month by month" hint="Of the memberships that reached their end that month, how many renewed or came back. MAA / Inner Circle: the first 12 months. Click for the people">
+                <div className="table-wrap">
+                  <table className="table mg-table">
+                    <thead>
+                      <tr>
+                        <th>Month</th>
+                        {TREND.map((t) => (
+                          <th key={t.k} className="num">
+                            {t.name}
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {trendMonths.map((m) => (
+                        <tr key={m}>
+                          <td>{monthName(m)}</td>
+                          {TREND.map((t) => {
+                            const c = trendCell(m, t.k)
+                            return (
+                              <td key={t.k} className="num">
+                                {c ? (
+                                  <>
+                                    <span className="mg-num" onClick={() => trendOpen(m, t.k, t.name, 0)}>
+                                      {n(c.ok)}
+                                    </span>{' '}
+                                    of {n(c.n)}{' '}
+                                    <b className={pct(c.ok, c.n) >= 50 ? 'text-success' : 'text-danger'}>{pct(c.ok, c.n)}%</b>
+                                  </>
+                                ) : (
+                                  <span className="muted">-</span>
+                                )}
+                              </td>
+                            )
+                          })}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </Panel>
+            </div>
+          )}
         </>
       )}
       {people.modal}

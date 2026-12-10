@@ -1,4 +1,4 @@
-import { CalendarDays, GraduationCap, IndianRupee, Repeat, Sparkles, UserMinus, UserPlus, Users } from 'lucide-react'
+import { CalendarDays, CreditCard, GraduationCap, IndianRupee, PhoneCall, Repeat, Sparkles, Ticket, UserMinus, UserPlus, Users } from 'lucide-react'
 import { PageHead, StatCard } from '@/components/ui'
 import { downloadCsv } from '@/lib/csv'
 import { Bars, C, Num, Panel, ShareBar, Story, addDays, change, day, n, pct, rs, usePeople, useRpc, type Ask, type Point } from './parts'
@@ -46,6 +46,9 @@ const firstDays = (x: Data, k: number) => x.days.slice(0, k).reduce((s, d) => ({
 export function ProductPage({ name, title, label, prev }: { name: string; title: string; label?: string; prev?: { name: string; label: string } }) {
   const { data, error } = useRpc<Data>('mgmt_product', { p_name: name }, [name])
   const old = useRpc<Data>('mgmt_product', { p_name: prev?.name ?? '' }, [prev?.name])
+  const xarg = prev ? `${name}|${prev.name}` : name
+  const xr = useRpc<{ full_price: number | null; full: number; discount: number; free: number; coupons: number; failed: number; prev_not: number }>('mgmt_x_product', { p_arg: xarg }, [xarg])
+  const px = (b: string, t: string) => people.open({ title: `${label ?? title} · ${t}`, kind: 'px', a: xarg, b, dateLabel: 'Date' })
   const people = usePeople()
   const me = label ?? title
   // the same number of sale days in both years: from each one's first sale up to today's day of this sale
@@ -175,6 +178,11 @@ export function ProductPage({ name, title, label, prev }: { name: string; title:
             <StatCard icon={GraduationCap} tone="purple" value={n(data.maa_now)} label="MAA active now" onClick={() => maa(1)} />
             <StatCard className="mg-stat-left" icon={UserMinus} tone="danger" value={n(data.no_maa)} label="Not in MAA" hint="offer the Academy" onClick={() => maa(0)} />
             {data.had_pvb > 0 && <StatCard icon={Sparkles} tone="orange" value={n(data.had_pvb)} label={prev ? `Bought ${prev.label} too` : 'Bought Power of Vision Board before'} onClick={() => had('had_pvb', prev ? `Bought ${prev.label} too` : 'Bought Power of Vision Board before')} />}
+            {xr.data && prev && (
+              <StatCard className="mg-stat-left" icon={PhoneCall} tone="danger" value={n(xr.data.prev_not)} label={`${prev.label} buyers, no ${label ?? title} yet`} hint="call them while the sale is on" onClick={() => px('prev_not', `Bought ${prev.label}, not ${label ?? title} yet`)} />
+            )}
+            {xr.data && <StatCard icon={CreditCard} tone="warning" value={n(xr.data.failed)} label="Failed payments" hint="tried to buy, did not" onClick={() => px('failed', 'Failed payments: tried, did not buy')} />}
+            {xr.data && <StatCard icon={Ticket} tone="info" value={n(xr.data.coupons)} label="Used a coupon" onClick={() => px('coupon', 'Used a coupon')} />}
           </div>
 
           <div className="mg-grid-2">
@@ -188,6 +196,18 @@ export function ProductPage({ name, title, label, prev }: { name: string; title:
               />
               <div className="mg-row-title">Where they came from (the biggest thing they had before)</div>
               <ShareBar parts={SOURCES.map((s, i) => ({ name: s.name, value: data.src[s.key], color: s.color, onClick: () => sources(i) }))} />
+              {xr.data && (
+                <>
+                  <div className="mg-row-title">What they paid{xr.data.full_price ? ` (full price ${rs(xr.data.full_price)})` : ''}</div>
+                  <ShareBar
+                    parts={[
+                      { name: 'Full price', value: xr.data.full, color: C.e1, onClick: () => px('full', 'Paid full price') },
+                      { name: 'Discount', value: xr.data.discount, color: C.e6, onClick: () => px('discount', 'Paid less than full price') },
+                      { name: 'Free (₹0)', value: xr.data.free, color: C.muted, onClick: () => px('free', 'Got it free (₹0)') },
+                    ]}
+                  />
+                </>
+              )}
               <div className="mg-row-title">MAA today</div>
               <ShareBar
                 parts={[

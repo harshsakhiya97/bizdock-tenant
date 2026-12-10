@@ -23,7 +23,7 @@ export const monthName = (m: string) => new Date(`${m}-01T00:00:00`).toLocaleDat
 export const change = (a: number, b: number) => (b ? Math.round(((a - b) / b) * 100) : 0)
 
 /** report functions the server keeps ready (public.mgmt_report) */
-const CACHED = ['mgmt_batches', 'mgmt_maa', 'mgmt_ic', 'mgmt_renewals', 'mgmt_growth', 'mgmt_product', 'mgmt_group']
+const CACHED = ['mgmt_batches', 'mgmt_maa', 'mgmt_ic', 'mgmt_renewals', 'mgmt_growth', 'mgmt_product', 'mgmt_group', 'mgmt_x_batches', 'mgmt_x_maa', 'mgmt_x_ic', 'mgmt_x_renewals', 'mgmt_x_growth', 'mgmt_x_product', 'mgmt_x_group', 'mgmt_leads']
 
 export function useRpc<T>(fn: string, args: Record<string, unknown>, deps: unknown[]) {
   const tenant = useTenant()
@@ -88,7 +88,8 @@ export function Story({ title, points }: { title: ReactNode; points: Point[] }) 
 export type Bar = { label: string; parts: { value: number; color: string; name: string }[]; note?: string; onClick?: () => void; dim?: boolean; /** hover text (else the parts) */ tip?: string }
 
 /** Simple bar chart (stacked when a bar has several parts). Click a bar for its people when it has onClick. */
-export function Bars({ bars, height = 180, legend }: { bars: Bar[]; height?: number; legend?: { name: string; color: string }[] }) {
+/** money: the number on top of a bar is in rupees */
+export function Bars({ bars, height = 180, legend, money }: { bars: Bar[]; height?: number; legend?: { name: string; color: string }[]; money?: boolean }) {
   const max = Math.max(1, ...bars.map((b) => b.parts.reduce((s, p) => s + p.value, 0)))
   return (
     <div>
@@ -113,7 +114,7 @@ export function Bars({ bars, height = 180, legend }: { bars: Bar[]; height?: num
               style={{ opacity: b.dim ? 0.55 : 1 }}
             >
               <div className="mg-tip">{b.tip ?? `${b.label}\n${b.parts.map((p) => `${p.name} ${n(p.value)}`).join('\n')}`}</div>
-              <div className="mg-bar-val">{n(total)}</div>
+              <div className="mg-bar-val">{money ? rs(total) : n(total)}</div>
               <div className="mg-bar-col" style={{ height: (total / max) * height }}>
                 {b.parts.map((p) => (
                   <div key={p.name} style={{ height: total ? `${(p.value / total) * 100}%` : 0, background: p.color }} />

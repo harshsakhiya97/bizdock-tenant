@@ -1,4 +1,4 @@
-import { BookOpen, IndianRupee, Repeat, UserPlus, Users } from 'lucide-react'
+import { BookOpen, CreditCard, IndianRupee, Repeat, Ticket, UserPlus, Users } from 'lucide-react'
 import { useState } from 'react'
 import { PageHead, StatCard } from '@/components/ui'
 import { downloadCsv } from '@/lib/csv'
@@ -34,6 +34,14 @@ const SOURCES: { key: Src; name: string; tab: string; color: string }[] = [
 /** A group of courses (Amiett, CEO view): who bought, new or old, where they came from, month by month, course by course. */
 export function GroupPage({ group, title, subtitle, unit, byRevenue }: { group: Group; title: string; subtitle: string; unit: string; byRevenue?: boolean }) {
   const { data, error } = useRpc<Data>('mgmt_group', { p_group: group }, [group])
+  const xr = useRpc<{ failed: number; coupons: number; t1: number; t2: number; t3: number; episodes: { e: number; n: number; next: number; has_next: boolean }[] }>('mgmt_x_group', { p_group: group }, [group])
+  const grx = (b: string, t: string, tab?: string, count?: number): Ask => ({ title: `${title} · ${t}`, kind: 'grx', a: group, b, dateLabel: 'Bought on', tab, count })
+  const timing = (at: number) =>
+    xr.data &&
+    people.openAt(
+      [grx('t1', 'Bought in the last 7 days of the sale', 'Last 7 days', xr.data.t1), grx('t2', 'Bought 8 to 30 days before', '8 to 30 days', xr.data.t2), grx('t3', 'Bought over 30 days before', '30+ days', xr.data.t3)],
+      at,
+    )
   const people = usePeople()
   const [q, setQ] = useState('')
   const courses = data ? (byRevenue ? [...data.courses].sort((a, b) => b.revenue - a.revenue) : data.courses) : []
@@ -128,7 +136,9 @@ export function GroupPage({ group, title, subtitle, unit, byRevenue }: { group: 
             <StatCard icon={Users} tone="info" value={n(data.people)} label="People" hint="each counted once" onClick={() => everyone(0)} />
             <StatCard icon={UserPlus} tone="success" value={n(data.new)} label="New to Manifest Anything" hint={`first purchase from us · ${pct(data.new, data.people)}%`} onClick={() => everyone(1)} />
             <StatCard icon={Repeat} tone="warning" value={n(data.repeat)} label={`Came to 2+ ${units}`} onClick={() => everyone(3)} />
-            <StatCard icon={IndianRupee} tone="teal" value={rs(data.revenue)} label="Revenue" onClick={() => everyone(0)} />
+            <StatCard icon={IndianRupee} tone="teal" value={rs(data.revenue)} label="Revenue" hint={data.people ? `≈ ${rs(Math.round(data.revenue / data.people))} per person` : undefined} onClick={() => everyone(0)} />
+            {xr.data && <StatCard className="mg-stat-left" icon={CreditCard} tone="danger" value={n(xr.data.failed)} label="Failed payments" hint="tried to buy, did not: call them" onClick={() => people.open(grx('failed', 'Failed payments: tried, did not buy'))} />}
+            {xr.data && <StatCard icon={Ticket} tone="info" value={n(xr.data.coupons)} label="Purchases with a coupon" onClick={() => people.open(grx('coupon', 'Used a coupon'))} />}
           </div>
 
           <div className="mg-grid-2">
@@ -142,8 +152,52 @@ export function GroupPage({ group, title, subtitle, unit, byRevenue }: { group: 
               />
               <div className="mg-row-title">Where they came from (the biggest thing they had before)</div>
               <ShareBar parts={SOURCES.map((s, i) => ({ name: s.name, value: data.src[s.key], color: s.color, onClick: () => sources(i) }))} />
+              {xr.data && (group === 'dm' || group === 'as') && (
+                <>
+                  <div className="mg-row-title">When they buy (days before the {unit.toLowerCase()}&apos;s last sale)</div>
+                  <ShareBar
+                    parts={[
+                      { name: 'Last 7 days', value: xr.data.t1, color: C.bad, onClick: () => timing(0) },
+                      { name: '8 to 30 days before', value: xr.data.t2, color: C.e6, onClick: () => timing(1) },
+                      { name: 'Over 30 days before', value: xr.data.t3, color: C.info, onClick: () => timing(2) },
+                    ]}
+                  />
+                </>
+              )}
             </Panel>
 
+            {xr.data && group === 'as' && xr.data.episodes.length > 0 ? (
+              <Panel title="Episode to episode" hint="Of each episode's buyers, how many bought the next episode too. Click for the people">
+                <div className="table-wrap">
+                  <table className="table mg-table">
+                    <thead>
+                      <tr>
+                        <th>Episode</th>
+                        <th className="num">Buyers</th>
+                        <th className="num">Bought the next one</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {xr.data.episodes.map((e) => (
+                        <tr key={e.e}>
+                          <td>Episode {e.e}</td>
+                          <td className="num">{num(e.n, () => people.open(grx(`ep:${e.e}`, `Episode ${e.e} buyers`)))}</td>
+                          <td className="num">
+                            {e.has_next ? (
+                              <>
+                                {num(e.next, () => people.open(grx(`epnext:${e.e}`, `Episode ${e.e} buyers who bought Episode ${e.e + 1}`)))} <span className="muted small">{pct(e.next, e.n)}%</span>
+                              </>
+                            ) : (
+                              <span className="muted small">next not out yet</span>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </Panel>
+            ) : null}
             <Panel title="Month by month" hint="People who bought here each month (cyan = first purchase from us). Hover a bar for its revenue, click it for the people">
               <Bars
                 legend={[
@@ -199,6 +253,7 @@ export function GroupPage({ group, title, subtitle, unit, byRevenue }: { group: 
                       <th className="num">Old</th>
                       <th className="num">Free (₹0)</th>
                       <th className="num">Revenue</th>
+                      <th className="num">Per buyer</th>
                       <th>Sale</th>
                     </tr>
                   </thead>
@@ -217,12 +272,13 @@ export function GroupPage({ group, title, subtitle, unit, byRevenue }: { group: 
                         <td className="num">{num(c.old, () => course(c, 2))}</td>
                         <td className="num">{num(c.free, () => course(c, 3))}</td>
                         <td className="num">{num(c.revenue, () => paid(c), true)}</td>
+                        <td className="num">{c.buyers ? rs(Math.round(c.revenue / c.buyers)) : '-'}</td>
                         <td className="small">{c.first === c.last ? day(c.first) : `${day(c.first)} – ${day(c.last)}`}</td>
                       </tr>
                     ))}
                     {!shown.length && (
                       <tr>
-                        <td colSpan={7} className="muted">
+                        <td colSpan={8} className="muted">
                           Nothing matches.
                         </td>
                       </tr>

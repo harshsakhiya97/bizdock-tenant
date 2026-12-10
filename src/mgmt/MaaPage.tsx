@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { CalendarClock, CalendarX2, Crown, GraduationCap, IndianRupee, Repeat, Sparkles, Target, UserCheck, UserPlus, Users } from 'lucide-react'
+import { CalendarClock, CalendarX2, Crown, GraduationCap, IndianRupee, Repeat, Sparkles, Target, UserCheck, UserPlus, Users, Wallet } from 'lucide-react'
 import { PageHead, StatCard } from '@/components/ui'
 import { downloadCsv } from '@/lib/csv'
 import { Bars, C, Num, Panel, ShareBar, Story, addDays, change, monthName, n, pct, rs, usePeople, useRpc, type Ask, type Point } from './parts'
@@ -55,6 +55,16 @@ const daysIn = (m: string) => new Date(Number(m.slice(0, 4)), Number(m.slice(5, 
 export function MaaPage() {
   const { data, error } = useRpc<Data>('mgmt_maa', {}, [])
   // Sampann Sadhana batches: of each batch's participants, who has taken MAA and who hasn't (same numbers as its batch table)
+  const xr = useRpc<{ due30: number; due30_rs: number; due90: number; due90_rs: number; months: { m: string; new_n: number; new_rs: number; ren_n: number; ren_rs: number }[] }>('mgmt_x_maa', {}, [])
+  // Academy purchases of a month: new members / renewals
+  const newRen = (m: { m: string; new_n: number; ren_n: number }, at: number) =>
+    people.openAt(
+      [
+        { title: `MAA · ${monthName(m.m)} · new members`, kind: 'mx', b: 'new', from: `${m.m}-01`, dateLabel: 'Bought on', tab: 'New', count: m.new_n },
+        { title: `MAA · ${monthName(m.m)} · renewals`, kind: 'mx', b: 'renew', from: `${m.m}-01`, dateLabel: 'Bought on', tab: 'Renewals', count: m.ren_n },
+      ],
+      at,
+    )
   const ssb = useRpc<{ batches: { batch: number; close: string | null; participants: number; academy: number }[] }>('mgmt_batches', { p_prog: 'ss' }, [])
   const people = usePeople()
   const [pick, setPick] = useState<string | null>(null)
@@ -238,9 +248,38 @@ export function MaaPage() {
                 <StatCard icon={CalendarClock} tone="warning" value={n(data.expiring90)} label="End in the next 3 months" onClick={() => ending(1)} />
                 <StatCard icon={CalendarClock} tone="orange" value={n(data.expiring180 ?? 0)} label="End in the next 6 months" onClick={() => ending(2)} />
                 <StatCard icon={UserCheck} tone="success" value={n(data.active)} label="Active members today" hint={`of ${n(data.total)} ever joined`} onClick={() => everyone(0)} />
+                {xr.data && (
+                  <>
+                    <StatCard icon={Wallet} tone="teal" value={rs(xr.data.due30_rs)} label="Renewal money, next 30 days" hint={`if all ${n(xr.data.due30)} renew at their last price`} onClick={() => ending(0)} />
+                    <StatCard icon={Wallet} tone="teal" value={rs(xr.data.due90_rs)} label="Renewal money, next 3 months" hint={`if all ${n(xr.data.due90)} renew at their last price`} onClick={() => ending(1)} />
+                  </>
+                )}
               </div>
             </Panel>
           </div>
+
+          {xr.data && xr.data.months.length > 0 && (
+            <div style={{ marginTop: 16 }}>
+              <Panel title="MAA revenue: new members vs renewals" hint="Month by month. Hover a bar for the money, click it for the people">
+                <Bars
+                  money
+                  legend={[
+                    { name: 'New members', color: C.new },
+                    { name: 'Renewals', color: C.maa },
+                  ]}
+                  bars={xr.data.months.slice(-18).map((m) => ({
+                    label: monthName(m.m),
+                    tip: `${monthName(m.m)}\nNew ${rs(m.new_rs)} (${n(m.new_n)})\nRenewals ${rs(m.ren_rs)} (${n(m.ren_n)})\nClick for the list`,
+                    onClick: () => newRen(m, 0),
+                    parts: [
+                      { value: Number(m.new_rs), color: C.new, name: 'New members' },
+                      { value: Number(m.ren_rs), color: C.maa, name: 'Renewals' },
+                    ],
+                  }))}
+                />
+              </Panel>
+            </div>
+          )}
 
           {target && cur && lastFull && (
             <div style={{ marginTop: 16 }}>
