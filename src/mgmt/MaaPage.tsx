@@ -35,6 +35,7 @@ type Data = {
   renewed: number
   expiring30: number
   expiring90: number
+  expiring180?: number
   term_over: number
   term_over_renewed: number
   ending_next: { m: string; n: number }[]
@@ -78,6 +79,20 @@ export function MaaPage() {
   const status = (m: Month, at: number) =>
     people.openAt([ask(m.m, 'active', 'Active now', 'Active', m.active), ask(m.m, 'renewed', 'Renewed', 'Renewed', m.renewed), ask(m.m, 'ended', 'Ended, not renewed', 'Ended', m.ended)], at)
   const paidFree = (m: Month, at: number) => people.openAt([ask(m.m, 'paid', 'Paid', 'Paid', m.joined - m.free), ask(m.m, 'free', 'Free (₹0)', 'Free', m.free)], at)
+  // memberships ending soon: 30 days / 3 months / 6 months, as switch buttons
+  const ending = (at: number) =>
+    data &&
+    people.openAt(
+      [
+        { ...ask('all', 'expiring30', 'End in the next 30 days', 'Next 30 days', data.expiring30), dateLabel: 'Joined' },
+        { ...ask('all', 'expiring90', 'End in the next 3 months', 'Next 3 months', data.expiring90), dateLabel: 'Joined' },
+        { ...ask('all', 'expiring180', 'End in the next 6 months', 'Next 6 months', data.expiring180 ?? 0), dateLabel: 'Joined' },
+      ],
+      at,
+    )
+  // all members: active today / ever joined
+  const everyone = (at: number) =>
+    data && people.openAt([ask('all', 'active', 'Active members today', 'Active', data.active), ask('all', 'all', 'Ever joined', 'All ever joined', data.total)], at)
   const inner = (m: Month, at: number) =>
     people.openAt([ask(m.m, 'no_inner', 'Not taken Inner Circle yet', 'Not taken', m.joined - (m.inner ?? 0)), ask(m.m, 'inner', 'Have taken Inner Circle', 'Taken', m.inner ?? 0)], at)
 
@@ -207,19 +222,11 @@ export function MaaPage() {
               <div className="stat-grid">
                 <StatCard icon={Repeat} tone="info" value={`${pct(data.term_over_renewed, data.term_over)}%`} label="Renewed after 12 months" hint={`${n(data.term_over_renewed)} of ${n(data.term_over)}`} onClick={() => people.openAt([ask('all', 'term_over_renewed', 'Renewed after their first 12 months', 'Renewed', data.term_over_renewed), ask('all', 'term_over_not', 'Did not renew after 12 months', 'Not renewed', data.term_over - data.term_over_renewed)], 0)} />
                 <StatCard className="mg-stat-left" icon={CalendarX2} tone="danger" value={n(data.term_over - data.term_over_renewed)} label="Did not renew" hint="win them back" onClick={() => people.openAt([ask('all', 'term_over_renewed', 'Renewed after their first 12 months', 'Renewed', data.term_over_renewed), ask('all', 'term_over_not', 'Did not renew after 12 months', 'Not renewed', data.term_over - data.term_over_renewed)], 1)} />
-                <StatCard icon={CalendarClock} tone="warning" value={n(data.expiring30)} label="End in 30 days" hint={`${n(data.expiring90)} in 90 days`} onClick={() => people.openAt([ask('all', 'expiring30', 'End in 30 days', 'In 30 days', data.expiring30), ask('all', 'expiring90', 'End in 90 days', 'In 90 days', data.expiring90)], 0)} />
-                <StatCard icon={UserCheck} tone="success" value={n(data.active)} label="Active members today" hint={`of ${n(data.total)} ever joined`} onClick={() => people.open(ask('all', 'active', 'Active members today'))} />
+                <StatCard icon={CalendarClock} tone="warning" value={n(data.expiring30)} label="End in the next 30 days" onClick={() => ending(0)} />
+                <StatCard icon={CalendarClock} tone="warning" value={n(data.expiring90)} label="End in the next 3 months" onClick={() => ending(1)} />
+                <StatCard icon={CalendarClock} tone="orange" value={n(data.expiring180 ?? 0)} label="End in the next 6 months" onClick={() => ending(2)} />
+                <StatCard icon={UserCheck} tone="success" value={n(data.active)} label="Active members today" hint={`of ${n(data.total)} ever joined`} onClick={() => everyone(0)} />
               </div>
-              <div className="mg-row-title">Ending in the next 3 months</div>
-              <Bars
-                height={90}
-                bars={data.ending_next.map((e) => ({
-                  label: monthName(e.m),
-                  tip: `${monthName(e.m)}: ${n(e.n)} memberships end · click for the list`,
-                  onClick: () => people.open({ ...ask('all', 'ending', `Ending in ${monthName(e.m)}`), from: `${e.m}-01`, dateLabel: 'Joined' }),
-                  parts: [{ value: e.n, color: C.e6, name: 'Ending' }],
-                }))}
-              />
             </Panel>
           </div>
 
