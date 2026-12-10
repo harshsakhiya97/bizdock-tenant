@@ -34,6 +34,10 @@ type Batch = {
   /** registrations by kind: single batch, and 6-month / 1-year editions bought to start at this batch */
   reg: Partial<Record<Via, Reg>>
   from_prev_single: number
+  /** old, not in the previous batch: was in an earlier batch of this program */
+  other_old_back?: number
+  /** old, not in the previous batch: first time in this program, bought another course before */
+  other_old_courses?: number
   from_prev_edition: number
   dropped_single: number
   dropped_edition: number
@@ -56,9 +60,9 @@ const daysBetween = (a: string, b: string) => Math.round((new Date(`${b}T00:00:0
 
 /** the batch programs: Sampann Sadhana ('ss', the "Sampann Sadhana" course group) and 21 Days of Manifestation Mastery ('dmm') */
 export type BatchProg = 'ss' | 'dmm'
-const PROGS: Record<BatchProg, { name: string; none: string }> = {
-  ss: { name: 'Sampann Sadhana', none: 'No Sampann Sadhana batches yet (courses in the "Sampann Sadhana" group whose name starts with "Batch").' },
-  dmm: { name: '21 Days of Manifestation Mastery', none: 'No "Batch N: 21 Days of Manifestation Mastery" courses yet.' },
+const PROGS: Record<BatchProg, { name: string; short: string; none: string }> = {
+  ss: { name: 'Sampann Sadhana', short: 'SS', none: 'No Sampann Sadhana batches yet (courses in the "Sampann Sadhana" group whose name starts with "Batch").' },
+  dmm: { name: '21 Days of Manifestation Mastery', short: '21 Days', none: 'No "Batch N: 21 Days of Manifestation Mastery" courses yet.' },
 }
 
 export function SampannPage() {
@@ -176,10 +180,10 @@ function BatchProgramPage({ prog }: { prog: BatchProg }) {
   }
 
   const exportCsv = () => {
-    const out: unknown[][] = [['Batch', 'Sale start', 'Sale end', 'Participants', 'Change %', 'New', 'Old', 'Prev batch carried forward', 'Carried forward % of prev batch', 'Other old', 'Prev batch not carried forward', 'Have Academy', 'No Academy', 'Revenue (single)']]
+    const out: unknown[][] = [['Batch', 'Sale start', 'Sale end', 'Participants', 'Change %', 'New', 'Old', 'Prev batch carried forward', 'Carried forward % of prev batch', 'Came back (earlier batch)', 'From other courses', 'Prev batch not carried forward', 'Have Academy', 'No Academy', 'Revenue (single)']]
     for (const b of all) {
       const p = all.find((x) => x.batch === b.batch - 1)
-      out.push([b.batch, b.open, b.close ?? '', b.participants, p && b.close ? change(b.participants, p.participants) : '', b.new, b.returning, p ? b.from_prev : '', p ? pct(b.from_prev, p.participants) : '', b.returning - (p ? b.from_prev : 0), p && b.close ? b.dropped : '', b.academy, b.participants - b.academy, b.revenue])
+      out.push([b.batch, b.open, b.close ?? '', b.participants, p && b.close ? change(b.participants, p.participants) : '', b.new, b.returning, p ? b.from_prev : '', p ? pct(b.from_prev, p.participants) : '', b.other_old_back ?? 0, b.other_old_courses ?? 0, p && b.close ? b.dropped : '', b.academy, b.participants - b.academy, b.revenue])
     }
     downloadCsv(out, `${P.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-batches`)
   }
@@ -219,6 +223,32 @@ function BatchProgramPage({ prog }: { prog: BatchProg }) {
                   ['from_prev', `Continued from Batch ${sel.batch - 1}`, 'All continued', sel.from_prev],
                   ['from_prev_single', `Continued from Batch ${sel.batch - 1}: bought Batch ${sel.batch} again`, 'Bought again', sel.from_prev_single],
                   ['from_prev_edition', `Continued from Batch ${sel.batch - 1}: on their edition`, 'On their edition', sel.from_prev_edition],
+                ])
+              }
+            />
+            <StatCard
+              icon={Repeat}
+              tone="teal"
+              value={n(sel.other_old_back ?? 0)}
+              label={`Came back (earlier ${P.short} batch)`}
+              hint={`not in Batch ${sel.batch - 1}, but in an earlier ${P.name} batch`}
+              onClick={() =>
+                openSides(sel, [
+                  ['other_old_back', `Came back from an earlier ${P.name} batch (not in Batch ${sel.batch - 1})`, 'Came back', sel.other_old_back ?? 0],
+                  ['other_old_courses', `From other courses: first time in ${P.name}`, 'From other courses', sel.other_old_courses ?? 0],
+                ])
+              }
+            />
+            <StatCard
+              icon={GraduationCap}
+              tone="info"
+              value={n(sel.other_old_courses ?? 0)}
+              label="From other courses"
+              hint={`first time in ${P.name}; bought another course from us before`}
+              onClick={() =>
+                openSides(sel, [
+                  ['other_old_courses', `From other courses: first time in ${P.name}`, 'From other courses', sel.other_old_courses ?? 0],
+                  ['other_old_back', `Came back from an earlier ${P.name} batch (not in Batch ${sel.batch - 1})`, 'Came back', sel.other_old_back ?? 0],
                 ])
               }
             />
@@ -422,7 +452,8 @@ function BatchProgramPage({ prog }: { prog: BatchProg }) {
                       <th className="num" title="First purchase ever is this batch: never bought anything from us before">New</th>
                       <th className="num" title="Had bought from us before this batch (an earlier batch or any other course)">Old</th>
                       <th className="num" title="Old people who were in the previous batch too (and the % of the previous batch)">Prev batch carried forward</th>
-                      <th className="num" title="Old people who were not in the previous batch: came back from an earlier batch, or bought another course before">Other old</th>
+                      <th className="num" title={`Old, not in the previous batch, but in an earlier ${P.name} batch`}>Came back (earlier {P.short} batch)</th>
+                      <th className="num" title={`Old, first time in ${P.name}: bought another course from us before`}>From other courses</th>
                       <th className="num" title="People of the previous batch who are not in this batch">Prev batch not carried forward</th>
                       <th className="num" title="Have Manifest Anything Academy (MAA)">Have Academy</th>
                       <th className="num" title="Never took Manifest Anything Academy">No Academy</th>
@@ -447,14 +478,14 @@ function BatchProgramPage({ prog }: { prog: BatchProg }) {
                       )
                       const newOld = (at: number) =>
                         people.openAt([ask(b, 'new', 'New to Manifest Anything (first purchase ever)', 'New', b.new), ask(b, 'returning', 'Old: bought from us before', 'Old', b.returning)], at)
-                      const otherOld = b.returning - (p ? b.from_prev : 0)
                       // Old = previous batch carried forward + other old
                       const oldParts = (at: number) =>
                         people.openAt(
                           [
                             ask(b, 'returning', 'Old: bought from us before', 'All old', b.returning),
                             ...(p ? [ask(b, 'from_prev', `Old: carried forward from Batch ${b.batch - 1}`, `From Batch ${b.batch - 1}`, b.from_prev)] : []),
-                            ask(b, 'other_old', p ? `Old: not in Batch ${b.batch - 1} (earlier batches or other courses)` : 'Old: bought from us before', 'Other old', otherOld),
+                            ask(b, 'other_old_back', `Old: came back from an earlier ${P.name} batch`, 'Came back', b.other_old_back ?? 0),
+                            ask(b, 'other_old_courses', `Old: from other courses (first time in ${P.name})`, 'From other courses', b.other_old_courses ?? 0),
                           ],
                           at,
                         )
@@ -500,7 +531,10 @@ function BatchProgramPage({ prog }: { prog: BatchProg }) {
                             )}
                           </td>
                           <td className="num">
-                            {num(otherOld, () => oldParts(p ? 2 : 1))} <span className="muted small">{pct(otherOld, b.participants)}%</span>
+                            {num(b.other_old_back ?? 0, () => oldParts(p ? 2 : 1))} <span className="muted small">{pct(b.other_old_back ?? 0, b.participants)}%</span>
+                          </td>
+                          <td className="num">
+                            {num(b.other_old_courses ?? 0, () => oldParts(p ? 3 : 2))} <span className="muted small">{pct(b.other_old_courses ?? 0, b.participants)}%</span>
                           </td>
                           <td className="num">
                             {p && b.close ? (
