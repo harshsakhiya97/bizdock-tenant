@@ -1,7 +1,7 @@
 import { CalendarClock, CalendarX2, UserCheck } from 'lucide-react'
 import { PageHead, StatCard } from '@/components/ui'
 import { downloadCsv } from '@/lib/csv'
-import { Bars, C, Panel, Story, monthName, n, pct, usePeople, useRpc, type Ask, type Point } from './parts'
+import { Bars, C, Num, Panel, Story, monthName, n, pct, usePeople, useRpc, type Ask, type Point } from './parts'
 
 type ProgKey = 'ss6' | 'ss1' | 'maa' | 'ic'
 type Prog = { prog: ProgKey; total: number; active: number; later: number; ending30: number; ending90: number; ending180: number; ended: number; came_back: number; not_back: number; renewed: number }
@@ -58,10 +58,15 @@ export function ExpiredPage() {
           tone: 'warn',
           text: (
             <>
-              <b>{n(sum('ending30'))}</b> memberships end in the next 30 days and <b>{n(sum('ending90'))}</b> in the next 3 months: {ORDER.map((k) => progs.find((p) => p.prog === k))
+              <Num v={sum('ending30')} go={() => across('ending30', 'End in the next 30 days')} /> memberships end in the next 30 days and <Num v={sum('ending90')} go={() => across('ending90', 'End in the next 3 months')} /> in the next 3 months:{' '}
+              {ORDER.map((k) => progs.find((p) => p.prog === k))
                 .filter((p): p is Prog => !!p && p.ending90 > 0)
-                .map((p) => `${PROG[p.prog].name} ${n(p.ending90)}`)
-                .join(', ')}
+                .map((p, i) => (
+                  <span key={p.prog}>
+                    {i ? ', ' : ''}
+                    {PROG[p.prog].name} <Num v={p.ending90} go={() => ending(p, 1)} />
+                  </span>
+                ))}
               . Reach them before the date.
             </>
           ),
@@ -70,7 +75,16 @@ export function ExpiredPage() {
           tone: 'bad',
           text: (
             <>
-              <b>{n(sum('not_back'))}</b> people's membership ended and they did not come back / renew: {progs.filter((p) => p.not_back).map((p) => `${PROG[p.prog].name} ${n(p.not_back)}`).join(', ')}. They already paid once, so they are the easiest people to win back.
+              <Num v={sum('not_back')} go={() => across('not_back', "Ended, didn't come back / renew")} /> people&apos;s membership ended and they did not come back / renew:{' '}
+              {progs
+                .filter((p) => p.not_back)
+                .map((p, i) => (
+                  <span key={p.prog}>
+                    {i ? ', ' : ''}
+                    {PROG[p.prog].name} <Num v={p.not_back} go={() => ended(p, canComeBack(p.prog) ? 2 : 0)} />
+                  </span>
+                ))}
+              . They already paid once, so they are the easiest people to win back.
             </>
           ),
         },
@@ -80,7 +94,7 @@ export function ExpiredPage() {
             tone: pct(p.came_back, p.ended) >= 50 ? 'good' : 'warn',
             text: (
               <>
-                {PROG[p.prog].name}: of {n(p.ended)} ended, <b>{n(p.came_back)}</b> ({pct(p.came_back, p.ended)}%) came back for another batch or edition.
+                {PROG[p.prog].name}: of <Num v={p.ended} go={() => ended(p, 0)} /> ended, <Num v={p.came_back} go={() => ended(p, 1)} /> ({pct(p.came_back, p.ended)}%) came back for another batch or edition.
               </>
             ),
           })),

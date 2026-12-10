@@ -1,7 +1,7 @@
 import { CalendarClock, CalendarX2, GraduationCap, IndianRupee, Repeat, UserCheck, Users, Wallet } from 'lucide-react'
 import { PageHead, StatCard } from '@/components/ui'
 import { downloadCsv } from '@/lib/csv'
-import { Bars, C, Panel, ShareBar, Story, monthName, n, pct, rs, usePeople, useRpc, type Ask, type Point } from './parts'
+import { Bars, C, Num, Panel, ShareBar, Story, monthName, n, pct, rs, usePeople, useRpc, type Ask, type Point } from './parts'
 
 type Month = { m: string; joined: number; active: number; ended: number; renewed: number; billed: number; paid: number; ending: number }
 type Data = {
@@ -99,7 +99,7 @@ export function IcPage() {
           tone: 'info',
           text: (
             <>
-              <b>{n(data.active)}</b> active Inner Circle members today, out of <b>{n(data.total)}</b> who ever joined.
+              <Num v={data.active} go={() => members(1)} /> active Inner Circle members today, out of <Num v={data.total} go={() => members(0)} /> who ever joined.
             </>
           ),
         },
@@ -107,7 +107,7 @@ export function IcPage() {
           tone: pct(data.term_over_renewed, data.term_over) >= 50 ? 'good' : 'warn',
           text: (
             <>
-              Of the <b>{n(data.term_over)}</b> members whose first year is over, <b>{n(data.term_over_renewed)}</b> ({pct(data.term_over_renewed, data.term_over)}%) renewed. <b>{n(data.expiring90)}</b> more end in the next 3 months.
+              Of the <Num v={data.term_over} go={() => renewal(0)} /> members whose first year is over, <Num v={data.term_over_renewed} go={() => renewal(0)} /> ({pct(data.term_over_renewed, data.term_over)}%) renewed. <Num v={data.expiring90} go={() => ending(1)} /> more end in the next 3 months.
             </>
           ),
         },
@@ -115,7 +115,7 @@ export function IcPage() {
           tone: data.pending ? 'bad' : 'good',
           text: (
             <>
-              Billed <b>{rs(data.billed)}</b>, paid <b>{rs(data.paid)}</b>, and <b>{rs(data.pending)}</b> is still pending from {n(data.part + data.none)} members.
+              Billed <Num v={data.billed} money go={() => members(0)} />, paid <Num v={data.paid} money go={() => money(1)} />, and <Num v={data.pending} money go={() => money(0)} /> is still pending from <Num v={data.part + data.none} go={() => money(0)} /> members.
             </>
           ),
         },
@@ -123,7 +123,7 @@ export function IcPage() {
           tone: 'info',
           text: (
             <>
-              For <b>{n(data.new)}</b> members ({pct(data.new, data.total)}%) Inner Circle was their first purchase; {n(data.maa)} had MAA before, {n(data.dmm)} came from 21 Days, {n(data.ss)} from Sampann Sadhana.
+              For <Num v={data.new} go={() => sources(SOURCES.findIndex((x) => x.key === 'new'))} /> members ({pct(data.new, data.total)}%) Inner Circle was their first purchase; <Num v={data.maa} go={() => sources(SOURCES.findIndex((x) => x.key === 'maa'))} /> had MAA before, <Num v={data.dmm} go={() => sources(SOURCES.findIndex((x) => x.key === 'dmm'))} /> came from 21 Days, <Num v={data.ss} go={() => sources(SOURCES.findIndex((x) => x.key === 'ss'))} /> from Sampann Sadhana.
             </>
           ),
         },
@@ -131,7 +131,7 @@ export function IcPage() {
           tone: 'good',
           text: (
             <>
-              <b>{n(data.upsell)}</b> active MAA members don&apos;t have Inner Circle, the closest people to offer it to.
+              <Num v={data.upsell} go={() => people.open({ ...ask('upsell', 'Active MAA members without Inner Circle'), dateLabel: 'MAA joined' })} /> active MAA members don&apos;t have Inner Circle, the closest people to offer it to.
             </>
           ),
         },
@@ -257,9 +257,17 @@ export function IcPage() {
                           <td className="num">
                             <b>{num(m.joined, () => views(0))}</b>
                           </td>
-                          <td className="num">{rs(m.billed)}</td>
-                          <td className="num">{rs(m.paid)}</td>
-                          <td className={`num ${m.billed > m.paid ? 'text-danger' : ''}`}>{rs(Math.max(m.billed - m.paid, 0))}</td>
+                          <td className="num">{m.billed ? <span className="mg-num" onClick={() => views(0)}>{rs(m.billed)}</span> : rs(0)}</td>
+                          <td className="num">{m.paid ? <span className="mg-num" onClick={() => views(0)}>{rs(m.paid)}</span> : rs(0)}</td>
+                          <td className={`num ${m.billed > m.paid ? 'text-danger' : ''}`}>
+                            {m.billed > m.paid ? (
+                              <span className="mg-num" onClick={() => people.open(ask('pending', 'Payment pending', undefined, undefined, m.m))}>
+                                {rs(m.billed - m.paid)}
+                              </span>
+                            ) : (
+                              rs(0)
+                            )}
+                          </td>
                           <td className="num">{num(m.active, () => views(1))}</td>
                           <td className="num">{num(m.renewed, () => views(2))}</td>
                           <td className="num">{num(m.ended, () => views(3), 'text-danger')}</td>

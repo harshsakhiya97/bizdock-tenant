@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { Target, Crown, GraduationCap, IndianRupee, Repeat, UserMinus, UserPlus, Users, Sparkles } from 'lucide-react'
 import { PageHead, StatCard } from '@/components/ui'
 import { downloadCsv } from '@/lib/csv'
-import { Bars, C, Panel, ShareBar, Story, addDays, change, day, n, pct, rs, usePeople, useRpc, type Point } from './parts'
+import { Bars, C, Num, Panel, ShareBar, Story, addDays, change, day, n, pct, rs, usePeople, useRpc, type Point } from './parts'
 
 type Batch = {
   batch: number
@@ -124,7 +124,7 @@ function BatchProgramPage({ prog }: { prog: BatchProg }) {
   }, [openB, closed, all, data])
 
   const ask = (b: Batch, kind: string, title: string, tab?: string, count?: number) => ({ title: `Batch ${b.batch} · ${title}`, kind: prog, a: String(b.batch), b: kind, dateLabel: 'Registered', tab, count })
-  const open = (b: Batch, kind: string, title: string) => people.open(ask(b, kind, title))
+  const open = (b: Batch, kind: string, title: string, from?: string) => people.open({ ...ask(b, kind, title), from: from ?? null })
   /** a box with two (or more) sides: switch buttons at the top of its list */
   const openSides = (b: Batch, sides: [kind: string, title: string, tab: string, count: number][]) =>
     people.open(ask(b, ...sides[0]), sides.slice(1).map((x) => ask(b, ...x)))
@@ -136,7 +136,7 @@ function BatchProgramPage({ prog }: { prog: BatchProg }) {
       tone: ch > 2 ? 'good' : ch < -2 ? 'bad' : 'flat',
       text: (
         <>
-          <b>Batch {sel.batch}</b> has <b>{n(sel.participants)}</b> participants, <b>{ch > 0 ? `${ch}% more` : ch < 0 ? `${-ch}% fewer` : 'the same as'}</b> {ch ? 'than' : ''} Batch {prev.batch} ({n(prev.participants)}).
+          <b>Batch {sel.batch}</b> has <Num v={sel.participants} go={() => open(sel, 'all', 'Participants')} /> participants, <b>{ch > 0 ? `${ch}% more` : ch < 0 ? `${-ch}% fewer` : 'the same as'}</b> {ch ? 'than' : ''} Batch {prev.batch} (<Num v={prev.participants} go={() => open(prev, 'all', 'Participants')} />).
         </>
       ),
     })
@@ -144,7 +144,7 @@ function BatchProgramPage({ prog }: { prog: BatchProg }) {
       tone: pct(sel.new, sel.participants) >= 20 ? 'good' : 'warn',
       text: (
         <>
-          Only <b>{n(sel.new)}</b> ({pct(sel.new, sel.participants)}%) are new to Manifest Anything; <b>{n(sel.returning)}</b> had bought before, so the batch runs mostly on returning people.
+          Only <Num v={sel.new} go={() => open(sel, 'new', 'New to Manifest Anything')} /> ({pct(sel.new, sel.participants)}%) are new to Manifest Anything; <Num v={sel.returning} go={() => open(sel, 'returning', 'Bought from us before')} /> had bought before, so the batch runs mostly on returning people.
         </>
       ),
     })
@@ -152,7 +152,7 @@ function BatchProgramPage({ prog }: { prog: BatchProg }) {
       tone: sel.dropped > sel.new ? 'bad' : 'warn',
       text: (
         <>
-          <b>{n(sel.dropped)}</b> people from Batch {prev.batch} did not continue to Batch {sel.batch}
+          <Num v={sel.dropped} go={() => open(sel, 'dropped', `In Batch ${prev.batch}, not in Batch ${sel.batch}`)} /> people from Batch {prev.batch} did not continue to Batch {sel.batch}
           {sel.dropped > sel.new ? <>. More people left than came in new. These are the people to nurture.</> : '.'}
         </>
       ),
@@ -163,7 +163,7 @@ function BatchProgramPage({ prog }: { prog: BatchProg }) {
         tone: 'info',
         text: (
           <>
-            New people come late: of the <b>{n(nt)}</b> new people, <b>{pct(newLast7(sel), nt)}%</b> registered in the last 7 days of the sale (usually {usualLastWeek}%) and <b>{n(newLast3(sel))}</b> ({pct(newLast3(sel), nt)}%) in the last 3 days (usually {usualLast3}%).
+            New people come late: of the <Num v={nt} go={() => open(sel, 'new', 'New to Manifest Anything')} /> new people, <b>{pct(newLast7(sel), nt)}%</b> registered in the last 7 days of the sale (usually {usualLastWeek}%) and <Num v={newLast3(sel)} go={() => people.open({ title: `Batch ${sel.batch} · new people in the last 3 days`, kind: prog, a: String(sel.batch), b: 'new_between', from: addDays(sel.close!, -2), to: sel.close, dateLabel: 'Registered' })} /> ({pct(newLast3(sel), nt)}%) in the last 3 days (usually {usualLast3}%).
           </>
         ),
       })
@@ -173,7 +173,7 @@ function BatchProgramPage({ prog }: { prog: BatchProg }) {
       tone: forecast.perDay >= forecast.needPerDay ? 'good' : 'warn',
       text: (
         <>
-          <b>Batch {openB.batch}</b> (sale open {forecast.daysSoFar} days, ends ≈ {day(forecast.end)}): {n(openB.participants)} in so far. Expected ≈ <b>{n(forecast.total)}</b>. To beat Batch {forecast.last.batch} ({n(forecast.last.participants)}) it needs <b>≈ {n(forecast.needPerDay)} registrations a day</b> for the next {forecast.daysLeft} days. It is getting ≈ {Math.round(forecast.perDay * 10) / 10} a day now.
+          <b>Batch {openB.batch}</b> (sale open {forecast.daysSoFar} days, ends ≈ {day(forecast.end)}): <Num v={openB.participants} go={() => open(openB, 'all', 'Participants so far')} /> in so far. Expected ≈ <b>{n(forecast.total)}</b>. To beat Batch {forecast.last.batch} (<Num v={forecast.last.participants} go={() => open(forecast.last, 'all', 'Participants')} />) it needs <b>≈ {n(forecast.needPerDay)} registrations a day</b> for the next {forecast.daysLeft} days. It is getting ≈ {Math.round(forecast.perDay * 10) / 10} a day now.
         </>
       ),
     })
@@ -294,7 +294,7 @@ function BatchProgramPage({ prog }: { prog: BatchProg }) {
                 ])
               }
             />
-            <StatCard icon={IndianRupee} tone="teal" value={rs(sel.revenue)} label="Revenue" hint="single-batch purchases" />
+            <StatCard icon={IndianRupee} tone="teal" value={rs(sel.revenue)} label="Revenue" hint="single-batch purchases" onClick={() => open(sel, 'single', 'Revenue: bought this batch')} />
           </div>
 
           <div className="mg-grid-2">
@@ -318,7 +318,7 @@ function BatchProgramPage({ prog }: { prog: BatchProg }) {
               <ShareBar
                 parts={[
                   { name: 'Took Academy', value: sel.academy, color: C.maa, onClick: () => open(sel, 'academy', 'Also took Manifest Anything Academy (MAA)') },
-                  { name: 'Never took Academy', value: sel.participants - sel.academy, color: C.muted },
+                  { name: 'Never took Academy', value: sel.participants - sel.academy, color: C.muted, onClick: () => open(sel, 'no_academy', 'Never took Manifest Anything Academy (MAA)') },
                 ]}
               />
               {prev && (
@@ -392,6 +392,7 @@ function BatchProgramPage({ prog }: { prog: BatchProg }) {
                     tone="info"
                     value={n(forecast.sameDayLast)}
                     label={`Batch ${forecast.last.batch} at the same point`}
+                    onClick={() => open(forecast.last, 'single_by', `Bought by day ${forecast.daysSoFar} of the sale`, addDays(forecast.last.open, forecast.d))}
                     hint={`in its first ${forecast.daysSoFar} days · ${forecast.soFar >= forecast.sameDayLast ? `${n(forecast.soFar - forecast.sameDayLast)} ahead now` : `${n(forecast.sameDayLast - forecast.soFar)} behind now`}`}
                   />
                   <StatCard icon={Crown} tone="purple" value={n(forecast.editions)} label="Already in through their plan" hint={`6-month / 1-year edition holders: Batch ${openB.batch} is included, no new purchase`} onClick={() => open(openB, 'editions', 'Already in through their 6-month / 1-year plan')} />
@@ -415,7 +416,7 @@ function BatchProgramPage({ prog }: { prog: BatchProg }) {
                     <b>Where the expected number comes from:</b> over the last {forecast.six.length} batches (Batch {forecast.six[0]?.batch}–{forecast.last.batch}), on average <b>{Math.round(forecast.stayRate * 100)}%</b> of a batch&apos;s people went on to the next batch, and each batch brought about <b>{n(forecast.expNew)}</b> new people. {Math.round(forecast.stayRate * 100)}% of Batch {forecast.last.batch}&apos;s {n(forecast.last.participants)} ≈ <b>{n(forecast.expStay)}</b>, plus ≈ {n(forecast.expNew)} new = <b>≈ {n(forecast.total)}</b>. So far: {n(openB.from_prev)} have come from Batch {forecast.last.batch} and {n(openB.new)} are new.
                   </div>
                   <div style={{ marginTop: 4 }}>
-                    <b>Target:</b> to beat Batch {forecast.last.batch} ({n(forecast.last.participants)}), Batch {openB.batch} needs {n(forecast.target)}: {n(openB.participants)} are in, so {n(forecast.need)} more in the {forecast.daysLeft} days left = <b>{n(forecast.needPerDay)} registrations a day</b>.
+                    <b>Target:</b> to beat Batch {forecast.last.batch} (<Num v={forecast.last.participants} go={() => open(forecast.last, 'all', 'Participants')} />), Batch {openB.batch} needs {n(forecast.target)}: <Num v={openB.participants} go={() => open(openB, 'all', 'Participants so far')} /> are in, so {n(forecast.need)} more in the {forecast.daysLeft} days left = <b>{n(forecast.needPerDay)} registrations a day</b>.
                   </div>
                 </div>
               </Panel>
@@ -549,7 +550,7 @@ function BatchProgramPage({ prog }: { prog: BatchProg }) {
                             {num(b.academy, () => academy(0))} <span className="muted small">{pct(b.academy, b.participants)}%</span>
                           </td>
                           <td className="num">{num(b.participants - b.academy, () => academy(1))}</td>
-                          <td className="num">{rs(b.revenue)}</td>
+                          <td className="num">{b.revenue ? <span className="mg-num" onClick={() => open(b, 'single', 'Revenue: bought this batch')}>{rs(b.revenue)}</span> : rs(0)}</td>
                         </tr>
                       )
                     })}

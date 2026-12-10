@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { CalendarClock, CalendarX2, Crown, GraduationCap, IndianRupee, Repeat, Sparkles, Target, UserCheck, UserPlus, Users } from 'lucide-react'
 import { PageHead, StatCard } from '@/components/ui'
 import { downloadCsv } from '@/lib/csv'
-import { Bars, C, Panel, ShareBar, Story, change, monthName, n, pct, rs, usePeople, useRpc, type Ask, type Point } from './parts'
+import { Bars, C, Num, Panel, ShareBar, Story, addDays, change, monthName, n, pct, rs, usePeople, useRpc, type Ask, type Point } from './parts'
 
 type Month = {
   m: string
@@ -111,6 +111,16 @@ export function MaaPage() {
   }, [cur, lastFull, data])
 
   const points: Point[] = []
+  // first 12 months over: renewed / not renewed
+  const termOver = (at: number) =>
+    data &&
+    people.openAt(
+      [ask('all', 'term_over_renewed', 'First 12 months over, renewed', 'Renewed', data.term_over_renewed), ask('all', 'term_over_not', 'First 12 months over, not renewed', 'Not renewed', data.term_over - data.term_over_renewed)],
+      at,
+    )
+  // last full month, joined by the same day as today
+  const sameDayList = () =>
+    lastFull && target && people.open({ ...ask(lastFull.m, 'joined_by', `Joined by day ${target.day}`), from: addDays(`${lastFull.m}-01`, target.day - 1) })
   if (data && sel) {
     if (prev) {
       const ch = change(sel.joined, prev.joined)
@@ -118,7 +128,7 @@ export function MaaPage() {
         tone: ch > 2 ? 'good' : ch < -2 ? 'bad' : 'flat',
         text: (
           <>
-            {monthName(sel.m)}: <b>{n(sel.joined)}</b> new MAA members, {ch > 0 ? `${ch}% more` : ch < 0 ? `${-ch}% fewer` : 'the same as'} {ch ? 'than' : ''} {monthName(prev.m)} ({n(prev.joined)}).
+            {monthName(sel.m)}: <Num v={sel.joined} go={() => sources(sel, 0)} /> new MAA members, {ch > 0 ? `${ch}% more` : ch < 0 ? `${-ch}% fewer` : 'the same as'} {ch ? 'than' : ''} {monthName(prev.m)} (<Num v={prev.joined} go={() => sources(prev, 0)} />).
           </>
         ),
       })
@@ -127,7 +137,7 @@ export function MaaPage() {
       tone: 'info',
       text: (
         <>
-          <b>{pct(sel.ss, sel.joined)}%</b> came from Sampann Sadhana, {pct(sel.dmm, sel.joined)}% from 21 Days, {pct(sel.other, sel.joined)}% from other courses; for only <b>{n(sel.new)}</b> was MAA their first purchase.
+          <b>{pct(sel.ss, sel.joined)}%</b> came from Sampann Sadhana, {pct(sel.dmm, sel.joined)}% from 21 Days, {pct(sel.other, sel.joined)}% from other courses; for only <Num v={sel.new} go={() => sources(sel, 1 + SOURCES.findIndex((x) => x.key === 'new'))} /> was MAA their first purchase.
         </>
       ),
     })
@@ -136,7 +146,7 @@ export function MaaPage() {
         tone: 'warn',
         text: (
           <>
-            <b>{n(sel.free)}</b> of them ({pct(sel.free, sel.joined)}%) got MAA free (₹0). {rs(sel.first_revenue)} came from the {n(sel.joined - sel.free)} who paid.
+            <Num v={sel.free} go={() => paidFree(sel, 1)} /> of them ({pct(sel.free, sel.joined)}%) got MAA free (₹0). <Num v={sel.first_revenue} money go={() => paidFree(sel, 0)} /> came from the <Num v={sel.joined - sel.free} go={() => paidFree(sel, 0)} /> who paid.
           </>
         ),
       })
@@ -144,7 +154,7 @@ export function MaaPage() {
       tone: pct(data.term_over_renewed, data.term_over) >= 40 ? 'good' : 'bad',
       text: (
         <>
-          Renewals: of the <b>{n(data.term_over)}</b> members whose first 12 months are over, only <b>{n(data.term_over_renewed)}</b> ({pct(data.term_over_renewed, data.term_over)}%) renewed. <b>{n(data.expiring90)}</b> more end in the next 90 days.
+          Renewals: of the <Num v={data.term_over} go={() => termOver(0)} /> members whose first 12 months are over, only <Num v={data.term_over_renewed} go={() => termOver(0)} /> ({pct(data.term_over_renewed, data.term_over)}%) renewed. <Num v={data.expiring90} go={() => ending(1)} /> more end in the next 90 days.
         </>
       ),
     })
@@ -153,7 +163,7 @@ export function MaaPage() {
         tone: target.perDay >= target.needPerDay ? 'good' : 'warn',
         text: (
           <>
-            {monthName(cur.m)} so far: <b>{n(target.soFar)}</b> new members (vs {n(target.sameDayLast)} by the same day of {monthName(lastFull!.m)}). To beat {monthName(lastFull!.m)} ({n(lastFull!.joined)}) it needs <b>≈ {n(target.needPerDay)} a day</b> for the {target.left} days left.
+            {monthName(cur.m)} so far: <Num v={target.soFar} go={() => sources(cur, 0)} /> new members (vs <Num v={target.sameDayLast} go={sameDayList} /> by the same day of {monthName(lastFull!.m)}). To beat {monthName(lastFull!.m)} (<Num v={lastFull!.joined} go={() => sources(lastFull!, 0)} />) it needs <b>≈ {n(target.needPerDay)} a day</b> for the {target.left} days left.
           </>
         ),
       })
@@ -194,7 +204,7 @@ export function MaaPage() {
             <StatCard icon={UserPlus} tone="success" value={n(sel.new)} label="MAA was their first purchase" hint={`${pct(sel.new, sel.joined)}% · new to us`} onClick={() => sources(sel, 4)} />
             <StatCard icon={Crown} tone="orange" value={n(sel.free)} label="Got MAA free (₹0)" hint={`${n(sel.joined - sel.free)} paid`} onClick={() => paidFree(sel, 1)} />
             <StatCard icon={Crown} tone="warning" value={n(sel.joined - (sel.inner ?? 0))} label="Not taken Inner Circle yet" hint={`${n(sel.inner ?? 0)} have taken Inner Circle`} onClick={() => inner(sel, 0)} />
-            <StatCard icon={IndianRupee} tone="teal" value={rs(sel.first_revenue)} label="Joining revenue" hint={`their first Academy purchase · ${rs(sel.revenue)} Academy sales this month`} />
+            <StatCard icon={IndianRupee} tone="teal" value={rs(sel.first_revenue)} onClick={() => paidFree(sel, 0)} label="Joining revenue" hint={`their first Academy purchase · ${rs(sel.revenue)} Academy sales this month`} />
             <StatCard icon={UserCheck} tone="success" value={n(sel.active)} label="Still active" hint={`of the ${n(sel.joined)} who joined`} onClick={() => status(sel, 0)} />
             <StatCard icon={Repeat} tone="info" value={n(sel.renewed)} label="Renewed" hint="2 or more terms" onClick={() => status(sel, 1)} />
             <StatCard className="mg-stat-left" icon={CalendarX2} tone="danger" value={n(sel.ended)} label="Ended, not renewed" hint="retarget" onClick={() => status(sel, 2)} />
@@ -237,8 +247,8 @@ export function MaaPage() {
               <Panel title={`${monthName(cur.m)}: where it is heading`} hint={`Day ${target.day} of ${daysIn(cur.m)} · ${target.left} days left`}>
                 <div className="stat-grid">
                   <StatCard icon={Users} tone="brand" value={n(target.soFar)} label={`Joined in ${monthName(cur.m)} so far`} hint={`≈ ${Math.round(target.perDay * 10) / 10} a day`} onClick={() => sources(cur, 0)} />
-                  <StatCard icon={Repeat} tone="info" value={n(target.sameDayLast)} label={`${monthName(lastFull.m)} by the same day`} hint={target.soFar >= target.sameDayLast ? `${n(target.soFar - target.sameDayLast)} ahead now` : `${n(target.sameDayLast - target.soFar)} behind now`} />
-                  <StatCard icon={GraduationCap} tone="purple" value={n(lastFull.joined)} label={`${monthName(lastFull.m)} total`} />
+                  <StatCard icon={Repeat} tone="info" value={n(target.sameDayLast)} onClick={sameDayList} label={`${monthName(lastFull.m)} by the same day`} hint={target.soFar >= target.sameDayLast ? `${n(target.soFar - target.sameDayLast)} ahead now` : `${n(target.sameDayLast - target.soFar)} behind now`} />
+                  <StatCard icon={GraduationCap} tone="purple" value={n(lastFull.joined)} onClick={() => sources(lastFull, 0)} label={`${monthName(lastFull.m)} total`} />
                   <StatCard icon={Target} tone={target.perDay >= target.needPerDay ? 'teal' : 'danger'} value={`${n(target.needPerDay)} / day`} label={`To beat ${monthName(lastFull.m)}`} hint={`${n(target.need)} more in ${target.left} days · now ≈ ${Math.round(target.perDay * 10) / 10} / day`} />
                 </div>
               </Panel>
@@ -276,7 +286,9 @@ export function MaaPage() {
                               <b>Batch {b.batch}</b>
                               {!b.close && <span className="badge badge-warning" style={{ marginLeft: 6 }}>open</span>}
                             </td>
-                            <td className="num">{n(b.participants)}</td>
+                            <td className="num">
+                              <span className="mg-num" onClick={() => people.open({ title: `Sampann Sadhana Batch ${b.batch} · Participants`, kind: 'ss', a: String(b.batch), b: 'all', dateLabel: 'Registered' })}>{n(b.participants)}</span>
+                            </td>
                             <td className="num">
                               <span className="mg-num" onClick={() => views(0)}>{n(b.academy)}</span> <span className="muted small">{pct(b.academy, b.participants)}%</span>
                             </td>
@@ -351,7 +363,13 @@ export function MaaPage() {
                             </td>
                           ))}
                           <td className="num">{num(m.free, () => paidFree(m, 1))}</td>
-                          <td className="num">{rs(m.first_revenue)}</td>
+                          <td className="num">
+                            {m.first_revenue ? (
+                              <span className="mg-num" onClick={(e) => { e.stopPropagation(); paidFree(m, 0) }}>{rs(m.first_revenue)}</span>
+                            ) : (
+                              rs(0)
+                            )}
+                          </td>
                           <td className="num">{num(m.active, () => status(m, 0))}</td>
                           <td className="num">{num(m.renewed, () => status(m, 1))}</td>
                           <td className="num">{num(m.ended, () => status(m, 2), 'text-danger')}</td>

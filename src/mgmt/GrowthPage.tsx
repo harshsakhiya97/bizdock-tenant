@@ -1,7 +1,7 @@
 import { IndianRupee, Repeat, ShoppingBag, UserPlus, Users } from 'lucide-react'
 import { PageHead, StatCard } from '@/components/ui'
 import { downloadCsv } from '@/lib/csv'
-import { Bars, C, Panel, Story, change, monthName, n, pct, rs, usePeople, useRpc, type Point } from './parts'
+import { Bars, C, Num, Panel, Story, change, monthName, n, pct, rs, usePeople, useRpc, type Point } from './parts'
 
 type Month = { m: string; purchases: number; people: number; new: number; repeat: number; paid_people: number; revenue: number }
 type Data = { today: string; months: Month[] }
@@ -32,7 +32,7 @@ export function GrowthPage() {
       tone: 'info',
       text: (
         <>
-          {monthName(last.m)}: <b>{n(last.purchases)}</b> course purchases by <b>{n(last.people)}</b> people, but only <b>{n(last.new)}</b> ({pct(last.new, last.people)}%) were buying from us for the first time.
+          {monthName(last.m)}: <Num v={last.purchases} go={() => open(last.m, 'all')} /> course purchases by <Num v={last.people} go={() => open(last.m, 'all')} /> people, but only <Num v={last.new} go={() => open(last.m, 'new')} /> ({pct(last.new, last.people)}%) were buying from us for the first time.
         </>
       ),
     })
@@ -41,7 +41,7 @@ export function GrowthPage() {
       tone: ch >= 0 ? 'good' : 'bad',
       text: (
         <>
-          New people in {monthName(last.m)} are <b>{ch >= 0 ? `${ch}% above` : `${-ch}% below`}</b> the 6-month average ({n(avgNew)} a month){before ? <>; {monthName(before.m)} had {n(before.new)}</> : null}.
+          New people in {monthName(last.m)} are <b>{ch >= 0 ? `${ch}% above` : `${-ch}% below`}</b> the 6-month average ({n(avgNew)} a month){before ? <>; {monthName(before.m)} had <Num v={before.new} go={() => open(before.m, 'new')} /></> : null}.
         </>
       ),
     })
@@ -49,7 +49,7 @@ export function GrowthPage() {
       tone: 'info',
       text: (
         <>
-          The other <b>{n(last.repeat)}</b> were repeat buyers, the same people counted again. A big "people came" number is mostly them.
+          The other <Num v={last.repeat} go={() => open(last.m, 'repeat')} /> were repeat buyers, the same people counted again. A big "people came" number is mostly them.
         </>
       ),
     })
@@ -73,15 +73,15 @@ export function GrowthPage() {
           {last && <Story title={`${monthName(last.m)}: ${n(last.people)} buyers, ${n(last.new)} really new`} points={points} />}
           {last && (
             <div className="stat-grid">
-              <StatCard icon={ShoppingBag} tone="brand" value={n(last.purchases)} label={`Purchases · ${monthName(last.m)}`} />
+              <StatCard icon={ShoppingBag} tone="brand" value={n(last.purchases)} label={`Purchases · ${monthName(last.m)}`} hint={`by ${n(last.people)} people`} onClick={() => open(last.m, 'all', 'People')} />
               <StatCard icon={Users} tone="info" value={n(last.people)} label="People" onClick={() => open(last.m, 'all', 'People')} />
               <StatCard icon={UserPlus} tone="success" value={n(last.new)} label="New (first purchase)" hint={`${pct(last.new, last.people)}%`} onClick={() => open(last.m, 'new', 'New')} />
               <StatCard icon={Repeat} tone="warning" value={n(last.repeat)} label="Repeat" hint={`${pct(last.repeat, last.people)}%`} onClick={() => open(last.m, 'repeat', 'Repeat')} />
-              <StatCard icon={IndianRupee} tone="teal" value={rs(last.revenue)} label="Revenue" />
+              <StatCard icon={IndianRupee} tone="teal" value={rs(last.revenue)} label="Revenue" onClick={() => open(last.m, 'all', 'People')} />
             </div>
           )}
           <div style={{ marginTop: 16 }}>
-            <Panel title="People who bought, each month" hint="Green = first purchase ever · brown = bought before. Click a bar for its new people.">
+            <Panel title="People who bought, each month" hint="Cyan = first purchase ever, brown = bought before. Click a bar for its new people.">
               <Bars
                 legend={[
                   { name: 'New', color: C.new },
@@ -117,7 +117,9 @@ export function GrowthPage() {
                           {monthName(m.m)}
                           {m.m === thisM && <span className="badge badge-muted" style={{ marginLeft: 6 }}>so far</span>}
                         </td>
-                        <td className="num">{n(m.purchases)}</td>
+                        <td className="num">
+                          <span className="mg-num" onClick={() => open(m.m, 'all', 'People')}>{n(m.purchases)}</span>
+                        </td>
                         <td className="num">
                           <span className="mg-num" onClick={() => open(m.m, 'all', 'People')}>{n(m.people)}</span>
                         </td>
@@ -127,7 +129,9 @@ export function GrowthPage() {
                         <td className="num">
                           <span className="mg-num" onClick={() => open(m.m, 'repeat', 'Repeat')}>{n(m.repeat)}</span>
                         </td>
-                        <td className="num">{rs(m.revenue)}</td>
+                        <td className="num">
+                          <span className="mg-num" onClick={() => open(m.m, 'all', 'People')}>{rs(m.revenue)}</span>
+                        </td>
                       </tr>
                     ))}
                   </tbody>

@@ -123,6 +123,18 @@ export function Bars({ bars, height = 180, legend }: { bars: Bar[]; height?: num
 }
 
 /** A horizontal share bar: parts of a whole with their % */
+/** a number in a sentence: click it for its people */
+export function Num({ v, go, money }: { v: number; go?: () => void; money?: boolean }) {
+  const t = money ? rs(v) : n(v)
+  return go && v ? (
+    <b className="mg-num" onClick={go}>
+      {t}
+    </b>
+  ) : (
+    <b>{t}</b>
+  )
+}
+
 export function ShareBar({ parts }: { parts: { name: string; value: number; color: string; onClick?: () => void }[] }) {
   const total = parts.reduce((s, p) => s + p.value, 0)
   return (
@@ -213,10 +225,12 @@ export function usePeople() {
     }
     if (mine !== seq.current) return
     const dateLabel = q.dateLabel ?? 'Date'
+    // the amount column only where the list has amounts
+    const withAmount = rows.some((r) => Number(r.amount) > 0)
     const fmt = (d: string | null) => (d ? new Date(`${d}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '')
     const exportCsv = () =>
       downloadCsv(
-        [['Name', 'Phone', 'Email', dateLabel, 'Details'], ...rows.map((r) => [r.name ?? '', r.phone ?? '', r.email ?? '', r.d ?? '', r.info ?? ''])],
+        [['Name', 'Phone', 'Email', dateLabel, ...(withAmount ? ['Amount'] : []), 'Details'], ...rows.map((r) => [r.name ?? '', r.phone ?? '', r.email ?? '', r.d ?? '', ...(withAmount ? [r.amount ?? ''] : []), r.info ?? ''])],
         q.title.replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '').toLowerCase() || 'people',
       )
     setShow({
@@ -227,6 +241,7 @@ export function usePeople() {
         { label: 'Phone', render: (r) => r.phone ?? '-' },
         { label: 'Email', render: (r) => <span className="small">{r.email ?? '-'}</span> },
         { label: dateLabel, render: (r) => fmt(r.d) || '-' },
+        ...(withAmount ? [{ label: 'Amount', render: (r: Person) => (r.amount != null ? rs(Number(r.amount)) : '-') }] : []),
         { label: 'Details', render: (r) => <span className="small muted">{r.info ?? ''}</span> },
       ],
       head,
