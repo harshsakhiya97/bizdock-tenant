@@ -23,6 +23,8 @@ type Data = {
   none: number
   /** nothing billed (₹0 Inner Circle course, no subscription) */
   zero?: number
+  /** members whose Inner Circle term starts after today */
+  starts_later?: number
   maa: number
   ss: number
   dmm: number
@@ -57,7 +59,13 @@ export function IcPage() {
   const members = (at: number) =>
     data &&
     people.openAt(
-      [ask('all', 'All members', 'All', data.total), ask('active', 'Active', 'Active', data.active), ask('renewed', 'Renewed', 'Renewed', data.renewed), ask('ended', 'Ended, not renewed', 'Ended', data.ended)],
+      [
+        ask('all', 'All members', 'All', data.total),
+        ask('active', 'Active', 'Active', data.active),
+        ask('renewed', 'Renewed', 'Renewed', data.renewed),
+        ask('ended', 'Ended, not renewed', 'Ended', data.ended),
+        ask('starts_later', 'Starts later', 'Starts later', data.starts_later ?? 0),
+      ],
       at,
     )
   const money = (at: number) =>
@@ -151,6 +159,7 @@ export function IcPage() {
             <StatCard icon={UserCheck} tone="success" value={n(data.active)} label="Active today" onClick={() => members(1)} />
             <StatCard icon={Repeat} tone="info" value={n(data.renewed)} label="Renewed (in their 2nd year +)" hint={`took Inner Circle again after their first year · part of the ${n(data.active)} active`} onClick={() => members(2)} />
             <StatCard className="mg-stat-left" icon={CalendarX2} tone="danger" value={n(data.ended)} label="Ended, not renewed" hint="win them back" onClick={() => members(3)} />
+            <StatCard icon={CalendarClock} tone="info" value={n(data.starts_later ?? 0)} label="Starts later" hint="membership starts after today" onClick={() => members(4)} />
             <StatCard icon={IndianRupee} tone="teal" value={rs(data.billed)} label="Billed" hint="all memberships" onClick={() => members(0)} />
             <StatCard icon={Wallet} tone="success" value={rs(data.paid)} label="Paid" hint={`${n(data.full)} fully paid`} onClick={() => money(1)} />
             <StatCard className="mg-stat-left" icon={Wallet} tone="danger" value={rs(data.pending)} label="Payment pending" hint={`${n(data.part)} partly paid · ${n(data.none)} nothing recorded`} onClick={() => money(0)} />
@@ -174,6 +183,7 @@ export function IcPage() {
                 parts={[
                   { name: 'Active', value: data.active, color: C.new, onClick: () => members(1) },
                   { name: 'Ended, not renewed', value: data.ended, color: C.bad, onClick: () => members(3) },
+                  { name: 'Starts later', value: data.starts_later ?? 0, color: C.info, onClick: () => members(4) },
                 ]}
               />
             </Panel>
