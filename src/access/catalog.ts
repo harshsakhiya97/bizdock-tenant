@@ -299,8 +299,8 @@ export const scopeTone: Record<Scope, string> = {
  */
 const LOOK_SECTIONS: Record<string, { title: string; modules: [key: string, label?: string][] }[]> = {
   manifest: [
-    { title: 'Overview', modules: [['dashboards', 'Dashboard'], ['my_day'], ['calendar', 'Calendar, webinars & 1-1 consultations'], ['mgmt_reports', 'Reports (Sampann Sadhana, 21 Days of Manifestation Mastery, MAA, Inner Circle, Vision Board, Magic of Gratitude, Dark Meditation, Aadhyaa Shakti, Advanced courses, Other courses, Expired & Renewals, New vs Repeat, Leads → Customers)']] },
-    { title: 'Students', modules: [['leads', 'Leads'], ['customers', 'Students, Courses (Services & Courses), Inner Circle, Subscriptions & Course reports'], ['follow_ups']] },
+    { title: 'Overview', modules: [['dashboards', 'Dashboard'], ['my_day'], ['calendar', 'Calendar'], ['mgmt_reports', 'Reports (Sampann Sadhana, 21 Days of Manifestation Mastery, MAA, Inner Circle, Vision Board, Magic of Gratitude, Dark Meditation, Aadhyaa Shakti, Advanced courses, Other courses, Expired & Renewals, New vs Repeat, Leads → Customers)']] },
+    { title: 'Students', modules: [['leads', 'Leads'], ['customers', 'Students & Subscriptions, and Growth → Courses (Services & Courses)'], ['follow_ups']] },
     { title: 'Billing', modules: [['invoices', 'Invoices & Purchases'], ['invoice_payments', 'Payments'], ['affiliates', 'Affiliate links'], ['payments', 'Razorpay']] },
     { title: 'Team', modules: [['access', 'Team Members (people, teams & access)'], ['team_report', 'Performance → Follow-ups'], ['attendance']] },
     // Personal Branding (only Owner, Admin / HR and PR / Collaboration open it): podcasts, their invoices and payments

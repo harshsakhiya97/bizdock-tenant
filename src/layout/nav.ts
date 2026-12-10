@@ -190,22 +190,22 @@ export type LayoutItem = string | { to: string; label?: string; icon?: LucideIco
 export const menuLayouts: Record<string, { title: string; items: LayoutItem[] }[]> = {
   manifest: [
     { title: 'Overview', items: ['/dashboard', '/my-day', { to: '/meetings', label: 'Calendar' }, '/mgmt'] },
-    { title: 'Students', items: ['/leads', '/customers', '/course-catalog', '/inner-circle', '/subscriptions', '/access-review', '/course-reports', '/webinars', '/consultations', '/follow-ups'] },
+    { title: 'Students', items: ['/leads', '/customers', '/inner-circle', '/subscriptions', '/access-review', '/course-reports', '/webinars', '/consultations', '/follow-ups'] },
     { title: 'Billing', items: [{ to: '/tm-payments', label: 'Invoices', icon: FileText }, '/tm-payment-rows', '/all-purchases', '/affiliate-links', { to: '/payments/logs', label: 'Razorpay' }] },
     { title: 'Team', items: [{ to: '/performance', label: 'Performance' }, '/team-members', '/tasks', '/requests', '/attendance'] },
     // Automation as in Pride: Funnels and Workflows under it
-    { title: 'Growth', items: ['/automation', '/whatsapp', '/ai-calling'] },
+    { title: 'Growth', items: ['/automation', '/whatsapp', '/ai-calling', '/course-catalog'] },
     // Teams & Roles and Access Control are inside Team Members (Teams button, role settings → Access)
     { title: 'Settings', items: ['/masters', '/integrations'] },
   ],
   // All businesses (Manifest Anything + Personal Branding): Manifest Anything's menu, and Personal Branding's podcasts
   'manifest:all': [
     { title: 'Overview', items: ['/dashboard', '/my-day', { to: '/meetings', label: 'Calendar' }, '/mgmt'] },
-    { title: 'Students', items: ['/leads', '/customers', '/course-catalog', '/inner-circle', '/subscriptions', '/access-review', '/course-reports', '/webinars', '/consultations', '/follow-ups'] },
+    { title: 'Students', items: ['/leads', '/customers', '/inner-circle', '/subscriptions', '/access-review', '/course-reports', '/webinars', '/consultations', '/follow-ups'] },
     { title: 'Billing', items: [{ to: '/tm-payments', label: 'Invoices', icon: FileText }, '/tm-payment-rows', '/all-purchases', '/affiliate-links', { to: '/payments/logs', label: 'Razorpay' }] },
     { title: 'Personal Branding', items: [{ to: '/booking-list', label: 'Podcasts' }, { to: '/invoices', label: 'Podcast invoices' }, { to: '/invoice-payments', label: 'Podcast payments' }] },
     { title: 'Team', items: [{ to: '/performance', label: 'Performance' }, '/team-members', '/tasks', '/requests', '/attendance'] },
-    { title: 'Growth', items: ['/automation', '/whatsapp', '/ai-calling'] },
+    { title: 'Growth', items: ['/automation', '/whatsapp', '/ai-calling', '/course-catalog'] },
     { title: 'Settings', items: ['/masters', '/integrations'] },
   ],
   // Personal Branding (Paid Podcast business): Pride's Paid Podcast pages, without the Studio Schedule

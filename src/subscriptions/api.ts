@@ -164,29 +164,74 @@ export type LeadSub = {
   cancel_reason?: string | null
   next_due_on: string | null
   next_due_amount: number | null
-  subscription_plans: { name: string; months: number } | null
+  subscription_plans: { name: string; months: number; tm_products?: string[] | null } | null
   subscription_payments: SubPayment[]
+  /** the purchase it was made from (bought on TagMango / added with a payment) */
+  purchase_id?: string | null
+  /** every payment for it: the sheet / added here, TagMango orders and bank / UPI (Manual Access sheet), newest first */
+  rows: SubPayRow[]
+  /** paid on the course's purchases and not already in subscription_payments */
+  extra: number
   /** the parts planned when it was added (due date, amount), in date order */
   subscription_parts: { due_on: string; amount: number }[]
   subscription_grants: { products: { name: string } | null; purchases: { notes: string | null } | null }[]
 }
+/** one row of a subscription's payments; `also` = the same money is in another list too (shown once) */
+export type SubPayRow = { key: string; paid_on: string | null; from: string; mode: string | null; note: string | null; amount: number; also?: string }
+const dayNo = (d: string | null) => (d ? Math.round(new Date(`${d}T00:00:00Z`).getTime() / 86400000) : 0)
+const payFrom = (label: string | null) => (label === 'TagMango' ? 'TagMango' : /^manual/i.test(label ?? '') ? 'Manual Access sheet' : label || 'Payment')
+
 /** one student's subscriptions, with their payments */
 export async function leadSubs(leadId: string): Promise<LeadSub[]> {
-  const { data, error } = await db()
-    .from('subscriptions')
-    .select('id, plan_id, start_date, end_date, start_batch, amount, source, note, cancelled_at, cancel_reason, next_due_on, next_due_amount, subscription_plans(name, months), subscription_payments(id, subscription_id, amount, paid_on, mode, note, created_at), subscription_parts(due_on, amount), subscription_grants(products(name), purchases(notes))')
-    .eq('lead_id', leadId)
-    .order('start_date', { ascending: false })
+  const [{ data, error }, { data: pu }] = await Promise.all([
+    db()
+      .from('subscriptions')
+      .select('id, plan_id, purchase_id, start_date, end_date, start_batch, amount, source, note, cancelled_at, cancel_reason, next_due_on, next_due_amount, subscription_plans(name, months, tm_products), subscription_payments(id, subscription_id, amount, paid_on, mode, note, created_at), subscription_parts(due_on, amount), subscription_grants(products(name), purchases(notes))')
+      .eq('lead_id', leadId)
+      .order('start_date', { ascending: false }),
+    db().from('purchases').select('id, product_id, purchase_payments(id, amount, paid_on, label, note, status)').eq('lead_id', leadId),
+  ])
   if (error) throw new Error(error.message)
-  return ((data ?? []) as unknown as LeadSub[]).map((s) => ({
+  const subs = ((data ?? []) as unknown as LeadSub[]).map((s) => ({
     ...s,
     amount: Number(s.amount),
     subscription_payments: (s.subscription_payments ?? []).map((p) => ({ ...p, amount: Number(p.amount) })).sort((a, b) => (b.paid_on ?? '').localeCompare(a.paid_on ?? '')),
     subscription_parts: (s.subscription_parts ?? []).map((p) => ({ ...p, amount: Number(p.amount) })).sort((a, b) => a.due_on.localeCompare(b.due_on)),
+    rows: [] as SubPayRow[],
+    extra: 0,
   }))
+  // the sheet's / added payments
+  for (const s of subs) {
+    const from = s.source === 'import' ? (/^inner/i.test(s.subscription_plans?.name ?? '') ? 'Inner Circle sheet' : 'Imported') : 'Added here'
+    s.rows = s.subscription_payments.map((p) => ({ key: p.id, paid_on: p.paid_on, from, mode: p.mode, note: p.note, amount: p.amount }))
+  }
+  // the course's purchases: TagMango orders and bank / UPI payments, each on the subscription it pays for
+  type PP = { id: string; amount: number; paid_on: string | null; label: string | null; note: string | null; status: string }
+  for (const p of (pu ?? []) as unknown as { id: string; product_id: string | null; purchase_payments: PP[] }[]) {
+    for (const pp of p.purchase_payments ?? []) {
+      const amt = Number(pp.amount)
+      if (pp.status !== 'paid' || !(amt > 0)) continue
+      const d = dayNo(pp.paid_on)
+      const fits = subs.filter(
+        (s) => s.purchase_id === p.id || (!!p.product_id && !!s.subscription_plans?.tm_products?.includes(p.product_id) && d >= dayNo(s.start_date) - 120 && d <= dayNo(s.end_date)),
+      )
+      const s = fits.sort((a, b) => Number(b.purchase_id === p.id) - Number(a.purchase_id === p.id) || Math.abs(d - dayNo(a.start_date)) - Math.abs(d - dayNo(b.start_date)))[0]
+      if (!s) continue
+      const from = payFrom(pp.label)
+      // the same money already on the sheet (same amount, within 5 days): one row
+      const same = s.rows.find((r) => !r.also && r.from !== from && Math.abs(r.amount - amt) <= 1 && Math.abs(dayNo(r.paid_on) - d) <= 5)
+      if (same) same.also = from
+      else {
+        s.rows.push({ key: pp.id, paid_on: pp.paid_on, from, mode: from === 'TagMango' ? 'TagMango' : 'Bank / UPI', note: pp.note, amount: amt })
+        if (s.source !== 'tagmango') s.extra += amt
+      }
+    }
+  }
+  for (const s of subs) s.rows.sort((a, b) => (b.paid_on ?? '').localeCompare(a.paid_on ?? ''))
+  return subs
 }
 /** paid and pending: a TagMango Edition is paid in full on TagMango */
-export const paidOf = (s: LeadSub) => (s.source === 'tagmango' ? s.amount : s.subscription_payments.reduce((a, p) => a + p.amount, 0))
+export const paidOf = (s: LeadSub) => (s.source === 'tagmango' ? s.amount : s.subscription_payments.reduce((a, p) => a + p.amount, 0) + (s.extra ?? 0))
 export const pendingOf = (s: LeadSub) => (s.cancelled_at ? 0 : Math.max(0, s.amount - paidOf(s)))
 export function statusOf(s: { start_date: string; end_date: string; cancelled_at: string | null; cancel_reason?: string | null }): SubStatus {
   const t = new Date().toLocaleDateString('en-CA')

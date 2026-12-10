@@ -110,7 +110,7 @@ export function LeadSubscriptionsTab({ leadId, leadLabel, onPending }: { leadId:
                 </span>
                 {s.source !== 'tagmango' && (
                   <span>
-                    Last paid <b>{s.subscription_payments[0] ? `${day(s.subscription_payments[0].paid_on)} · ${rs(s.subscription_payments[0].amount)}` : '—'}</b>
+                    Last paid <b>{s.rows[0] ? `${day(s.rows[0].paid_on)} · ${rs(s.rows[0].amount)}` : '—'}</b>
                   </span>
                 )}
                 {pe > 0 && (
@@ -159,31 +159,35 @@ export function LeadSubscriptionsTab({ leadId, leadLabel, onPending }: { leadId:
                   })()}
                 </div>
               )}
-              {s.source !== 'tagmango' &&
-                (s.subscription_payments.length ? (
-                  <table className="table table-compact">
-                    <thead>
-                      <tr>
-                        <th>Paid on</th>
-                        <th>Mode / account</th>
-                        <th>Note</th>
-                        <th className="num">Amount</th>
+              {s.rows.length ? (
+                <table className="table table-compact">
+                  <thead>
+                    <tr>
+                      <th>Paid on</th>
+                      <th>From</th>
+                      <th>Mode / account</th>
+                      <th>Note</th>
+                      <th className="num">Amount</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {s.rows.map((p) => (
+                      <tr key={p.key}>
+                        <td className="nowrap">{day(p.paid_on)}</td>
+                        <td className="small">
+                          <span className={`badge ${p.from === 'TagMango' ? 'badge-info' : p.from === 'Manual Access sheet' ? 'badge-warning' : 'badge-muted'}`}>{p.from}</span>
+                          {p.also && <div className="muted small">also in {p.also}</div>}
+                        </td>
+                        <td className="small">{p.mode ?? '—'}</td>
+                        <td className="small muted">{p.note ?? ''}</td>
+                        <td className="num">{rs(p.amount)}</td>
                       </tr>
-                    </thead>
-                    <tbody>
-                      {s.subscription_payments.map((p) => (
-                        <tr key={p.id}>
-                          <td className="nowrap">{day(p.paid_on)}</td>
-                          <td className="small">{p.mode ?? '—'}</td>
-                          <td className="small muted">{p.note ?? ''}</td>
-                          <td className="num">{rs(p.amount)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                ) : (
-                  <div className="muted small">No payments yet.</div>
-                ))}
+                    ))}
+                  </tbody>
+                </table>
+              ) : (
+                s.source !== 'tagmango' && <div className="muted small">No payments yet.</div>
+              )}
             </div>
           )
         })

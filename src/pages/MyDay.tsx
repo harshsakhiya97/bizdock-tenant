@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { AlarmClock, CalendarCheck, CheckCircle2, ClipboardCheck } from 'lucide-react'
+import { AlarmClock, CalendarCheck, CheckCircle2, ClipboardCheck, Pencil } from 'lucide-react'
+import { WhenCell } from '@/lib/when'
 import { displayName, useAuth } from '@/auth/useAuth'
 import { Empty, PageHead, StatCard } from '@/components/ui'
 import { MyDayCheckIn } from '@/attendance/MyDayCheckIn'
@@ -10,7 +11,7 @@ import { Button } from '@/components/Button'
 import { useTenant } from '@/tenant/useTenant'
 import { useWork } from '@/kra/useWork'
 import { fmtDay, isOverdue, loadTasks, TASK_STATUS, today as todayIso, type WorkTask } from '@/kra/api'
-import { DoneDrawer } from '@/kra/TasksPage'
+import { AddOnDrawer, DoneDrawer } from '@/kra/TasksPage'
 
 function greeting() {
   const h = new Date().getHours()
@@ -33,6 +34,8 @@ export function MyDayPage() {
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [done, setDone] = useState<WorkTask | null>(null)
+  // edit an add-on task: the person who gave it, or Owner / Admin / support (as on the Tasks page)
+  const [editing, setEditing] = useState<WorkTask | null>(null)
   const d = todayIso()
 
   const load = useCallback(() => {
@@ -112,6 +115,7 @@ export function MyDayPage() {
                 <table className="table" data-nosort>
                   <thead>
                     <tr>
+                      <th>Assigned on</th>
                       <th>Task</th>
                       <th>KRA</th>
                       {!mine && <th>Person</th>}
@@ -125,6 +129,9 @@ export function MyDayPage() {
                       const late = isOverdue(t)
                       return (
                         <tr key={t.id}>
+                          <td className="nowrap small">
+                            <WhenCell at={t.created_at} />
+                          </td>
                           <td>
                             <b>{t.title}</b>
                             {t.status === 'sent_back' && t.review_note && <div className="muted small">Sent back: {t.review_note}</div>}
@@ -145,7 +152,12 @@ export function MyDayPage() {
                           <td>
                             <span className={`badge ${late ? 'badge-danger' : TASK_STATUS[t.status].badge}`}>{late ? 'Overdue' : TASK_STATUS[t.status].label}</span>
                           </td>
-                          <td className="right">
+                          <td className="right nowrap">
+                            {t.kind === 'addon' && t.status !== 'verified' && ((!!t.assigned_by && t.assigned_by === me) || w.assignAnyone) && (
+                              <button type="button" className="btn btn-ghost btn-icon btn-sm" title="Edit task" aria-label="Edit task" onClick={() => setEditing(t)} style={{ marginRight: 6 }}>
+                                <Pencil size={15} />
+                              </button>
+                            )}
                             {/* their own task, or the Owner (as on the Tasks page) */}
                             {(t.assigned_to === me || w.isOwner) && (t.status === 'open' || t.status === 'sent_back') && (
                               <Button variant="outline" size="sm" onClick={() => setDone(t)}>
@@ -213,6 +225,17 @@ export function MyDayPage() {
         </div>
       </div>
 
+      {editing && (
+        <AddOnDrawer
+          task={editing}
+          onClose={() => setEditing(null)}
+          onSaved={(m) => {
+            setEditing(null)
+            setNotice(m)
+            load()
+          }}
+        />
+      )}
       {done && (
         <DoneDrawer
           task={done}

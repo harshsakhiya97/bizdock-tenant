@@ -222,6 +222,15 @@ export function OwnerDashboard({ toggle }: { toggle?: React.ReactNode }) {
     return () => window.clearInterval(t)
   }, [loadAlerts])
 
+  // course workspaces (TagMango): the revenue split by where it was paid
+  const bySource = !!tenant.extra_pages?.includes('courses-from-tagmango')
+  const [src, setSrc] = useState<{ tagmango: number; manual_sheet: number; ic_sheet: number; sheets: number; razorpay: number; total: number } | null>(null)
+  useEffect(() => {
+    if (!bySource) return
+    setSrc(null)
+    void withRetry(() => db().rpc('revenue_by_source', { p_tenant: tenant.id, p_from: range.from, p_to: range.to, p_business: selected?.id ?? null })).then(({ data: d }) => setSrc(d ?? null))
+  }, [bySource, tenant.id, range.from, range.to, selected?.id])
+
   const k = data?.kpi
   const revenue = num(k?.revenue)
 
@@ -280,7 +289,17 @@ export function OwnerDashboard({ toggle }: { toggle?: React.ReactNode }) {
         <>
           {/* 1. money */}
           <div className="adsd-kpis od-kpis">
-            <Tile label="Revenue" value={short(revenue)} now={revenue} was={num(k!.revenue_prev)} good="up" tone={C.revenue} hint="collected" />
+            <Tile label="Revenue" value={short(revenue)} now={revenue} was={num(k!.revenue_prev)} good="up" tone={C.revenue} hint="collected"
+              sub={
+                bySource && src
+                  ? [
+                      `${short(num(src.tagmango))} TagMango`,
+                      `${short(num(src.sheets))} sheets (${short(num(src.manual_sheet))} Manual Access · ${short(num(src.ic_sheet))} Inner Circle)`,
+                      `${short(num(src.razorpay))} Razorpay`,
+                    ]
+                  : undefined
+              }
+            />
             <Tile label="Leads" value={num(k!.leads).toLocaleString('en-IN')} now={num(k!.leads)} was={num(k!.leads_prev)} good="up" tone={C.leads} onClick={() => void openLeads('Leads', {})} />
             <Tile
               label="Money due"
@@ -537,6 +556,7 @@ function Tile({
   tone,
   to,
   onClick,
+  sub,
 }: {
   label: string
   value: string
@@ -547,6 +567,8 @@ function Tile({
   tone: string
   to?: string
   onClick?: () => void
+  /** lines under the number: what it is made of */
+  sub?: string[]
 }) {
   const ch = was != null && was !== 0 ? ((now - was) / Math.abs(was)) * 100 : null
   const better = ch == null ? null : good === 'up' ? ch > 0 : ch < 0
@@ -563,6 +585,13 @@ function Tile({
         ) : null}
         {hint && <span className="muted small">{hint}</span>}
       </span>
+      {!!sub?.length && (
+        <span className="muted small od-tile-sub">
+          {sub.map((l) => (
+            <span key={l}>{l}</span>
+          ))}
+        </span>
+      )}
     </>
   )
   return onClick ? (

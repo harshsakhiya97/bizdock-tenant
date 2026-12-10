@@ -1,7 +1,8 @@
 import { useKept } from '@/lib/useKept'
 import { MultiSelect } from '@/components/MultiSelect'
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { CheckCircle2, ClipboardCheck, Clock, Paperclip, Plus, RefreshCw, RotateCcw, Trash2 } from 'lucide-react'
+import { CheckCircle2, ClipboardCheck, Clock, Paperclip, Pencil, Plus, RefreshCw, RotateCcw, Trash2 } from 'lucide-react'
+import { WhenCell } from '@/lib/when'
 import { useAuth } from '@/auth/useAuth'
 import { Avatar } from '@/components/Avatar'
 import { Button } from '@/components/Button'
@@ -38,6 +39,8 @@ export function TasksPage() {
   const [status, setStatus] = useKept<string[]>(`tasks.${tenant.id}.statuses`, [])
   const [who, setWho] = useKept<string[]>(`tasks.${tenant.id}.whos`, [])
   const [addOn, setAddOn] = useState(false)
+  // edit an add-on task (whoever can delete it: the person who gave it, or Owner / Admin / support)
+  const [editing, setEditing] = useState<WorkTask | null>(null)
   const [done, setDone] = useState<WorkTask | null>(null)
   const [review, setReview] = useState<WorkTask | null>(null)
   // delete: the person who gave the task, or the Owner / Admin / support (who can give tasks to anyone)
@@ -176,6 +179,7 @@ export function TasksPage() {
                 <table className="table">
                   <thead>
                     <tr>
+                      <th>Assigned on</th>
                       <th>Task</th>
                       <th>KRA</th>
                       {!mineOnly && <th>Assigned to</th>}
@@ -192,6 +196,9 @@ export function TasksPage() {
                       const mine = t.assigned_to === w.me
                       return (
                         <tr key={t.id} className={late ? 'is-overdue' : undefined}>
+                          <td className="nowrap small">
+                            <WhenCell at={t.created_at} />
+                          </td>
                           <td>
                             <b>{t.title}</b>
                             {(t.proof_value || t.proof_file_name) && t.status !== 'open' && <div className="muted small">📎 {[t.proof_file_name, t.proof_value].filter(Boolean).join(' · ')}</div>}
@@ -238,6 +245,11 @@ export function TasksPage() {
                                 View proof
                               </Button>
                             ) : null}
+                            {canDelete(t) && t.kind === 'addon' && t.status !== 'verified' && (
+                              <button type="button" className="btn btn-ghost btn-icon btn-sm" title="Edit task" aria-label="Edit task" onClick={() => setEditing(t)} style={{ marginLeft: 6 }}>
+                                <Pencil size={15} />
+                              </button>
+                            )}
                             {canDelete(t) && (
                               <button type="button" className="btn btn-ghost btn-icon btn-sm" title="Delete task" aria-label="Delete task" onClick={() => setRemoving(t)} style={{ marginLeft: 6 }}>
                                 <Trash2 size={15} />
@@ -276,6 +288,17 @@ export function TasksPage() {
           }}
         />
       )}
+      {editing && (
+        <AddOnDrawer
+          task={editing}
+          onClose={() => setEditing(null)}
+          onSaved={(m) => {
+            setEditing(null)
+            setNotice(m)
+            load()
+          }}
+        />
+      )}
       {done && (
         <DoneDrawer
           task={done}
@@ -305,11 +328,19 @@ export function TasksPage() {
   )
 }
 
-export function AddOnDrawer({ onClose, onSaved }: { onClose: () => void; onSaved: (m: string) => void }) {
+/** New add-on task, or (task given) edit one: what, for whom, KRA, due date, priority */
+export function AddOnDrawer({ task, onClose, onSaved }: { task?: WorkTask; onClose: () => void; onSaved: (m: string) => void }) {
   const tenant = useTenant()
   const { membership } = useAuth()
   const w = useWork()
-  const [f, setF] = useState({ title: '', to: '' as string, kra: '' as string, due: today(), priority: 'normal', note: '' })
+  const [f, setF] = useState({
+    title: task?.title ?? '',
+    to: (task?.assigned_to ?? '') as string,
+    kra: (task?.kra_id ?? '') as string,
+    due: task?.due_on ?? today(),
+    priority: (task?.priority ?? 'normal') as string,
+    note: '',
+  })
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((d) => ({ ...d, [k]: v }))
@@ -321,6 +352,21 @@ export function AddOnDrawer({ onClose, onSaved }: { onClose: () => void; onSaved
     if (!f.to) return setError('Pick who it is for.')
     setBusy(true)
     const team = w.isOwner ? w.homeTeam(f.to) : (w.teamsOf(f.to).find((t) => myTeams.includes(t)) ?? null)
+    if (task) {
+      const { error: e } = await db()
+        .from('work_tasks')
+        .update({
+          title: f.title.trim() + (f.note.trim() ? ` — ${f.note.trim()}` : ''),
+          kra_id: f.kra || null,
+          ...(f.to !== task.assigned_to ? { assigned_to: f.to, team_id: team } : {}),
+          due_on: f.due || task.due_on,
+          priority: f.priority,
+        })
+        .eq('id', task.id)
+      setBusy(false)
+      if (e) return setError(e.message)
+      return onSaved(`Task “${f.title.trim()}” updated.`)
+    }
     const { error: e } = await db()
       .from('work_tasks')
       .insert({
@@ -342,7 +388,7 @@ export function AddOnDrawer({ onClose, onSaved }: { onClose: () => void; onSaved
     <Drawer
       open
       onClose={onClose}
-      title="New add-on task"
+      title={task ? 'Edit task' : 'New add-on task'}
       footer={
         <>
           <Button variant="outline" onClick={onClose}>
@@ -351,7 +397,7 @@ export function AddOnDrawer({ onClose, onSaved }: { onClose: () => void; onSaved
           <div className="foot-end">
             {error && <p className="err-text">{error}</p>}
             <Button onClick={() => void save()} disabled={busy}>
-              {busy ? 'Saving…' : 'Assign task'}
+              {busy ? 'Saving…' : task ? 'Save changes' : 'Assign task'}
             </Button>
           </div>
         </>

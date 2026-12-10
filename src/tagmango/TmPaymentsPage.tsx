@@ -380,6 +380,7 @@ export function InvoiceDrawer({ row: r, onClose, onStudent }: { row: Row; onClos
 export function LeadTmInvoices({
   purchases,
   lead,
+  empty = 'No invoices for this student yet.',
 }: {
   purchases:
     | {
@@ -399,6 +400,7 @@ export function LeadTmInvoices({
       }[]
     | null
   lead: { first_name: string; last_name: string | null; phone: string | null; email: string | null; city: string | null }
+  empty?: string
 }) {
   const [open, setOpen] = useState<Row | null>(null)
   const rows: Row[] = (purchases ?? [])
@@ -406,7 +408,7 @@ export function LeadTmInvoices({
     .sort((a, b) => b.purchase_date.localeCompare(a.purchase_date))
     .map((p) => ({ ...p, external_ref: p.external_ref ?? null, buyer: [lead.first_name, lead.last_name].filter(Boolean).join(' '), phone: lead.phone, email: lead.email, city: lead.city }))
   if (!purchases) return <div className="empty">Loading…</div>
-  if (!rows.length) return <Empty icon={ReceiptText}>No invoices for this student yet.</Empty>
+  if (!rows.length) return <Empty icon={ReceiptText}>{empty}</Empty>
   return (
     <>
       <div className="table-wrap">

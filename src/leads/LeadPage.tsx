@@ -2,7 +2,7 @@ import { orderNoun } from '@/business/activeType'
 import { BT, isOrderType } from '@/auth/auth-context'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
-import { ArrowLeft, Briefcase, Building2, CalendarClock, ChevronDown, ClipboardList, Clock3, CreditCard, FileText, GraduationCap, Handshake, History, Layers, Link2, Mail, MapPin, Package, Phone, Route, Tag, Target, UserRound, Video, Pencil, Receipt, Star, Trash2, Wallet, type LucideIcon } from 'lucide-react'
+import { ArrowLeft, Briefcase, Building2, CalendarClock, ChevronDown, ClipboardList, Clock3, CreditCard, FileText, GraduationCap, Handshake, History, Landmark, Layers, Link2, Mail, MapPin, Package, Phone, Route, Tag, Target, UserRound, Video, Pencil, Receipt, Star, Trash2, Wallet, type LucideIcon } from 'lucide-react'
 import { useAuth } from '@/auth/useAuth'
 import { listBookings } from '@/bookings/api'
 import { listInvoices, withInvoicePayments } from '@/invoices/api'
@@ -99,7 +99,7 @@ export function LeadPage() {
   // Razorpay payments with this lead's phone / email (Role access → Payments → view)
   const [payments, setPayments] = useState<LeadPay[] | null>(null)
   const [payError, setPayError] = useState<string | null>(null)
-  const [paySub, setPaySub] = useState<'invoice' | 'direct' | 'tries'>('invoice')
+  const [paySub, setPaySub] = useState<'invoice' | 'manual' | 'direct' | 'tries'>('invoice')
   // TagMango workspaces: invoices are the imported course purchases; no Razorpay direct payments
   const tmInvoices = !!tenant.extra_pages?.includes('courses-from-tagmango')
   // tab counts: calls (pending + done, as the Calls list) and invoices
@@ -155,6 +155,9 @@ export function LeadPage() {
       .then(({ count }) => setFuCount(count ?? 0))
     if (canInv) countLeadInvoices(tenant.id, id).then(setInvCount, () => setInvCount(null))
   }, [id, tenant.id, canInv, refresh])
+  // TagMango workspaces: Payments split by how it was paid — TagMango, Manual (bank / UPI), Razorpay
+  const tmPaid = (purchases ?? []).filter((p) => !p.pay_source || p.pay_source === 'tagmango')
+  const manualPaid = (purchases ?? []).filter((p) => p.pay_source === 'manual')
   const directCount = (payments ?? []).filter((p) => p.status === 'captured' || p.status === 'refunded').length
   const payPhone = lead?.phone ?? null
   const payEmail = lead?.email ?? null
@@ -553,10 +556,15 @@ export function LeadPage() {
               <div className="row-between">
                 <div className="seg seg-sm" role="group" aria-label="Payments">
                   <button type="button" className={paySub === 'invoice' ? 'is-active' : undefined} onClick={() => setPaySub('invoice')}>
-                    <Receipt size={14} /> Invoice <span className="muted small">{tmInvoices ? (purchases?.length ?? 0) : (invCount ?? 0)}</span>
+                    <Receipt size={14} /> {tmInvoices ? 'TagMango' : 'Invoice'} <span className="muted small">{tmInvoices ? tmPaid.length : (invCount ?? 0)}</span>
                   </button>
+                  {tmInvoices && (
+                    <button type="button" className={paySub === 'manual' ? 'is-active' : undefined} onClick={() => setPaySub('manual')}>
+                      <Landmark size={14} /> Manual <span className="muted small">{manualPaid.length}</span>
+                    </button>
+                  )}
                   <button type="button" className={paySub === 'direct' ? 'is-active' : undefined} onClick={() => setPaySub('direct')}>
-                    <Wallet size={14} /> Direct Payments <span className="muted small">{payments ? directCount : 0}</span>
+                    <Wallet size={14} /> {tmInvoices ? 'Razorpay' : 'Direct Payments'} <span className="muted small">{payments ? directCount : 0}</span>
                   </button>
                   {!!tries?.length && (
                     <button type="button" className={paySub === 'tries' ? 'is-active' : undefined} onClick={() => setPaySub('tries')}>
@@ -569,7 +577,9 @@ export function LeadPage() {
             {paySub === 'tries' && tries?.length ? (
               <PaymentTriesCard tries={tries} />
             ) : tmInvoices && paySub === 'invoice' ? (
-              <LeadTmInvoices purchases={purchases} lead={lead} />
+              <LeadTmInvoices purchases={purchases ? tmPaid : null} lead={lead} empty="No TagMango payments for this student yet." />
+            ) : tmInvoices && paySub === 'manual' ? (
+              <LeadTmInvoices purchases={purchases ? manualPaid : null} lead={lead} empty="No bank / UPI payments for this student yet." />
             ) : !tmInvoices && canInv && (!canPay || paySub === 'invoice') ? (
               <LeadInvoices leadId={lead.id} refs={refs} onChanged={done} />
             ) : (
