@@ -35,7 +35,7 @@ type Data = {
 }
 
 const SOURCES = [
-  { key: 'maa', name: 'Had MAA', color: C.e1 },
+  { key: 'maa', name: 'Had MAA', color: C.maa },
   { key: 'ss', name: 'From Sampann Sadhana', color: C.info },
   { key: 'dmm', name: 'From 21 Days', color: C.e6 },
   { key: 'other', name: 'From other courses', color: C.muted },
@@ -183,7 +183,7 @@ export function IcPage() {
                 parts={[
                   { name: 'Active', value: data.active, color: C.new, onClick: () => members(1) },
                   { name: 'Ended, not renewed', value: data.ended, color: C.bad, onClick: () => members(3) },
-                  { name: 'Starts later', value: data.starts_later ?? 0, color: C.info, onClick: () => members(4) },
+                  { name: 'Starts later', value: data.starts_later ?? 0, color: C.e6, onClick: () => members(4) },
                 ]}
               />
             </Panel>

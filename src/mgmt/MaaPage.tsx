@@ -46,7 +46,7 @@ type Data = {
 const SOURCES = [
   { key: 'ss', name: 'From Sampann Sadhana', tab: 'Sampann Sadhana', color: C.info },
   { key: 'dmm', name: 'From 21 Days', tab: '21 Days', color: C.e6 },
-  { key: 'other', name: 'From other courses', tab: 'Other courses', color: C.e1 },
+  { key: 'other', name: 'From other courses', tab: 'Other courses', color: C.repeat },
   { key: 'new', name: 'MAA was their first purchase', tab: 'First purchase', color: C.new },
 ] as const
 const daysIn = (m: string) => new Date(Number(m.slice(0, 4)), Number(m.slice(5, 7)), 0).getDate()

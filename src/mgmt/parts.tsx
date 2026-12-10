@@ -245,11 +245,13 @@ export function usePeople() {
 
 export const C = {
   brand: 'var(--brand)',
-  new: '#2f9e6f',
-  repeat: '#8a6d3b',
-  e6: '#c9a227',
-  e1: '#7b4fb3',
-  bad: '#d9534f',
-  muted: '#b9b4ad',
-  info: '#3a7bd5',
+  new: '#0891b2',
+  repeat: '#b45309',
+  e6: '#f59e0b',
+  e1: '#16a34a',
+  bad: '#dc2626',
+  muted: '#a8a29e',
+  info: '#2563eb',
+  maa: '#7c3aed',
+  ic: '#db2777',
 }

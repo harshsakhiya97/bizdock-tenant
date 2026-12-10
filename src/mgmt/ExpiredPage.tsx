@@ -1,17 +1,17 @@
 import { CalendarClock, CalendarX2, UserCheck } from 'lucide-react'
 import { PageHead, StatCard } from '@/components/ui'
 import { downloadCsv } from '@/lib/csv'
-import { Bars, Panel, Story, monthName, n, pct, usePeople, useRpc, type Ask, type Point } from './parts'
+import { Bars, C, Panel, Story, monthName, n, pct, usePeople, useRpc, type Ask, type Point } from './parts'
 
 type ProgKey = 'ss6' | 'ss1' | 'maa' | 'ic'
 type Prog = { prog: ProgKey; total: number; active: number; later: number; ending30: number; ending90: number; ending180: number; ended: number; came_back: number; not_back: number; renewed: number }
 type Data = { today: string; programs: Prog[]; months: ({ m: string } & Record<ProgKey, number>)[] }
 
 const PROG: Record<ProgKey, { name: string; color: string }> = {
-  ss6: { name: 'Sampann Sadhana 6-month', color: '#c9a227' },
-  ss1: { name: 'Sampann Sadhana 1-year', color: '#7b4fb3' },
-  maa: { name: 'MAA', color: '#3a7bd5' },
-  ic: { name: 'Inner Circle', color: '#8a1c3b' },
+  ss6: { name: 'Sampann Sadhana 6-month', color: C.e6 },
+  ss1: { name: 'Sampann Sadhana 1-year', color: C.e1 },
+  maa: { name: 'MAA', color: C.maa },
+  ic: { name: 'Inner Circle', color: C.ic },
 }
 const ORDER: ProgKey[] = ['ss6', 'ss1', 'maa', 'ic']
 

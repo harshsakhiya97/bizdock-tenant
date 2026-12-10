@@ -50,9 +50,9 @@ type Batch = {
 type Via = 'batch' | '6m' | '1y'
 type Reg = { n: number; d1: number; d2: number; d3: number; early: number; first3: number; last3: number; after_close: number; weeks: number[] }
 const VIAS: { via: Via; name: string; color: string }[] = [
-  { via: 'batch', name: 'Single batch', color: '#3a7bd5' },
-  { via: '6m', name: '6-month edition', color: '#c9a227' },
-  { via: '1y', name: '1-year edition', color: '#7b4fb3' },
+  { via: 'batch', name: 'Single batch', color: C.info },
+  { via: '6m', name: '6-month edition', color: C.e6 },
+  { via: '1y', name: '1-year edition', color: C.e1 },
 ]
 type Data = { today: string; batches: Batch[] }
 
@@ -317,7 +317,7 @@ function BatchProgramPage({ prog }: { prog: BatchProg }) {
               <div className="mg-row-title">Have they taken the Academy (MAA)?</div>
               <ShareBar
                 parts={[
-                  { name: 'Took Academy', value: sel.academy, color: C.e1, onClick: () => open(sel, 'academy', 'Also took Manifest Anything Academy (MAA)') },
+                  { name: 'Took Academy', value: sel.academy, color: C.maa, onClick: () => open(sel, 'academy', 'Also took Manifest Anything Academy (MAA)') },
                   { name: 'Never took Academy', value: sel.participants - sel.academy, color: C.muted },
                 ]}
               />
