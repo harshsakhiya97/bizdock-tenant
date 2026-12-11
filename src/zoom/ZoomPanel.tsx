@@ -36,6 +36,8 @@ export function ZoomPanel(props: {
   registrationUrl?: string | null
   /** the meeting is done / over: no Join or Copy invite */
   ended?: boolean
+  /** a meeting imported from a Zoom recording: its share-link key (<meeting-id>-<yyyymmdd>-<hhmm>) */
+  watchKey?: string
   onChanged?: () => void
 }) {
   // just saved: the Zoom meeting is made on the server in a few seconds; look for it every 3 seconds (up to a minute)
@@ -88,6 +90,7 @@ function ZoomPanelInner({
   series,
   registrationUrl,
   ended,
+  watchKey,
   onChanged,
 }: {
   target: ZoomTarget
@@ -105,12 +108,13 @@ function ZoomPanelInner({
   series?: { days: number[]; until: string | null } | null
   registrationUrl?: string | null
   ended?: boolean
+  watchKey?: string
   onChanged?: () => void
 }) {
   // the common link: <app>/join/<meeting-id> opens the session that's on (or the next), or Zoom's registration form
   const commonUrl = zoomId && target.kind === 'meeting' && series ? `${window.location.origin}${import.meta.env.BASE_URL}join/${zoomId}` : null
   const [data, setData] = useState<{ attendees: ZoomAttendee[]; comments: ZoomComment[] } | null>(null)
-  const [tab, setTab] = useState('Attendance')
+  const [tab, setTab] = useState(watchKey ? 'Recording' : 'Attendance')
   const [busy, setBusy] = useState<'pull' | 'retry' | 'join' | null>(null)
   const [hostKey, setHostKey] = useState<string | null>(null)
   // Add recording (top row): opens the Recording tab's add form
@@ -253,7 +257,7 @@ function ZoomPanelInner({
           {/* Refresh once the details were fetched (after it ended); Add recording once it ended */}
           {ended && (
             <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-              {pulledAt && refreshBtn}
+              {(pulledAt || watchKey) && refreshBtn}
               <button type="button" className="btn btn-outline btn-sm" onClick={() => (setTab('Recording'), setAddRec((n) => n + 1))}>
                 <Plus size={14} /> Add recording
               </button>
@@ -279,7 +283,7 @@ function ZoomPanelInner({
             ))}
           </div>
           {tab === 'Recording' ? (
-            <RecordingPanel key={recKey} target={target} onCount={setRecCount} addSignal={addRec} toolbar={false} shareUrl={zoomId ? `${window.location.origin}${import.meta.env.BASE_URL}zoom/${zoomId}${series && inviteDay ? `-${inviteDay.slice(0, 10).replace(/-/g, '')}` : ''}` : undefined} />
+            <RecordingPanel key={recKey} target={target} onCount={setRecCount} addSignal={addRec} toolbar={false} shareUrl={zoomId ? `${window.location.origin}${import.meta.env.BASE_URL}zoom/${watchKey ?? `${zoomId}${series && inviteDay ? `-${inviteDay.slice(0, 10).replace(/-/g, '')}` : ''}`}` : undefined} />
           ) : !data ? (
             <div className="muted small">Loading…</div>
           ) : tab === 'Attendance' ? (

@@ -127,6 +127,9 @@ export function MeetingDrawer({
   }, [tenant.id, meeting])
   // an imported Zoom recording's meeting: its Zoom account only copies the files, nothing is made on Zoom
   const imported = !!meeting?.zoom_import
+  // its Zoom meeting ID (from "Zoom meeting 82320530268") and share-link key: that ID + day + start time
+  const importedZoomId = imported ? (meeting?.agenda?.match(/Zoom meeting (\d+)/)?.[1] ?? null) : null
+  const importedKey = importedZoomId && meeting ? `${importedZoomId}-${meeting.meeting_date.replace(/-/g, '')}-${meeting.start_time.slice(0, 5).replace(':', '')}` : undefined
   const onZoom = f.mode === 'online' && !!f.zoom_account_id && !imported
   // a done meeting opens short (2–3 lines on top, then its recording); Edit details shows the whole form
   const [expand, setExpand] = useState(false)
@@ -798,11 +801,12 @@ export function MeetingDrawer({
         )}
 
         {/* a cancelled meeting's Zoom meeting is deleted: no Zoom section */}
-        {meeting && !imported && meeting.zoom_account_id && meeting.mode === 'online' && meeting.status !== 'cancelled' && (
+        {meeting && (imported ? !!importedZoomId : true) && meeting.zoom_account_id && meeting.mode === 'online' && meeting.status !== 'cancelled' && (
           <FormSection title="Zoom" description="Attendance, Q&A, chat and the recording from Zoom.">
             <ZoomPanel
               target={{ kind: 'meeting', id: meeting.id }}
-              zoomId={meeting.zoom_meeting_id}
+              zoomId={imported ? importedZoomId : meeting.zoom_meeting_id}
+              watchKey={importedKey}
               joinUrl={meeting.link}
               startUrl={meeting.zoom_start_url}
               password={meeting.zoom_password}
@@ -815,13 +819,13 @@ export function MeetingDrawer({
               endTime={meeting.end_time}
               series={meeting.series_id ? { days: meeting.repeat_days ?? [], until: meeting.repeat_until } : null}
               registrationUrl={meeting.needs_registration ? meeting.zoom_registration_url : null}
-              ended={meeting.status !== 'scheduled' || new Date(`${meeting.meeting_date}T${(meeting.end_time || meeting.start_time).slice(0, 5)}:00+05:30`).getTime() < Date.now()}
+              ended={imported || meeting.status !== 'scheduled' || new Date(`${meeting.meeting_date}T${(meeting.end_time || meeting.start_time).slice(0, 5)}:00+05:30`).getTime() < Date.now()}
             />
           </FormSection>
         )}
 
         {/* not on Zoom: a recording can still be added by hand (Zoom meetings have it in the Zoom panel's Recording tab) */}
-        {meeting && (imported || !(meeting.zoom_account_id && meeting.mode === 'online')) && (
+        {meeting && ((imported && !importedZoomId) || (!imported && !(meeting.zoom_account_id && meeting.mode === 'online'))) && (
           <FormSection title="Recording" description={imported ? undefined : 'A recording added by hand (a file or a link), with its summary and transcript.'}>
             <RecordingPanel target={{ kind: 'meeting', id: meeting.id }} compact={imported} />
           </FormSection>
