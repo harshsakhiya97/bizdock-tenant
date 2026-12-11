@@ -156,6 +156,7 @@ export function GroupPage({ group, title, subtitle, unit, byRevenue }: { group: 
                     tiles={[
                       { label: 'People', value: n(data.people), sub: 'each counted once', onClick: () => everyone(0) },
                       { label: 'New to Manifest Anything', value: n(data.new), sub: `${pct(data.new, data.people)}%`, onClick: () => everyone(1) },
+                      { label: `Came to 2 or more ${units}`, value: n(data.repeat), sub: `${pct(data.repeat, data.people)}% of people`, onClick: () => everyone(3) },
                       { label: 'Money', value: rs(data.revenue), sub: data.people ? `≈ ${rs(Math.round(data.revenue / data.people))} per person` : undefined, onClick: () => everyone(0) },
                       ...(lastM ? [{ label: `${monthName(lastM.m)}`, value: n(lastM.people), delta: prevM ? change(lastM.people, prevM.people) : null, sub: `people · ${rs(Number(lastM.revenue))}`, onClick: () => month(lastM, 0) }] : []),
                     ]}

@@ -184,6 +184,7 @@ export function ExpiredPage() {
                       { label: 'Active memberships', value: n(sum('active')), sub: 'all four together', onClick: () => across('active', 'Active now') },
                       { label: 'End in 30 days', value: n(sum('ending30')), sub: `${n(sum('ending90'))} in 3 months`, onClick: () => across('ending30', 'End in the next 30 days') },
                       { label: 'Can earn from renewals, 30 days', value: rs(riskSum('r30')), sub: `${rs(riskSum('r90'))} in 3 months`, onClick: () => riskAll('r30') },
+                      { label: 'Came back after ending', value: `${pct(sum('came_back'), sum('ended'))}%`, sub: `${n(sum('came_back'))} of ${n(sum('ended'))} who ended` },
                       { label: "Ended, didn't come back", value: n(sum('not_back')), upIsGood: false, sub: 'the easiest people to win back', onClick: () => across('not_back', "Ended, didn't come back / renew") },
                     ]}
                   />

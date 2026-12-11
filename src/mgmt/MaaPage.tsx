@@ -231,6 +231,7 @@ export function MaaPage() {
                       { label: `Joined in ${monthName(sel.m)}`, value: n(sel.joined), delta: prev ? ch : null, sub: `${n(sel.joined - sel.free)} paid · ${n(sel.free)} free`, onClick: () => sources(sel, 0) },
                       { label: 'Active members today', value: n(data.active), sub: `of ${n(data.total)} who ever joined`, onClick: () => everyone(0) },
                       { label: 'Renew after the first year', value: `${rate}%`, sub: `${n(data.term_over_renewed)} of ${n(data.term_over)}`, onClick: () => termOver(0) },
+                      { label: 'Ended, not renewed', value: n(data.ended), upIsGood: false, sub: 'all time · win them back', onClick: () => ask0('ended', 'Ended, not renewed') },
                       { label: 'Can earn from renewals, 30 days', value: rs(xr.data?.due30_rs ?? 0), sub: `${n(xr.data?.due30 ?? data.expiring30)} memberships end`, onClick: () => ending(0) },
                     ]}
                   />

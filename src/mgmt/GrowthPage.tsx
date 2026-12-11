@@ -101,6 +101,7 @@ export function GrowthPage() {
                       { label: `New customers, ${monthName(last.m)}`, value: n(last.new), delta: before ? change(last.new, before.new) : null, sub: `6-month average ${n(avgNew)}`, onClick: () => open(last.m, 'new') },
                       { label: 'Buying again', value: n(last.repeat), delta: before ? change(last.repeat, before.repeat) : null, sub: `${pct(last.repeat, last.people)}% of buyers`, onClick: () => open(last.m, 'repeat') },
                       { label: 'Money', value: rs(last.revenue), delta: before ? change(last.revenue, before.revenue) : null, sub: xm ? `${rs(Number(xm.new_rs))} from new people` : undefined, onClick: () => open(last.m, 'all') },
+                      { label: 'Top 20 customers', value: rs(xr.data?.top20_rs ?? 0), sub: xr.data ? `${pct(xr.data.top20_rs, xr.data.all_rs)}% of all money` : undefined, onClick: () => gx('top20', 'Top 20 customers by spend') },
                       { label: 'Sleeping customers', value: n(xr.data?.dormant ?? 0), upIsGood: false, sub: 'nothing bought in 6 months', onClick: () => gx('dormant', 'Sleeping customers: nothing bought in 6 months', 'Last bought') },
                     ]}
                   />

@@ -2,7 +2,7 @@ import { UserCheck, UserX, Users } from 'lucide-react'
 import { PageHead } from '@/components/ui'
 import { CeoActions, CeoBlock, CeoFacts, CeoHead, CeoTiles, ViewToggle, useReportView, type Health } from './ceo'
 import { downloadCsv } from '@/lib/csv'
-import { Bars, C, monthName, n, Num, Panel, pct, StatCard, Story, usePeople, useRpc, type Ask, type Point } from './parts'
+import { Bars, C, change, monthName, n, Num, Panel, pct, StatCard, Story, usePeople, useRpc, type Ask, type Point } from './parts'
 
 type Data = {
   today: string
@@ -89,6 +89,7 @@ export function LeadsPage() {
               const conv = pct(data.customers, data.leads)
               const full = data.months.filter((m) => m.m < data.today.slice(0, 7))
               const lastM = full.at(-1)
+              const prevM = full.at(-2)
               const health: Health = conv >= 70 ? 'good' : conv >= 40 ? 'warn' : 'bad'
               return (
                 <>
@@ -106,6 +107,12 @@ export function LeadsPage() {
                     tiles={[
                       { label: 'Leads', value: n(data.leads), onClick: () => everyone(0) },
                       { label: 'Became customers', value: `${conv}%`, sub: n(data.customers), onClick: () => everyone(1) },
+                      ...(lastM
+                        ? [
+                            { label: `Leads in ${monthName(lastM.m)}`, value: n(lastM.leads), delta: prevM ? change(lastM.leads, prevM.leads) : null, sub: prevM ? `${n(prevM.leads)} in ${monthName(prevM.m)}` : undefined, onClick: () => month(lastM, 0) },
+                            { label: `${monthName(lastM.m)} leads who bought`, value: `${pct(lastM.customers, lastM.leads)}%`, sub: `${n(lastM.customers)} of ${n(lastM.leads)}`, onClick: () => month(lastM, 1) },
+                          ]
+                        : []),
                       { label: 'Never bought', value: n(data.never), upIsGood: false, sub: 'the next people to sell to', onClick: () => everyone(2) },
                     ]}
                   />

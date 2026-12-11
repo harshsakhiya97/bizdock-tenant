@@ -185,6 +185,7 @@ export function IcPage() {
                       { label: 'Active members', value: n(data.active), sub: `of ${n(data.total)} who ever joined`, onClick: () => members(1) },
                       { label: 'Money collected', value: `${coll}%`, sub: `${rs(data.paid)} of ${rs(data.billed)} billed`, onClick: () => money(1) },
                       { label: 'Still to collect', value: rs(data.pending), sub: `from ${n(data.part + data.none)} members`, onClick: () => money(0) },
+                      { label: 'Renew after the first year', value: `${pct(data.term_over_renewed, data.term_over)}%`, sub: `${n(data.term_over_renewed)} of ${n(data.term_over)}`, onClick: () => renewal(0) },
                       { label: 'End in 30 days', value: n(data.expiring30), sub: `${n(data.expiring90)} in 3 months`, onClick: () => ending(0) },
                     ]}
                   />
@@ -195,6 +196,8 @@ export function IcPage() {
                         { text: <>memberships end in the next 30 days. Ask them to renew.</>, count: data.expiring30, go: () => ending(0) },
                         { text: <>ended and did not renew. Win them back.</>, count: data.ended, go: () => members(3) },
                         { text: <>active MAA members don&apos;t have Inner Circle. Offer it.</>, count: data.upsell, go: upsell, tone: 'good' },
+                        { text: <>have paid but their membership starts later. Welcome them so they are ready on day one.</>, count: data.starts_later ?? 0, go: () => members(4), tone: 'good' },
+                        { text: <>are in their second year or more. Your most loyal members: ask them for a referral.</>, count: data.renewed, go: () => members(2), tone: 'good' },
                       ]}
                     />
                   </CeoBlock>
@@ -203,13 +206,16 @@ export function IcPage() {
                       legend={[
                         { name: 'Still active', color: C.new },
                         { name: 'Ended', color: C.bad },
+                        { name: 'Starts later', color: C.e6 },
                       ]}
                       bars={shown.slice(-12).map((m) => ({
                         label: monthName(m.m),
-                        tip: `${monthName(m.m)}\n${n(m.joined)} joined\nBilled ${rs(m.billed)}\nPaid ${rs(m.paid)}`,
+                        tip: `${monthName(m.m)}\n${n(m.joined)} joined${m.joined - m.active - m.ended > 0 ? `\n${n(m.joined - m.active - m.ended)} start later` : ''}\nBilled ${rs(m.billed)}\nPaid ${rs(m.paid)}\nClick for the people`,
+                        onClick: m.joined ? () => people.openAt([ask('all', 'Joined', 'Joined', m.joined, m.m), ask('active', 'Active now', 'Active', m.active, m.m), ask('ended', 'Ended', 'Ended', m.ended, m.m), ask('starts_later', 'Starts later', 'Starts later', Math.max(m.joined - m.active - m.ended, 0), m.m)], 0) : undefined,
                         parts: [
                           { value: m.active, color: C.new, name: 'Still active' },
                           { value: m.ended, color: C.bad, name: 'Ended' },
+                          { value: Math.max(m.joined - m.active - m.ended, 0), color: C.e6, name: 'Starts later' },
                         ],
                       }))}
                     />
@@ -329,15 +335,17 @@ export function IcPage() {
                   label: monthName(m.m),
                   dim: m.m > thisM,
                   tip: `${monthName(m.m)}\n${n(m.joined)} joined\nBilled ${rs(m.billed)}\nPaid ${rs(m.paid)}${m.ending ? `\n${n(m.ending)} end this month` : ''}`,
-                  onClick: m.joined ? () => people.openAt([ask('all', 'Joined', 'Joined', m.joined, m.m), ask('active', 'Active now', 'Active', m.active, m.m), ask('ended', 'Ended', 'Ended', m.ended, m.m)], 0) : undefined,
+                  onClick: m.joined ? () => people.openAt([ask('all', 'Joined', 'Joined', m.joined, m.m), ask('active', 'Active now', 'Active', m.active, m.m), ask('ended', 'Ended', 'Ended', m.ended, m.m), ask('starts_later', 'Starts later', 'Starts later', Math.max(m.joined - m.active - m.ended, 0), m.m)], 0) : undefined,
                   parts: [
                     { value: m.active, color: C.new, name: 'Still active' },
                     { value: m.ended, color: C.bad, name: 'Ended' },
+                    { value: Math.max(m.joined - m.active - m.ended, 0), color: C.e6, name: 'Starts later' },
                   ],
                 }))}
                 legend={[
                   { name: 'Joined, still active', color: C.new },
                   { name: 'Joined, ended', color: C.bad },
+                  { name: 'Joined, starts later', color: C.e6 },
                 ]}
               />
               <div className="table-wrap" style={{ marginTop: 16 }}>

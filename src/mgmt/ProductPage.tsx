@@ -197,6 +197,7 @@ export function ProductPage({ name, title, label, prev }: { name: string; title:
                       { label: 'Buyers', value: n(data.buyers), delta: cmp ? d : null, sub: cmp && prev ? `vs ${n(cmp.old.n)} in ${prev.label}, same days` : undefined, onClick: () => buyers(0) },
                       { label: 'Money', value: rs(data.revenue), delta: cmp ? change(cmp.cur.amount, cmp.old.amount) : null, sub: `${n(data.paid)} paid · ${n(data.free)} free`, onClick: () => money(0) },
                       { label: 'Last 7 days', value: n(data.last7), sub: 'buyers', onClick: () => buyers(0) },
+                      { label: 'Failed payments', value: n(xr.data?.failed ?? 0), upIsGood: false, sub: 'tried to pay, did not finish', onClick: () => px('failed', 'Failed payments: tried, did not buy') },
                       { label: 'Not in MAA', value: n(data.no_maa), sub: 'offer the Academy', onClick: () => maa(0) },
                     ]}
                   />
