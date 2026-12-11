@@ -484,6 +484,9 @@ function BatchProgramPage({ prog }: { prog: BatchProg }) {
               }
             />
             <StatCard icon={IndianRupee} tone="teal" value={rs(sel.revenue)} label="Revenue" hint="single-batch purchases" onClick={() => open(sel, 'single', 'Revenue: bought this batch')} />
+            {prog === 'mog' && ms.data && (
+              <StatCard icon={UserMinus} tone="danger" value={n(ms.data.stopped)} label="Stopped Sampann Sadhana after MoG" hint={`of ${n(ms.data.were)} who were in Sampann Sadhana before their first MoG (${pct(ms.data.stopped, ms.data.were)}%) · all seasons`} onClick={() => people.openAt(mssAsks('all'), 0)} />
+            )}
           </div>
 
           {xs && (
