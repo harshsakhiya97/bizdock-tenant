@@ -93,6 +93,7 @@ export function InvoicePrint() {
                 <b className="tinv-big">{seller}</b>
                 {s.address && <div className="tinv-pre">{s.address}</div>}
                 {s.gstin && <div>GSTIN/UIN: {s.gstin}</div>}
+                {s.pan && <div>PAN: {s.pan}</div>}
                 {s.state && (
                   <div>
                     State Name : {s.state}
@@ -100,7 +101,6 @@ export function InvoicePrint() {
                   </div>
                 )}
                 {s.cin && <div>CIN: {s.cin}</div>}
-                {!gst && s.pan && <div>PAN NO- {s.pan}</div>}
                 {s.email && <div>E-Mail : {s.email}</div>}
               </td>
               <td className="tinv-boxes" rowSpan={2}>
