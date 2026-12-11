@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { CalendarClock, CalendarX2, Crown, GraduationCap, IndianRupee, Repeat, Sparkles, Target, UserCheck, UserPlus, Users, Wallet } from 'lucide-react'
 import { PageHead } from '@/components/ui'
-import { CeoActions, CeoBlock, CeoNumbers, CeoHead, CeoTiles, ViewToggle, useReportView, vsWords, type Health } from './ceo'
+import { earn, usePrices, CeoActions, CeoBlock, CeoNumbers, CeoHead, CeoTiles, ViewToggle, useReportView, vsWords, type Health } from './ceo'
 import { downloadCsv } from '@/lib/csv'
 import { addDays, Bars, C, change, monthName, n, Num, Panel, pct, rs, ShareBar, StatCard, Story, usePeople, useRpc, type Ask, type Point } from './parts'
 
@@ -55,6 +55,8 @@ const daysIn = (m: string) => new Date(Number(m.slice(0, 4)), Number(m.slice(5, 
 export function MaaPage() {
   const { data, error } = useRpc<Data>('mgmt_maa', {}, [])
   const [view, setView] = useReportView()
+  const prices = usePrices()
+  const icx = useRpc<{ upsell: number }>('mgmt_ic', {}, [])
   // Sampann Sadhana batches: of each batch's participants, who has taken MAA and who hasn't (same numbers as its batch table)
   const xr = useRpc<{ due30: number; due30_rs: number; due90: number; due90_rs: number; months: { m: string; new_n: number; new_rs: number; ren_n: number; ren_rs: number }[] }>('mgmt_x_maa', {}, [])
   // Academy purchases of a month: new members / renewals
@@ -236,14 +238,16 @@ export function MaaPage() {
                     ]}
                   />
                   <CeoBlock title="What to do now">
-                    <CeoActions
-                      actions={[
-                        { text: <>memberships end in the next 30 days. Ask them to renew before the date.</>, count: data.expiring30, go: () => ending(0), tone: 'bad' },
-                        { text: <>members finished their first year and did not renew. Win them back.</>, count: data.term_over - data.term_over_renewed, go: () => termOver(1) },
-                        { text: <>joined in {monthName(sel.m)}. Welcome them and offer Inner Circle.</>, count: sel.joined, go: () => sources(sel, 0), tone: 'good' },
-                        { text: <>membership ended and not renewed (all time).</>, count: data.ended, go: () => ask0('ended', 'Ended, not renewed') },
-                      ]}
-                    />
+                  <CeoActions
+                    actions={[
+                      { text: <>memberships end in the next 30 days. Ask them to renew before the date.</>, count: data.expiring30, go: () => ending(0), tone: 'bad', earn: xr.data?.due30_rs ? { rs: Number(xr.data.due30_rs), how: 'if they all renew at their last price' } : undefined },
+                      { text: <>end in 1 to 3 months. Start the renewal talk early.</>, count: Math.max(data.expiring90 - data.expiring30, 0), go: () => ending(1), earn: xr.data ? { rs: Math.max(Number(xr.data.due90_rs) - Number(xr.data.due30_rs), 0), how: 'if they all renew at their last price' } : undefined },
+                      { text: <>members finished their first year and did not renew. Win them back.</>, count: data.term_over - data.term_over_renewed, go: () => termOver(1), earn: earn(data.term_over - data.term_over_renewed, prices.maa, 10, 'again') },
+                      { text: <>active MAA members don&apos;t have Inner Circle. Offer it.</>, count: icx.data?.upsell ?? 0, go: () => people.open({ title: 'MAA · Active, no Inner Circle', kind: 'ic', a: 'all', b: 'upsell', dateLabel: 'MAA joined' }), tone: 'good', earn: earn(icx.data?.upsell ?? 0, prices.ic, 100, 'Inner Circle') },
+                      { text: <>joined in {monthName(sel.m)}. Welcome them and offer Inner Circle.</>, count: sel.joined, go: () => sources(sel, 0), tone: 'good', earn: earn(sel.joined, prices.ic, 100, 'Inner Circle') },
+                      { text: <>membership ended and not renewed (all time). Bring them back.</>, count: data.ended, go: () => ask0('ended', 'Ended, not renewed'), earn: earn(data.ended, prices.maa, 20, 'again') },
+                    ]}
+                  />
                   </CeoBlock>
                   <CeoBlock title="New members, month by month">
                     <Bars

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Target, Crown, GraduationCap, IndianRupee, Repeat, UserMinus, UserPlus, Users, Sparkles, CreditCard, Ticket, Gift, Wallet, HeartHandshake, Award } from 'lucide-react'
 import { PageHead } from '@/components/ui'
-import { CeoActions, CeoBlock, CeoNumbers, CeoHead, CeoTiles, ViewToggle, useReportView, vsWords, type Health } from './ceo'
+import { earn, usePrices, CeoActions, CeoBlock, CeoNumbers, CeoHead, CeoTiles, ViewToggle, useReportView, vsWords, type Health } from './ceo'
 import { downloadCsv } from '@/lib/csv'
 import { addDays, Bars, C, change, day, n, Num, Panel, pct, rs, ShareBar, StatCard, Story, usePeople, useRpc, type Point } from './parts'
 
@@ -85,6 +85,7 @@ function BatchProgramPage({ prog }: { prog: BatchProg }) {
   const { data, error } = useRpc<Data>('mgmt_batches', { p_prog: prog }, [prog])
   const xr = useRpc<XData>('mgmt_x_batches', { p_prog: prog }, [prog])
   const [view, setView] = useReportView()
+  const prices = usePrices()
   const people = usePeople()
   const [pick, setPick] = useState<number | null>(null)
 
@@ -271,14 +272,16 @@ function BatchProgramPage({ prog }: { prog: BatchProg }) {
                     ]}
                   />
                   <CeoBlock title="What to do now">
-                    <CeoActions
-                      actions={[
-                        { text: <>tried to pay for {U} {sel.batch} and did not finish. Call them today.</>, count: xs?.failed ?? 0, go: () => bx(sel, 'failed', 'Failed payments: tried, did not buy'), tone: 'bad' },
-                        { text: <>were in {U} {prev?.batch} but are not in {U} {sel.batch}{sel.close ? '' : ' yet'}. Invite them back.</>, count: prev ? left : 0, go: () => open(sel, 'dropped', `In ${U} ${prev?.batch}, not in ${U} ${sel.batch}`) },
-                        { text: <>in this batch have never taken the Academy (MAA). Offer it.</>, count: sel.participants - sel.academy, go: () => open(sel, 'no_academy', 'Never took MAA'), tone: 'good' },
-                        { text: <>are new to Manifest Anything. Welcome them.</>, count: sel.new, go: () => open(sel, 'new', 'New to Manifest Anything'), tone: 'good' },
-                      ]}
-                    />
+                  <CeoActions
+                    actions={[
+                      { text: <>tried to pay for {U} {sel.batch} and did not finish. Call them today.</>, count: xs?.failed ?? 0, go: () => bx(sel, 'failed', 'Failed payments: tried, did not buy'), tone: 'bad', earn: earn(xs?.failed ?? 0, prices[prog === 'mog' ? 'mog' : 'ss'], 1, 'if they all finish paying') },
+                      { text: <>were in {U} {prev?.batch} but are not in {U} {sel.batch}{sel.close ? '' : ' yet'}. Invite them back.</>, count: prev ? left : 0, go: () => open(sel, 'dropped', `In ${U} ${prev?.batch}, not in ${U} ${sel.batch}`), earn: earn(prev ? left : 0, prices[prog === 'mog' ? 'mog' : 'ss'], 10, 'again') },
+                      { text: <>in this batch have never taken the Academy (MAA). Offer it.</>, count: sel.participants - sel.academy, go: () => open(sel, 'no_academy', 'Never took MAA'), tone: 'good', earn: earn(sel.participants - sel.academy, prices.maa, 20, 'MAA') },
+                      { text: <>in this batch don&apos;t have Inner Circle. Invite the most active ones.</>, count: sel.participants - (sel.inner ?? 0), go: () => open(sel, 'no_inner', 'No Inner Circle'), tone: 'good', earn: earn(sel.participants - (sel.inner ?? 0), prices.ic, 100, 'Inner Circle') },
+                      { text: <>have only ever bought {P.name}. Show them Dark Meditation or Vision Board.</>, count: sel.only_ss, go: () => open(sel, 'only_ss', `Only ever bought ${P.name}`), tone: 'good', earn: earn(sel.only_ss, prices.dm, 10, 'Dark Meditation') },
+                      { text: <>are new to Manifest Anything. Welcome them so they stay for the next batch.</>, count: sel.new, go: () => open(sel, 'new', 'New to Manifest Anything'), tone: 'good' },
+                    ]}
+                  />
                   </CeoBlock>
                   <CeoBlock title={`The last ${recent.length} ${U.toLowerCase()}es: size and new people`}>
                     <Bars
@@ -340,7 +343,7 @@ function BatchProgramPage({ prog }: { prog: BatchProg }) {
                         title: 'Money',
                         rows: [
                           { v: sel.revenue, money: true, label: 'from this batch', go: () => open(sel, 'single', 'Bought this batch') },
-                          !!xs?.paid && { v: Math.round(sel.revenue / xs.paid), money: true, label: 'per paying person' },
+                          !!xs?.paid && { v: Math.round(sel.revenue / xs.paid), money: true, label: 'per paying person', bar: false },
                           !!xs && { v: xs.free, label: 'got it free', go: () => bx(sel, 'free', 'Got it free (₹0)') },
                           !!xs && { v: xs.coupons, label: 'used a coupon', go: () => bx(sel, 'coupon', 'Used a coupon') },
                           !!xs && { v: xs.failed, label: 'tried to pay and did not', go: () => bx(sel, 'failed', 'Failed payments') },

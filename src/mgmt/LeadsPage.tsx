@@ -1,6 +1,6 @@
 import { UserCheck, UserX, Users } from 'lucide-react'
 import { PageHead } from '@/components/ui'
-import { CeoActions, CeoBlock, CeoNumbers, CeoHead, CeoTiles, ViewToggle, useReportView, type Health } from './ceo'
+import { earn, usePrices, CeoActions, CeoBlock, CeoNumbers, CeoHead, CeoTiles, ViewToggle, useReportView, type Health } from './ceo'
 import { downloadCsv } from '@/lib/csv'
 import { Bars, C, change, monthName, n, Num, Panel, pct, StatCard, Story, usePeople, useRpc, type Ask, type Point } from './parts'
 
@@ -17,6 +17,7 @@ type Data = {
 export function LeadsPage() {
   const { data, error } = useRpc<Data>('mgmt_leads', {}, [])
   const [view, setView] = useReportView()
+  const prices = usePrices()
   const people = usePeople()
 
   const ld = (b: string, t: string, tab?: string, count?: number): Ask => ({ title: `Leads · ${t}`, kind: 'ld', b, dateLabel: 'Lead since', tab, count })
@@ -117,7 +118,20 @@ export function LeadsPage() {
                     ]}
                   />
                   <CeoBlock title="What to do now">
-                    <CeoActions actions={[{ text: <>leads have never bought anything. Start a welcome offer for them.</>, count: data.never, go: () => everyone(2), tone: 'bad' }]} />
+                  <CeoActions
+                    actions={[
+                      { text: <>leads have never bought anything. Start a welcome offer for them.</>, count: data.never, go: () => everyone(2), tone: 'bad', earn: earn(data.never, prices.ss, 10, 'Sampann Sadhana') },
+                      ...(lastM ? [{ text: <>leads came in {monthName(lastM.m)} and have not bought yet. Call them while they are warm.</>, count: lastM.leads - lastM.customers, go: () => month(lastM, 0), tone: 'bad' as const, earn: earn(lastM.leads - lastM.customers, prices.ss, 10, 'Sampann Sadhana') }] : []),
+                      ...[...data.sources]
+                        .sort((a, b) => b.leads - b.customers - (a.leads - a.customers))
+                        .slice(0, 3)
+                        .map((s) => ({ text: <>leads from {s.name} have not bought yet. Follow up with them.</>, count: s.leads - s.customers, go: () => source(s, 0), earn: earn(s.leads - s.customers, prices.ss, 10, 'Sampann Sadhana') })),
+                      ...(() => {
+                        const best = data.sources.filter((s) => s.leads >= 100).sort((a, b) => b.customers / b.leads - a.customers / a.leads)[0]
+                        return best ? [{ text: <>leads from {best.name} buy the most ({pct(best.customers, best.leads)}%). Spend more on getting leads there.</>, count: best.leads, go: () => source(best, 1), tone: 'good' as const }] : []
+                      })(),
+                    ]}
+                  />
                   </CeoBlock>
                   <CeoBlock title="Leads by the month they came in">
                     <Bars

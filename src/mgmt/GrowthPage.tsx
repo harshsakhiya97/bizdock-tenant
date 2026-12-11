@@ -1,6 +1,6 @@
 import { Crown, DoorOpen, IndianRupee, Moon, Repeat, ShoppingBag, UserPlus, Users } from 'lucide-react'
 import { PageHead } from '@/components/ui'
-import { CeoActions, CeoBlock, CeoNumbers, CeoHead, CeoTiles, ViewToggle, useReportView, type Health } from './ceo'
+import { earn, usePrices, CeoActions, CeoBlock, CeoNumbers, CeoHead, CeoTiles, ViewToggle, useReportView, type Health } from './ceo'
 import { downloadCsv } from '@/lib/csv'
 import { Bars, C, change, monthName, n, Num, Panel, pct, rs, StatCard, Story, usePeople, useRpc, type Point } from './parts'
 
@@ -11,6 +11,9 @@ type Data = { today: string; months: Month[] }
 export function GrowthPage() {
   const { data, error } = useRpc<Data>('mgmt_growth', {}, [])
   const [view, setView] = useReportView()
+  const prices = usePrices()
+  const icx = useRpc<{ upsell: number }>('mgmt_ic', {}, [])
+  const lx = useRpc<{ never: number }>('mgmt_leads', {}, [])
   const xr = useRpc<{ customers: number; doors: { name: string; n: number }[]; dormant: number; dormant_rs: number; top20_rs: number; all_rs: number; months: { m: string; new_rs: number; rep_rs: number }[] }>('mgmt_x_growth', {}, [])
   const gx = (b: string, t: string, dateLabel = 'First bought') => people.open({ title: t, kind: 'gx', b, dateLabel })
   const people = usePeople()
@@ -106,13 +109,16 @@ export function GrowthPage() {
                     ]}
                   />
                   <CeoBlock title="What to do now">
-                    <CeoActions
-                      actions={[
-                        { text: <>customers have bought nothing in 6 months. Wake them up with an offer.</>, count: xr.data?.dormant ?? 0, go: () => gx('dormant', 'Sleeping customers: nothing bought in 6 months', 'Last bought'), tone: 'bad' },
-                        { text: <>bought from us for the first time in {monthName(last.m)}. Welcome them and offer the next course.</>, count: last.new, go: () => open(last.m, 'new'), tone: 'good' },
-                        { text: <>are our top 20 customers. Look after them personally.</>, count: 20, go: () => gx('top20', 'Top 20 customers by spend'), tone: 'good' },
-                      ]}
-                    />
+                  <CeoActions
+                    actions={[
+                      { text: <>customers have bought nothing in 6 months. Wake them up with an offer.</>, count: xr.data?.dormant ?? 0, go: () => gx('dormant', 'Sleeping customers: nothing bought in 6 months', 'Last bought'), tone: 'bad', earn: xr.data?.customers ? earn(xr.data.dormant, Math.round(Number(xr.data.all_rs) / xr.data.customers), 10, 'again') : undefined },
+                      { text: <>leads have never bought anything. Start with Sampann Sadhana.</>, count: lx.data?.never ?? 0, go: () => people.open({ title: 'Leads who never bought', kind: 'ld', b: 'never', dateLabel: 'Lead since' }), tone: 'bad', earn: earn(lx.data?.never ?? 0, prices.ss, 10, 'Sampann Sadhana') },
+                      { text: <>bought from us for the first time in {monthName(last.m)}. Welcome them and offer the next course.</>, count: last.new, go: () => open(last.m, 'new'), tone: 'good', earn: earn(last.new, prices.maa, 20, 'MAA') },
+                      { text: <>bought again in {monthName(last.m)}. They trust us: offer the Academy.</>, count: last.repeat, go: () => open(last.m, 'repeat'), tone: 'good', earn: earn(last.repeat, prices.maa, 20, 'MAA') },
+                      { text: <>active MAA members don&apos;t have Inner Circle. Offer it.</>, count: icx.data?.upsell ?? 0, go: () => people.open({ title: 'Active MAA members without Inner Circle', kind: 'ic', a: 'all', b: 'upsell', dateLabel: 'MAA joined' }), tone: 'good', earn: earn(icx.data?.upsell ?? 0, prices.ic, 100, 'Inner Circle') },
+                      { text: <>are our top 20 customers. Look after them personally.</>, count: 20, go: () => gx('top20', 'Top 20 customers by spend'), tone: 'good' },
+                    ]}
+                  />
                   </CeoBlock>
                   <CeoBlock title="People who bought, month by month">
                     <Bars

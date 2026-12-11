@@ -1,6 +1,6 @@
 import { CalendarClock, CalendarX2, GraduationCap, Hourglass, IndianRupee, Repeat, UserCheck, Users, Wallet } from 'lucide-react'
 import { PageHead } from '@/components/ui'
-import { CeoActions, CeoBlock, CeoNumbers, CeoHead, CeoTiles, ViewToggle, useReportView, type Health } from './ceo'
+import { earn, usePrices, CeoActions, CeoBlock, CeoNumbers, CeoHead, CeoTiles, ViewToggle, useReportView, type Health } from './ceo'
 import { downloadCsv } from '@/lib/csv'
 import { Bars, C, monthName, n, Num, Panel, pct, rs, ShareBar, StatCard, Story, usePeople, useRpc, type Ask, type Point } from './parts'
 
@@ -46,6 +46,7 @@ const SOURCES = [
 export function IcPage() {
   const { data, error } = useRpc<Data>('mgmt_ic', {}, [])
   const [view, setView] = useReportView()
+  const prices = usePrices()
   const xr = useRpc<{ a1: number; a1_rs: number; a2: number; a2_rs: number; a3: number; a3_rs: number; a4: number; a4_rs: number }>('mgmt_x_ic', {}, [])
   const AGES = [
     { k: 'a1', name: 'Joined in the last 30 days' },
@@ -190,16 +191,16 @@ export function IcPage() {
                     ]}
                   />
                   <CeoBlock title="What to do now">
-                    <CeoActions
-                      actions={[
-                        { text: <>members still have money to pay ({rs(data.pending)} in all). Follow up on payment.</>, count: data.part + data.none, go: () => money(0), tone: 'bad' },
-                        { text: <>memberships end in the next 30 days. Ask them to renew.</>, count: data.expiring30, go: () => ending(0) },
-                        { text: <>ended and did not renew. Win them back.</>, count: data.ended, go: () => members(3) },
-                        { text: <>active MAA members don&apos;t have Inner Circle. Offer it.</>, count: data.upsell, go: upsell, tone: 'good' },
-                        { text: <>have paid but their membership starts later. Welcome them so they are ready on day one.</>, count: data.starts_later ?? 0, go: () => members(4), tone: 'good' },
-                        { text: <>are in their second year or more. Your most loyal members: ask them for a referral.</>, count: data.renewed, go: () => members(2), tone: 'good' },
-                      ]}
-                    />
+                  <CeoActions
+                    actions={[
+                      { text: <>members still have money to pay. Follow up on payment.</>, count: data.part + data.none, go: () => money(0), tone: 'bad', earn: data.pending ? { rs: data.pending, how: 'when they all pay what is due' } : undefined },
+                      { text: <>memberships end in the next 30 days. Ask them to renew.</>, count: data.expiring30, go: () => ending(0), earn: earn(data.expiring30, prices.ic, 1, `if they all renew at ${rs(prices.ic ?? 0)}`) },
+                      { text: <>ended and did not renew. Win them back.</>, count: data.ended, go: () => members(3), earn: earn(data.ended, prices.ic, 10, 'again') },
+                      { text: <>active MAA members don&apos;t have Inner Circle. Offer it.</>, count: data.upsell, go: upsell, tone: 'good', earn: earn(data.upsell, prices.ic, 100) },
+                      { text: <>have paid but their membership starts later. Welcome them so they are ready on day one.</>, count: data.starts_later ?? 0, go: () => members(4), tone: 'good' },
+                      { text: <>are in their second year or more. Your most loyal members: ask them for a referral.</>, count: data.renewed, go: () => members(2), tone: 'good' },
+                    ]}
+                  />
                   </CeoBlock>
                   <CeoBlock title="Members by the month they joined">
                     <Bars

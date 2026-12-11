@@ -1,6 +1,6 @@
 import { CalendarDays, CreditCard, GraduationCap, IndianRupee, PhoneCall, Repeat, Sparkles, Ticket, UserMinus, UserPlus, Users } from 'lucide-react'
 import { PageHead } from '@/components/ui'
-import { CeoActions, CeoBlock, CeoNumbers, CeoHead, CeoTiles, ViewToggle, useReportView, vsWords, type Health } from './ceo'
+import { earn, usePrices, CeoActions, CeoBlock, CeoNumbers, CeoHead, CeoTiles, ViewToggle, useReportView, vsWords, type Health } from './ceo'
 import { downloadCsv } from '@/lib/csv'
 import { addDays, Bars, C, change, day, n, Num, Panel, pct, rs, ShareBar, StatCard, Story, usePeople, useRpc, type Ask, type Point } from './parts'
 
@@ -46,6 +46,7 @@ const firstDays = (x: Data, k: number) => x.days.slice(0, k).reduce((s, d) => ({
 export function ProductPage({ name, title, label, prev }: { name: string; title: string; label?: string; prev?: { name: string; label: string } }) {
   const { data, error } = useRpc<Data>('mgmt_product', { p_name: name }, [name])
   const [view, setView] = useReportView()
+  const prices = usePrices()
   const old = useRpc<Data>('mgmt_product', { p_name: prev?.name ?? '' }, [prev?.name])
   const xarg = prev ? `${name}|${prev.name}` : name
   const xr = useRpc<{ full_price: number | null; full: number; discount: number; free: number; coupons: number; failed: number; prev_not: number }>('mgmt_x_product', { p_arg: xarg }, [xarg])
@@ -202,13 +203,16 @@ export function ProductPage({ name, title, label, prev }: { name: string; title:
                     ]}
                   />
                   <CeoBlock title="What to do now">
-                    <CeoActions
-                      actions={[
-                        ...(prev && xr.data ? [{ text: <>bought {prev.label} but not {me} yet. Call them while the sale is on.</>, count: xr.data.prev_not, go: () => px('prev_not', `Bought ${prev.label}, not ${me} yet`), tone: 'bad' as const }] : []),
-                        ...(xr.data ? [{ text: <>tried to pay and did not finish.</>, count: xr.data.failed, go: () => px('failed', 'Failed payments: tried, did not buy'), tone: 'bad' as const }] : []),
-                        { text: <>buyers are not in the Academy. Offer MAA.</>, count: data.no_maa, go: () => maa(0), tone: 'good' },
-                      ]}
-                    />
+                  <CeoActions
+                    actions={[
+                      ...(prev && xr.data ? [{ text: <>bought {prev.label} but not {me} yet. Call them while the sale is on.</>, count: xr.data.prev_not, go: () => px('prev_not', `Bought ${prev.label}, not ${me} yet`), tone: 'bad' as const, earn: earn(xr.data.prev_not, data.paid ? Math.round(data.revenue / data.paid) : 0, 10) }] : []),
+                      ...(xr.data ? [{ text: <>tried to pay and did not finish.</>, count: xr.data.failed, go: () => px('failed', 'Failed payments: tried, did not buy'), tone: 'bad' as const, earn: earn(xr.data.failed, data.paid ? Math.round(data.revenue / data.paid) : 0, 1, 'if they all finish paying') }] : []),
+                      { text: <>buyers are not in the Academy. Offer MAA.</>, count: data.no_maa, go: () => maa(0), tone: 'good', earn: earn(data.no_maa, prices.maa, 20, 'MAA') },
+                      { text: <>buyers are in MAA now. Offer them Inner Circle.</>, count: data.maa_now, go: () => maa(1), tone: 'good', earn: earn(data.maa_now, prices.ic, 100, 'Inner Circle') },
+                      { text: <>are new to us. Welcome them and offer Sampann Sadhana.</>, count: data.new, go: () => buyers(1), tone: 'good', earn: earn(data.new, prices.ss, 10, 'Sampann Sadhana') },
+                      { text: <>got it free. Turn them into paying customers.</>, count: data.free, go: () => money(1), earn: earn(data.free, prices.ss, 10, 'Sampann Sadhana') },
+                    ]}
+                  />
                   </CeoBlock>
                   <CeoBlock title="Sales day by day">
                     <Bars

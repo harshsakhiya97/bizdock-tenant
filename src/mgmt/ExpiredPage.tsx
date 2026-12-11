@@ -1,6 +1,6 @@
 import { CalendarClock, CalendarX2, UserCheck, Wallet } from 'lucide-react'
 import { PageHead } from '@/components/ui'
-import { CeoActions, CeoBlock, CeoNumbers, CeoHead, CeoTiles, ViewToggle, useReportView, type Health } from './ceo'
+import { earn, usePrices, CeoActions, CeoBlock, CeoNumbers, CeoHead, CeoTiles, ViewToggle, useReportView, type Health } from './ceo'
 import { downloadCsv } from '@/lib/csv'
 import { Bars, C, monthName, n, Num, Panel, pct, rs, StatCard, Story, usePeople, useRpc, type Ask, type Point } from './parts'
 
@@ -20,6 +20,7 @@ const ORDER: ProgKey[] = ['ss6', 'ss1', 'maa', 'ic']
 export function ExpiredPage() {
   const { data, error } = useRpc<Data>('mgmt_renewals', {}, [])
   const [view, setView] = useReportView()
+  const prices = usePrices()
   const xr = useRpc<{ risk: Record<ProgKey, { r30: number; r90: number }>; trend: { m: string; prog: 'ss' | 'maa' | 'ic'; n: number; ok: number }[] }>('mgmt_x_renewals', {}, [])
   // money we can earn if the memberships ending soon renew (at their last price)
   const risk = (k: ProgKey, b: 'r30' | 'r90') =>
@@ -189,12 +190,12 @@ export function ExpiredPage() {
                     ]}
                   />
                   <CeoBlock title="What to do now">
-                    <CeoActions
-                      actions={[
-                        ...progsIn.map((p) => ({ text: <>{PROG[p.prog].name}: membership ends in the next 30 days. Ask them to renew.</>, count: p.ending30, go: () => ending(p, 0), tone: 'bad' as const })),
-                        ...progsIn.map((p) => ({ text: <>{PROG[p.prog].name}: ended and did not come back. Win them back.</>, count: p.not_back, go: () => ended(p, canComeBack(p.prog) ? 2 : 0) })),
-                      ]}
-                    />
+                  <CeoActions
+                    actions={[
+                      ...progsIn.map((p) => ({ text: <>{PROG[p.prog].name}: membership ends in the next 30 days. Ask them to renew.</>, count: p.ending30, go: () => ending(p, 0), tone: 'bad' as const, earn: xr.data && Number(xr.data.risk[p.prog]?.r30 ?? 0) ? { rs: Number(xr.data.risk[p.prog]?.r30 ?? 0), how: 'if they all renew at their last price' } : undefined })),
+                      ...progsIn.map((p) => ({ text: <>{PROG[p.prog].name}: ended and did not come back. Win them back.</>, count: p.not_back, go: () => ended(p, canComeBack(p.prog) ? 2 : 0), earn: p.prog === 'maa' || p.prog === 'ic' ? earn(p.not_back, prices[p.prog], 10, 'again') : undefined })),
+                    ]}
+                  />
                   </CeoBlock>
                   <CeoBlock title="Memberships ending, month by month">
                     <Bars

@@ -1,6 +1,6 @@
-import { useState, type ReactNode } from 'react'
-import { ArrowDownRight, ArrowUpRight, ChevronRight, Minus, Users, Workflow } from 'lucide-react'
-import { n, rs, runAsWorkflow } from './parts'
+import { useEffect, useState, type ReactNode } from 'react'
+import { ArrowDownRight, ArrowUpRight, ChevronRight, IndianRupee, Minus, Users, Workflow } from 'lucide-react'
+import { n, rs, runAsWorkflow, useRpc } from './parts'
 
 /** Reports: Classic (all the boxes) or New (beta), the CEO view a founder gets in 30 seconds. Kept per browser. */
 export type View = 'classic' | 'beta'
@@ -101,65 +101,101 @@ export function CeoBlock({ title, children }: { title: ReactNode; children: Reac
   )
 }
 
-/** every number of the classic view, as short plain lines (numbers click through to the people) */
-export function CeoFacts({ groups }: { groups: { title: string; lines: ReactNode[] }[] }) {
-  return (
-    <div className="ceo-facts">
-      {groups
-        .filter((g) => g.lines.length)
-        .map((g) => (
-          <div key={g.title} className="ceo-fact-group">
-            <div className="ceo-fact-title">{g.title}</div>
-            <ul>
-              {g.lines.map((l, i) => (
-                <li key={i}>{l}</li>
-              ))}
-            </ul>
-          </div>
-        ))}
-    </div>
-  )
+/** the typical price of the main courses (median, last 12 months), for the "can earn" chips */
+export type Prices = Partial<Record<'ss' | 'mog' | 'maa' | 'ic' | 'dm' | 'as' | 'vb', number>>
+export function usePrices(): Prices {
+  return useRpc<Prices>('mgmt_prices', {}, []).data ?? {}
+}
+export type Earn = { rs: number; how: string }
+/** money a to-do can bring: all of them (oneIn 1, e.g. a failed payment or money due) or 1 in N buying at the typical price */
+export function earn(count: number, price: number | undefined | null, oneIn = 1, what = ''): Earn | undefined {
+  if (!price || !count) return undefined
+  const v = Math.round((count / oneIn) * price)
+  if (!v) return undefined
+  return { rs: v, how: oneIn === 1 ? (what || `if all ${n(count)} pay`) : `if 1 in ${oneIn} buy${what ? ` ${what}` : ''} at ${rs(price)}` }
 }
 
-export type Action = { text: ReactNode; count: number; go: () => void; tone?: Health }
-export type NumRow = { v: number | string; label: ReactNode; go?: () => void; money?: boolean }
-/** every number of the classic view: closed by default; opens as tabs, each a list of number + short label (numbers click through to the people) */
+export type Action = { text: ReactNode; count: number; go: () => void; tone?: Health; earn?: Earn }
+export type NumRow = { v: number | string; label: ReactNode; go?: () => void; money?: boolean; bar?: false }
+const WALL = ['#0891b2', '#7c3aed', '#16a34a', '#db2777', '#f59e0b', '#2563eb']
+/** counts up from 0 when shown */
+function CountUp({ v, money }: { v: number; money?: boolean }) {
+  const [x, setX] = useState(0)
+  useEffect(() => {
+    let raf = 0
+    const t0 = performance.now()
+    const tick = (t: number) => {
+      const k = Math.min((t - t0) / 900, 1)
+      setX(v * (1 - Math.pow(1 - k, 3)))
+      if (k < 1) raf = requestAnimationFrame(tick)
+    }
+    raf = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(raf)
+  }, [v])
+  return <>{money ? rs(Math.round(x)) : n(Math.round(x))}</>
+}
+const show = (r: NumRow) => (typeof r.v === 'number' ? <CountUp v={r.v} money={r.money} /> : r.v)
+
+/** every number of the classic view: closed by default (a teaser of the big numbers); opens as a wall of cards:
+ *  each card a big number that counts up, and the rest as bars measured against it (numbers click through to the people) */
 export function CeoNumbers({ title = 'All numbers', groups }: { title?: string; groups: { title: string; rows: (NumRow | false | null | undefined)[] }[] }) {
   const [open, setOpen] = useState(false)
-  const [tab, setTab] = useState(0)
   const gs = groups.map((g) => ({ title: g.title, rows: g.rows.filter(Boolean) as NumRow[] })).filter((g) => g.rows.length)
   if (!gs.length) return null
-  const g = gs[Math.min(tab, gs.length - 1)]
   const count = gs.reduce((t, x) => t + x.rows.length, 0)
   return (
-    <section className="ceo-block ceo-nums">
+    <section className={`ceo-block ceo-nums${open ? ' is-open' : ''}`}>
       <button type="button" className="ceo-nums-head" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
         <ChevronRight size={18} className={open ? 'is-open' : undefined} />
         <span className="ceo-nums-title">{title}</span>
-        <span className="muted small">{open ? 'Hide' : `${count} numbers, click to open`}</span>
+        {!open && (
+          <span className="ceo-nums-teaser">
+            {gs.slice(0, 4).map((g, i) => (
+              <span key={g.title} style={{ ['--c' as string]: WALL[i % WALL.length] }}>
+                <b>{typeof g.rows[0].v === 'number' ? (g.rows[0].money ? rs(g.rows[0].v) : n(g.rows[0].v)) : g.rows[0].v}</b> {g.title}
+              </span>
+            ))}
+          </span>
+        )}
+        <span className="ceo-nums-more">{open ? 'Hide' : `See all ${count}`}</span>
       </button>
       {open && (
-        <>
-          <div className="ceo-nums-tabs">
-            {gs.map((x, i) => (
-              <button key={x.title} type="button" className={x === g ? 'is-active' : undefined} onClick={() => setTab(i)}>
-                {x.title}
-              </button>
-            ))}
-          </div>
-          <div className="ceo-nums-list">
-            {g.rows.map((r, i) => {
-              const t = typeof r.v === 'number' ? (r.money ? rs(r.v) : n(r.v)) : r.v
-              const click = r.go && r.v !== 0 ? r.go : undefined
-              return (
-                <div key={i} className={`ceo-num-row${click ? ' is-clickable' : ''}`} onClick={click} title={click ? 'Click for the people' : undefined}>
-                  <b>{t}</b>
-                  <span>{r.label}</span>
+        <div className="ceo-wall">
+          {gs.map((g, gi) => {
+            const [hero, ...rest] = g.rows
+            const c = WALL[gi % WALL.length]
+            const base = typeof hero.v === 'number' ? hero.v : 0
+            return (
+              <div key={g.title} className="ceo-wall-card" style={{ ['--c' as string]: c, animationDelay: `${gi * 70}ms` }}>
+                <div className="ceo-wall-title">{g.title}</div>
+                <div className={`ceo-wall-hero${hero.go && hero.v !== 0 ? ' is-clickable' : ''}`} onClick={hero.v !== 0 ? hero.go : undefined}>
+                  <b>{show(hero)}</b>
+                  <span>{hero.label}</span>
                 </div>
-              )
-            })}
-          </div>
-        </>
+                <div className="ceo-wall-rows">
+                  {rest.map((r, i) => {
+                    const click = r.go && r.v !== 0 ? r.go : undefined
+                    const bar = r.bar !== false && typeof r.v === 'number' && base > 0 && !!r.money === !!hero.money && r.v <= base ? (r.v / base) * 100 : null
+                    return (
+                      <div key={i} className={`ceo-wall-row${click ? ' is-clickable' : ''}`} onClick={click} title={click ? 'Click for the people' : undefined}>
+                        <div className="ceo-wall-line">
+                          <span>{r.label}</span>
+                          <b>{show(r)}</b>
+                        </div>
+                        {bar != null && (
+                          <div className="ceo-wall-bar">
+                            <i style={{ width: `${Math.max(bar, 1.5)}%` }} />
+                            <em>{Math.round(bar)}%</em>
+                          </div>
+                        )}
+                      </div>
+                    )
+                  })}
+                </div>
+              </div>
+            )
+          })}
+        </div>
       )}
     </section>
   )
@@ -174,7 +210,14 @@ export function CeoActions({ actions }: { actions: Action[] }) {
       {shown.map((a, i) => (
         <div key={i} className={`ceo-action ceo-${a.tone ?? 'warn'}`}>
           <div className="ceo-action-count">{n(a.count)}</div>
-          <div className="ceo-action-text">{a.text}</div>
+          <div className="ceo-action-text">
+            {a.text}
+            {a.earn && (
+              <span className="ceo-earn" title={`Can earn about ${rs(a.earn.rs)}, ${a.earn.how}`}>
+                <IndianRupee size={12} /> Can earn {rs(a.earn.rs)} <small>{a.earn.how}</small>
+              </span>
+            )}
+          </div>
           <div className="ceo-action-btns">
             <button type="button" className="btn btn-outline btn-sm" onClick={a.go}>
               <Users size={13} /> See them

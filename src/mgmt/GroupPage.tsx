@@ -1,7 +1,7 @@
 import { BookOpen, CreditCard, IndianRupee, Repeat, Ticket, UserPlus, Users } from 'lucide-react'
 import { useState } from 'react'
 import { PageHead } from '@/components/ui'
-import { CeoActions, CeoBlock, CeoNumbers, CeoHead, CeoTiles, ViewToggle, useReportView, type Health } from './ceo'
+import { earn, usePrices, CeoActions, CeoBlock, CeoNumbers, CeoHead, CeoTiles, ViewToggle, useReportView, type Health } from './ceo'
 import { downloadCsv } from '@/lib/csv'
 import { Bars, C, change, day, monthName, n, Num, Panel, pct, rs, ShareBar, StatCard, Story, usePeople, useRpc, type Ask, type Point } from './parts'
 
@@ -35,6 +35,8 @@ const SOURCES: { key: Src; name: string; tab: string; color: string }[] = [
 export function GroupPage({ group, title, subtitle, unit, byRevenue }: { group: Group; title: string; subtitle: string; unit: string; byRevenue?: boolean }) {
   const { data, error } = useRpc<Data>('mgmt_group', { p_group: group }, [group])
   const [view, setView] = useReportView()
+  const prices = usePrices()
+  const lx = useRpc<{ never: number }>('mgmt_leads', {}, [])
   const xr = useRpc<{ failed: number; coupons: number; t1: number; t2: number; t3: number; episodes: { e: number; n: number; next: number; has_next: boolean }[] }>('mgmt_x_group', { p_group: group }, [group])
   const grx = (b: string, t: string, tab?: string, count?: number): Ask => ({ title: `${title} · ${t}`, kind: 'grx', a: group, b, dateLabel: 'Bought on', tab, count })
   const timing = (at: number) =>
@@ -162,13 +164,15 @@ export function GroupPage({ group, title, subtitle, unit, byRevenue }: { group: 
                     ]}
                   />
                   <CeoBlock title="What to do now">
-                    <CeoActions
-                      actions={[
-                        ...(xr.data ? [{ text: <>tried to pay and did not finish. Call them.</>, count: xr.data.failed, go: () => people.open(grx('failed', 'Failed payments: tried, did not buy')), tone: 'bad' as const }] : []),
-                        { text: <>came here as their first purchase from us. Offer them the next step.</>, count: data.new, go: () => everyone(1), tone: 'good' },
-                        { text: <>came to 2 or more {units}. Your fans: invite them first.</>, count: data.repeat, go: () => everyone(3), tone: 'good' },
-                      ]}
-                    />
+                  <CeoActions
+                    actions={[
+                      ...(xr.data ? [{ text: <>tried to pay and did not finish. Call them.</>, count: xr.data.failed, go: () => people.open(grx('failed', 'Failed payments: tried, did not buy')), tone: 'bad' as const, earn: earn(xr.data.failed, data.people ? Math.round(data.revenue / data.people) : 0, 1, 'if they all finish paying') }] : []),
+                      { text: <>came here as their first purchase from us. Offer them Sampann Sadhana next.</>, count: data.new, go: () => everyone(1), tone: 'good', earn: earn(data.new, prices.ss, 10, 'Sampann Sadhana') },
+                      { text: <>bought from us before too. They trust us: offer the Academy.</>, count: data.old, go: () => everyone(2), tone: 'good', earn: earn(data.old, prices.maa, 20, 'MAA') },
+                      { text: <>came to 2 or more {units}. Your fans: invite them first to the next one.</>, count: data.repeat, go: () => everyone(3), tone: 'good', earn: earn(data.repeat, data.people ? Math.round(data.revenue / data.people) : 0, 2, 'the next one') },
+                      { text: <>leads have never bought anything. Offer them {title}.</>, count: lx.data?.never ?? 0, go: () => people.open({ title: 'Leads who never bought', kind: 'ld', b: 'never', dateLabel: 'Lead since' }), earn: earn(lx.data?.never ?? 0, data.people ? Math.round(data.revenue / data.people) : 0, 10, title) },
+                    ]}
+                  />
                   </CeoBlock>
                   <CeoBlock title="People who bought, month by month">
                     <Bars
