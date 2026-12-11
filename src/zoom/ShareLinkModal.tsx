@@ -1,0 +1,159 @@
+import { useEffect, useState } from 'react'
+import { Check, Copy } from 'lucide-react'
+import { Button } from '@/components/Button'
+import { Checkbox, Hint, Label, Select, TextInput } from '@/components/Field'
+import { Modal } from '@/components/Modal'
+import { db } from '@/lib/supabase'
+import { useTenant } from '@/tenant/useTenant'
+
+const EXPIRY: { value: string; label: string; ms: number | null }[] = [
+  { value: 'all', label: 'All time (never expires)', ms: null },
+  { value: '1h', label: '1 hour', ms: 3_600_000 },
+  { value: '1d', label: '1 day', ms: 86_400_000 },
+  { value: '7d', label: '7 days', ms: 7 * 86_400_000 },
+  { value: '30d', label: '30 days', ms: 30 * 86_400_000 },
+  { value: 'custom', label: 'Pick date & time', ms: null },
+]
+
+const SHOW = [
+  { key: 'video', label: 'Video' },
+  { key: 'summary', label: 'AI Summary' },
+  { key: 'notes', label: 'Notes' },
+  { key: 'transcript', label: 'Transcript' },
+] as const
+type ShowKey = (typeof SHOW)[number]['key']
+
+/** Recording → Copy link: a link for anyone, with its own expiry and what it shows (the watch page shows only those). */
+export function ShareLinkModal({ open, onClose, recordingId, title }: { open: boolean; onClose: () => void; recordingId: string; title?: string | null }) {
+  const tenant = useTenant()
+  const [expiry, setExpiry] = useState('all')
+  const [until, setUntil] = useState('')
+  const [show, setShow] = useState<Record<ShowKey, boolean>>({ video: true, summary: false, notes: false, transcript: false })
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [url, setUrl] = useState<string | null>(null)
+  const [copied, setCopied] = useState(false)
+
+  useEffect(() => {
+    if (!open) return
+    setExpiry('all')
+    setUntil('')
+    setShow({ video: true, summary: false, notes: false, transcript: false })
+    setError(null)
+    setUrl(null)
+    setCopied(false)
+  }, [open])
+
+  const copy = (u: string) =>
+    navigator.clipboard.writeText(u).then(
+      () => {
+        setCopied(true)
+        window.setTimeout(() => setCopied(false), 1500)
+      },
+      () => undefined,
+    )
+
+  async function create() {
+    setError(null)
+    if (!SHOW.some((s) => show[s.key])) return setError('Tick at least one: Video, AI Summary, Notes or Transcript.')
+    let expires_at: string | null = null
+    if (expiry === 'custom') {
+      if (!until) return setError('Pick the date and time the link stops working.')
+      const t = new Date(until)
+      if (Number.isNaN(t.getTime()) || t.getTime() <= Date.now()) return setError('Pick a date and time in the future.')
+      expires_at = t.toISOString()
+    } else {
+      const ms = EXPIRY.find((e) => e.value === expiry)?.ms
+      if (ms) expires_at = new Date(Date.now() + ms).toISOString()
+    }
+    setBusy(true)
+    const { data, error: e } = await db()
+      .from('recording_share_links')
+      .insert({
+        tenant_id: tenant.id,
+        recording_id: recordingId,
+        expires_at,
+        show_video: show.video,
+        show_summary: show.summary,
+        show_notes: show.notes,
+        show_transcript: show.transcript,
+      })
+      .select('token')
+      .single()
+    setBusy(false)
+    if (e || !data) return setError(e?.message ?? 'Couldn’t make the link.')
+    const u = `${window.location.origin}${import.meta.env.BASE_URL}zoom/${data.token}`
+    setUrl(u)
+    void copy(u)
+  }
+
+  const until24 = expiry === 'custom' && until ? new Date(until).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : ''
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      width={460}
+      title={`Share recording${title ? ` · ${title}` : ''}`}
+      footer={
+        url ? (
+          <div className="foot-end">
+            <Button onClick={onClose}>Done</Button>
+          </div>
+        ) : (
+          <>
+            <Button variant="outline" onClick={onClose}>
+              Cancel
+            </Button>
+            <div className="foot-end">
+              <Button onClick={() => void create()} disabled={busy}>
+                <Copy size={14} /> {busy ? 'Making link…' : 'Create & copy link'}
+              </Button>
+            </div>
+          </>
+        )
+      }
+    >
+      {url ? (
+        <div className="share-done">
+          <Label>Link (anyone with it can watch)</Label>
+          <div className="share-url">
+            <code>{url}</code>
+            <button type="button" className="link-btn" onClick={() => void copy(url)}>
+              {copied ? <Check size={13} /> : <Copy size={13} />} {copied ? 'Copied' : 'Copy link'}
+            </button>
+          </div>
+          <Hint>
+            {expiry === 'all' ? 'It never expires.' : `It stops working ${expiry === 'custom' ? `on ${until24}` : `after ${EXPIRY.find((e) => e.value === expiry)?.label}`}.`} Shows:{' '}
+            {SHOW.filter((s) => show[s.key])
+              .map((s) => s.label)
+              .join(', ')}
+            .
+          </Hint>
+        </div>
+      ) : (
+        <div className="share-form">
+          <div>
+            <Label htmlFor="share-exp">Link works for</Label>
+            <Select id="share-exp" value={expiry} onChange={(e) => setExpiry(e.target.value)}>
+              {EXPIRY.map((e) => (
+                <option key={e.value} value={e.value}>
+                  {e.label}
+                </option>
+              ))}
+            </Select>
+            {expiry === 'custom' && <TextInput type="datetime-local" value={until} onChange={(e) => setUntil(e.target.value)} style={{ marginTop: 8 }} />}
+          </div>
+          <div>
+            <Label>Show on the page</Label>
+            <div className="share-checks">
+              {SHOW.map((s) => (
+                <Checkbox key={s.key} id={`share-${s.key}`} label={s.label} checked={show[s.key]} onChange={(v) => setShow((x) => ({ ...x, [s.key]: v }))} />
+              ))}
+            </div>
+          </div>
+          {error && <div className="alert alert-error small">{error}</div>}
+        </div>
+      )}
+    </Modal>
+  )
+}

@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router'
-import { Check, Copy, Download, FileAudio, HardDrive, Link2, Plus, RefreshCw, Sparkles, Trash2, Upload } from 'lucide-react'
+import { Copy, Download, FileAudio, HardDrive, Link2, Plus, RefreshCw, Sparkles, Trash2, Upload } from 'lucide-react'
 import { Md } from '@/ai/AiInsights'
 import { Button } from '@/components/Button'
 import { Drawer } from '@/components/Drawer'
 import { Hint, Label, TextInput } from '@/components/Field'
 import { ConfirmModal, Tabs } from '@/components/ui'
 import { useTenant } from '@/tenant/useTenant'
+import { ShareLinkModal } from './ShareLinkModal'
 import { addRecording, listRecordings, recordingCheck, saveRecordingNotes, recordingUrl, redoRecording, REC_BUCKET, removeRecording, type RecTarget, type Recording } from './recordings'
 
 const when = (s: string | null) => (s ? new Date(s).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : '')
@@ -123,7 +124,7 @@ export function RecordingPanel({
 }
 
 function RecordingCard({ r, onChanged, onRemove, shareUrl }: { r: Recording; onChanged: () => void; onRemove: () => void; shareUrl?: string }) {
-  const [copied, setCopied] = useState(false)
+  const [sharing, setSharing] = useState(false)
   const [url, setUrl] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState<string | null>(null)
@@ -184,18 +185,9 @@ function RecordingCard({ r, onChanged, onRemove, shareUrl }: { r: Recording; onC
             <>
               {shareUrl ? (
                 <>
-                  <span className="muted">Link (anyone with it can watch):</span> <code>{shareUrl}</code>{' '}
-                  <button
-                    type="button"
-                    className="link-btn"
-                    onClick={() =>
-                      void navigator.clipboard.writeText(shareUrl).then(() => {
-                        setCopied(true)
-                        window.setTimeout(() => setCopied(false), 1500)
-                      })
-                    }
-                  >
-                    {copied ? <Check size={13} /> : <Copy size={13} />} {copied ? 'Copied' : 'Copy link'}
+                  <span className="muted">Share with anyone:</span>{' '}
+                  <button type="button" className="link-btn" onClick={() => setSharing(true)}>
+                    <Copy size={13} /> Copy link
                   </button>{' '}
                 </>
               ) : (
@@ -260,6 +252,7 @@ function RecordingCard({ r, onChanged, onRemove, shareUrl }: { r: Recording; onC
         )}
         {msg && <div className="muted small">{msg}</div>}
       </div>
+      {shareUrl && <ShareLinkModal open={sharing} onClose={() => setSharing(false)} recordingId={r.id} title={r.title} />}
     </article>
   )
 }

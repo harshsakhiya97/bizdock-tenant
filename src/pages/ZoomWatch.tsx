@@ -6,7 +6,7 @@ import { Md } from '@/ai/AiInsights'
 import { Tabs } from '@/components/ui'
 import { TranscriptList } from '@/zoom/RecordingPanel'
 
-type Watch = { title: string | null; recorded_at: string | null; duration_sec: number | null; video_url: string | null; audio_url: string | null; summary: string | null; transcript: string | null; notes?: string | null }
+type Watch = { title: string | null; recorded_at: string | null; duration_sec: number | null; video_url: string | null; audio_url: string | null; summary: string | null; transcript: string | null; notes?: string | null; show?: { video: boolean; summary: boolean; notes: boolean; transcript: boolean } }
 
 /** <app>/zoom/<meeting-id>: a Zoom meeting's / webinar's recording, for anyone with the link (no login) */
 export function ZoomWatchPage() {
@@ -14,7 +14,7 @@ export function ZoomWatchPage() {
   const { id = '' } = useParams()
   const [rec, setRec] = useState<Watch | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [tab, setTab] = useState('AI Summary')
+  const [tab, setTab] = useState('')
 
   useEffect(() => {
     void (async () => {
@@ -45,22 +45,19 @@ export function ZoomWatchPage() {
             <p className="muted small">
               {[when, rec.duration_sec ? `${Math.round(rec.duration_sec / 60)} min` : '', tenant.app_name || tenant.name].filter(Boolean).join(' · ')}
             </p>
-            {/* the video on the left; its summary / transcript on the right (below it on a phone) */}
-            <div className="watch-grid">
-              <div>
-                {rec.video_url ? (
-                  <video className="watch-media" src={rec.video_url} controls playsInline preload="metadata" />
-                ) : rec.audio_url ? (
-                  <audio className="watch-media" src={rec.audio_url} controls preload="metadata" />
-                ) : null}
-              </div>
-              {(rec.summary || rec.transcript || rec.notes) && (
+            {(() => {
+              // a share link shows only what was ticked; an old link (no choices) shows everything there is
+              const show = rec.show ?? { video: true, summary: true, notes: !!rec.notes, transcript: true }
+              const tabs = [show.summary && 'AI Summary', show.notes && 'Notes', show.transcript && 'Transcript'].filter(Boolean) as string[]
+              const media = show.video && (rec.video_url || rec.audio_url)
+              const current = tabs.includes(tab) ? tab : tabs[0]
+              const side = tabs.length > 0 && (
                 <div className="watch-side">
-                  <Tabs tabs={rec.notes ? ['AI Summary', 'Notes', 'Transcript'] : ['AI Summary', 'Transcript']} value={tab} onChange={setTab} />
+                  {tabs.length > 1 ? <Tabs tabs={tabs} value={current} onChange={setTab} /> : <b>{tabs[0]}</b>}
                   <div className="watch-side-body">
-                    {tab === 'Notes' ? (
-                      <Md text={rec.notes ?? ''} />
-                    ) : tab === 'AI Summary' ? (
+                    {current === 'Notes' ? (
+                      rec.notes ? <Md text={rec.notes} /> : <p className="muted small">No notes.</p>
+                    ) : current === 'AI Summary' ? (
                       rec.summary ? <Md text={rec.summary} /> : <p className="muted small">No summary yet.</p>
                     ) : rec.transcript ? (
                       <TranscriptList text={rec.transcript} />
@@ -69,8 +66,19 @@ export function ZoomWatchPage() {
                     )}
                   </div>
                 </div>
-              )}
-            </div>
+              )
+              // the video on the left, the rest on the right (below it on a phone); one of them alone takes the full width
+              return media && side ? (
+                <div className="watch-grid">
+                  <div>{rec.video_url ? <video className="watch-media" src={rec.video_url} controls playsInline preload="metadata" /> : <audio className="watch-media" src={rec.audio_url!} controls preload="metadata" />}</div>
+                  {side}
+                </div>
+              ) : media ? (
+                rec.video_url ? <video className="watch-media" src={rec.video_url} controls playsInline preload="metadata" /> : <audio className="watch-media" src={rec.audio_url!} controls preload="metadata" />
+              ) : (
+                <div className="watch-solo">{side}</div>
+              )
+            })()}
           </>
         )}
       </div>

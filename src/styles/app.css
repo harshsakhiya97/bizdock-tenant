@@ -2632,3 +2632,10 @@ tr.is-past td { opacity: .65; }
 .member-pick-row { display: flex; align-items: center; gap: 10px; width: 100%; margin: 0; padding: 11px 14px; border-bottom: 1px solid var(--line); cursor: pointer; font-size: 14px; }
 .member-pick-row:last-child { border-bottom: 0; }
 .member-pick-row:hover { background: var(--surface-muted); }
+.watch-solo { margin-top: 14px; }
+.watch-solo .watch-side-body { max-height: none; }
+.share-form { display: flex; flex-direction: column; gap: 16px; }
+.share-checks { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 6px; }
+.share-done { display: flex; flex-direction: column; gap: 8px; }
+.share-url { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.share-url code { word-break: break-all; font-size: 12.5px; }
