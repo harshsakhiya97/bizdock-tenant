@@ -2377,6 +2377,7 @@ audio.watch-media { background: none; }
 .zw-member { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .zw-add { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; align-items: start; }
 @media (max-width: 560px) { .zw-add { grid-template-columns: 1fr; } }
+.zw-manual { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 6px; }
 
 /* meeting panel of an imported Zoom recording: 2 lines on top */
 .mt-imported { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; }

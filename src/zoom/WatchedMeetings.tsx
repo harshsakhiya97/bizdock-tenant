@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { History, Plus, Trash2 } from 'lucide-react'
+import { Download, History, Plus, Trash2 } from 'lucide-react'
 import { Button } from '@/components/Button'
 import { Hint, Label, TextInput } from '@/components/Field'
 import { SearchSelect } from '@/components/SearchSelect'
@@ -11,6 +11,8 @@ import { db } from '@/lib/supabase'
 import { useTenant } from '@/tenant/useTenant'
 
 type Watched = { id: string; zoom_meeting_id: string; member_id: string }
+/** the recordings popup: a watched meeting ID (Import past), or any meeting ID + member (Manual import) */
+type PastFor = Watched & { manual?: boolean }
 /** a cloud recording of a watched meeting ID on Zoom (Import past recordings) */
 type Past = { uuid: string; topic: string; start_time: string; duration: number; size: number; ready: boolean; imported: boolean }
 
@@ -45,17 +47,22 @@ export function WatchedMeetings({ integrationId }: { integrationId: string }) {
   const [busy, setBusy] = useState(false)
   const [removing, setRemoving] = useState<Watched | null>(null)
   // Import past recordings: one watched meeting ID's recordings on Zoom (last 60 days), tick → import
-  const [past, setPast] = useState<{ row: Watched; list: Past[] | null; error?: string } | null>(null)
+  const [past, setPast] = useState<{ row: PastFor; list: Past[] | null; error?: string } | null>(null)
+  // Manual import: any meeting ID of this Zoom account into a member's account, once (not added to the list above)
+  const [manId, setManId] = useState('')
+  const [manMember, setManMember] = useState<string | null>(null)
+  const [manError, setManError] = useState<string | null>(null)
   const [pick, setPick] = useState<Set<string>>(new Set())
   const [importing, setImporting] = useState(false)
   const [done, setDone] = useState<string | null>(null)
 
-  async function openPast(row: Watched) {
+  const forWho = (row: PastFor) => (row.manual ? { member_id: row.member_id } : {})
+  async function openPast(row: PastFor) {
     setPast({ row, list: null })
     setPick(new Set())
     setDone(null)
     try {
-      const r = await zoomCall<{ recordings: Past[] }>({ action: 'past_list', integration_id: integrationId, zoom_meeting_id: row.zoom_meeting_id })
+      const r = await zoomCall<{ recordings: Past[] }>({ action: 'past_list', integration_id: integrationId, zoom_meeting_id: row.zoom_meeting_id, ...forWho(row) })
       setPast({ row, list: r.recordings })
     } catch (e) {
       setPast({ row, list: [], error: (e as Error).message })
@@ -65,10 +72,10 @@ export function WatchedMeetings({ integrationId }: { integrationId: string }) {
     if (!past || !pick.size) return
     setImporting(true)
     try {
-      const r = await zoomCall<{ imported: number }>({ action: 'past_import', integration_id: integrationId, zoom_meeting_id: past.row.zoom_meeting_id, uuids: [...pick] })
+      const r = await zoomCall<{ imported: number }>({ action: 'past_import', integration_id: integrationId, zoom_meeting_id: past.row.zoom_meeting_id, uuids: [...pick], ...forWho(past.row) })
       setDone(`${r.imported} recording${r.imported === 1 ? '' : 's'} imported into ${nameOf(past.row.member_id)}’s account: video, AI summary and transcript follow in a few minutes.`)
       setPick(new Set())
-      const again = await zoomCall<{ recordings: Past[] }>({ action: 'past_list', integration_id: integrationId, zoom_meeting_id: past.row.zoom_meeting_id })
+      const again = await zoomCall<{ recordings: Past[] }>({ action: 'past_list', integration_id: integrationId, zoom_meeting_id: past.row.zoom_meeting_id, ...forWho(past.row) })
       setPast({ row: past.row, list: again.recordings })
     } catch (e) {
       setPast({ ...past, error: (e as Error).message })
@@ -107,6 +114,14 @@ export function WatchedMeetings({ integrationId }: { integrationId: string }) {
     setMeetingId('')
     setMember(null)
     void load()
+  }
+
+  function findManual() {
+    const id = manId.replace(/\D/g, '')
+    if (!/^[0-9]{9,12}$/.test(id)) return setManError('Enter the Zoom meeting ID (9–12 digits).')
+    if (!manMember) return setManError('Pick the team member.')
+    setManError(null)
+    void openPast({ id: 'manual', zoom_meeting_id: id, member_id: manMember, manual: true })
   }
 
   async function remove() {
@@ -156,11 +171,30 @@ export function WatchedMeetings({ integrationId }: { integrationId: string }) {
         </Button>
       </div>
       {error && <p className="err-text">{error}</p>}
+
+      <div className="zw-manual">
+        <Label>Manual import</Label>
+        <Hint>Import recordings of any meeting ID on this Zoom account into a member’s account, once. The ID isn’t added to the list above, so its future recordings don’t come in by themselves.</Hint>
+        <div className="zw-add">
+          <TextInput placeholder="Meeting ID, e.g. 859 7888 1735" inputMode="numeric" value={manId} onChange={(e) => setManId(e.target.value)} />
+          <SearchSelect
+            value={manMember}
+            placeholder="Team member"
+            searchPlaceholder="Search team members…"
+            options={members.map((m) => ({ value: m.id, label: m.name }))}
+            onChange={(v) => setManMember(v ?? null)}
+          />
+          <Button variant="outline" onClick={findManual}>
+            <Download size={14} /> Find recordings
+          </Button>
+        </div>
+        {manError && <p className="err-text">{manError}</p>}
+      </div>
       <Modal
         open={!!past}
         onClose={() => setPast(null)}
         width={640}
-        title={past ? `Import past recordings · ${showId(past.row.zoom_meeting_id)}` : ''}
+        title={past ? `${past.row.manual ? 'Manual import' : 'Import past recordings'} · ${showId(past.row.zoom_meeting_id)}` : ''}
         footer={
           past?.list?.some((x) => !x.imported && x.ready) ? (
             <>
