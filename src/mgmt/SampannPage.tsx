@@ -21,6 +21,8 @@ type Batch = {
   academy: number
   /** participants who have Inner Circle (subscription or the course) */
   inner: number
+  /** Sampann Sadhana: Inner Circle members with free access, counted in participants / returning / inner (added on the page) */
+  ic_free?: number
   only_ss: number
   revenue: number
   d1: number
@@ -89,7 +91,7 @@ function BatchProgramPage({ prog }: { prog: BatchProg }) {
   // Magic of Gratitude only: people who were in Sampann Sadhana before their first MoG, and whether they came to an SS batch since
   const ms = useRpc<MogSs>(prog === 'mog' ? 'mgmt_mog_ss' : '', {}, [prog])
   // Sampann Sadhana only: Inner Circle members who had Inner Circle when the batch started (Inner Circle gives the batches free on TagMango)
-  const sic = useRpc<{ batch: number; ic: number; free: number; paid: number; linked: boolean | null }[]>(prog === 'ss' ? 'mgmt_ss_ic' : '', {}, [prog])
+  const sic = useRpc<{ batch: number; ic: number; free: number; paid: number; linked: boolean | null; free_maa: number }[]>(prog === 'ss' ? 'mgmt_ss_ic' : '', {}, [prog])
   const icAsks = (batch: number, free: number, paid: number): Ask[] => [
     { title: `${U} ${batch} · Inner Circle members, came free`, kind: 'ssic', a: String(batch), b: 'free', dateLabel: 'IC joined', tab: 'Came free (IC)', count: free },
     { title: `${U} ${batch} · Inner Circle members, also bought / on a plan`, kind: 'ssic', a: String(batch), b: 'paid', dateLabel: 'IC joined', tab: 'Also bought', count: paid },
@@ -107,7 +109,16 @@ function BatchProgramPage({ prog }: { prog: BatchProg }) {
   const people = usePeople()
   const [pick, setPick] = useState<number | null>(null)
 
-  const all = useMemo(() => data?.batches ?? [], [data])
+  // Sampann Sadhana: Inner Circle members with free access count as participants (they are old customers and have Inner Circle)
+  const all = useMemo(() => {
+    const list = data?.batches ?? []
+    if (prog !== 'ss' || !sic.data) return list
+    return list.map((b) => {
+      const ic = sic.data!.find((x) => x.batch === b.batch)
+      if (!ic || !ic.free) return b
+      return { ...b, ic_free: ic.free, participants: b.participants + ic.free, returning: b.returning + ic.free, inner: (b.inner ?? 0) + ic.free, academy: b.academy + (ic.free_maa ?? 0) }
+    })
+  }, [data, sic.data, prog])
   const closed = all.filter((b) => b.close)
   const openB = all.find((b) => !b.close) ?? null
   const sel = all.find((b) => b.batch === pick) ?? closed.at(-1) ?? all.at(-1) ?? null
@@ -282,7 +293,7 @@ function BatchProgramPage({ prog }: { prog: BatchProg }) {
                   />
                   <CeoTiles
                     tiles={[
-                      { label: 'People in this batch', value: n(sel.participants), delta: prev ? change(sel.participants, prev.participants) : null, sub: `${n(sel.single)} bought it · ${n(sel.e6 + sel.e1)} on a plan`, onClick: () => open(sel, 'all', 'Participants') },
+                      { label: 'People in this batch', value: n(sel.participants), delta: prev ? change(sel.participants, prev.participants) : null, sub: `${n(sel.single)} bought it · ${n(sel.e6 + sel.e1)} on a plan${sel.ic_free ? ` · ${n(sel.ic_free)} Inner Circle` : ''}`, onClick: () => open(sel, 'all', 'Participants') },
                       { label: 'New to Manifest Anything', value: n(sel.new), delta: prev ? change(sel.new, prev.new) : null, sub: `${pct(sel.new, sel.participants)}% of the batch`, onClick: () => open(sel, 'new', 'New to Manifest Anything') },
                       { label: `Came on from ${U} ${prev?.batch ?? ''}`, value: n(sel.from_prev), delta: prev && prev.from_prev ? change(sel.from_prev, prev.from_prev) : null, sub: prev ? `${pct(sel.from_prev, prev.participants)}% of ${U} ${prev.batch} stayed` : undefined, onClick: () => open(sel, 'from_prev', `Came on from ${U} ${prev?.batch}`) },
                       { label: `Left after ${U} ${prev?.batch ?? ''}`, value: n(left), delta: prev && prev.dropped ? change(left, prev.dropped) : null, upIsGood: false, sub: prev ? `${pct(left, prev.participants)}% of ${U} ${prev.batch}` : undefined, onClick: () => open(sel, 'dropped', `Left after ${U} ${prev?.batch}`) },
@@ -413,17 +424,17 @@ function BatchProgramPage({ prog }: { prog: BatchProg }) {
             {(() => {
               // Participants = bought the batch + on a 6-month / 1-year edition + Inner Circle members with free access
               const ic = prog === 'ss' ? sic.data?.find((x) => x.batch === sel.batch) : undefined
-              const icFree = ic?.free ?? 0
+              const icFree = sel.ic_free ?? 0
               return (
                 <StatCard
                   icon={Users}
                   tone="brand"
-                  value={n(sel.participants + icFree)}
+                  value={n(sel.participants)}
                   label="Participants"
                   hint={`${n(sel.single)} batch · ${n(sel.e6 + sel.e1)} editions${ic ? ` · ${n(icFree)} Inner Circle` : ''}`}
                   onClick={() =>
                     ic
-                      ? people.openAt([ask(sel, 'all', 'Participants: batch + editions', 'Batch + editions', sel.participants), ...icAsks(sel.batch, ic.free, ic.paid).slice(0, 1)], 0)
+                      ? people.openAt([ask(sel, 'all', 'Participants: batch + editions', 'Batch + editions', sel.participants - icFree), ...icAsks(sel.batch, ic.free, ic.paid).slice(0, 1)], 0)
                       : open(sel, 'all', 'Participants')
                   }
                 />
@@ -516,7 +527,7 @@ function BatchProgramPage({ prog }: { prog: BatchProg }) {
             {(() => {
               const ic = prog === 'ss' ? sic.data?.find((x) => x.batch === sel.batch) : undefined
               return ic ? (
-                <StatCard icon={Crown} tone="purple" value={n(ic.free)} label="Inner Circle members (free access)" hint={`had Inner Circle when ${U} ${sel.batch} started; not in the ${n(sel.participants)} participants${ic.paid ? ` · ${n(ic.paid)} other IC members bought it too` : ''}${ic.linked === false ? ' · Inner Circle is not linked to this batch on TagMango' : ''}`} onClick={() => people.openAt(icAsks(sel.batch, ic.free, ic.paid), 0)} />
+                <StatCard icon={Crown} tone="purple" value={n(ic.free)} label="Inner Circle members (free access)" hint={`had Inner Circle when ${U} ${sel.batch} started; counted in the ${n(sel.participants)} participants${ic.paid ? ` · ${n(ic.paid)} other IC members bought it too` : ''}${ic.linked === false ? ' · Inner Circle is not linked to this batch on TagMango' : ''}`} onClick={() => people.openAt(icAsks(sel.batch, ic.free, ic.paid), 0)} />
               ) : null
             })()}
             {prog === 'mog' && ms.data && (
@@ -573,6 +584,7 @@ function BatchProgramPage({ prog }: { prog: BatchProg }) {
                   { name: 'Bought this batch', value: sel.single, color: C.info, onClick: () => open(sel, 'single', 'Bought this batch') },
                   { name: '6-month edition', value: sel.e6, color: C.e6, onClick: () => open(sel, 'e6', '6-month edition') },
                   { name: '1-year edition', value: sel.e1, color: C.e1, onClick: () => open(sel, 'e1', '1-year edition') },
+                  ...(sel.ic_free ? [{ name: 'Inner Circle (free)', value: sel.ic_free, color: C.ic, onClick: () => people.openAt(icAsks(sel.batch, sel.ic_free!, 0).slice(0, 1), 0) }] : []),
                 ]}
               />
               <div className="mg-row-title">Have they taken the Academy (MAA)?</div>
@@ -691,6 +703,7 @@ function BatchProgramPage({ prog }: { prog: BatchProg }) {
                   { name: 'Single batch', color: C.info },
                   { name: '6-month edition', color: C.e6 },
                   { name: '1-year edition', color: C.e1 },
+                  ...(prog === 'ss' ? [{ name: 'Inner Circle (free)', color: C.ic }] : []),
                 ]}
                 bars={all.map((b) => ({
                   label: `${U[0]}${b.batch}`,
@@ -700,6 +713,7 @@ function BatchProgramPage({ prog }: { prog: BatchProg }) {
                     { value: b.single, color: C.info, name: 'Single batch' },
                     { value: b.e6, color: C.e6, name: '6-month edition' },
                     { value: b.e1, color: C.e1, name: '1-year edition' },
+                    { value: b.ic_free ?? 0, color: C.ic, name: 'Inner Circle (free)' },
                   ],
                 }))}
               />
@@ -713,6 +727,7 @@ function BatchProgramPage({ prog }: { prog: BatchProg }) {
                       <th className="num">Change</th>
                       <th className="num" title="First purchase ever is this batch: never bought anything from us before">New</th>
                       <th className="num" title="Had bought from us before this batch (an earlier batch or any other course)">Old</th>
+                      {prog === 'ss' && <th className="num" title="Inner Circle members with free access (counted in Participants and Old)">Inner Circle</th>}
                       <th className="num" title="Old people who were in the previous batch too (and the % of the previous batch)">Prev batch carried forward</th>
                       <th className="num" title={`Old, not in the previous batch, but in an earlier ${P.name} batch`}>Came back (earlier {P.short} batch)</th>
                       <th className="num" title={`Old, first time in ${P.name}: bought another course from us before`}>From other courses</th>
@@ -785,6 +800,7 @@ function BatchProgramPage({ prog }: { prog: BatchProg }) {
                           <td className="num">
                             {num(b.returning, () => newOld(1))} <span className="muted small">{pct(b.returning, b.participants)}%</span>
                           </td>
+                          {prog === 'ss' && <td className="num">{b.ic_free ? num(b.ic_free, () => people.openAt(icAsks(b.batch, b.ic_free!, 0).slice(0, 1), 0)) : '0'}</td>}
                           <td className="num">
                             {p ? (
                               <>

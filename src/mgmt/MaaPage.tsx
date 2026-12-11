@@ -68,7 +68,19 @@ export function MaaPage() {
       ],
       at,
     )
-  const ssb = useRpc<{ batches: { batch: number; close: string | null; participants: number; academy: number }[] }>('mgmt_batches', { p_prog: 'ss' }, [])
+  const ssb0 = useRpc<{ batches: { batch: number; close: string | null; participants: number; academy: number }[] }>('mgmt_batches', { p_prog: 'ss' }, [])
+  // Inner Circle members with free access count as Sampann Sadhana participants (same as the Sampann Sadhana report)
+  const ssic = useRpc<{ batch: number; free: number; free_maa: number }[]>('mgmt_ss_ic', {}, [])
+  const ssb = {
+    data: ssb0.data
+      ? {
+          batches: ssb0.data.batches.map((b) => {
+            const ic = ssic.data?.find((x) => x.batch === b.batch)
+            return ic ? { ...b, participants: b.participants + ic.free, academy: b.academy + (ic.free_maa ?? 0) } : b
+          }),
+        }
+      : null,
+  }
   const people = usePeople()
   const [pick, setPick] = useState<string | null>(null)
 
@@ -405,7 +417,7 @@ export function MaaPage() {
           )}
 
           <div style={{ marginTop: 16 }}>
-            <Panel title="Sampann Sadhana batches: took MAA or not" hint="Of each batch's participants, how many have taken MAA and how many haven't. Click a number for the people">
+            <Panel title="Sampann Sadhana batches: took MAA or not" hint="Of each batch's participants (Inner Circle members with free access included), how many have taken MAA and how many haven't. Click a number for the people">
               {!ssb.data ? (
                 <div className="empty">Loading…</div>
               ) : (
