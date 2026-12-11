@@ -410,7 +410,25 @@ function BatchProgramPage({ prog }: { prog: BatchProg }) {
             <>
 
           <div className="stat-grid">
-            <StatCard icon={Users} tone="brand" value={n(sel.participants)} label="Participants" hint={`${n(sel.single)} batch · ${n(sel.e6 + sel.e1)} editions`} onClick={() => open(sel, 'all', 'Participants')} />
+            {(() => {
+              // Participants = bought the batch + on a 6-month / 1-year edition + Inner Circle members with free access
+              const ic = prog === 'ss' ? sic.data?.find((x) => x.batch === sel.batch) : undefined
+              const icFree = ic?.free ?? 0
+              return (
+                <StatCard
+                  icon={Users}
+                  tone="brand"
+                  value={n(sel.participants + icFree)}
+                  label="Participants"
+                  hint={`${n(sel.single)} batch · ${n(sel.e6 + sel.e1)} editions${ic ? ` · ${n(icFree)} Inner Circle` : ''}`}
+                  onClick={() =>
+                    ic
+                      ? people.openAt([ask(sel, 'all', 'Participants: batch + editions', 'Batch + editions', sel.participants), ...icAsks(sel.batch, ic.free, ic.paid).slice(0, 1)], 0)
+                      : open(sel, 'all', 'Participants')
+                  }
+                />
+              )
+            })()}
             <StatCard icon={UserPlus} tone="success" value={n(sel.new)} label="New to Manifest Anything" hint={`first purchase ever, in this batch · ${pct(sel.new, sel.participants)}%`} onClick={() =>
                 openSides(sel, [
                   ['new', 'New to Manifest Anything (first purchase ever)', 'New', sel.new],
