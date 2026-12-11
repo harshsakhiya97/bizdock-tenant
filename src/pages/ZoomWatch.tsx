@@ -6,7 +6,7 @@ import { Md } from '@/ai/AiInsights'
 import { Tabs } from '@/components/ui'
 import { TranscriptList } from '@/zoom/RecordingPanel'
 
-type Watch = { title: string | null; recorded_at: string | null; duration_sec: number | null; video_url: string | null; audio_url: string | null; summary: string | null; transcript: string | null; notes?: string | null; show?: { video: boolean; summary: boolean; notes: boolean; transcript: boolean } }
+type Watch = { title: string | null; recorded_at: string | null; duration_sec: number | null; video_url: string | null; audio_url: string | null; summary: string | null; transcript: string | null; notes?: string | null; show?: { video: boolean; summary: boolean; notes: boolean; transcript: boolean }; allow_download?: boolean }
 
 /** <app>/zoom/<meeting-id>: a Zoom meeting's / webinar's recording, for anyone with the link (no login) */
 export function ZoomWatchPage() {
@@ -51,6 +51,13 @@ export function ZoomWatchPage() {
               const tabs = [show.summary && 'AI Summary', show.notes && 'Notes', show.transcript && 'Transcript'].filter(Boolean) as string[]
               const media = show.video && (rec.video_url || rec.audio_url)
               const current = tabs.includes(tab) ? tab : tabs[0]
+              // a share link without Allow download: no Download in the player's menu, no right-click Save
+              const noDl = rec.show ? !rec.allow_download : false
+              const player = rec.video_url ? (
+                <video className="watch-media" src={rec.video_url} controls playsInline preload="metadata" {...(noDl ? { controlsList: 'nodownload', onContextMenu: (e: React.MouseEvent) => e.preventDefault() } : {})} />
+              ) : (
+                <audio className="watch-media" src={rec.audio_url!} controls preload="metadata" {...(noDl ? { controlsList: 'nodownload', onContextMenu: (e: React.MouseEvent) => e.preventDefault() } : {})} />
+              )
               const side = tabs.length > 0 && (
                 <div className="watch-side">
                   {tabs.length > 1 ? <Tabs tabs={tabs} value={current} onChange={setTab} /> : <b>{tabs[0]}</b>}
@@ -70,11 +77,11 @@ export function ZoomWatchPage() {
               // the video on the left, the rest on the right (below it on a phone); one of them alone takes the full width
               return media && side ? (
                 <div className="watch-grid">
-                  <div>{rec.video_url ? <video className="watch-media" src={rec.video_url} controls playsInline preload="metadata" /> : <audio className="watch-media" src={rec.audio_url!} controls preload="metadata" />}</div>
+                  <div>{player}</div>
                   {side}
                 </div>
               ) : media ? (
-                rec.video_url ? <video className="watch-media" src={rec.video_url} controls playsInline preload="metadata" /> : <audio className="watch-media" src={rec.audio_url!} controls preload="metadata" />
+                player
               ) : (
                 <div className="watch-solo">{side}</div>
               )

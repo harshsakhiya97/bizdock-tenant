@@ -29,6 +29,7 @@ export function ShareLinkModal({ open, onClose, recordingId, title }: { open: bo
   const [expiry, setExpiry] = useState('all')
   const [until, setUntil] = useState('')
   const [show, setShow] = useState<Record<ShowKey, boolean>>({ video: true, summary: false, notes: false, transcript: false })
+  const [download, setDownload] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [url, setUrl] = useState<string | null>(null)
@@ -38,6 +39,7 @@ export function ShareLinkModal({ open, onClose, recordingId, title }: { open: bo
     if (!open) return
     setExpiry('all')
     setUntil('')
+    setDownload(false)
     setShow({ video: true, summary: false, notes: false, transcript: false })
     setError(null)
     setUrl(null)
@@ -77,6 +79,7 @@ export function ShareLinkModal({ open, onClose, recordingId, title }: { open: bo
         show_summary: show.summary,
         show_notes: show.notes,
         show_transcript: show.transcript,
+        allow_download: show.video && download,
       })
       .select('token')
       .single()
@@ -127,7 +130,7 @@ export function ShareLinkModal({ open, onClose, recordingId, title }: { open: bo
             {SHOW.filter((s) => show[s.key])
               .map((s) => s.label)
               .join(', ')}
-            .
+            {show.video ? (download ? ' · download allowed' : ' · no download') : ''}.
           </Hint>
         </div>
       ) : (
@@ -151,6 +154,9 @@ export function ShareLinkModal({ open, onClose, recordingId, title }: { open: bo
               ))}
             </div>
           </div>
+          {show.video && (
+            <Checkbox id="share-download" label="Allow download" description="Off: the video player has no Download option." checked={download} onChange={setDownload} />
+          )}
           {error && <div className="alert alert-error small">{error}</div>}
         </div>
       )}
