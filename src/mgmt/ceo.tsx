@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
-import { ArrowDownRight, ArrowUpRight, Minus, Users, Workflow } from 'lucide-react'
-import { n, runAsWorkflow } from './parts'
+import { ArrowDownRight, ArrowUpRight, ChevronRight, Minus, Users, Workflow } from 'lucide-react'
+import { n, rs, runAsWorkflow } from './parts'
 
 /** Reports: Classic (all the boxes) or New (beta), the CEO view a founder gets in 30 seconds. Kept per browser. */
 export type View = 'classic' | 'beta'
@@ -122,6 +122,49 @@ export function CeoFacts({ groups }: { groups: { title: string; lines: ReactNode
 }
 
 export type Action = { text: ReactNode; count: number; go: () => void; tone?: Health }
+export type NumRow = { v: number | string; label: ReactNode; go?: () => void; money?: boolean }
+/** every number of the classic view: closed by default; opens as tabs, each a list of number + short label (numbers click through to the people) */
+export function CeoNumbers({ title = 'All numbers', groups }: { title?: string; groups: { title: string; rows: (NumRow | false | null | undefined)[] }[] }) {
+  const [open, setOpen] = useState(false)
+  const [tab, setTab] = useState(0)
+  const gs = groups.map((g) => ({ title: g.title, rows: g.rows.filter(Boolean) as NumRow[] })).filter((g) => g.rows.length)
+  if (!gs.length) return null
+  const g = gs[Math.min(tab, gs.length - 1)]
+  const count = gs.reduce((t, x) => t + x.rows.length, 0)
+  return (
+    <section className="ceo-block ceo-nums">
+      <button type="button" className="ceo-nums-head" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
+        <ChevronRight size={18} className={open ? 'is-open' : undefined} />
+        <span className="ceo-nums-title">{title}</span>
+        <span className="muted small">{open ? 'Hide' : `${count} numbers, click to open`}</span>
+      </button>
+      {open && (
+        <>
+          <div className="ceo-nums-tabs">
+            {gs.map((x, i) => (
+              <button key={x.title} type="button" className={x === g ? 'is-active' : undefined} onClick={() => setTab(i)}>
+                {x.title}
+              </button>
+            ))}
+          </div>
+          <div className="ceo-nums-list">
+            {g.rows.map((r, i) => {
+              const t = typeof r.v === 'number' ? (r.money ? rs(r.v) : n(r.v)) : r.v
+              const click = r.go && r.v !== 0 ? r.go : undefined
+              return (
+                <div key={i} className={`ceo-num-row${click ? ' is-clickable' : ''}`} onClick={click} title={click ? 'Click for the people' : undefined}>
+                  <b>{t}</b>
+                  <span>{r.label}</span>
+                </div>
+              )
+            })}
+          </div>
+        </>
+      )}
+    </section>
+  )
+}
+
 /** what to do now: who, how many, see them, or start a workflow for them */
 export function CeoActions({ actions }: { actions: Action[] }) {
   const shown = actions.filter((a) => a.count > 0)

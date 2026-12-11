@@ -1,7 +1,7 @@
 import { BookOpen, CreditCard, IndianRupee, Repeat, Ticket, UserPlus, Users } from 'lucide-react'
 import { useState } from 'react'
 import { PageHead } from '@/components/ui'
-import { CeoActions, CeoBlock, CeoFacts, CeoHead, CeoTiles, ViewToggle, useReportView, type Health } from './ceo'
+import { CeoActions, CeoBlock, CeoNumbers, CeoHead, CeoTiles, ViewToggle, useReportView, type Health } from './ceo'
 import { downloadCsv } from '@/lib/csv'
 import { Bars, C, change, day, monthName, n, Num, Panel, pct, rs, ShareBar, StatCard, Story, usePeople, useRpc, type Ask, type Point } from './parts'
 
@@ -187,39 +187,44 @@ export function GroupPage({ group, title, subtitle, unit, byRevenue }: { group: 
                       }))}
                     />
                   </CeoBlock>
-                  <CeoBlock title="Everything, in short">
-                    <CeoFacts
-                      groups={[
-                        {
-                          title: 'People',
-                          lines: [
-                            <><Num v={data.people} go={() => everyone(0)} /> people: <Num v={data.new} go={() => everyone(1)} /> new to us, <Num v={data.old} go={() => everyone(2)} /> bought from us before; <Num v={data.repeat} go={() => everyone(3)} /> came to 2 or more.</>,
-                            <>Where they came from: {SOURCES.map((s, i) => <span key={s.key}>{i ? ', ' : ''}{s.tab} <Num v={data.src[s.key]} go={() => sources(i)} /></span>)}.</>,
-                          ],
-                        },
-                        {
-                          title: 'Money',
-                          lines: [
-                            <><Num v={data.revenue} money go={() => everyone(0)} /> in all{bestMoney ? <>; most from {bestMoney.name} (<Num v={bestMoney.revenue} money go={() => paid(bestMoney)} />)</> : null}.</>,
-                            ...(xr.data ? [<><Num v={xr.data.failed} go={() => people.open(grx('failed', 'Failed payments'))} /> tried to pay and did not; <Num v={xr.data.coupons} go={() => people.open(grx('coupon', 'Used a coupon'))} /> purchases used a coupon.</>] : []),
-                          ],
-                        },
-                        {
-                          title: `Top ${units}`,
-                          lines: [...courses]
-                            .sort((a, b) => b.buyers - a.buyers)
-                            .slice(0, 5)
-                            .map((c) => (
-                              <>{c.name}: <Num v={c.buyers} go={() => course(c, 0)} /> buyers, <Num v={c.new} go={() => course(c, 1)} /> new, <Num v={c.revenue} money go={() => paid(c)} />.</>
-                            )),
-                        },
-                        {
-                          title: 'When they buy',
-                          lines: xr.data && (group === 'dm' || group === 'as') ? [<><Num v={xr.data.t1} go={() => timing(0)} /> in the last 7 days of a sale, <Num v={xr.data.t2} go={() => timing(1)} /> 8 to 30 days before, <Num v={xr.data.t3} go={() => timing(2)} /> earlier.</>] : [],
-                        },
-                      ]}
-                    />
-                  </CeoBlock>
+                  <CeoNumbers
+                    groups={[
+                      {
+                        title: 'People',
+                        rows: [
+                          { v: data.people, label: 'people', go: () => everyone(0) },
+                          { v: data.new, label: 'new to us', go: () => everyone(1) },
+                          { v: data.old, label: 'bought from us before', go: () => everyone(2) },
+                          { v: data.repeat, label: `came to 2 or more ${units}`, go: () => everyone(3) },
+                          ...SOURCES.map((s, i) => ({ v: data.src[s.key], label: `came from ${s.tab}`, go: () => sources(i) })),
+                        ],
+                      },
+                      {
+                        title: 'Money',
+                        rows: [
+                          { v: data.revenue, money: true, label: 'in all', go: () => everyone(0) },
+                          !!bestMoney && { v: bestMoney!.revenue, money: true, label: `from ${bestMoney!.name}, the most`, go: () => paid(bestMoney!) },
+                          !!xr.data && { v: xr.data!.failed, label: 'tried to pay and did not', go: () => people.open(grx('failed', 'Failed payments')) },
+                          !!xr.data && { v: xr.data!.coupons, label: 'purchases used a coupon', go: () => people.open(grx('coupon', 'Used a coupon')) },
+                        ],
+                      },
+                      {
+                        title: `Top ${units}`,
+                        rows: [...courses].sort((a, b) => b.buyers - a.buyers).slice(0, 8).map((c) => ({ v: c.buyers, label: `${c.name} · ${n(c.new)} new · ${rs(c.revenue)}`, go: () => course(c, 0) })),
+                      },
+                      {
+                        title: 'When they buy',
+                        rows:
+                          xr.data && (group === 'dm' || group === 'as')
+                            ? [
+                                { v: xr.data.t1, label: 'in the last 7 days of a sale', go: () => timing(0) },
+                                { v: xr.data.t2, label: '8 to 30 days before', go: () => timing(1) },
+                                { v: xr.data.t3, label: 'earlier', go: () => timing(2) },
+                              ]
+                            : [],
+                      },
+                    ]}
+                  />
                 </>
               )
             })()

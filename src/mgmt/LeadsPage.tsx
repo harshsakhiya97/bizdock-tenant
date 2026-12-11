@@ -1,6 +1,6 @@
 import { UserCheck, UserX, Users } from 'lucide-react'
 import { PageHead } from '@/components/ui'
-import { CeoActions, CeoBlock, CeoFacts, CeoHead, CeoTiles, ViewToggle, useReportView, type Health } from './ceo'
+import { CeoActions, CeoBlock, CeoNumbers, CeoHead, CeoTiles, ViewToggle, useReportView, type Health } from './ceo'
 import { downloadCsv } from '@/lib/csv'
 import { Bars, C, change, monthName, n, Num, Panel, pct, StatCard, Story, usePeople, useRpc, type Ask, type Point } from './parts'
 
@@ -136,18 +136,18 @@ export function LeadsPage() {
                       }))}
                     />
                   </CeoBlock>
-                  <CeoBlock title="Everything, in short">
-                    <CeoFacts
-                      groups={[
-                        {
-                          title: 'By source',
-                          lines: data.sources.map((s) => (
-                            <>{s.name}: <Num v={s.leads} go={() => source(s, 0)} /> leads, <Num v={s.customers} go={() => source(s, 1)} /> bought ({pct(s.customers, s.leads)}%).</>
-                          )),
-                        },
-                      ]}
-                    />
-                  </CeoBlock>
+                  <CeoNumbers
+                    groups={[
+                      {
+                        title: 'By source',
+                        rows: data.sources.map((s) => ({ v: s.leads, label: `${s.name} · ${n(s.customers)} bought (${pct(s.customers, s.leads)}%)`, go: () => source(s, 0) })),
+                      },
+                      {
+                        title: 'By month',
+                        rows: [...data.months].reverse().slice(0, 12).map((m) => ({ v: m.leads, label: `${monthName(m.m)} · ${n(m.customers)} bought (${pct(m.customers, m.leads)}%)`, go: () => month(m, 0) })),
+                      },
+                    ]}
+                  />
                 </>
               )
             })()

@@ -1,6 +1,6 @@
 import { CalendarClock, CalendarX2, GraduationCap, Hourglass, IndianRupee, Repeat, UserCheck, Users, Wallet } from 'lucide-react'
 import { PageHead } from '@/components/ui'
-import { CeoActions, CeoBlock, CeoFacts, CeoHead, CeoTiles, ViewToggle, useReportView, type Health } from './ceo'
+import { CeoActions, CeoBlock, CeoNumbers, CeoHead, CeoTiles, ViewToggle, useReportView, type Health } from './ceo'
 import { downloadCsv } from '@/lib/csv'
 import { Bars, C, monthName, n, Num, Panel, pct, rs, ShareBar, StatCard, Story, usePeople, useRpc, type Ask, type Point } from './parts'
 
@@ -220,41 +220,49 @@ export function IcPage() {
                       }))}
                     />
                   </CeoBlock>
-                  <CeoBlock title="Everything about Inner Circle, in short">
-                    <CeoFacts
-                      groups={[
-                        {
-                          title: 'Members',
-                          lines: [
-                            <><Num v={data.total} go={() => members(0)} /> ever joined; <Num v={data.active} go={() => members(1)} /> active today; <Num v={data.renewed} go={() => members(2)} /> are in their second year or more.</>,
-                            <><Num v={data.ended} go={() => members(3)} /> ended without renewing; <Num v={data.starts_later ?? 0} go={() => members(4)} /> start later.</>,
-                          ],
-                        },
-                        {
-                          title: 'Money',
-                          lines: [
-                            <>Billed <Num v={data.billed} money go={() => members(0)} />, paid <Num v={data.paid} money go={() => money(1)} />, still to collect <Num v={data.pending} money go={() => money(0)} />.</>,
-                            <><Num v={data.full} go={() => money(1)} /> paid in full, <Num v={data.part} go={() => money(2)} /> paid part, <Num v={data.none} go={() => money(3)} /> paid nothing yet, <Num v={data.zero ?? 0} go={() => money(4)} /> had no charge.</>,
-                            ...(xr.data
-                              ? [<>How old the money to collect is: {AGES.map((a, i) => <span key={a.k}>{i ? ', ' : ''}{a.name.toLowerCase()} <Num v={xr.data![`${a.k}_rs`]} money go={() => people.open({ title: `Inner Circle · pending · ${a.name.toLowerCase()}`, kind: 'icx', b: a.k, dateLabel: 'Joined' })} /></span>)}.</>]
-                              : []),
-                          ],
-                        },
-                        {
-                          title: 'Where they came from',
-                          lines: [<>{SOURCES.map((s, i) => <span key={s.key}>{i ? ', ' : ''}{s.name.toLowerCase()} <Num v={data[s.key]} go={() => sources(i)} /></span>)}.</>],
-                        },
-                        {
-                          title: 'Renewals',
-                          lines: [
-                            <>Of <Num v={data.term_over} go={() => renewal(0)} /> whose first year is over, <Num v={data.term_over_renewed} go={() => renewal(0)} /> renewed and <Num v={data.term_over - data.term_over_renewed} go={() => renewal(1)} /> did not.</>,
-                            <>Ending: <Num v={data.expiring30} go={() => ending(0)} /> in 30 days, <Num v={data.expiring90} go={() => ending(1)} /> in 3 months, <Num v={data.expiring180} go={() => ending(2)} /> in 6 months.</>,
-                            <><Num v={data.upsell} go={upsell} /> active MAA members don&apos;t have Inner Circle yet.</>,
-                          ],
-                        },
-                      ]}
-                    />
-                  </CeoBlock>
+                  <CeoNumbers
+                    groups={[
+                      {
+                        title: 'Members',
+                        rows: [
+                          { v: data.total, label: 'ever joined', go: () => members(0) },
+                          { v: data.active, label: 'active today', go: () => members(1) },
+                          { v: data.renewed, label: 'in their second year or more', go: () => members(2) },
+                          { v: data.ended, label: 'ended without renewing', go: () => members(3) },
+                          { v: data.starts_later ?? 0, label: 'paid, membership starts later', go: () => members(4) },
+                          ...SOURCES.map((s, i) => ({ v: data[s.key], label: s.name.toLowerCase(), go: () => sources(i) })),
+                        ],
+                      },
+                      {
+                        title: 'Money',
+                        rows: [
+                          { v: data.billed, money: true, label: 'billed', go: () => members(0) },
+                          { v: data.paid, money: true, label: 'paid', go: () => money(1) },
+                          { v: data.pending, money: true, label: 'still to collect', go: () => money(0) },
+                          { v: data.full, label: 'paid in full', go: () => money(1) },
+                          { v: data.part, label: 'paid part', go: () => money(2) },
+                          { v: data.none, label: 'paid nothing yet', go: () => money(3) },
+                          { v: data.zero ?? 0, label: 'had no charge', go: () => money(4) },
+                        ],
+                      },
+                      {
+                        title: 'Money to collect, by age',
+                        rows: xr.data ? AGES.map((a) => ({ v: Number(xr.data![`${a.k}_rs`]), money: true, label: a.name.toLowerCase(), go: () => people.open({ title: `Inner Circle · pending · ${a.name.toLowerCase()}`, kind: 'icx', b: a.k, dateLabel: 'Joined' }) })) : [],
+                      },
+                      {
+                        title: 'Renewals',
+                        rows: [
+                          { v: data.term_over, label: 'first year is over', go: () => renewal(0) },
+                          { v: data.term_over_renewed, label: 'of them renewed', go: () => renewal(0) },
+                          { v: data.term_over - data.term_over_renewed, label: 'of them did not renew', go: () => renewal(1) },
+                          { v: data.expiring30, label: 'end in 30 days', go: () => ending(0) },
+                          { v: data.expiring90, label: 'end in 3 months', go: () => ending(1) },
+                          { v: data.expiring180, label: 'end in 6 months', go: () => ending(2) },
+                          { v: data.upsell, label: "active MAA members without Inner Circle", go: upsell },
+                        ],
+                      },
+                    ]}
+                  />
                 </>
               )
             })()

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { CalendarClock, CalendarX2, Crown, GraduationCap, IndianRupee, Repeat, Sparkles, Target, UserCheck, UserPlus, Users, Wallet } from 'lucide-react'
 import { PageHead } from '@/components/ui'
-import { CeoActions, CeoBlock, CeoFacts, CeoHead, CeoTiles, ViewToggle, useReportView, vsWords, type Health } from './ceo'
+import { CeoActions, CeoBlock, CeoNumbers, CeoHead, CeoTiles, ViewToggle, useReportView, vsWords, type Health } from './ceo'
 import { downloadCsv } from '@/lib/csv'
 import { addDays, Bars, C, change, monthName, n, Num, Panel, pct, rs, ShareBar, StatCard, Story, usePeople, useRpc, type Ask, type Point } from './parts'
 
@@ -257,41 +257,56 @@ export function MaaPage() {
                       }))}
                     />
                   </CeoBlock>
-                  <CeoBlock title="Everything about MAA, in short">
-                    <CeoFacts
-                      groups={[
-                        {
-                          title: `Joined in ${monthName(sel.m)}`,
-                          lines: [
-                            <><Num v={sel.joined} go={() => sources(sel, 0)} /> joined: <Num v={sel.joined - sel.free} go={() => paidFree(sel, 0)} /> paid, <Num v={sel.free} go={() => paidFree(sel, 1)} /> got it free.</>,
-                            <>Where from: {SOURCES.map((s, i) => <span key={s.key}>{i ? ', ' : ''}{s.tab} <Num v={sel[s.key]} go={() => sources(sel, i + 1)} /></span>)}.</>,
-                            <>Joining money: <Num v={sel.first_revenue} money go={() => paidFree(sel, 0)} />.</>,
-                            <><Num v={sel.inner ?? 0} go={() => inner(sel, 1)} /> of them already have Inner Circle; <Num v={sel.joined - (sel.inner ?? 0)} go={() => inner(sel, 0)} /> don&apos;t.</>,
-                            ...(xm ? [<>Academy money in {monthName(sel.m)}: <Num v={Number(xm.new_rs)} money go={() => newRen(xm, 0)} /> from new members, <Num v={Number(xm.ren_rs)} money go={() => newRen(xm, 1)} /> from renewals.</>] : []),
-                          ],
-                        },
-                        {
-                          title: 'Members',
-                          lines: [
-                            <><Num v={data.active} go={() => everyone(0)} /> active today, out of <Num v={data.total} go={() => everyone(1)} /> who ever joined.</>,
-                            <>Of <Num v={data.term_over} go={() => termOver(0)} /> whose first year is over, <Num v={data.term_over_renewed} go={() => termOver(0)} /> renewed and <Num v={data.term_over - data.term_over_renewed} go={() => termOver(1)} /> did not.</>,
-                            <>Ending soon: <Num v={data.expiring30} go={() => ending(0)} /> in 30 days, <Num v={data.expiring90} go={() => ending(1)} /> in 3 months, <Num v={data.expiring180 ?? 0} go={() => ending(2)} /> in 6 months.</>,
-                            ...(xr.data ? [<>If they all renew at their last price: <Num v={xr.data.due30_rs} money go={() => ending(0)} /> in 30 days, <Num v={xr.data.due90_rs} money go={() => ending(1)} /> in 3 months.</>] : []),
-                          ],
-                        },
-                        {
-                          title: 'This month so far',
-                          lines:
-                            target && cur && lastFull
-                              ? [
-                                  <><Num v={target.soFar} go={() => sources(cur, 0)} /> joined so far; {monthName(lastFull.m)} had <Num v={target.sameDayLast} go={sameDayList} /> by the same day and <Num v={lastFull.joined} go={() => sources(lastFull, 0)} /> in all.</>,
-                                  <>To beat {monthName(lastFull.m)}: about <b>{n(target.needPerDay)} a day</b> for the {target.left} days left.</>,
-                                ]
-                              : [],
-                        },
-                      ]}
-                    />
-                  </CeoBlock>
+                  <CeoNumbers
+                    groups={[
+                      {
+                        title: `Joined in ${monthName(sel.m)}`,
+                        rows: [
+                          { v: sel.joined, label: 'joined', go: () => sources(sel, 0) },
+                          { v: sel.joined - sel.free, label: 'paid', go: () => paidFree(sel, 0) },
+                          { v: sel.free, label: 'got it free', go: () => paidFree(sel, 1) },
+                          ...SOURCES.map((s, i) => ({ v: sel[s.key], label: `from ${s.tab}`, go: () => sources(sel, i + 1) })),
+                          { v: sel.first_revenue, money: true, label: 'joining money', go: () => paidFree(sel, 0) },
+                          { v: sel.inner ?? 0, label: 'already have Inner Circle', go: () => inner(sel, 1) },
+                          { v: sel.joined - (sel.inner ?? 0), label: 'no Inner Circle yet', go: () => inner(sel, 0) },
+                          !!xm && { v: Number(xm.new_rs), money: true, label: 'Academy money from new members', go: () => newRen(xm, 0) },
+                          !!xm && { v: Number(xm.ren_rs), money: true, label: 'Academy money from renewals', go: () => newRen(xm, 1) },
+                        ],
+                      },
+                      {
+                        title: 'Members',
+                        rows: [
+                          { v: data.active, label: 'active today', go: () => everyone(0) },
+                          { v: data.total, label: 'ever joined', go: () => everyone(1) },
+                          { v: data.term_over, label: 'first year is over', go: () => termOver(0) },
+                          { v: data.term_over_renewed, label: 'of them renewed', go: () => termOver(0) },
+                          { v: data.term_over - data.term_over_renewed, label: 'of them did not renew', go: () => termOver(1) },
+                        ],
+                      },
+                      {
+                        title: 'Ending soon',
+                        rows: [
+                          { v: data.expiring30, label: 'end in 30 days', go: () => ending(0) },
+                          { v: data.expiring90, label: 'end in 3 months', go: () => ending(1) },
+                          { v: data.expiring180 ?? 0, label: 'end in 6 months', go: () => ending(2) },
+                          !!xr.data && { v: xr.data!.due30_rs, money: true, label: 'if all renew at their last price, 30 days', go: () => ending(0) },
+                          !!xr.data && { v: xr.data!.due90_rs, money: true, label: 'if all renew at their last price, 3 months', go: () => ending(1) },
+                        ],
+                      },
+                      {
+                        title: 'This month so far',
+                        rows:
+                          target && cur && lastFull
+                            ? [
+                                { v: target.soFar, label: 'joined so far', go: () => sources(cur, 0) },
+                                { v: target.sameDayLast, label: `${monthName(lastFull.m)} had by the same day`, go: sameDayList },
+                                { v: lastFull.joined, label: `joined in all of ${monthName(lastFull.m)}`, go: () => sources(lastFull, 0) },
+                                { v: `${n(target.needPerDay)} a day`, label: `needed for ${target.left} days to beat ${monthName(lastFull.m)}` },
+                              ]
+                            : [],
+                      },
+                    ]}
+                  />
                 </>
               )
             })()

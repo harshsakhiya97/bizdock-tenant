@@ -1,6 +1,6 @@
 import { CalendarClock, CalendarX2, UserCheck, Wallet } from 'lucide-react'
 import { PageHead } from '@/components/ui'
-import { CeoActions, CeoBlock, CeoFacts, CeoHead, CeoTiles, ViewToggle, useReportView, type Health } from './ceo'
+import { CeoActions, CeoBlock, CeoNumbers, CeoHead, CeoTiles, ViewToggle, useReportView, type Health } from './ceo'
 import { downloadCsv } from '@/lib/csv'
 import { Bars, C, monthName, n, Num, Panel, pct, rs, StatCard, Story, usePeople, useRpc, type Ask, type Point } from './parts'
 
@@ -208,23 +208,22 @@ export function ExpiredPage() {
                       }))}
                     />
                   </CeoBlock>
-                  <CeoBlock title="Everything, in short">
-                    <CeoFacts
-                      groups={progsIn.map((p) => ({
-                        title: PROG[p.prog].name,
-                        lines: [
-                          <><Num v={p.active} go={() => active(p)} /> active now.</>,
-                          <>Ending: <Num v={p.ending30} go={() => ending(p, 0)} /> in 30 days, <Num v={p.ending90} go={() => ending(p, 1)} /> in 3 months, <Num v={p.ending180} go={() => ending(p, 2)} /> in 6 months.</>,
-                          ...(xr.data ? [<>Can earn from renewals: <Num v={Number(xr.data.risk[p.prog]?.r30 ?? 0)} money go={() => risk(p.prog, 'r30')} /> in 30 days, <Num v={Number(xr.data.risk[p.prog]?.r90 ?? 0)} money go={() => risk(p.prog, 'r90')} /> in 3 months.</>] : []),
-                          canComeBack(p.prog) ? (
-                            <><Num v={p.ended} go={() => ended(p, 0)} /> ended: <Num v={p.came_back} go={() => ended(p, 1)} /> came back ({pct(p.came_back, p.ended)}%), <Num v={p.not_back} go={() => ended(p, 2)} /> did not.</>
-                          ) : (
-                            <><Num v={p.ended} go={() => ended(p, 0)} /> ended without renewing.</>
-                          ),
-                        ],
-                      }))}
-                    />
-                  </CeoBlock>
+                  <CeoNumbers
+                    groups={progsIn.map((p) => ({
+                      title: PROG[p.prog].name,
+                      rows: [
+                        { v: p.active, label: 'active now', go: () => active(p) },
+                        { v: p.ending30, label: 'end in 30 days', go: () => ending(p, 0) },
+                        { v: p.ending90, label: 'end in 3 months', go: () => ending(p, 1) },
+                        { v: p.ending180, label: 'end in 6 months', go: () => ending(p, 2) },
+                        !!xr.data && { v: Number(xr.data!.risk[p.prog]?.r30 ?? 0), money: true, label: 'can earn from renewals, 30 days', go: () => risk(p.prog, 'r30') },
+                        !!xr.data && { v: Number(xr.data!.risk[p.prog]?.r90 ?? 0), money: true, label: 'can earn from renewals, 3 months', go: () => risk(p.prog, 'r90') },
+                        { v: p.ended, label: canComeBack(p.prog) ? 'ended' : 'ended without renewing', go: () => ended(p, 0) },
+                        canComeBack(p.prog) && { v: p.came_back, label: `came back (${pct(p.came_back, p.ended)}%)`, go: () => ended(p, 1) },
+                        canComeBack(p.prog) && { v: p.not_back, label: 'did not come back', go: () => ended(p, 2) },
+                      ],
+                    }))}
+                  />
                 </>
               )
             })()

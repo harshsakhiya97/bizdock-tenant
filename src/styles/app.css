@@ -2588,3 +2588,20 @@ tr.is-over td { box-shadow: inset 0 2px 0 var(--brand); }
 .ceo-fact-title { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--text-muted); margin-bottom: 6px; }
 .ceo-facts ul { margin: 0; padding-left: 18px; }
 .ceo-facts li { font-size: 14px; line-height: 1.55; margin-bottom: 4px; }
+
+/* Reports beta: All numbers (closed by default, tabs, number + label rows) */
+.ceo-nums { padding: 0; overflow: hidden; }
+.ceo-nums-head { display: flex; align-items: center; gap: 10px; width: 100%; padding: 16px 20px; background: none; border: 0; cursor: pointer; text-align: left; font: inherit; color: inherit; }
+.ceo-nums-head svg { transition: transform .15s; color: var(--text-muted); }
+.ceo-nums-head svg.is-open { transform: rotate(90deg); }
+.ceo-nums-title { font-size: 16px; font-weight: 700; flex: 1; }
+.ceo-nums-tabs { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 20px; border-bottom: 1px solid var(--line); }
+.ceo-nums-tabs button { background: none; border: 0; border-bottom: 2px solid transparent; padding: 8px 12px; font: inherit; font-size: 14px; font-weight: 600; color: var(--text-muted); cursor: pointer; margin-bottom: -1px; }
+.ceo-nums-tabs button.is-active { color: var(--brand); border-bottom-color: var(--brand); }
+.ceo-nums-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 0 32px; padding: 8px 20px 16px; }
+.ceo-num-row { display: grid; grid-template-columns: 110px 1fr; gap: 14px; align-items: baseline; padding: 9px 0; border-bottom: 1px dashed var(--line); }
+.ceo-num-row b { font-size: 18px; text-align: right; font-variant-numeric: tabular-nums; }
+.ceo-num-row span { font-size: 14px; color: var(--text-muted); }
+.ceo-num-row.is-clickable { cursor: pointer; }
+.ceo-num-row.is-clickable:hover b { color: var(--brand); text-decoration: underline; }
+.ceo-num-row.is-clickable:hover span { color: var(--text); }

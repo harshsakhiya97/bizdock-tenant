@@ -1,6 +1,6 @@
 import { Crown, DoorOpen, IndianRupee, Moon, Repeat, ShoppingBag, UserPlus, Users } from 'lucide-react'
 import { PageHead } from '@/components/ui'
-import { CeoActions, CeoBlock, CeoFacts, CeoHead, CeoTiles, ViewToggle, useReportView, type Health } from './ceo'
+import { CeoActions, CeoBlock, CeoNumbers, CeoHead, CeoTiles, ViewToggle, useReportView, type Health } from './ceo'
 import { downloadCsv } from '@/lib/csv'
 import { Bars, C, change, monthName, n, Num, Panel, pct, rs, StatCard, Story, usePeople, useRpc, type Point } from './parts'
 
@@ -132,37 +132,40 @@ export function GrowthPage() {
                       }))}
                     />
                   </CeoBlock>
-                  <CeoBlock title="Everything, in short">
-                    <CeoFacts
-                      groups={[
-                        {
-                          title: monthName(last.m),
-                          lines: [
-                            <><Num v={last.purchases} go={() => open(last.m, 'all')} /> course purchases by <Num v={last.people} go={() => open(last.m, 'all')} /> people: <Num v={last.new} go={() => open(last.m, 'new')} /> new, <Num v={last.repeat} go={() => open(last.m, 'repeat')} /> buying again.</>,
-                            <>Money: <Num v={last.revenue} money go={() => open(last.m, 'all')} />{xm ? <> (<Num v={Number(xm.new_rs)} money go={() => open(last.m, 'new')} /> from new people, <Num v={Number(xm.rep_rs)} money go={() => open(last.m, 'repeat')} /> from people buying again)</> : null}.</>,
-                            ...(before ? [<>{monthName(before.m)} had <Num v={before.new} go={() => open(before.m, 'new')} /> new people.</>] : []),
-                            <>Last 12 full months: <b>{n(yearNew)}</b> new customers.</>,
-                          ],
-                        },
-                        {
-                          title: 'All customers',
-                          lines: xr.data
-                            ? [
-                                <><Num v={xr.data.customers} go={() => gx('top20', 'Top 20 customers by spend')} /> customers have spent <b>{rs(xr.data.all_rs)}</b> with us.</>,
-                                <><Num v={xr.data.dormant} go={() => gx('dormant', 'Sleeping customers', 'Last bought')} /> are sleeping (nothing in 6 months); they spent <b>{rs(xr.data.dormant_rs)}</b> before.</>,
-                                <>The top 20 customers spent <Num v={xr.data.top20_rs} money go={() => gx('top20', 'Top 20 customers by spend')} /> ({pct(Number(xr.data.top20_rs), Number(xr.data.all_rs))}% of everything).</>,
-                              ]
-                            : [],
-                        },
-                        {
-                          title: 'The door: first course people buy',
-                          lines: (xr.data?.doors ?? []).slice(0, 6).map((d) => (
-                            <>{d.name}: <Num v={d.n} go={() => gx(`door:${d.name}`, `First course: ${d.name}`)} /> customers ({pct(d.n, xr.data!.customers)}%).</>
-                          )),
-                        },
-                      ]}
-                    />
-                  </CeoBlock>
+                  <CeoNumbers
+                    groups={[
+                      {
+                        title: monthName(last.m),
+                        rows: [
+                          { v: last.purchases, label: 'course purchases', go: () => open(last.m, 'all') },
+                          { v: last.people, label: 'people bought', go: () => open(last.m, 'all') },
+                          { v: last.new, label: 'new customers', go: () => open(last.m, 'new') },
+                          { v: last.repeat, label: 'buying again', go: () => open(last.m, 'repeat') },
+                          { v: last.revenue, money: true, label: 'money', go: () => open(last.m, 'all') },
+                          !!xm && { v: Number(xm.new_rs), money: true, label: 'from new people', go: () => open(last.m, 'new') },
+                          !!xm && { v: Number(xm.rep_rs), money: true, label: 'from people buying again', go: () => open(last.m, 'repeat') },
+                          !!before && { v: before!.new, label: `new customers in ${monthName(before!.m)}`, go: () => open(before!.m, 'new') },
+                          { v: yearNew, label: 'new customers, last 12 full months' },
+                        ],
+                      },
+                      {
+                        title: 'All customers',
+                        rows: xr.data
+                          ? [
+                              { v: xr.data.customers, label: 'customers' },
+                              { v: Number(xr.data.all_rs), money: true, label: 'spent with us in all' },
+                              { v: xr.data.dormant, label: 'sleeping (nothing in 6 months)', go: () => gx('dormant', 'Sleeping customers', 'Last bought') },
+                              { v: Number(xr.data.dormant_rs), money: true, label: 'what the sleeping ones spent before', go: () => gx('dormant', 'Sleeping customers', 'Last bought') },
+                              { v: Number(xr.data.top20_rs), money: true, label: `spent by the top 20 (${pct(Number(xr.data.top20_rs), Number(xr.data.all_rs))}%)`, go: () => gx('top20', 'Top 20 customers by spend') },
+                            ]
+                          : [],
+                      },
+                      {
+                        title: 'First course they buy',
+                        rows: (xr.data?.doors ?? []).slice(0, 8).map((d) => ({ v: d.n, label: `${d.name} (${pct(d.n, xr.data!.customers)}%)`, go: () => gx(`door:${d.name}`, `First course: ${d.name}`) })),
+                      },
+                    ]}
+                  />
                 </>
               )
             })()

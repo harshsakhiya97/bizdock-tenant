@@ -1,6 +1,6 @@
 import { CalendarDays, CreditCard, GraduationCap, IndianRupee, PhoneCall, Repeat, Sparkles, Ticket, UserMinus, UserPlus, Users } from 'lucide-react'
 import { PageHead } from '@/components/ui'
-import { CeoActions, CeoBlock, CeoFacts, CeoHead, CeoTiles, ViewToggle, useReportView, vsWords, type Health } from './ceo'
+import { CeoActions, CeoBlock, CeoNumbers, CeoHead, CeoTiles, ViewToggle, useReportView, vsWords, type Health } from './ceo'
 import { downloadCsv } from '@/lib/csv'
 import { addDays, Bars, C, change, day, n, Num, Panel, pct, rs, ShareBar, StatCard, Story, usePeople, useRpc, type Ask, type Point } from './parts'
 
@@ -221,41 +221,45 @@ export function ProductPage({ name, title, label, prev }: { name: string; title:
                       }))}
                     />
                   </CeoBlock>
-                  <CeoBlock title="Everything, in short">
-                    <CeoFacts
-                      groups={[
-                        {
-                          title: 'Buyers',
-                          lines: [
-                            <><Num v={data.buyers} go={() => buyers(0)} /> buyers: <Num v={data.new} go={() => buyers(1)} /> new to us, <Num v={data.old} go={() => buyers(2)} /> bought from us before.</>,
-                            <>Where they came from: {SOURCES.map((s, i) => <span key={s.key}>{i ? ', ' : ''}{s.tab} <Num v={data.src[s.key]} go={() => sources(i)} /></span>)}.</>,
-                            <><Num v={data.maa_now} go={() => maa(1)} /> are in MAA now; <Num v={data.no_maa} go={() => maa(0)} /> are not.</>,
-                          ],
-                        },
-                        {
-                          title: 'Money',
-                          lines: [
-                            <><Num v={data.revenue} money go={() => money(0)} /> from <Num v={data.paid} go={() => money(0)} /> paying buyers; <Num v={data.free} go={() => money(1)} /> got it free.</>,
-                            ...(xr.data
-                              ? [
-                                  <><Num v={xr.data.full} go={() => px('full', 'Paid full price')} /> paid full price{xr.data.full_price ? ` (${rs(xr.data.full_price)})` : ''}, <Num v={xr.data.discount} go={() => px('discount', 'Paid less than full price')} /> paid less; <Num v={xr.data.coupons} go={() => px('coupon', 'Used a coupon')} /> used a coupon; <Num v={xr.data.failed} go={() => px('failed', 'Failed payments')} /> tried and did not pay.</>,
-                                ]
-                              : []),
-                          ],
-                        },
-                        {
-                          title: prev ? `${prev.label} vs ${me}` : 'Compared',
-                          lines:
-                            cmp && prev
-                              ? [
-                                  <>First {cmp.k} days: <Num v={cmp.cur.n} go={() => both('by', `Bought in the first ${cmp.k} days`, 1, cmp.oldEnd, data.today, cmp.old.n, cmp.cur.n)} /> buyers now vs <Num v={cmp.old.n} go={() => both('by', `Bought in the first ${cmp.k} days`, 0, cmp.oldEnd, data.today, cmp.old.n, cmp.cur.n)} /> in {prev.label}.</>,
-                                  <>{prev.label} had <Num v={cmp.o.buyers} go={() => both('all', 'All buyers', 0, undefined, undefined, cmp.o.buyers, data.buyers)} /> buyers in all; <Num v={data.had_pvb} go={() => had('had_pvb', `Bought ${prev.label} too`)} /> of them have bought {me} so far.</>,
-                                ]
-                              : [],
-                        },
-                      ]}
-                    />
-                  </CeoBlock>
+                  <CeoNumbers
+                    groups={[
+                      {
+                        title: 'Buyers',
+                        rows: [
+                          { v: data.buyers, label: 'buyers', go: () => buyers(0) },
+                          { v: data.new, label: 'new to us', go: () => buyers(1) },
+                          { v: data.old, label: 'bought from us before', go: () => buyers(2) },
+                          ...SOURCES.map((s, i) => ({ v: data.src[s.key], label: `came from ${s.tab}`, go: () => sources(i) })),
+                          { v: data.maa_now, label: 'in MAA now', go: () => maa(1) },
+                          { v: data.no_maa, label: 'not in MAA', go: () => maa(0) },
+                        ],
+                      },
+                      {
+                        title: 'Money',
+                        rows: [
+                          { v: data.revenue, money: true, label: 'money', go: () => money(0) },
+                          { v: data.paid, label: 'paying buyers', go: () => money(0) },
+                          { v: data.free, label: 'got it free', go: () => money(1) },
+                          !!xr.data && { v: xr.data!.full, label: `paid full price${xr.data!.full_price ? ` (${rs(xr.data!.full_price)})` : ''}`, go: () => px('full', 'Paid full price') },
+                          !!xr.data && { v: xr.data!.discount, label: 'paid less than full price', go: () => px('discount', 'Paid less than full price') },
+                          !!xr.data && { v: xr.data!.coupons, label: 'used a coupon', go: () => px('coupon', 'Used a coupon') },
+                          !!xr.data && { v: xr.data!.failed, label: 'tried and did not pay', go: () => px('failed', 'Failed payments') },
+                        ],
+                      },
+                      {
+                        title: prev ? `${prev.label} vs ${me}` : 'Compared',
+                        rows:
+                          cmp && prev
+                            ? [
+                                { v: cmp.cur.n, label: `buyers in the first ${cmp.k} days, now`, go: () => both('by', `Bought in the first ${cmp.k} days`, 1, cmp.oldEnd, data.today, cmp.old.n, cmp.cur.n) },
+                                { v: cmp.old.n, label: `buyers in the first ${cmp.k} days, ${prev.label}`, go: () => both('by', `Bought in the first ${cmp.k} days`, 0, cmp.oldEnd, data.today, cmp.old.n, cmp.cur.n) },
+                                { v: cmp.o.buyers, label: `${prev.label} buyers in all`, go: () => both('all', 'All buyers', 0, undefined, undefined, cmp.o.buyers, data.buyers) },
+                                { v: data.had_pvb, label: `of them bought ${me} too`, go: () => had('had_pvb', `Bought ${prev.label} too`) },
+                              ]
+                            : [],
+                      },
+                    ]}
+                  />
                 </>
               )
             })()
