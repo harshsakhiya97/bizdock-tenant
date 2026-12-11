@@ -35,6 +35,7 @@ export function useRpc<T>(fn: string, args: Record<string, unknown>, deps: unkno
     let live = true
     setData(null)
     setError(null)
+    if (!fn) return
     // the reports are kept ready on the server (refreshed in the background): read the ready one
     const arg = Object.values(args)[0]
     const call = CACHED.includes(fn) && arg !== ''

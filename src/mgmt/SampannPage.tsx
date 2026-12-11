@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react'
-import { Target, Crown, GraduationCap, IndianRupee, Repeat, UserMinus, UserPlus, Users, Sparkles, CreditCard, Ticket, Gift, Wallet, HeartHandshake, Award } from 'lucide-react'
+import { Target, Crown, GraduationCap, IndianRupee, Repeat, UserMinus, UserPlus, Users, Sparkles, CreditCard, Ticket, Gift, Wallet, HeartHandshake, Award, Workflow } from 'lucide-react'
 import { PageHead } from '@/components/ui'
 import { earn, usePrices, CeoActions, CeoBlock, CeoNumbers, CeoHead, CeoTiles, ViewToggle, useReportView, vsWords, type Health } from './ceo'
 import { downloadCsv } from '@/lib/csv'
-import { addDays, Bars, C, change, day, n, Num, Panel, pct, rs, ShareBar, StatCard, Story, usePeople, useRpc, type Point } from './parts'
+import { addDays, Bars, C, change, day, monthName, n, Num, Panel, pct, rs, runAsWorkflow, ShareBar, StatCard, Story, usePeople, useRpc, type Ask, type Point } from './parts'
 
 type Batch = {
   batch: number
@@ -86,6 +86,17 @@ function BatchProgramPage({ prog }: { prog: BatchProg }) {
   const xr = useRpc<XData>('mgmt_x_batches', { p_prog: prog }, [prog])
   const [view, setView] = useReportView()
   const prices = usePrices()
+  // Magic of Gratitude only: people who were in Sampann Sadhana before their first MoG, and whether they came to an SS batch since
+  const ms = useRpc<MogSs>(prog === 'mog' ? 'mgmt_mog_ss' : '', {}, [prog])
+  const mssAsks = (m: string): Ask[] => {
+    const row = m === 'all' ? null : ms.data?.months.find((x) => x.m === m)
+    const t = (what: string) => `${m === 'all' ? '' : `MoG in ${monthName(m)} · `}${what}`
+    return [
+      { title: t('Were in Sampann Sadhana, no SS batch since'), kind: 'mss', a: m, b: 'stopped', dateLabel: 'First MoG', tab: 'Stopped', count: row ? row.stopped : ms.data?.stopped },
+      { title: t('Were in Sampann Sadhana, still coming'), kind: 'mss', a: m, b: 'continued', dateLabel: 'First MoG', tab: 'Still coming', count: row ? row.continued : (ms.data?.were ?? 0) - (ms.data?.stopped ?? 0) },
+      { title: t('Were in Sampann Sadhana before MoG'), kind: 'mss', a: m, b: 'all', dateLabel: 'First MoG', tab: 'All', count: row ? row.were : ms.data?.were },
+    ]
+  }
   const people = usePeople()
   const [pick, setPick] = useState<number | null>(null)
 
@@ -279,6 +290,7 @@ function BatchProgramPage({ prog }: { prog: BatchProg }) {
                       { text: <>in this batch have never taken the Academy (MAA). Offer it.</>, count: sel.participants - sel.academy, go: () => open(sel, 'no_academy', 'Never took MAA'), tone: 'good', earn: earn(sel.participants - sel.academy, prices.maa, 20, 'MAA') },
                       { text: <>in this batch don&apos;t have Inner Circle. Invite the most active ones.</>, count: sel.participants - (sel.inner ?? 0), go: () => open(sel, 'no_inner', 'No Inner Circle'), tone: 'good', earn: earn(sel.participants - (sel.inner ?? 0), prices.ic, 100, 'Inner Circle') },
                       { text: <>have only ever bought {P.name}. Show them Dark Meditation or Vision Board.</>, count: sel.only_ss, go: () => open(sel, 'only_ss', `Only ever bought ${P.name}`), tone: 'good', earn: earn(sel.only_ss, prices.dm, 10, 'Dark Meditation') },
+                      ...(prog === 'mog' && ms.data ? [{ text: <>were in Sampann Sadhana before Magic of Gratitude and have not come to any Sampann Sadhana batch since. Bring them back.</>, count: ms.data.stopped, go: () => people.openAt(mssAsks('all'), 0), tone: 'bad' as const, earn: earn(ms.data.stopped, prices.ss, 10, 'Sampann Sadhana again') }] : []),
                       { text: <>are new to Manifest Anything. Welcome them so they stay for the next batch.</>, count: sel.new, go: () => open(sel, 'new', 'New to Manifest Anything'), tone: 'good' },
                     ]}
                   />
@@ -302,6 +314,11 @@ function BatchProgramPage({ prog }: { prog: BatchProg }) {
                       }))}
                     />
                   </CeoBlock>
+                  {prog === 'mog' && ms.data && (
+                    <CeoBlock title="Were in Sampann Sadhana, then stopped after Magic of Gratitude">
+                      <MogSsBody d={ms.data} open={(m, at) => people.openAt(mssAsks(m), at)} />
+                    </CeoBlock>
+                  )}
                   <CeoNumbers
                     groups={[
                       {
@@ -769,11 +786,52 @@ function BatchProgramPage({ prog }: { prog: BatchProg }) {
               </div>
             </Panel>
           </div>
+          {prog === 'mog' && ms.data && (
+            <Panel title="Were in Sampann Sadhana, then stopped after Magic of Gratitude" hint="By the month of their first Magic of Gratitude. Click a bar or a number for the people">
+              <MogSsBody d={ms.data} open={(m, at) => people.openAt(mssAsks(m), at)} />
+            </Panel>
+          )}
             </>
           )}
         </>
       )}
       {people.modal}
+    </>
+  )
+}
+
+type MogSs = { were: number; stopped: number; months: { m: string; were: number; continued: number; stopped: number }[] }
+/** Magic of Gratitude: people who were in Sampann Sadhana before it, month by month: still coming to SS batches, or stopped */
+function MogSsBody({ d, open }: { d: MogSs; open: (m: string, at: number) => void }) {
+  return (
+    <>
+      <div className="mss-head">
+        <div>
+          <b className="mg-num" onClick={() => open('all', 2)}>{n(d.were)}</b> people were in Sampann Sadhana before their first Magic of Gratitude.{' '}
+          <b className="mg-num text-danger" onClick={() => open('all', 0)}>{n(d.stopped)}</b> ({pct(d.stopped, d.were)}%) have not come to any Sampann Sadhana batch since.
+        </div>
+        <button type="button" className="btn btn-sm" onClick={() => runAsWorkflow(() => open('all', 0))} title="Opens New workflow in a new tab, for the people who stopped">
+          <Workflow size={13} /> Workflow to bring them back
+        </button>
+      </div>
+      <Bars
+        legend={[
+          { name: 'Still coming to SS', color: C.e1 },
+          { name: 'Stopped SS', color: C.bad },
+        ]}
+        bars={d.months.map((m) => ({
+          label: monthName(m.m),
+          tip: `First MoG in ${monthName(m.m)}\n${n(m.were)} were in Sampann Sadhana before\n${n(m.continued)} still coming\n${n(m.stopped)} stopped (${pct(m.stopped, m.were)}%)\nClick for the people`,
+          onClick: () => open(m.m, 0),
+          parts: [
+            { value: m.continued, color: C.e1, name: 'Still coming to SS' },
+            { value: m.stopped, color: C.bad, name: 'Stopped SS' },
+          ],
+        }))}
+      />
+      <div className="muted small" style={{ marginTop: 8 }}>
+        Stopped = no Sampann Sadhana batch that started after their first Magic of Gratitude (6-month / 1-year plan members count as coming). Recent months have had only 1 or 2 batches since, so their numbers will still go down.
+      </div>
     </>
   )
 }
