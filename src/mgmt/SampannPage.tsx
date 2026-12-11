@@ -88,6 +88,13 @@ function BatchProgramPage({ prog }: { prog: BatchProg }) {
   const prices = usePrices()
   // Magic of Gratitude only: people who were in Sampann Sadhana before their first MoG, and whether they came to an SS batch since
   const ms = useRpc<MogSs>(prog === 'mog' ? 'mgmt_mog_ss' : '', {}, [prog])
+  // Sampann Sadhana only: Inner Circle members who had Inner Circle when the batch started (Inner Circle gives the batches free on TagMango)
+  const sic = useRpc<{ batch: number; ic: number; free: number; paid: number; linked: boolean | null }[]>(prog === 'ss' ? 'mgmt_ss_ic' : '', {}, [prog])
+  const icAsks = (batch: number, free: number, paid: number): Ask[] => [
+    { title: `${U} ${batch} · Inner Circle members, came free`, kind: 'ssic', a: String(batch), b: 'free', dateLabel: 'IC joined', tab: 'Came free (IC)', count: free },
+    { title: `${U} ${batch} · Inner Circle members, also bought / on a plan`, kind: 'ssic', a: String(batch), b: 'paid', dateLabel: 'IC joined', tab: 'Also bought', count: paid },
+    { title: `${U} ${batch} · Inner Circle members`, kind: 'ssic', a: String(batch), b: 'all', dateLabel: 'IC joined', tab: 'All IC', count: free + paid },
+  ]
   const mssAsks = (m: string): Ask[] => {
     const row = m === 'all' ? null : ms.data?.months.find((x) => x.m === m)
     const t = (what: string) => `${m === 'all' ? '' : `MoG in ${monthName(m)} · `}${what}`
@@ -333,6 +340,10 @@ function BatchProgramPage({ prog }: { prog: BatchProg }) {
                           { v: sel.other_old_back ?? 0, label: `came back from an earlier ${U.toLowerCase()}`, go: () => open(sel, 'other_old_back', 'Came back from an earlier batch') },
                           { v: sel.other_old_courses ?? 0, label: 'first time here, after another course', go: () => open(sel, 'other_old_courses', 'First time here, bought another course before') },
                           { v: sel.only_ss, label: 'never bought anything else from us', go: () => open(sel, 'only_ss', `Only ever bought ${P.name}`) },
+                          ...(() => {
+                            const ic = prog === 'ss' ? sic.data?.find((x) => x.batch === sel.batch) : undefined
+                            return ic ? [{ v: ic.free, label: 'Inner Circle members with free access (not in the count)', go: () => people.openAt(icAsks(sel.batch, ic.free, ic.paid), 0) }] : []
+                          })(),
                         ],
                       },
                       {
@@ -484,6 +495,12 @@ function BatchProgramPage({ prog }: { prog: BatchProg }) {
               }
             />
             <StatCard icon={IndianRupee} tone="teal" value={rs(sel.revenue)} label="Revenue" hint="single-batch purchases" onClick={() => open(sel, 'single', 'Revenue: bought this batch')} />
+            {(() => {
+              const ic = prog === 'ss' ? sic.data?.find((x) => x.batch === sel.batch) : undefined
+              return ic ? (
+                <StatCard icon={Crown} tone="purple" value={n(ic.free)} label="Inner Circle members (free access)" hint={`had Inner Circle when ${U} ${sel.batch} started; not in the ${n(sel.participants)} participants${ic.paid ? ` · ${n(ic.paid)} other IC members bought it too` : ''}${ic.linked === false ? ' · Inner Circle is not linked to this batch on TagMango' : ''}`} onClick={() => people.openAt(icAsks(sel.batch, ic.free, ic.paid), 0)} />
+              ) : null
+            })()}
             {prog === 'mog' && ms.data && (
               <StatCard icon={UserMinus} tone="danger" value={n(ms.data.stopped)} label="Stopped Sampann Sadhana after MoG" hint={`of ${n(ms.data.were)} who were in Sampann Sadhana before their first MoG (${pct(ms.data.stopped, ms.data.were)}%) · all seasons`} onClick={() => people.openAt(mssAsks('all'), 0)} />
             )}
