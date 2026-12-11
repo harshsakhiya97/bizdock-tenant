@@ -1,7 +1,7 @@
 import { Crown, DoorOpen, IndianRupee, Moon, Repeat, ShoppingBag, UserPlus, Users } from 'lucide-react'
-import { PageHead, StatCard } from '@/components/ui'
+import { PageHead } from '@/components/ui'
 import { downloadCsv } from '@/lib/csv'
-import { Bars, C, Num, Panel, Story, change, monthName, n, pct, rs, usePeople, useRpc, type Point } from './parts'
+import { Bars, C, change, monthName, n, Num, Panel, pct, rs, StatCard, Story, usePeople, useRpc, type Point } from './parts'
 
 type Month = { m: string; purchases: number; people: number; new: number; repeat: number; paid_people: number; revenue: number }
 type Data = { today: string; months: Month[] }

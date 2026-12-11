@@ -1,7 +1,7 @@
 import { CalendarClock, CalendarX2, IndianRupee, Repeat, UserCheck, Users, Wallet } from 'lucide-react'
-import { PageHead, StatCard } from '@/components/ui'
+import { PageHead } from '@/components/ui'
 import { downloadCsv } from '@/lib/csv'
-import { Bars, C, Panel, Story, change, monthName, n, pct, rs, usePeople, useRpc, type Point } from './parts'
+import { Bars, C, change, monthName, n, Panel, pct, rs, StatCard, Story, usePeople, useRpc, type Point } from './parts'
 
 type Month = { m: string; joined: number; purchases: number; revenue: number; ending: number; active: number }
 type Data = {

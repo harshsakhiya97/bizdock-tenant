@@ -1,8 +1,8 @@
 import { BookOpen, CreditCard, IndianRupee, Repeat, Ticket, UserPlus, Users } from 'lucide-react'
 import { useState } from 'react'
-import { PageHead, StatCard } from '@/components/ui'
+import { PageHead } from '@/components/ui'
 import { downloadCsv } from '@/lib/csv'
-import { Bars, C, Num, Panel, ShareBar, Story, day, monthName, n, pct, rs, usePeople, useRpc, type Ask, type Point } from './parts'
+import { Bars, C, day, monthName, n, Num, Panel, pct, rs, ShareBar, StatCard, Story, usePeople, useRpc, type Ask, type Point } from './parts'
 
 type Course = { name: string; buyers: number; new: number; old: number; revenue: number; free: number; first: string; last: string }
 type Src = 'ic' | 'maa' | 'ss' | 'mog' | 'dmm' | 'other' | 'new'

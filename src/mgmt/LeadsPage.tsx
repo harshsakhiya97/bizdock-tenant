@@ -1,7 +1,7 @@
 import { UserCheck, UserX, Users } from 'lucide-react'
-import { PageHead, StatCard } from '@/components/ui'
+import { PageHead } from '@/components/ui'
 import { downloadCsv } from '@/lib/csv'
-import { Bars, C, Num, Panel, Story, monthName, n, pct, usePeople, useRpc, type Ask, type Point } from './parts'
+import { Bars, C, monthName, n, Num, Panel, pct, StatCard, Story, usePeople, useRpc, type Ask, type Point } from './parts'
 
 type Data = {
   today: string

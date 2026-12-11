@@ -3,7 +3,9 @@ import type { Edge, Node } from '@xyflow/react'
 export type Unit = 'minutes' | 'hours' | 'days'
 
 /** what starts a workflow (the trigger box) */
-export type TriggerEvent = 'form_submitted' | 'lead_added' | 'existing_leads' | 'stage_changed' | 'tag_added' | 'before_event' | 'after_event' | 'webhook_call'
+export type TriggerEvent = 'form_submitted' | 'lead_added' | 'existing_leads' | 'stage_changed' | 'tag_added' | 'before_event' | 'after_event' | 'webhook_call' | 'report_list'
+/** report_list: a named list from the Reports catalog ({ key }), or the exact list behind a report number (kind / a / b / from / to, as public.mgmt_report_people) */
+export type ReportList = { key?: string; kind?: string; a?: string | null; b?: string | null; from?: string | null; to?: string | null; title?: string }
 export type TriggerData = {
   event: TriggerEvent
   /** optional box name shown on the canvas */
@@ -30,6 +32,8 @@ export type TriggerData = {
   event_id?: string
   amount?: number
   unit?: Unit
+  /** report_list: who it goes to */
+  list?: ReportList | null
 }
 
 /** a lead field ("stage", "email", "x:<extra field>", "meeting", "payment"…), how it's compared, and the value (see conditions.ts) */
@@ -200,6 +204,7 @@ export const TRIGGER_DEFAULTS: Record<TriggerEvent, TriggerData> = {
   before_event: { event: 'before_event', webinar_id: '', event_id: '', amount: 1, unit: 'days' },
   after_event: { event: 'after_event', webinar_id: '', event_id: '', amount: 0, unit: 'minutes' },
   webhook_call: { event: 'webhook_call' },
+  report_list: { event: 'report_list', list: null },
 }
 
 /** the own webhook of an "On webhook call" workflow */

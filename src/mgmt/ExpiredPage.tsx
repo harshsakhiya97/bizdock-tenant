@@ -1,7 +1,7 @@
 import { CalendarClock, CalendarX2, UserCheck, Wallet } from 'lucide-react'
-import { PageHead, StatCard } from '@/components/ui'
+import { PageHead } from '@/components/ui'
 import { downloadCsv } from '@/lib/csv'
-import { Bars, C, Num, Panel, Story, monthName, n, pct, rs, usePeople, useRpc, type Ask, type Point } from './parts'
+import { Bars, C, monthName, n, Num, Panel, pct, rs, StatCard, Story, usePeople, useRpc, type Ask, type Point } from './parts'
 
 type ProgKey = 'ss6' | 'ss1' | 'maa' | 'ic'
 type Prog = { prog: ProgKey; total: number; active: number; later: number; ending30: number; ending90: number; ending180: number; ended: number; came_back: number; not_back: number; renewed: number }

@@ -23,6 +23,7 @@ import { HOOK_EVENT } from './HookTrigger'
 import { useAuth } from '@/auth/useAuth'
 import { cn } from '@/lib/cn'
 import { saveWorkflow } from './api'
+import { db } from '@/lib/supabase'
 import { AddCtx } from './addCtx'
 import { FlowCtx, NODE_TYPES } from './StepBox'
 import { StepPanel } from './StepPanel'
@@ -379,6 +380,9 @@ function Builder({ workflow, refData, canEdit, onSaved }: Props) {
     try {
       await saveWorkflow(workflow.id, membership?.id, { name, is_active: nextActive, nodes, edges })
       onSaved?.({ name, is_active: nextActive })
+      // "People from a report list": once On, everyone in the list starts now (later changes are picked up every 5 minutes)
+      const trig = nodes.find((n) => n.type === 'trigger')?.data as { event?: string } | undefined
+      if (nextActive && trig?.event === 'report_list') void db().rpc('workflow_report_sync', { p_workflow: workflow.id })
       setActive(nextActive)
       setDirty(false)
       setSavedAt(new Date().toISOString())

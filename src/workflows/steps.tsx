@@ -46,6 +46,7 @@ export const ALL_TRIGGERS: { value: TriggerEvent; label: string; hint: string }[
   { value: 'before_event', label: 'Before a webinar starts', hint: 'Some time before each date of the webinar starts, for the leads registered for that date' },
   { value: 'after_event', label: 'After a webinar ends', hint: 'Some time after each date of the webinar ends, for the leads registered for that date' },
   { value: 'webhook_call', label: 'On webhook call', hint: 'A post to this workflow’s own webhook URL; not tied to a funnel, nothing is saved on leads' },
+  { value: 'report_list', label: 'People from a report list', hint: 'Everyone in a Reports list starts it once. People who join the list later start within 5 minutes; anyone who leaves the list (e.g. bought what we pitched) is stopped.' },
 ]
 /** triggers offered for new workflows (a webhook workflow is made from the webhook itself; older triggers stay on the workflows that use them) */
 export const TRIGGERS = ALL_TRIGGERS.filter((t) => ['existing_leads', 'lead_added', 'before_event', 'after_event'].includes(t.value))
@@ -182,6 +183,8 @@ export function triggerSummary(t: TriggerData, ctx: FlowContext): string {
       return t.tag ? `Tag “${t.tag}”` : 'Pick the tag'
     case 'webhook_call':
       return 'Own webhook URL · not tied to a funnel'
+    case 'report_list':
+      return t.list?.title ?? 'Pick the report list'
     case 'before_event':
     case 'after_event': {
       const w = (ctx.webinars ?? []).find((x) => x.id === t.webinar_id)
@@ -398,6 +401,7 @@ export function problem(kind: StepKind, d: Record<string, unknown>, ctx: FlowCon
     case 'trigger': {
       const t = d as unknown as TriggerData
       if (!t.event) return 'Pick what starts the workflow'
+      if (t.event === 'report_list' && !t.list) return 'Pick the report list'
       if ((t.event === 'form_submitted' || t.event === 'stage_changed') && !t.funnel_id) return 'Pick the funnel'
       if (t.event === 'stage_changed' && !t.stage_id) return 'Pick the stage'
       if (t.event === 'tag_added' && !String(t.tag ?? '').trim()) return 'Pick the tag'

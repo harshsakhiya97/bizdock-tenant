@@ -1,19 +1,20 @@
 import { useKept } from '@/lib/useKept'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Act, Acts } from '@/components/Acts'
-import { useNavigate } from 'react-router'
+import { useNavigate, useSearchParams } from 'react-router'
 import { Activity, Network, Pencil, Play, Plus, Trash2 } from 'lucide-react'
 import { useAuth } from '@/auth/useAuth'
 import { useBusiness } from '@/business/useBusiness'
 import { Button } from '@/components/Button'
 import { Hint, Label, Select, TextInput } from '@/components/Field'
+import { SearchSelect } from '@/components/SearchSelect'
 import { Modal } from '@/components/Modal'
 import { ConfirmModal, Empty, PageHead, SearchInput, Paged } from '@/components/ui'
 import { cn } from '@/lib/cn'
 import { useTenant } from '@/tenant/useTenant'
 import { archiveWorkflow, createWorkflow, listWorkflows, loadRefData, setWorkflowActive, updateWorkflowMeta } from './api'
 import { STEP_META, flowContext, triggerLabel, triggerSummary } from './steps'
-import type { RefData, TriggerData, TriggerEvent, WorkflowRow } from './types'
+import type { RefData, ReportList, TriggerData, TriggerEvent, WorkflowRow } from './types'
 import { Flash } from '@/components/Flash'
 import { db } from '@/lib/supabase'
 import { RunsList } from './RunsPanel'
@@ -33,6 +34,26 @@ export function WorkflowsPage({ funnelId, eventId }: { funnelId?: string; eventI
   const [query, setQuery] = useKept(`workflows.${tenant.id}.q`, '')
   const [filter, setFilter] = useKept<'all' | 'on' | 'off'>(`workflows.${tenant.id}.filter`, 'all')
   const [creating, setCreating] = useState(false)
+  // opened from a report ("Create workflow" on a report number): ?list=<the list, JSON> opens New workflow with that list
+  const [params, setParams] = useSearchParams()
+  const [fromList, setFromList] = useState<ReportList | null>(null)
+  useEffect(() => {
+    const raw = params.get('list')
+    if (!raw) return
+    try {
+      const l = JSON.parse(raw) as ReportList
+      if (l && (l.key || l.kind)) {
+        setFromList(l)
+        setCreating(true)
+      }
+    } catch {
+      // not a list: ignore
+    }
+    params.delete('list')
+    setParams(params, { replace: true })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  const hasReports = (tenant.extra_pages ?? []).some((p) => p.startsWith('/mgmt/'))
   const [deleting, setDeleting] = useState<WorkflowRow | null>(null)
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState<{ ok?: string; error?: string }>({})
@@ -302,8 +323,13 @@ export function WorkflowsPage({ funnelId, eventId }: { funnelId?: string; eventI
       {creating && (
         <NewWorkflowModal
           refData={refData && { ...refData, funnels: refData.funnels.filter((f) => inScope(f.business_id, f.sub_business_id)) }}
-          onClose={() => setCreating(false)}
+          onClose={() => {
+            setCreating(false)
+            setFromList(null)
+          }}
           initialFunnel={funnelId}
+          initialList={fromList}
+          hasReports={hasReports}
           onCreate={async (name, trigger, pickedFunnel, extra) => {
             const id = await createWorkflow(tenant.id, membership?.id, name, trigger, pickedFunnel, undefined, extra)
             open(id)
@@ -414,20 +440,35 @@ function EditWorkflowModal({
 function NewWorkflowModal({
   refData,
   initialFunnel,
+  initialList,
+  hasReports,
   onClose,
   onCreate,
 }: {
   refData: RefData | null
   initialFunnel?: string
+  /** opened from a report number: that list */
+  initialList?: ReportList | null
+  /** the workspace has the Reports section: offer "From a report list" */
+  hasReports?: boolean
   onClose: () => void
   onCreate: (name: string, trigger: TriggerEvent, funnelId?: string, extra?: Partial<TriggerData>) => Promise<void>
 }) {
-  const [name, setName] = useState('')
-  // Existing leads / New leads / Webinar (then Before or After)
-  const [kind, setKind] = useState<'existing' | 'new' | 'webinar'>('existing')
+  const tenant = useTenant()
+  const [name, setName] = useState(initialList?.title ?? '')
+  // Existing leads / New leads / Webinar (then Before or After) / a Reports list
+  const [kind, setKind] = useState<'existing' | 'new' | 'webinar' | 'report'>(initialList ? 'report' : 'existing')
+  const [list, setList] = useState<ReportList | null>(initialList ?? null)
+  const [catalog, setCatalog] = useState<{ key: string; group: string; name: string }[]>([])
+  useEffect(() => {
+    if (!hasReports && !initialList) return
+    void db()
+      .rpc('mgmt_list_catalog', { p_tenant: tenant.id })
+      .then(({ data }) => setCatalog((data as { key: string; group: string; name: string }[]) ?? []))
+  }, [tenant.id, hasReports, initialList])
   const [audience, setAudience] = useState<'students' | 'leads'>('leads')
   const [when, setWhen] = useState<'before_event' | 'after_event'>('before_event')
-  const trigger: TriggerEvent = kind === 'existing' ? 'existing_leads' : kind === 'new' ? 'lead_added' : when
+  const trigger: TriggerEvent = kind === 'existing' ? 'existing_leads' : kind === 'new' ? 'lead_added' : kind === 'report' ? 'report_list' : when
   const [funnelId, setFunnelId] = useState(initialFunnel ?? '')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -435,10 +476,11 @@ function NewWorkflowModal({
 
   async function go() {
     if (!name.trim()) return setError('Give the workflow a name.')
+    if (kind === 'report' && !list) return setError('Pick the report list.')
     setBusy(true)
     setError(null)
     try {
-      await onCreate(name, trigger, funnelTrigger ? funnelId || undefined : undefined, trigger === 'existing_leads' ? { audience } : undefined)
+      await onCreate(name, trigger, funnelTrigger ? funnelId || undefined : undefined, trigger === 'existing_leads' ? { audience } : trigger === 'report_list' ? { list } : undefined)
     } catch (e) {
       setError((e as Error).message)
       setBusy(false)
@@ -480,6 +522,7 @@ function NewWorkflowModal({
                 ['existing', 'Existing leads', 'Once, for the leads you already have'],
                 ['new', 'New leads', 'Each new lead, as it comes in'],
                 ['webinar', 'Webinar', 'Before a webinar starts or after it ends, for the leads registered'],
+                ...(hasReports || initialList ? ([['report', 'From a report list', 'People in a Reports list; stops for anyone who leaves it']] as const) : []),
               ] as const
             ).map(([k, label, hint]) => (
               <button key={k} type="button" className={cn('choice', kind === k && 'is-active')} onClick={() => setKind(k)}>
@@ -502,6 +545,30 @@ function NewWorkflowModal({
                 <small>Leads</small>
               </button>
             </div>
+          </div>
+        )}
+        {kind === 'report' && (
+          <div>
+            <Label htmlFor="wf-list" required>
+              Report list
+            </Label>
+            <SearchSelect
+              id="wf-list"
+              value={list ? (list.key ?? '__own') : null}
+              placeholder="Pick who it goes to"
+              searchPlaceholder="Search lists…"
+              options={[
+                ...(list && !list.key ? [{ value: '__own', label: list.title ?? 'List from a report', group: 'From a report' }] : []),
+                ...catalog.map((c) => ({ value: c.key, label: `${c.group} · ${c.name}`, group: c.group })),
+              ]}
+              onChange={(v) => {
+                if (!v || v === '__own') return
+                const c = catalog.find((x) => x.key === v)
+                const title = c ? `${c.group} · ${c.name}` : v
+                setList({ key: v, title })
+                if (!name.trim() || name === list?.title) setName(title)
+              }}
+            />
           </div>
         )}
         {kind === 'webinar' && (
@@ -533,7 +600,9 @@ function NewWorkflowModal({
           </div>
         )}
         <Hint>
-          {kind === 'existing'
+          {kind === 'report'
+            ? 'Add the steps in the builder and turn the workflow On: everyone in the list starts it once, people who join the list later start within 5 minutes, and anyone who leaves the list is stopped.'
+            : kind === 'existing'
             ? 'Add the steps in the builder, turn the workflow On, then press Start on the trigger box. Each lead gets it once.'
             : kind === 'webinar'
               ? 'Pick the webinar and the timing on the trigger box in the builder.'

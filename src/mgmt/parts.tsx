@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router'
-import { ArrowDownRight, ArrowUpRight, Download, Info, Minus, Sparkles, TriangleAlert, type LucideIcon } from 'lucide-react'
+import { ArrowDownRight, ArrowUpRight, Download, Info, Minus, Sparkles, TriangleAlert, Workflow, type LucideIcon } from 'lucide-react'
+import { StatCard as UiStatCard } from '@/components/ui'
+import { APP_BASE } from '@/lib/base'
 import { StatRecords, type StatShow } from '@/components/StatRecords'
 import { downloadCsv } from '@/lib/csv'
 import { db } from '@/lib/supabase'
@@ -193,6 +195,41 @@ export type Ask = {
   count?: number
 }
 
+/** "Create workflow" from a report number: the list behind it opens New workflow in a new tab */
+export function openWorkflowFor(q: Ask) {
+  const list = { kind: q.kind, a: q.a ?? null, b: q.b ?? null, from: q.from ?? null, to: q.to ?? null, title: q.title }
+  window.open(`${APP_BASE.replace(/\/$/, '')}/workflows?list=${encodeURIComponent(JSON.stringify(list))}`, '_blank', 'noopener')
+}
+// set by a card's "Workflow" button: the next list the card asks for opens a workflow instead of the popup
+let wfIntent = false
+
+/** a report card: the usual stat card, plus a small "Workflow" button when it has people behind it */
+export function StatCard(props: Parameters<typeof UiStatCard>[0]) {
+  const { onClick } = props
+  return (
+    <UiStatCard
+      {...props}
+      corner={
+        onClick ? (
+          <button
+            type="button"
+            className="mg-wf-btn"
+            title="Create a workflow for these people (opens in a new tab)"
+            onClick={(e) => {
+              e.stopPropagation()
+              wfIntent = true
+              onClick()
+              wfIntent = false
+            }}
+          >
+            <Workflow size={11} /> Workflow
+          </button>
+        ) : undefined
+      }
+    />
+  )
+}
+
 /** The people behind a number (click a number → this list; click a person → their page). */
 export function usePeople() {
   const tenant = useTenant()
@@ -204,6 +241,12 @@ export function usePeople() {
   const open = (q: Ask, others: Ask[] = []) => show_(others.length ? [q, ...others] : [q], 0)
   const show_ = async (views: Ask[], at: number) => {
     const q = views[at]
+    // the card's "Workflow" button: open New workflow for this list instead of the popup
+    if (wfIntent) {
+      wfIntent = false
+      openWorkflowFor(q)
+      return
+    }
     const mine = ++seq.current
     const head =
       views.length > 1 ? (
@@ -253,11 +296,18 @@ export function usePeople() {
         { label: 'Details', render: (r) => <span className="small muted">{r.info ?? ''}</span> },
       ],
       head,
-      foot: rows.length ? (
-        <button type="button" className="btn btn-outline btn-sm" onClick={exportCsv}>
-          <Download size={14} /> Export CSV ({n(rows.length)})
-        </button>
-      ) : undefined,
+      foot: (
+        <>
+          <button type="button" className="btn btn-outline btn-sm" onClick={() => openWorkflowFor(q)} title="Opens New workflow in a new tab, for the people in this list">
+            <Workflow size={14} /> Create workflow
+          </button>
+          {rows.length ? (
+            <button type="button" className="btn btn-outline btn-sm" onClick={exportCsv}>
+              <Download size={14} /> Export CSV ({n(rows.length)})
+            </button>
+          ) : null}
+        </>
+      ),
     })
   }
   const modal = <StatRecords show={show} onClose={() => setShow(null)} rowKey={(r) => r.lead_id} onRow={(r) => navigate(`/leads/${r.lead_id}`)} />

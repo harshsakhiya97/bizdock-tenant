@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react'
 import { CalendarClock, CalendarX2, Crown, GraduationCap, IndianRupee, Repeat, Sparkles, Target, UserCheck, UserPlus, Users, Wallet } from 'lucide-react'
-import { PageHead, StatCard } from '@/components/ui'
+import { PageHead } from '@/components/ui'
 import { downloadCsv } from '@/lib/csv'
-import { Bars, C, Num, Panel, ShareBar, Story, addDays, change, monthName, n, pct, rs, usePeople, useRpc, type Ask, type Point } from './parts'
+import { addDays, Bars, C, change, monthName, n, Num, Panel, pct, rs, ShareBar, StatCard, Story, usePeople, useRpc, type Ask, type Point } from './parts'
 
 type Month = {
   m: string

@@ -96,6 +96,7 @@ export function StatCard({
   tone = 'ink',
   onClick,
   className,
+  corner,
 }: {
   /** extra classes on the card */
   className?: string
@@ -106,6 +107,8 @@ export function StatCard({
   tone?: Tone
   /** click: the records behind the number (a pointer cursor) */
   onClick?: () => void
+  /** something small in the card's top-right corner (e.g. a "Workflow" button) */
+  corner?: ReactNode
 }) {
   const [bg, fg] = TONES[tone]
   return (
@@ -117,6 +120,7 @@ export function StatCard({
       title={onClick ? `See the ${label.toLowerCase()}` : undefined}
       onKeyDown={onClick ? (e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), onClick()) : undefined}
     >
+      {corner}
       <div className="stat-icon" style={{ background: bg, color: fg }}>
         <Icon size={16} strokeWidth={2} />
       </div>

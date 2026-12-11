@@ -15,7 +15,7 @@ import { SearchSelect } from '@/components/SearchSelect'
 import { TemplateParams, WhatsAppFields, findTemplate, pickTemplate, templateOptions, templateVars, useWatiTemplates, watiVars } from './WhatsAppFields'
 import { ALL_TRIGGERS, STEP_META, aiGap, aiTries, anchorText, bulkAnchor, rowDir, rowOffset, meetingHooks, TRIGGERS, casesOf, problem, rowsOf } from './steps'
 import { LEAD_FIELDS, OP_LABEL, choicesFor, fieldDef, listValues, needsValue, normalize, opsFor } from './conditions'
-import { TRIGGER_DEFAULTS, VARIABLES, newBulkRow, type BulkRow, type ConditionData, type SwitchCase, type FlowContext, type StepKind, type StepNode, type TriggerData, type TriggerEvent, type Unit, varKey } from './types'
+import { TRIGGER_DEFAULTS, VARIABLES, newBulkRow, type ReportList, type BulkRow, type ConditionData, type SwitchCase, type FlowContext, type StepKind, type StepNode, type TriggerData, type TriggerEvent, type Unit, varKey } from './types'
 
 const UNITS: Unit[] = ['minutes', 'hours', 'days']
 
@@ -1527,6 +1527,9 @@ function TriggerFields({
   disabled: boolean
 }) {
   const set = (patch: Partial<TriggerData>) => onChange({ ...t, ...patch })
+  // "People from a report list" is offered where the Reports section is on
+  const tenantT = useTenant()
+  const hasReports = (tenantT.extra_pages ?? []).some((p) => p.startsWith('/mgmt/'))
   const funnel = ctx.funnels.find((f) => f.id === t.funnel_id)
   const pages = ctx.pages.filter((p) => p.funnel_id === t.funnel_id)
   const ev = ctx.events.find((e) => e.id === t.event_id)
@@ -1563,7 +1566,7 @@ function TriggerFields({
             onChange({ ...TRIGGER_DEFAULTS[next], ...(t.name ? { name: t.name } : {}), ...(next !== 'before_event' && next !== 'after_event' && t.funnel_id ? { funnel_id: t.funnel_id } : {}) })
           }}
         >
-          {ALL_TRIGGERS.filter((x) => TRIGGERS.includes(x) || x.value === t.event).map((x) => (
+          {ALL_TRIGGERS.filter((x) => TRIGGERS.includes(x) || x.value === t.event || (hasReports && x.value === 'report_list')).map((x) => (
             <option key={x.value} value={x.value}>
               {x.label}
             </option>
@@ -1618,6 +1621,8 @@ function TriggerFields({
           )}
         </>
       )}
+
+      {t.event === 'report_list' && <ReportListFields list={t.list ?? null} workflowId={ctx.selfId} disabled={disabled} onChange={(list) => set({ list })} />}
 
       {t.event === 'existing_leads' && (
         <>
@@ -1756,6 +1761,78 @@ function TriggerFields({
 }
 
 /** "Existing leads": how many it's for, and Start (once per lead; the workflow must be saved and On) */
+/** "People from a report list": pick a named Reports list (or keep the one a report number opened); who's in it now; run now */
+function ReportListFields({ list, workflowId, disabled, onChange }: { list: ReportList | null; workflowId?: string; disabled?: boolean; onChange: (l: ReportList | null) => void }) {
+  const tenant = useTenant()
+  const [catalog, setCatalog] = useState<{ key: string; group: string; name: string }[]>([])
+  const [count, setCount] = useState<number | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState<{ ok?: string; error?: string }>({})
+  useEffect(() => {
+    void db()
+      .rpc('mgmt_list_catalog', { p_tenant: tenant.id })
+      .then(({ data }) => setCatalog((data as { key: string; group: string; name: string }[]) ?? []))
+  }, [tenant.id])
+  const listKey = JSON.stringify(list ?? null)
+  useEffect(() => {
+    setCount(null)
+    if (!list) return
+    let live = true
+    void db()
+      .rpc('mgmt_list_count', { p_tenant: tenant.id, p_list: list })
+      .then(({ data }) => live && setCount(typeof data === 'number' ? data : null))
+    return () => {
+      live = false
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tenant.id, listKey])
+  // a list opened from a report number (not in the catalog): shown as its own option
+  const own = list && !list.key ? [{ value: '__own', label: list.title ?? 'List from a report', group: 'From a report' }] : []
+  async function runNow() {
+    if (!workflowId) return
+    setBusy(true)
+    setMsg({})
+    const { data, error } = await db().rpc('workflow_report_sync', { p_workflow: workflowId })
+    setBusy(false)
+    if (error) return setMsg({ error: error.message })
+    const r = (data ?? {}) as { added?: number; stopped?: number }
+    setMsg({ ok: `Started for ${(r.added ?? 0).toLocaleString('en-IN')} · stopped ${(r.stopped ?? 0).toLocaleString('en-IN')} who left the list. Follow it under Runs.` })
+  }
+  return (
+    <div className="stack" style={{ gap: 8 }}>
+      <div>
+        <Label htmlFor="tr-list" required>
+          Report list
+        </Label>
+        <SearchSelect
+          id="tr-list"
+          value={list ? (list.key ?? '__own') : null}
+          disabled={disabled}
+          placeholder="Pick who it goes to"
+          searchPlaceholder="Search lists…"
+          options={[...own, ...catalog.map((c) => ({ value: c.key, label: `${c.group} · ${c.name}`, group: c.group }))]}
+          onChange={(v) => {
+            if (!v) return onChange(null)
+            if (v === '__own') return
+            const c = catalog.find((x) => x.key === v)
+            onChange({ key: v, title: c ? `${c.group} · ${c.name}` : v })
+          }}
+        />
+      </div>
+      {list && <Hint>{count == null ? 'Counting who is in this list…' : `${count.toLocaleString('en-IN')} ${count === 1 ? 'person is' : 'people are'} in this list now.`}</Hint>}
+      <Hint>
+        Turn the workflow On and everyone in the list starts it once. People who come into the list later start within 5 minutes. If someone leaves the list (for example, they bought what we
+        pitched), their remaining messages are stopped.
+      </Hint>
+      <Button size="sm" variant="outline" onClick={() => void runNow()} disabled={disabled || busy || !workflowId || !list}>
+        {busy ? 'Checking…' : 'Check the list now'}
+      </Button>
+      {msg.ok && <p className="small tone-success">{msg.ok}</p>}
+      {msg.error && <p className="err-text">{msg.error}</p>}
+    </div>
+  )
+}
+
 function CoursePick({ value, disabled, onChange }: { value: string; disabled?: boolean; onChange: (id: string, name: string) => void }) {
   const tenant = useTenant()
   const [courses, setCourses] = useState<{ id: string; name: string }[]>([])

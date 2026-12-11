@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { GraduationCap, PhoneCall, PhoneOff, Users } from 'lucide-react'
 import { DateRangePicker, presetRange, type Range } from '@/components/DateRange'
-import { PageHead, StatCard } from '@/components/ui'
+import { PageHead } from '@/components/ui'
 import { downloadCsv } from '@/lib/csv'
-import { Panel, Story, n, pct, rs, usePeople, useRpc, type Point } from './parts'
+import { n, Panel, pct, rs, StatCard, Story, usePeople, useRpc, type Point } from './parts'
 
 type Row = { key: string; buyers: number; upgraded: number; called: number; open: number; open_not_called: number; revenue: number }
 type Data = { buyers: number; upgraded: number; called: number; open_not_called: number; courses: Row[] }
