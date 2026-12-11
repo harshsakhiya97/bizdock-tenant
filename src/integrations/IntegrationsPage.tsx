@@ -14,6 +14,7 @@ import { cn } from '@/lib/cn'
 import { ago } from '@/team/time'
 import { useTenant } from '@/tenant/useTenant'
 import { WaWebhookBox } from './WaWebhookBox'
+import { WatiBalance } from './WatiBalance'
 import { FormPromptTabs, PromptBox } from './PromptBox'
 import { waHook, waHookUrl } from './waLogs'
 import { disconnectIntegration, listIntegrations, setConnectionMembers, zoomAccountUsage, saveIntegration, setIntegrationEnabled, setZoomDefault, type IntegrationRow } from './api'
@@ -331,6 +332,7 @@ export function IntegrationsPage() {
               <div className="int-used">
                 <span>Used for</span> {p.usedFor}
               </div>
+              {p.id === 'whatsapp' && r && r.is_enabled && r.config.vendor === 'wati' && waVendor === 'wati' && <WatiBalance tenantId={tenant.id} />}
               {p.id === 'facebook_ads' && adAccounts.length > 0 && (
                 <button type="button" className="int-summary" onClick={() => setListFor(p.id)}>
                   <span>

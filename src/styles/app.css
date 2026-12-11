@@ -2639,3 +2639,9 @@ tr.is-past td { opacity: .65; }
 .share-done { display: flex; flex-direction: column; gap: 8px; }
 .share-url { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .share-url code { word-break: break-all; font-size: 12.5px; }
+.wa-bal { margin-top: 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg-soft, #f7f8fc); display: flex; flex-direction: column; gap: 6px; }
+.wa-bal-main { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.wa-bal-main > div { display: flex; flex-direction: column; gap: 2px; }
+.wa-bal-amt { font-size: 22px; line-height: 1.2; }
+.wa-bal-main .btn { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; white-space: nowrap; }
+.wa-bal-refresh { align-self: flex-start; display: inline-flex; align-items: center; gap: 4px; }
