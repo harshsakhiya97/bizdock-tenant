@@ -32,7 +32,6 @@ const SOURCES: { key: Src; name: string; tab: string; color: string }[] = [
   { key: 'ss', name: 'Had Sampann Sadhana', tab: 'Sampann Sadhana', color: C.info },
   { key: 'maa', name: 'Had MAA', tab: 'MAA', color: C.maa },
   { key: 'ic', name: 'Had Inner Circle', tab: 'Inner Circle', color: C.ic },
-  { key: 'dmm', name: 'Had 21 Days', tab: '21 Days', color: C.e6 },
   { key: 'other', name: 'Other courses only', tab: 'Other courses', color: C.repeat },
   { key: 'new', name: 'First purchase from us', tab: 'First purchase', color: C.new },
 ]
@@ -230,7 +229,6 @@ export function ProductPage({ name, title, label, prev }: { name: string; title:
                     {(
                       [
                         ['had_ss', 'Sampann Sadhana', data.had_ss],
-                        ['had_dmm', '21 Days of Manifestation Mastery', data.had_dmm],
                         ['had_maa', 'MAA (Academy)', data.had_maa],
                         ['had_ic', 'Inner Circle', data.had_ic],
                         ['had_pvb', 'Power of Vision Board', data.had_pvb],

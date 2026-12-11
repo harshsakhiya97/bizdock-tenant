@@ -26,7 +26,6 @@ const SOURCES: { key: Src; name: string; tab: string; color: string }[] = [
   { key: 'maa', name: 'Had MAA', tab: 'MAA', color: C.maa },
   { key: 'ic', name: 'Had Inner Circle', tab: 'Inner Circle', color: C.ic },
   { key: 'mog', name: 'Had Magic of Gratitude', tab: 'Magic of Gratitude', color: C.e1 },
-  { key: 'dmm', name: 'Had 21 Days', tab: '21 Days', color: C.e6 },
   { key: 'other', name: 'Other courses only', tab: 'Other courses', color: C.repeat },
   { key: 'new', name: 'First purchase from us', tab: 'First purchase', color: C.new },
 ]

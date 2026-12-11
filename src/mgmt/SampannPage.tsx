@@ -61,11 +61,11 @@ type XData = { loyal5: number; loyal10: number; batches: XBatch[] }
 
 const daysBetween = (a: string, b: string) => Math.round((new Date(`${b}T00:00:00`).getTime() - new Date(`${a}T00:00:00`).getTime()) / 86400000)
 
-/** the batch programs: Sampann Sadhana ('ss', the "Sampann Sadhana" course group) and 21 Days of Manifestation Mastery ('dmm') */
+/** the batch programs: Sampann Sadhana ('ss': the "Sampann Sadhana" course group and, before it, 21 Days of Manifestation Mastery, Batches 10 to 19; 'dmm' = 21 Days alone, no page now) and Magic of Gratitude ('mog') */
 export type BatchProg = 'ss' | 'dmm' | 'mog'
 /** unit = what one batch is called on screen ("Batch 29", "Season 12") */
 const PROGS: Record<BatchProg, { name: string; short: string; unit: string; none: string }> = {
-  ss: { name: 'Sampann Sadhana', short: 'SS', unit: 'Batch', none: 'No Sampann Sadhana batches yet (courses in the "Sampann Sadhana" group whose name starts with "Batch").' },
+  ss: { name: 'Sampann Sadhana', short: 'SS', unit: 'Batch', none: 'No Sampann Sadhana batches yet ("Batch N" courses in the "Sampann Sadhana" group, or "Batch N: 21 Days of Manifestation Mastery").' },
   dmm: { name: '21 Days of Manifestation Mastery', short: '21 Days', unit: 'Batch', none: 'No "Batch N: 21 Days of Manifestation Mastery" courses yet.' },
   mog: { name: 'Magic of Gratitude', short: 'MoG', unit: 'Season', none: 'No "Magic of Gratitude (Season N)" courses yet.' },
 }
@@ -73,10 +73,6 @@ const PROGS: Record<BatchProg, { name: string; short: string; unit: string; none
 export function SampannPage() {
   return <BatchProgramPage prog="ss" />
 }
-export function DmmPage() {
-  return <BatchProgramPage prog="dmm" />
-}
-
 export function MogPage() {
   return <BatchProgramPage prog="mog" />
 }

@@ -37,7 +37,6 @@ type Data = {
 const SOURCES = [
   { key: 'maa', name: 'Had MAA', color: C.maa },
   { key: 'ss', name: 'From Sampann Sadhana', color: C.info },
-  { key: 'dmm', name: 'From 21 Days', color: C.e6 },
   { key: 'other', name: 'From other courses', color: C.muted },
   { key: 'new', name: 'Inner Circle was their first purchase', color: C.new },
 ] as const
@@ -130,7 +129,7 @@ export function IcPage() {
           tone: 'info',
           text: (
             <>
-              For <Num v={data.new} go={() => sources(SOURCES.findIndex((x) => x.key === 'new'))} /> members ({pct(data.new, data.total)}%) Inner Circle was their first purchase; <Num v={data.maa} go={() => sources(SOURCES.findIndex((x) => x.key === 'maa'))} /> had MAA before, <Num v={data.dmm} go={() => sources(SOURCES.findIndex((x) => x.key === 'dmm'))} /> came from 21 Days, <Num v={data.ss} go={() => sources(SOURCES.findIndex((x) => x.key === 'ss'))} /> from Sampann Sadhana.
+              For <Num v={data.new} go={() => sources(SOURCES.findIndex((x) => x.key === 'new'))} /> members ({pct(data.new, data.total)}%) Inner Circle was their first purchase; <Num v={data.maa} go={() => sources(SOURCES.findIndex((x) => x.key === 'maa'))} /> had MAA before, <Num v={data.ss} go={() => sources(SOURCES.findIndex((x) => x.key === 'ss'))} /> from Sampann Sadhana.
             </>
           ),
         },

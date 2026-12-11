@@ -25,7 +25,7 @@ import { MyDayPage } from '@/pages/MyDay'
 import { LeadPage } from '@/leads/LeadPage'
 import { CourseGroupPage } from '@/courses/CourseGroupPage'
 import { CourseReportsPage } from '@/courses/CourseReportsPage'
-import { DmmPage, MogPage, SampannPage } from '@/mgmt/SampannPage'
+import { MogPage, SampannPage } from '@/mgmt/SampannPage'
 import { ExpiredPage } from '@/mgmt/ExpiredPage'
 import { ProductPage } from '@/mgmt/ProductPage'
 import { LeadsPage as MgmtLeadsPage } from '@/mgmt/LeadsPage'
@@ -150,7 +150,6 @@ export default function App() {
                 <Route path="/courses/:id" element={<RequirePermission area="leads"><CourseEditorPage /></RequirePermission>} />
                 <Route path="/course-reports" element={<RequirePermission area="leads"><CourseReportsPage /></RequirePermission>} />
                 <Route path="/mgmt/sampann-sadhana" element={<RequirePermission module="mgmt_reports"><SampannPage /></RequirePermission>} />
-                <Route path="/mgmt/21-days" element={<RequirePermission module="mgmt_reports"><DmmPage /></RequirePermission>} />
                 <Route path="/mgmt/academy" element={<RequirePermission module="mgmt_reports"><MaaPage /></RequirePermission>} />
                 <Route path="/mgmt/inner-circle" element={<RequirePermission module="mgmt_reports"><IcPage /></RequirePermission>} />
                 <Route path="/mgmt/expired" element={<RequirePermission module="mgmt_reports"><ExpiredPage /></RequirePermission>} />

@@ -129,7 +129,6 @@ export const navSections: { title: string; /** no heading shown in the side menu
         icon: BarChart3,
         children: [
           { to: '/mgmt/sampann-sadhana', label: 'Sampann Sadhana', icon: Sprout, module: 'mgmt_reports', optIn: true },
-          { to: '/mgmt/21-days', label: '21 Days Mastery', icon: Sparkle, module: 'mgmt_reports', optIn: true },
           { to: '/mgmt/academy', label: 'MAA', icon: GraduationCap, module: 'mgmt_reports', optIn: true },
           { to: '/mgmt/inner-circle', label: 'Inner Circle', icon: Crown, module: 'mgmt_reports', optIn: true },
           { to: '/mgmt/vision-board-2027', label: 'Vision Board', icon: Sparkle, module: 'mgmt_reports', optIn: true },
@@ -262,7 +261,6 @@ export const pageMeta: Record<string, { title: string; crumb: string; icon: Luci
   '/subscriptions': { title: 'Subscriptions', crumb: '6-month and 1-year plans', icon: Repeat },
   '/course-reports': { title: 'Course reports', crumb: 'Every course and batch', icon: BarChart3 },
   '/mgmt/sampann-sadhana': { title: 'Reports', crumb: 'Sampann Sadhana', icon: Sprout },
-  '/mgmt/21-days': { title: 'Reports', crumb: '21 Days of Manifestation Mastery', icon: Sparkle },
   '/mgmt/academy': { title: 'Reports', crumb: 'MAA (Manifest Anything Academy)', icon: GraduationCap },
   '/mgmt/inner-circle': { title: 'Reports', crumb: 'Inner Circle', icon: Crown },
   '/mgmt/expired': { title: 'Reports', crumb: 'Expired & Renewals', icon: CalendarX2 },

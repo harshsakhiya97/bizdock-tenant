@@ -45,7 +45,6 @@ type Data = {
 
 const SOURCES = [
   { key: 'ss', name: 'From Sampann Sadhana', tab: 'Sampann Sadhana', color: C.info },
-  { key: 'dmm', name: 'From 21 Days', tab: '21 Days', color: C.e6 },
   { key: 'other', name: 'From other courses', tab: 'Other courses', color: C.repeat },
   { key: 'new', name: 'MAA was their first purchase', tab: 'First purchase', color: C.new },
 ] as const
@@ -147,7 +146,7 @@ export function MaaPage() {
       tone: 'info',
       text: (
         <>
-          <b>{pct(sel.ss, sel.joined)}%</b> came from Sampann Sadhana, {pct(sel.dmm, sel.joined)}% from 21 Days, {pct(sel.other, sel.joined)}% from other courses; for only <Num v={sel.new} go={() => sources(sel, 1 + SOURCES.findIndex((x) => x.key === 'new'))} /> was MAA their first purchase.
+          <b>{pct(sel.ss, sel.joined)}%</b> came from Sampann Sadhana, {pct(sel.other, sel.joined)}% from other courses; for only <Num v={sel.new} go={() => sources(sel, 1 + SOURCES.findIndex((x) => x.key === 'new'))} /> was MAA their first purchase.
         </>
       ),
     })
@@ -180,8 +179,8 @@ export function MaaPage() {
   }
 
   const exportCsv = () => {
-    const out: unknown[][] = [['Month', 'Joined', 'From Sampann Sadhana', 'From 21 Days', 'From other courses', 'MAA first purchase', 'Free (₹0)', 'Joining revenue', 'Active now', 'Renewed', 'Ended', 'Academy revenue in month']]
-    for (const m of months) out.push([m.m, m.joined, m.ss, m.dmm, m.other, m.new, m.free, m.first_revenue, m.active, m.renewed, m.ended, m.revenue])
+    const out: unknown[][] = [['Month', 'Joined', 'From Sampann Sadhana', 'From other courses', 'MAA first purchase', 'Free (₹0)', 'Joining revenue', 'Active now', 'Renewed', 'Ended', 'Academy revenue in month']]
+    for (const m of months) out.push([m.m, m.joined, m.ss, m.other, m.new, m.free, m.first_revenue, m.active, m.renewed, m.ended, m.revenue])
     downloadCsv(out, 'maa-by-month')
   }
 
@@ -209,7 +208,6 @@ export function MaaPage() {
           <div className="stat-grid">
             <StatCard icon={Users} tone="brand" value={n(sel.joined)} label="Joined MAA" hint={`${n(sel.joined - sel.free)} paid · ${n(sel.free)} free`} onClick={() => sources(sel, 0)} />
             <StatCard icon={Sparkles} tone="info" value={n(sel.ss)} label="From Sampann Sadhana" hint={`${pct(sel.ss, sel.joined)}% · bought a batch before`} onClick={() => sources(sel, 1)} />
-            <StatCard icon={Sparkles} tone="warning" value={n(sel.dmm)} label="From 21 Days" hint={`${pct(sel.dmm, sel.joined)}% · did 21 Days before`} onClick={() => sources(sel, 2)} />
             <StatCard icon={GraduationCap} tone="purple" value={n(sel.other)} label="From other courses" hint={`${pct(sel.other, sel.joined)}%`} onClick={() => sources(sel, 3)} />
             <StatCard icon={UserPlus} tone="success" value={n(sel.new)} label="MAA was their first purchase" hint={`${pct(sel.new, sel.joined)}% · new to us`} onClick={() => sources(sel, 4)} />
             <StatCard icon={Crown} tone="orange" value={n(sel.free)} label="Got MAA free (₹0)" hint={`${n(sel.joined - sel.free)} paid`} onClick={() => paidFree(sel, 1)} />
@@ -364,7 +362,6 @@ export function MaaPage() {
                       <th>Month</th>
                       <th className="num">Joined</th>
                       <th className="num">From Sampann Sadhana</th>
-                      <th className="num">From 21 Days</th>
                       <th className="num">From other courses</th>
                       <th className="num">First purchase</th>
                       <th className="num">Free (₹0)</th>
