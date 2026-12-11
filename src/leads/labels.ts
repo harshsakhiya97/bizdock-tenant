@@ -63,6 +63,8 @@ export const isBuiltinCategory = (t: string | null | undefined) => !!t && BUILTI
 /** picked when a call / follow-up is logged */
 export const CALL_CATEGORIES = TEMPERATURES.filter((t) => t.value !== 'new')
 export const callCategoriesFor = (funnelId: string | null | undefined, current?: Temperature | null) => categoriesFor(funnelId, current).filter((t) => t.value !== 'new')
+/** follow-ups (log a call / complete a follow-up): every category, New too */
+export const followUpCategoriesFor = (funnelId: string | null | undefined, current?: Temperature | null) => categoriesFor(funnelId, current)
 /** these end the follow-ups: no next call needed (any pending one is cancelled) */
 export const ENDS_FOLLOW_UPS: Temperature[] = ['not_interested', 'closed']
 

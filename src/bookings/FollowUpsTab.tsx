@@ -8,7 +8,7 @@ import { Hint, Label, Select } from '@/components/Field'
 import { clearLeadFollowUps, listOutcomes, scheduleFollowUp, type Outcome } from '@/followups/api'
 import { logActivity } from '@/leads/api'
 import { setLeadCategory } from '@/leads/CategorySelect'
-import { DAY_ONLY_TIME, ENDS_FOLLOW_UPS, callCategoriesFor, dayFromToday, dueText, useCategoriesVersion } from '@/leads/labels'
+import { DAY_ONLY_TIME, ENDS_FOLLOW_UPS, callCategoriesFor, dayFromToday, dueText, followUpCategoriesFor, useCategoriesVersion } from '@/leads/labels'
 import type { MemberOption, Option, Temperature } from '@/leads/types'
 import { db } from '@/lib/supabase'
 import { cn } from '@/lib/cn'
@@ -197,7 +197,8 @@ export function FollowUpsTab({
       if (e) throw new Error(e.message)
       await logActivity(tenant.id, me, [leadId], { kind: 'note', note: ["Call", outcomeName(outcome), summary.trim()].filter(Boolean).join(" · ") })
       if (!ends) await scheduleFollowUp(tenant.id, me, { lead_id: leadId, due_at: `${next}T${DAY_ONLY_TIME}`, mode: 'call', purpose: '', assigned_to: me ?? '' }, true)
-      if (cat !== leadCat) await setLeadCategory(tenant.id, me, leadId, cat)
+      // New: saved again, since a done call turns a New lead Hot by itself
+      if (cat !== leadCat || cat === 'new') await setLeadCategory(tenant.id, me, leadId, cat)
       // Not interested / Closed: no more follow-ups
       if (ends) await clearLeadFollowUps(leadId)
       const booked = showVisit && visit.on && me ? (await createStudioVisit(tenant.id, me, { id: leadId, ...studioLead! }, visit.date, visit.time), ' Studio visit booked.') : ''
@@ -276,7 +277,7 @@ export function FollowUpsTab({
                   </Label>
                   <Select id="fc-cat" value={cat} onChange={(e) => setCat(e.target.value as Temperature | '')}>
                     <option value="">— select —</option>
-                    {callCategoriesFor(leadFunnel, leadCat).map((c) => (
+                    {followUpCategoriesFor(leadFunnel, leadCat).map((c) => (
                       <option key={c.value} value={c.value}>
                         {c.label}
                       </option>

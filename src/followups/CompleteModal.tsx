@@ -9,7 +9,7 @@ import { useAuth } from '@/auth/useAuth'
 import { Button } from '@/components/Button'
 import { Hint, Label, Select, TextArea, TextInput } from '@/components/Field'
 import { setLeadCategory } from '@/leads/CategorySelect'
-import { DAY_ONLY_TIME, ENDS_FOLLOW_UPS, callCategoriesFor, dayFromToday, useCategoriesVersion } from '@/leads/labels'
+import { DAY_ONLY_TIME, ENDS_FOLLOW_UPS, dayFromToday, followUpCategoriesFor, useCategoriesVersion } from '@/leads/labels'
 import type { Temperature } from '@/leads/types'
 import { Modal } from '@/components/Modal'
 import type { Option } from '@/leads/types'
@@ -42,8 +42,8 @@ export function CompleteModal({
   const [note, setNote] = useState('')
   const current = followUp.leads?.temperature as Temperature | null | undefined
   useCategoriesVersion()
-  const cats = callCategoriesFor(followUp.leads?.funnel_id, current)
-  const [cat, setCat] = useState<Temperature | ''>(current && cats.some((c) => c.value === current) ? current : '')
+  const cats = followUpCategoriesFor(followUp.leads?.funnel_id, current)
+  const [cat, setCat] = useState<Temperature | ''>(current && current !== 'new' && cats.some((c) => c.value === current) ? current : '')
   const ends = !!cat && ENDS_FOLLOW_UPS.includes(cat)
   const [next, setNext] = useState({ due_at: '', mode: followUp.mode as FollowUpMode, purpose: '' })
   const [error, setError] = useState<string | null>(null)
@@ -84,7 +84,8 @@ export function CompleteModal({
   async function finishWithMeeting(msg: string) {
     try {
       await completeFollowUp(tenant.id, me, followUp, { outcome_id: outcome, outcome_name: outcomeName, note }, null)
-      if (cat && cat !== current) await setLeadCategory(tenant.id, me, followUp.lead_id, cat)
+      // New: saved again, since a done follow-up turns a New lead Hot by itself
+      if (cat && (cat !== current || cat === 'new')) await setLeadCategory(tenant.id, me, followUp.lead_id, cat)
       onSaved(`${msg} Follow-up with ${name} marked done.`)
     } catch (e) {
       setMeetLead(null)
@@ -119,7 +120,7 @@ export function CompleteModal({
         { outcome_id: outcome, outcome_name: outcomes.find((o) => o.id === outcome)?.name ?? '', note },
         ends ? null : { lead_id: followUp.lead_id, ...next, due_at: `${next.due_at}T${DAY_ONLY_TIME}`, assigned_to: me ?? followUp.assigned_to ?? '' },
       )
-      if (cat !== current) await setLeadCategory(tenant.id, me, followUp.lead_id, cat)
+      if (cat !== current || cat === 'new') await setLeadCategory(tenant.id, me, followUp.lead_id, cat)
       if (ends) await clearLeadFollowUps(followUp.lead_id)
       const booked = await bookVisit()
       onSaved(`Follow-up with ${name} marked done${ends ? '; no more follow-ups' : ' and the next one scheduled'}.${booked}`)
