@@ -1,5 +1,6 @@
 import { CalendarClock, CalendarX2, UserCheck, Wallet } from 'lucide-react'
 import { PageHead } from '@/components/ui'
+import { CeoActions, CeoBlock, CeoFacts, CeoHead, CeoTiles, ViewToggle, useReportView, type Health } from './ceo'
 import { downloadCsv } from '@/lib/csv'
 import { Bars, C, monthName, n, Num, Panel, pct, rs, StatCard, Story, usePeople, useRpc, type Ask, type Point } from './parts'
 
@@ -18,6 +19,7 @@ const ORDER: ProgKey[] = ['ss6', 'ss1', 'maa', 'ic']
 /** Expired & Renewals (Amiett, CEO view): for Sampann Sadhana 6-month / 1-year, MAA and Inner Circle: who is active, who ends soon, who ended and whether they came back. */
 export function ExpiredPage() {
   const { data, error } = useRpc<Data>('mgmt_renewals', {}, [])
+  const [view, setView] = useReportView()
   const xr = useRpc<{ risk: Record<ProgKey, { r30: number; r90: number }>; trend: { m: string; prog: 'ss' | 'maa' | 'ic'; n: number; ok: number }[] }>('mgmt_x_renewals', {}, [])
   // money we can earn if the memberships ending soon renew (at their last price)
   const risk = (k: ProgKey, b: 'r30' | 'r90') =>
@@ -147,13 +149,86 @@ export function ExpiredPage() {
 
   return (
     <>
-      <PageHead title="Expired & Renewals" subtitle="Sampann Sadhana 6-month and 1-year, MAA and Inner Circle: who is active, whose membership ends soon, and who ended and didn't come back." onExport={exportCsv} />
+      <PageHead title="Expired & Renewals" subtitle="Sampann Sadhana 6-month and 1-year, MAA and Inner Circle: who is active, whose membership ends soon, and who ended and didn't come back." onExport={exportCsv} actions={<ViewToggle view={view} onChange={setView} />} />
       {error && <div className="alert alert-error small">{error}</div>}
       {!data ? (
         <div className="card empty">Loading…</div>
       ) : (
         <>
-          <Story title={`${n(sum('ending30'))} ending in 30 days · ${n(sum('not_back'))} to win back`} points={points} />
+          {view === 'classic' && <Story title={`${n(sum('ending30'))} ending in 30 days · ${n(sum('not_back'))} to win back`} points={points} />}
+
+          {view === 'beta' ? (
+            (() => {
+              const progsIn = ORDER.map((k) => progs.find((p) => p.prog === k)).filter((p): p is Prog => !!p)
+              const lastTrend = (k: 'ss' | 'maa' | 'ic') => {
+                const rows = (xr.data?.trend ?? []).filter((t) => t.prog === k && t.m < thisM).slice(-3)
+                const nAll = rows.reduce((s, t) => s + t.n, 0)
+                return nAll ? pct(rows.reduce((s, t) => s + t.ok, 0), nAll) : null
+              }
+              const maaRate = lastTrend('maa')
+              const health: Health = maaRate == null ? 'warn' : maaRate >= 40 ? 'good' : maaRate >= 25 ? 'warn' : 'bad'
+              return (
+                <>
+                  <CeoHead
+                    eyebrow="Expired & Renewals · today"
+                    sentence={
+                      <>
+                        <b>{n(sum('ending30'))}</b> memberships end in the next 30 days. If they all renew, that is <b>{rs(riskSum('r30'))}</b>. <b>{n(sum('not_back'))}</b> people already ended and did not come back.
+                      </>
+                    }
+                    health={health}
+                    why={maaRate == null ? 'Not enough renewals yet to judge.' : `In the last 3 months ${maaRate}% of MAA members renewed after their first year.`}
+                  />
+                  <CeoTiles
+                    tiles={[
+                      { label: 'Active memberships', value: n(sum('active')), sub: 'all four together', onClick: () => across('active', 'Active now') },
+                      { label: 'End in 30 days', value: n(sum('ending30')), sub: `${n(sum('ending90'))} in 3 months`, onClick: () => across('ending30', 'End in the next 30 days') },
+                      { label: 'Can earn from renewals, 30 days', value: rs(riskSum('r30')), sub: `${rs(riskSum('r90'))} in 3 months`, onClick: () => riskAll('r30') },
+                      { label: "Ended, didn't come back", value: n(sum('not_back')), upIsGood: false, sub: 'the easiest people to win back', onClick: () => across('not_back', "Ended, didn't come back / renew") },
+                    ]}
+                  />
+                  <CeoBlock title="What to do now">
+                    <CeoActions
+                      actions={[
+                        ...progsIn.map((p) => ({ text: <>{PROG[p.prog].name}: membership ends in the next 30 days. Ask them to renew.</>, count: p.ending30, go: () => ending(p, 0), tone: 'bad' as const })),
+                        ...progsIn.map((p) => ({ text: <>{PROG[p.prog].name}: ended and did not come back. Win them back.</>, count: p.not_back, go: () => ended(p, canComeBack(p.prog) ? 2 : 0) })),
+                      ]}
+                    />
+                  </CeoBlock>
+                  <CeoBlock title="Memberships ending, month by month">
+                    <Bars
+                      legend={ORDER.map((k) => ({ name: PROG[k].name, color: PROG[k].color }))}
+                      bars={data.months.map((m) => ({
+                        label: monthName(m.m),
+                        note: m.m > thisM ? 'coming' : m.m === thisM ? 'now' : undefined,
+                        tip: `${monthName(m.m)}\n${ORDER.map((k) => `${PROG[k].name} ${n(m[k])}`).join('\n')}\nClick for the list`,
+                        onClick: () => month(m.m),
+                        parts: ORDER.map((k) => ({ value: m[k], color: PROG[k].color, name: PROG[k].name })),
+                      }))}
+                    />
+                  </CeoBlock>
+                  <CeoBlock title="Everything, in short">
+                    <CeoFacts
+                      groups={progsIn.map((p) => ({
+                        title: PROG[p.prog].name,
+                        lines: [
+                          <><Num v={p.active} go={() => active(p)} /> active now.</>,
+                          <>Ending: <Num v={p.ending30} go={() => ending(p, 0)} /> in 30 days, <Num v={p.ending90} go={() => ending(p, 1)} /> in 3 months, <Num v={p.ending180} go={() => ending(p, 2)} /> in 6 months.</>,
+                          ...(xr.data ? [<>Can earn from renewals: <Num v={Number(xr.data.risk[p.prog]?.r30 ?? 0)} money go={() => risk(p.prog, 'r30')} /> in 30 days, <Num v={Number(xr.data.risk[p.prog]?.r90 ?? 0)} money go={() => risk(p.prog, 'r90')} /> in 3 months.</>] : []),
+                          canComeBack(p.prog) ? (
+                            <><Num v={p.ended} go={() => ended(p, 0)} /> ended: <Num v={p.came_back} go={() => ended(p, 1)} /> came back ({pct(p.came_back, p.ended)}%), <Num v={p.not_back} go={() => ended(p, 2)} /> did not.</>
+                          ) : (
+                            <><Num v={p.ended} go={() => ended(p, 0)} /> ended without renewing.</>
+                          ),
+                        ],
+                      }))}
+                    />
+                  </CeoBlock>
+                </>
+              )
+            })()
+          ) : (
+            <>
 
           <div className="stat-grid">
             <StatCard icon={UserCheck} tone="success" value={n(sum('active'))} label="Active memberships" hint="all four together" onClick={() => across('active', 'Active now')} />
@@ -271,6 +346,8 @@ export function ExpiredPage() {
                 </div>
               </Panel>
             </div>
+          )}
+            </>
           )}
         </>
       )}

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { CalendarClock, CalendarX2, Crown, GraduationCap, IndianRupee, Repeat, Sparkles, Target, UserCheck, UserPlus, Users, Wallet } from 'lucide-react'
 import { PageHead } from '@/components/ui'
+import { CeoActions, CeoBlock, CeoFacts, CeoHead, CeoTiles, ViewToggle, useReportView, vsWords, type Health } from './ceo'
 import { downloadCsv } from '@/lib/csv'
 import { addDays, Bars, C, change, monthName, n, Num, Panel, pct, rs, ShareBar, StatCard, Story, usePeople, useRpc, type Ask, type Point } from './parts'
 
@@ -53,6 +54,7 @@ const daysIn = (m: string) => new Date(Number(m.slice(0, 4)), Number(m.slice(5, 
 /** MAA (Amiett, CEO view): month by month like the Sampann Sadhana batches: who joined, where from, paid or free, renewed or ended. */
 export function MaaPage() {
   const { data, error } = useRpc<Data>('mgmt_maa', {}, [])
+  const [view, setView] = useReportView()
   // Sampann Sadhana batches: of each batch's participants, who has taken MAA and who hasn't (same numbers as its batch table)
   const xr = useRpc<{ due30: number; due30_rs: number; due90: number; due90_rs: number; months: { m: string; new_n: number; new_rs: number; ren_n: number; ren_rs: number }[] }>('mgmt_x_maa', {}, [])
   // Academy purchases of a month: new members / renewals
@@ -186,7 +188,7 @@ export function MaaPage() {
 
   return (
     <>
-      <PageHead title="MAA (Manifest Anything Academy)" subtitle="Month by month: who joined the Academy, where they came from, paid or free, and who renewed or left." onExport={exportCsv} />
+      <PageHead title="MAA (Manifest Anything Academy)" subtitle="Month by month: who joined the Academy, where they came from, paid or free, and who renewed or left." onExport={exportCsv} actions={<ViewToggle view={view} onChange={setView} />} />
       {error && <div className="alert alert-error small">{error}</div>}
       {!data ? (
         <div className="card empty">Loading…</div>
@@ -194,7 +196,7 @@ export function MaaPage() {
         <div className="card empty">No Academy members yet (courses in the "Academy" group).</div>
       ) : (
         <>
-          <Story title={<>MAA: {monthName(sel.m)}{sel.m === thisM ? ' (so far)' : ''}</>} points={points} />
+          {view === 'classic' && <Story title={<>MAA: {monthName(sel.m)}{sel.m === thisM ? ' (so far)' : ''}</>} points={points} />}
 
           <div className="mg-tabs" style={{ marginBottom: 12 }}>
             {months.map((m) => (
@@ -204,6 +206,96 @@ export function MaaPage() {
               </button>
             ))}
           </div>
+
+          {view === 'beta' ? (
+            (() => {
+              const ch = prev ? change(sel.joined, prev.joined) : 0
+              const rate = pct(data.term_over_renewed, data.term_over)
+              const health: Health = rate >= 40 ? 'good' : rate >= 25 ? 'warn' : 'bad'
+              const xm = xr.data?.months.find((m) => m.m === sel.m)
+              const ask0 = (b: string, title: string) => people.open(ask('all', b, title))
+              return (
+                <>
+                  <CeoHead
+                    eyebrow={`MAA · ${monthName(sel.m)}${sel.m === thisM ? ' (so far)' : ''}`}
+                    sentence={
+                      <>
+                        <b>{n(sel.joined)}</b> people joined the Academy{prev ? <>, {vsWords(ch, monthName(prev.m))}</> : null}. <b>{n(data.active)}</b> members are active today, and only <b>{rate}%</b> renew after their first year.
+                      </>
+                    }
+                    health={health}
+                    why={`${n(data.term_over - data.term_over_renewed)} members did not renew; ${n(data.expiring30)} memberships end in the next 30 days.`}
+                  />
+                  <CeoTiles
+                    tiles={[
+                      { label: `Joined in ${monthName(sel.m)}`, value: n(sel.joined), delta: prev ? ch : null, sub: `${n(sel.joined - sel.free)} paid · ${n(sel.free)} free`, onClick: () => sources(sel, 0) },
+                      { label: 'Active members today', value: n(data.active), sub: `of ${n(data.total)} who ever joined`, onClick: () => everyone(0) },
+                      { label: 'Renew after the first year', value: `${rate}%`, sub: `${n(data.term_over_renewed)} of ${n(data.term_over)}`, onClick: () => termOver(0) },
+                      { label: 'Can earn from renewals, 30 days', value: rs(xr.data?.due30_rs ?? 0), sub: `${n(xr.data?.due30 ?? data.expiring30)} memberships end`, onClick: () => ending(0) },
+                    ]}
+                  />
+                  <CeoBlock title="What to do now">
+                    <CeoActions
+                      actions={[
+                        { text: <>memberships end in the next 30 days. Ask them to renew before the date.</>, count: data.expiring30, go: () => ending(0), tone: 'bad' },
+                        { text: <>members finished their first year and did not renew. Win them back.</>, count: data.term_over - data.term_over_renewed, go: () => termOver(1) },
+                        { text: <>joined in {monthName(sel.m)}. Welcome them and offer Inner Circle.</>, count: sel.joined, go: () => sources(sel, 0), tone: 'good' },
+                        { text: <>membership ended and not renewed (all time).</>, count: data.ended, go: () => ask0('ended', 'Ended, not renewed') },
+                      ]}
+                    />
+                  </CeoBlock>
+                  <CeoBlock title="New members, month by month">
+                    <Bars
+                      legend={SOURCES.map((s) => ({ name: s.name, color: s.color }))}
+                      bars={months.slice(-12).map((m) => ({
+                        label: monthName(m.m),
+                        dim: m.m !== sel.m,
+                        tip: `${monthName(m.m)}\n${n(m.joined)} joined\n${SOURCES.map((s) => `${s.tab} ${n(m[s.key])}`).join('\n')}\nClick to see this month`,
+                        onClick: () => setPick(m.m),
+                        parts: SOURCES.map((s) => ({ value: m[s.key], color: s.color, name: s.name })),
+                      }))}
+                    />
+                  </CeoBlock>
+                  <CeoBlock title="Everything about MAA, in short">
+                    <CeoFacts
+                      groups={[
+                        {
+                          title: `Joined in ${monthName(sel.m)}`,
+                          lines: [
+                            <><Num v={sel.joined} go={() => sources(sel, 0)} /> joined: <Num v={sel.joined - sel.free} go={() => paidFree(sel, 0)} /> paid, <Num v={sel.free} go={() => paidFree(sel, 1)} /> got it free.</>,
+                            <>Where from: {SOURCES.map((s, i) => <span key={s.key}>{i ? ', ' : ''}{s.tab} <Num v={sel[s.key]} go={() => sources(sel, i + 1)} /></span>)}.</>,
+                            <>Joining money: <Num v={sel.first_revenue} money go={() => paidFree(sel, 0)} />.</>,
+                            <><Num v={sel.inner ?? 0} go={() => inner(sel, 1)} /> of them already have Inner Circle; <Num v={sel.joined - (sel.inner ?? 0)} go={() => inner(sel, 0)} /> don&apos;t.</>,
+                            ...(xm ? [<>Academy money in {monthName(sel.m)}: <Num v={Number(xm.new_rs)} money go={() => newRen(xm, 0)} /> from new members, <Num v={Number(xm.ren_rs)} money go={() => newRen(xm, 1)} /> from renewals.</>] : []),
+                          ],
+                        },
+                        {
+                          title: 'Members',
+                          lines: [
+                            <><Num v={data.active} go={() => everyone(0)} /> active today, out of <Num v={data.total} go={() => everyone(1)} /> who ever joined.</>,
+                            <>Of <Num v={data.term_over} go={() => termOver(0)} /> whose first year is over, <Num v={data.term_over_renewed} go={() => termOver(0)} /> renewed and <Num v={data.term_over - data.term_over_renewed} go={() => termOver(1)} /> did not.</>,
+                            <>Ending soon: <Num v={data.expiring30} go={() => ending(0)} /> in 30 days, <Num v={data.expiring90} go={() => ending(1)} /> in 3 months, <Num v={data.expiring180 ?? 0} go={() => ending(2)} /> in 6 months.</>,
+                            ...(xr.data ? [<>If they all renew at their last price: <Num v={xr.data.due30_rs} money go={() => ending(0)} /> in 30 days, <Num v={xr.data.due90_rs} money go={() => ending(1)} /> in 3 months.</>] : []),
+                          ],
+                        },
+                        {
+                          title: 'This month so far',
+                          lines:
+                            target && cur && lastFull
+                              ? [
+                                  <><Num v={target.soFar} go={() => sources(cur, 0)} /> joined so far; {monthName(lastFull.m)} had <Num v={target.sameDayLast} go={sameDayList} /> by the same day and <Num v={lastFull.joined} go={() => sources(lastFull, 0)} /> in all.</>,
+                                  <>To beat {monthName(lastFull.m)}: about <b>{n(target.needPerDay)} a day</b> for the {target.left} days left.</>,
+                                ]
+                              : [],
+                        },
+                      ]}
+                    />
+                  </CeoBlock>
+                </>
+              )
+            })()
+          ) : (
+            <>
 
           <div className="stat-grid">
             <StatCard icon={Users} tone="brand" value={n(sel.joined)} label="Joined MAA" hint={`${n(sel.joined - sel.free)} paid · ${n(sel.free)} free`} onClick={() => sources(sel, 0)} />
@@ -417,6 +509,8 @@ export function MaaPage() {
               </div>
             </Panel>
           </div>
+            </>
+          )}
         </>
       )}
       {people.modal}

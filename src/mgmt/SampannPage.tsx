@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Target, Crown, GraduationCap, IndianRupee, Repeat, UserMinus, UserPlus, Users, Sparkles, CreditCard, Ticket, Gift, Wallet, HeartHandshake, Award } from 'lucide-react'
 import { PageHead } from '@/components/ui'
+import { CeoActions, CeoBlock, CeoFacts, CeoHead, CeoTiles, ViewToggle, useReportView, vsWords, type Health } from './ceo'
 import { downloadCsv } from '@/lib/csv'
 import { addDays, Bars, C, change, day, n, Num, Panel, pct, rs, ShareBar, StatCard, Story, usePeople, useRpc, type Point } from './parts'
 
@@ -83,6 +84,7 @@ function BatchProgramPage({ prog }: { prog: BatchProg }) {
   const U = P.unit
   const { data, error } = useRpc<Data>('mgmt_batches', { p_prog: prog }, [prog])
   const xr = useRpc<XData>('mgmt_x_batches', { p_prog: prog }, [prog])
+  const [view, setView] = useReportView()
   const people = usePeople()
   const [pick, setPick] = useState<number | null>(null)
 
@@ -212,7 +214,7 @@ function BatchProgramPage({ prog }: { prog: BatchProg }) {
 
   return (
     <>
-      <PageHead title={P.name} subtitle="Every batch one under another: who joined, who is new, who came back, who left, and when people register." onExport={exportCsv} />
+      <PageHead title={P.name} subtitle="Every batch one under another: who joined, who is new, who came back, who left, and when people register." onExport={exportCsv} actions={<ViewToggle view={view} onChange={setView} />} />
       {error && <div className="alert alert-error small">{error}</div>}
       {!data ? (
         <div className="card empty">Loading…</div>
@@ -220,7 +222,7 @@ function BatchProgramPage({ prog }: { prog: BatchProg }) {
         <div className="card empty">{P.none}</div>
       ) : (
         <>
-          <Story title={<>{P.name}: {U} {sel.batch}{sel.close ? '' : ' (sale open)'}</>} points={points} />
+          {view === 'classic' && <Story title={<>{P.name}: {U} {sel.batch}{sel.close ? '' : ' (sale open)'}</>} points={points} />}
 
           <div className="mg-tabs" style={{ marginBottom: 12 }}>
             {all.map((b) => (
@@ -230,6 +232,140 @@ function BatchProgramPage({ prog }: { prog: BatchProg }) {
               </button>
             ))}
           </div>
+
+          {view === 'beta' ? (
+            (() => {
+              const ch = prev ? change(sel.participants, prev.participants) : 0
+              const left = sel.dropped
+              const health: Health = !sel.close && forecast ? (forecast.perDay >= forecast.needPerDay ? 'good' : forecast.total >= forecast.last.participants ? 'warn' : 'bad') : ch >= 0 ? 'good' : ch >= -10 ? 'warn' : 'bad'
+              const why = !sel.close && forecast
+                ? `Sale open ${forecast.daysSoFar} days: ${n(sel.participants)} in, about ${n(forecast.total)} expected; ${n(forecast.needPerDay)} a day needed to beat ${U} ${forecast.last.batch}.`
+                : prev
+                  ? `${vsWords(ch, `${U} ${prev.batch}`)}; ${n(left)} of ${U} ${prev.batch}'s people did not continue.`
+                  : 'The first batch.'
+              const recent = all.slice(-12)
+              return (
+                <>
+                  <CeoHead
+                    eyebrow={`${P.name} · ${U} ${sel.batch}${sel.close ? '' : ' (sale open)'}`}
+                    sentence={
+                      <>
+                        <b>{n(sel.participants)}</b> people{prev ? <> , {vsWords(ch, `${U} ${prev.batch}`)}</> : null}. Only <b>{pct(sel.new, sel.participants)}%</b> are new to Manifest Anything;{' '}
+                        {prev ? (
+                          <>
+                            <b>{n(left)}</b> from {U} {prev.batch} did not continue.
+                          </>
+                        ) : null}
+                      </>
+                    }
+                    health={health}
+                    why={why}
+                  />
+                  <CeoTiles
+                    tiles={[
+                      { label: 'People in this batch', value: n(sel.participants), delta: prev ? change(sel.participants, prev.participants) : null, sub: `${n(sel.single)} bought it · ${n(sel.e6 + sel.e1)} on a plan`, onClick: () => open(sel, 'all', 'Participants') },
+                      { label: 'New to Manifest Anything', value: n(sel.new), delta: prev ? change(sel.new, prev.new) : null, sub: `${pct(sel.new, sel.participants)}% of the batch`, onClick: () => open(sel, 'new', 'New to Manifest Anything') },
+                      { label: `Left after ${U} ${prev?.batch ?? ''}`, value: n(left), delta: prev && prev.dropped ? change(left, prev.dropped) : null, upIsGood: false, sub: prev ? `${pct(left, prev.participants)}% of ${U} ${prev.batch}` : undefined, onClick: () => open(sel, 'dropped', `Left after ${U} ${prev?.batch}`) },
+                      { label: 'Money', value: rs(sel.revenue), delta: prev ? change(sel.revenue, prev.revenue) : null, sub: xs?.paid ? `≈ ${rs(Math.round(sel.revenue / xs.paid))} per paying person` : 'single-batch purchases', onClick: () => open(sel, 'single', 'Bought this batch') },
+                    ]}
+                  />
+                  <CeoBlock title="What to do now">
+                    <CeoActions
+                      actions={[
+                        { text: <>tried to pay for {U} {sel.batch} and did not finish. Call them today.</>, count: xs?.failed ?? 0, go: () => bx(sel, 'failed', 'Failed payments: tried, did not buy'), tone: 'bad' },
+                        { text: <>were in {U} {prev?.batch} but are not in {U} {sel.batch}{sel.close ? '' : ' yet'}. Invite them back.</>, count: prev ? left : 0, go: () => open(sel, 'dropped', `In ${U} ${prev?.batch}, not in ${U} ${sel.batch}`) },
+                        { text: <>in this batch have never taken the Academy (MAA). Offer it.</>, count: sel.participants - sel.academy, go: () => open(sel, 'no_academy', 'Never took MAA'), tone: 'good' },
+                        { text: <>are new to Manifest Anything. Welcome them.</>, count: sel.new, go: () => open(sel, 'new', 'New to Manifest Anything'), tone: 'good' },
+                      ]}
+                    />
+                  </CeoBlock>
+                  <CeoBlock title={`The last ${recent.length} ${U.toLowerCase()}es: size and new people`}>
+                    <Bars
+                      legend={[
+                        { name: 'New to us', color: C.new },
+                        { name: 'Bought before', color: C.repeat },
+                      ]}
+                      bars={recent.map((b) => ({
+                        label: `${U[0]}${b.batch}`,
+                        note: b.close ? undefined : 'open',
+                        dim: b.batch !== sel.batch,
+                        tip: `${U} ${b.batch}\n${n(b.participants)} people\nNew ${n(b.new)}\n${rs(b.revenue)}\nClick to see this ${U.toLowerCase()}`,
+                        onClick: () => setPick(b.batch),
+                        parts: [
+                          { value: b.new, color: C.new, name: 'New to us' },
+                          { value: b.returning, color: C.repeat, name: 'Bought before' },
+                        ],
+                      }))}
+                    />
+                  </CeoBlock>
+                  <CeoBlock title="Everything about this batch, in short">
+                    <CeoFacts
+                      groups={[
+                        {
+                          title: 'Who came',
+                          lines: [
+                            <><Num v={sel.participants} go={() => open(sel, 'all', 'Participants')} /> people: <Num v={sel.single} go={() => open(sel, 'single', 'Bought this batch')} /> bought this batch, <Num v={sel.e6 + sel.e1} go={() => open(sel, 'editions', 'On a 6-month / 1-year plan')} /> came on their 6-month / 1-year plan.</>,
+                            <><Num v={sel.new} go={() => open(sel, 'new', 'New to Manifest Anything')} /> are new to Manifest Anything; <Num v={sel.returning} go={() => open(sel, 'returning', 'Bought from us before')} /> had bought from us before.</>,
+                            ...(prev ? [<><Num v={sel.from_prev} go={() => open(sel, 'from_prev', `Continued from ${U} ${prev.batch}`)} /> continued from {U} {prev.batch}.</>] : []),
+                            <><Num v={sel.other_old_back ?? 0} go={() => open(sel, 'other_old_back', 'Came back from an earlier batch')} /> came back from an earlier {U.toLowerCase()}; <Num v={sel.other_old_courses ?? 0} go={() => open(sel, 'other_old_courses', 'First time here, bought another course before')} /> are here for the first time after another course.</>,
+                            <><Num v={sel.only_ss} go={() => open(sel, 'only_ss', `Only ever bought ${P.name}`)} /> have never bought anything else from us.</>,
+                          ],
+                        },
+                        {
+                          title: 'Who left',
+                          lines: prev
+                            ? [
+                                <><Num v={left} go={() => open(sel, 'dropped', `Left after ${U} ${prev.batch}`)} /> of {U} {prev.batch}&apos;s <Num v={prev.participants} go={() => open(prev, 'all', 'Participants')} /> are not here: <Num v={sel.dropped_single} go={() => open(sel, 'dropped_single', `Bought ${U} ${prev.batch} only`)} /> bought only that batch, <Num v={sel.dropped_edition} go={() => open(sel, 'dropped_edition', 'Plan ended')} /> had their plan end.</>,
+                              ]
+                            : [],
+                        },
+                        {
+                          title: 'What else they have',
+                          lines: [
+                            <><Num v={sel.academy} go={() => open(sel, 'academy', 'Have the Academy (MAA)')} /> have the Academy (MAA); <Num v={sel.participants - sel.academy} go={() => open(sel, 'no_academy', 'Never took MAA')} /> never took it.</>,
+                            <><Num v={sel.inner ?? 0} go={() => open(sel, 'inner', 'Have Inner Circle')} /> have Inner Circle; <Num v={sel.participants - (sel.inner ?? 0)} go={() => open(sel, 'no_inner', 'No Inner Circle')} /> don&apos;t.</>,
+                            ...(xs ? [<><Num v={xs.overlap} go={() => bx(sel, 'overlap', `Also in ${otherName}`)} /> are also in {otherName}.</>] : []),
+                          ],
+                        },
+                        {
+                          title: 'Money',
+                          lines: [
+                            <><Num v={sel.revenue} money go={() => open(sel, 'single', 'Bought this batch')} /> from this batch{xs?.paid ? <>, about {rs(Math.round(sel.revenue / xs.paid))} per paying person</> : null}.</>,
+                            ...(xs
+                              ? [
+                                  <><Num v={xs.free} go={() => bx(sel, 'free', 'Got it free (₹0)')} /> got it free; <Num v={xs.coupons} go={() => bx(sel, 'coupon', 'Used a coupon')} /> used a coupon; <Num v={xs.failed} go={() => bx(sel, 'failed', 'Failed payments')} /> tried to pay and did not.</>,
+                                  <>The new people of this batch have spent <Num v={xs.new_ltv} money go={() => bx(sel, 'new_ltv', 'New people: spent so far')} /> with us so far, on all courses.</>,
+                                ]
+                              : []),
+                          ],
+                        },
+                        {
+                          title: 'Loyalty',
+                          lines: xr.data
+                            ? [
+                                <><Num v={xr.data.loyal5} go={() => loyal(0)} /> people have done 5 or more {U.toLowerCase()}s, <Num v={xr.data.loyal10} go={() => loyal(1)} /> 10 or more.</>,
+                                ...(xs && xs.latest != null && xs.latest !== sel.batch ? [<><Num v={xs.stay} go={() => bx(sel, 'stay', `New people still here in ${U} ${xs.latest}`)} /> of this batch&apos;s new people are still with us in {U} {xs.latest}.</>] : []),
+                              ]
+                            : [],
+                        },
+                        {
+                          title: 'The open batch',
+                          lines:
+                            openB && forecast
+                              ? [
+                                  <>{U} {openB.batch} has <Num v={openB.participants} go={() => open(openB, 'all', 'Participants so far')} /> people after {forecast.daysSoFar} days; {U} {forecast.last.batch} had <Num v={forecast.sameDayLast} go={() => open(forecast.last, 'single_by', `Bought by day ${forecast.daysSoFar}`, addDays(forecast.last.open, forecast.d))} /> bought by the same day.</>,
+                                  <>About <b>{n(forecast.total)}</b> expected by {day(forecast.end)}. To beat {U} {forecast.last.batch} it needs about <b>{n(forecast.needPerDay)} a day</b>; it is getting {Math.round(forecast.perDay * 10) / 10} a day.</>,
+                                ]
+                              : [],
+                        },
+                      ]}
+                    />
+                  </CeoBlock>
+                </>
+              )
+            })()
+          ) : (
+            <>
 
           <div className="stat-grid">
             <StatCard icon={Users} tone="brand" value={n(sel.participants)} label="Participants" hint={`${n(sel.single)} batch · ${n(sel.e6 + sel.e1)} editions`} onClick={() => open(sel, 'all', 'Participants')} />
@@ -619,6 +755,8 @@ function BatchProgramPage({ prog }: { prog: BatchProg }) {
               </div>
             </Panel>
           </div>
+            </>
+          )}
         </>
       )}
       {people.modal}

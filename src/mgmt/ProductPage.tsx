@@ -1,5 +1,6 @@
 import { CalendarDays, CreditCard, GraduationCap, IndianRupee, PhoneCall, Repeat, Sparkles, Ticket, UserMinus, UserPlus, Users } from 'lucide-react'
 import { PageHead } from '@/components/ui'
+import { CeoActions, CeoBlock, CeoFacts, CeoHead, CeoTiles, ViewToggle, useReportView, vsWords, type Health } from './ceo'
 import { downloadCsv } from '@/lib/csv'
 import { addDays, Bars, C, change, day, n, Num, Panel, pct, rs, ShareBar, StatCard, Story, usePeople, useRpc, type Ask, type Point } from './parts'
 
@@ -44,6 +45,7 @@ const firstDays = (x: Data, k: number) => x.days.slice(0, k).reduce((s, d) => ({
  *  with `prev` (last year's edition) a same-days-of-the-sale comparison. */
 export function ProductPage({ name, title, label, prev }: { name: string; title: string; label?: string; prev?: { name: string; label: string } }) {
   const { data, error } = useRpc<Data>('mgmt_product', { p_name: name }, [name])
+  const [view, setView] = useReportView()
   const old = useRpc<Data>('mgmt_product', { p_name: prev?.name ?? '' }, [prev?.name])
   const xarg = prev ? `${name}|${prev.name}` : name
   const xr = useRpc<{ full_price: number | null; full: number; discount: number; free: number; coupons: number; failed: number; prev_not: number }>('mgmt_x_product', { p_arg: xarg }, [xarg])
@@ -158,7 +160,7 @@ export function ProductPage({ name, title, label, prev }: { name: string; title:
 
   return (
     <>
-      <PageHead title={title} subtitle="Who bought it, new or old, where they came from, and sales day by day." onExport={exportCsv} />
+      <PageHead title={title} subtitle="Who bought it, new or old, where they came from, and sales day by day." onExport={exportCsv} actions={<ViewToggle view={view} onChange={setView} />} />
       {error && <div className="alert alert-error small">{error}</div>}
       {!data ? (
         <div className="card empty">Loading…</div>
@@ -166,7 +168,98 @@ export function ProductPage({ name, title, label, prev }: { name: string; title:
         <div className="card empty">No buyers yet.</div>
       ) : (
         <>
-          <Story title={`${title}: ${n(data.buyers)} buyers · ${rs(data.revenue)}`} points={points} />
+          {view === 'classic' && <Story title={`${title}: ${n(data.buyers)} buyers · ${rs(data.revenue)}`} points={points} />}
+
+          {view === 'beta' ? (
+            (() => {
+              const d = cmp ? change(cmp.cur.n, cmp.old.n) : 0
+              const health: Health = !cmp ? 'warn' : d >= 0 ? 'good' : d >= -20 ? 'warn' : 'bad'
+              return (
+                <>
+                  <CeoHead
+                    eyebrow={`${me}${data.first ? ` · sale from ${day(data.first)}` : ''}`}
+                    sentence={
+                      <>
+                        <b>{n(data.buyers)}</b> people bought it for <b>{rs(data.revenue)}</b>
+                        {cmp && prev ? (
+                          <>
+                            ; in the same {cmp.k} days, {prev.label} had <b>{n(cmp.old.n)}</b>
+                          </>
+                        ) : null}
+                        . Only <b>{n(data.new)}</b> are new to Manifest Anything.
+                      </>
+                    }
+                    health={health}
+                    why={cmp && prev ? `${vsWords(d, prev.label)} over the same days; money ${rs(cmp.cur.amount)} vs ${rs(cmp.old.amount)}.` : `${n(data.last7)} bought in the last 7 days.`}
+                  />
+                  <CeoTiles
+                    tiles={[
+                      { label: 'Buyers', value: n(data.buyers), delta: cmp ? d : null, sub: cmp && prev ? `vs ${n(cmp.old.n)} in ${prev.label}, same days` : undefined, onClick: () => buyers(0) },
+                      { label: 'Money', value: rs(data.revenue), delta: cmp ? change(cmp.cur.amount, cmp.old.amount) : null, sub: `${n(data.paid)} paid · ${n(data.free)} free`, onClick: () => money(0) },
+                      { label: 'Last 7 days', value: n(data.last7), sub: 'buyers', onClick: () => buyers(0) },
+                      { label: 'Not in MAA', value: n(data.no_maa), sub: 'offer the Academy', onClick: () => maa(0) },
+                    ]}
+                  />
+                  <CeoBlock title="What to do now">
+                    <CeoActions
+                      actions={[
+                        ...(prev && xr.data ? [{ text: <>bought {prev.label} but not {me} yet. Call them while the sale is on.</>, count: xr.data.prev_not, go: () => px('prev_not', `Bought ${prev.label}, not ${me} yet`), tone: 'bad' as const }] : []),
+                        ...(xr.data ? [{ text: <>tried to pay and did not finish.</>, count: xr.data.failed, go: () => px('failed', 'Failed payments: tried, did not buy'), tone: 'bad' as const }] : []),
+                        { text: <>buyers are not in the Academy. Offer MAA.</>, count: data.no_maa, go: () => maa(0), tone: 'good' },
+                      ]}
+                    />
+                  </CeoBlock>
+                  <CeoBlock title="Sales day by day">
+                    <Bars
+                      bars={data.days.map((x) => ({
+                        label: day(x.d),
+                        note: x.d === data.today ? 'today' : undefined,
+                        tip: `${day(x.d)}\n${n(x.n)} buyers\n${rs(x.amount)}${x.n ? '\nClick for the list' : ''}`,
+                        onClick: x.n ? () => onDay(x.d, x.n) : undefined,
+                        parts: [{ value: x.n, color: C.info, name: 'Buyers' }],
+                      }))}
+                    />
+                  </CeoBlock>
+                  <CeoBlock title="Everything, in short">
+                    <CeoFacts
+                      groups={[
+                        {
+                          title: 'Buyers',
+                          lines: [
+                            <><Num v={data.buyers} go={() => buyers(0)} /> buyers: <Num v={data.new} go={() => buyers(1)} /> new to us, <Num v={data.old} go={() => buyers(2)} /> bought from us before.</>,
+                            <>Where they came from: {SOURCES.map((s, i) => <span key={s.key}>{i ? ', ' : ''}{s.tab} <Num v={data.src[s.key]} go={() => sources(i)} /></span>)}.</>,
+                            <><Num v={data.maa_now} go={() => maa(1)} /> are in MAA now; <Num v={data.no_maa} go={() => maa(0)} /> are not.</>,
+                          ],
+                        },
+                        {
+                          title: 'Money',
+                          lines: [
+                            <><Num v={data.revenue} money go={() => money(0)} /> from <Num v={data.paid} go={() => money(0)} /> paying buyers; <Num v={data.free} go={() => money(1)} /> got it free.</>,
+                            ...(xr.data
+                              ? [
+                                  <><Num v={xr.data.full} go={() => px('full', 'Paid full price')} /> paid full price{xr.data.full_price ? ` (${rs(xr.data.full_price)})` : ''}, <Num v={xr.data.discount} go={() => px('discount', 'Paid less than full price')} /> paid less; <Num v={xr.data.coupons} go={() => px('coupon', 'Used a coupon')} /> used a coupon; <Num v={xr.data.failed} go={() => px('failed', 'Failed payments')} /> tried and did not pay.</>,
+                                ]
+                              : []),
+                          ],
+                        },
+                        {
+                          title: prev ? `${prev.label} vs ${me}` : 'Compared',
+                          lines:
+                            cmp && prev
+                              ? [
+                                  <>First {cmp.k} days: <Num v={cmp.cur.n} go={() => both('by', `Bought in the first ${cmp.k} days`, 1, cmp.oldEnd, data.today, cmp.old.n, cmp.cur.n)} /> buyers now vs <Num v={cmp.old.n} go={() => both('by', `Bought in the first ${cmp.k} days`, 0, cmp.oldEnd, data.today, cmp.old.n, cmp.cur.n)} /> in {prev.label}.</>,
+                                  <>{prev.label} had <Num v={cmp.o.buyers} go={() => both('all', 'All buyers', 0, undefined, undefined, cmp.o.buyers, data.buyers)} /> buyers in all; <Num v={data.had_pvb} go={() => had('had_pvb', `Bought ${prev.label} too`)} /> of them have bought {me} so far.</>,
+                                ]
+                              : [],
+                        },
+                      ]}
+                    />
+                  </CeoBlock>
+                </>
+              )
+            })()
+          ) : (
+            <>
 
           <div className="stat-grid">
             <StatCard icon={Users} tone="brand" value={n(data.buyers)} label="Buyers" hint={data.first ? `since ${day(data.first)}` : undefined} onClick={() => buyers(0)} />
@@ -313,6 +406,8 @@ export function ProductPage({ name, title, label, prev }: { name: string; title:
               />
             </Panel>
           </div>
+            </>
+          )}
         </>
       )}
       {people.modal}

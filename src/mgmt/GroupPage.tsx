@@ -1,8 +1,9 @@
 import { BookOpen, CreditCard, IndianRupee, Repeat, Ticket, UserPlus, Users } from 'lucide-react'
 import { useState } from 'react'
 import { PageHead } from '@/components/ui'
+import { CeoActions, CeoBlock, CeoFacts, CeoHead, CeoTiles, ViewToggle, useReportView, type Health } from './ceo'
 import { downloadCsv } from '@/lib/csv'
-import { Bars, C, day, monthName, n, Num, Panel, pct, rs, ShareBar, StatCard, Story, usePeople, useRpc, type Ask, type Point } from './parts'
+import { Bars, C, change, day, monthName, n, Num, Panel, pct, rs, ShareBar, StatCard, Story, usePeople, useRpc, type Ask, type Point } from './parts'
 
 type Course = { name: string; buyers: number; new: number; old: number; revenue: number; free: number; first: string; last: string }
 type Src = 'ic' | 'maa' | 'ss' | 'mog' | 'dmm' | 'other' | 'new'
@@ -33,6 +34,7 @@ const SOURCES: { key: Src; name: string; tab: string; color: string }[] = [
 /** A group of courses (Amiett, CEO view): who bought, new or old, where they came from, month by month, course by course. */
 export function GroupPage({ group, title, subtitle, unit, byRevenue }: { group: Group; title: string; subtitle: string; unit: string; byRevenue?: boolean }) {
   const { data, error } = useRpc<Data>('mgmt_group', { p_group: group }, [group])
+  const [view, setView] = useReportView()
   const xr = useRpc<{ failed: number; coupons: number; t1: number; t2: number; t3: number; episodes: { e: number; n: number; next: number; has_next: boolean }[] }>('mgmt_x_group', { p_group: group }, [group])
   const grx = (b: string, t: string, tab?: string, count?: number): Ask => ({ title: `${title} · ${t}`, kind: 'grx', a: group, b, dateLabel: 'Bought on', tab, count })
   const timing = (at: number) =>
@@ -122,13 +124,106 @@ export function GroupPage({ group, title, subtitle, unit, byRevenue }: { group: 
 
   return (
     <>
-      <PageHead title={title} subtitle={subtitle} onExport={exportCsv} />
+      <PageHead title={title} subtitle={subtitle} onExport={exportCsv} actions={<ViewToggle view={view} onChange={setView} />} />
       {error && <div className="alert alert-error small">{error}</div>}
       {!data ? (
         <div className="card empty">Loading…</div>
       ) : (
         <>
-          <Story title={`${title}: ${n(data.people)} people · ${rs(data.revenue)}`} points={points} />
+          {view === 'classic' && <Story title={`${title}: ${n(data.people)} people · ${rs(data.revenue)}`} points={points} />}
+
+          {view === 'beta' ? (
+            (() => {
+              const best = [...courses].sort((a, b) => b.buyers - a.buyers)[0]
+              const bestMoney = [...courses].sort((a, b) => b.revenue - a.revenue)[0]
+              const ms = data.months
+              const lastM = ms.at(-1)
+              const prevM = ms.at(-2)
+              const health: Health = pct(data.new, data.people) >= 20 ? 'good' : pct(data.new, data.people) >= 10 ? 'warn' : 'bad'
+              return (
+                <>
+                  <CeoHead
+                    eyebrow={`${title} · all ${units}`}
+                    sentence={
+                      <>
+                        <b>{n(data.people)}</b> people bought from {n(courses.length)} {units} for <b>{rs(data.revenue)}</b>. For <b>{pct(data.new, data.people)}%</b> it was their first purchase from us.
+                      </>
+                    }
+                    health={health}
+                    why={`${n(data.repeat)} came to 2 or more ${units}${best ? `; most buyers: ${best.name}` : ''}.`}
+                  />
+                  <CeoTiles
+                    tiles={[
+                      { label: 'People', value: n(data.people), sub: 'each counted once', onClick: () => everyone(0) },
+                      { label: 'New to Manifest Anything', value: n(data.new), sub: `${pct(data.new, data.people)}%`, onClick: () => everyone(1) },
+                      { label: 'Money', value: rs(data.revenue), sub: data.people ? `≈ ${rs(Math.round(data.revenue / data.people))} per person` : undefined, onClick: () => everyone(0) },
+                      ...(lastM ? [{ label: `${monthName(lastM.m)}`, value: n(lastM.people), delta: prevM ? change(lastM.people, prevM.people) : null, sub: `people · ${rs(Number(lastM.revenue))}`, onClick: () => month(lastM, 0) }] : []),
+                    ]}
+                  />
+                  <CeoBlock title="What to do now">
+                    <CeoActions
+                      actions={[
+                        ...(xr.data ? [{ text: <>tried to pay and did not finish. Call them.</>, count: xr.data.failed, go: () => people.open(grx('failed', 'Failed payments: tried, did not buy')), tone: 'bad' as const }] : []),
+                        { text: <>came here as their first purchase from us. Offer them the next step.</>, count: data.new, go: () => everyone(1), tone: 'good' },
+                        { text: <>came to 2 or more {units}. Your fans: invite them first.</>, count: data.repeat, go: () => everyone(3), tone: 'good' },
+                      ]}
+                    />
+                  </CeoBlock>
+                  <CeoBlock title="People who bought, month by month">
+                    <Bars
+                      legend={[
+                        { name: 'New', color: C.new },
+                        { name: 'Old', color: C.repeat },
+                      ]}
+                      bars={ms.map((m) => ({
+                        label: monthName(m.m),
+                        tip: `${monthName(m.m)}\n${n(m.people)} people\nNew ${n(m.new)}\n${rs(Number(m.revenue))}\nClick for the people`,
+                        onClick: () => month(m, 0),
+                        parts: [
+                          { value: m.new, color: C.new, name: 'New' },
+                          { value: m.people - m.new, color: C.repeat, name: 'Old' },
+                        ],
+                      }))}
+                    />
+                  </CeoBlock>
+                  <CeoBlock title="Everything, in short">
+                    <CeoFacts
+                      groups={[
+                        {
+                          title: 'People',
+                          lines: [
+                            <><Num v={data.people} go={() => everyone(0)} /> people: <Num v={data.new} go={() => everyone(1)} /> new to us, <Num v={data.old} go={() => everyone(2)} /> bought from us before; <Num v={data.repeat} go={() => everyone(3)} /> came to 2 or more.</>,
+                            <>Where they came from: {SOURCES.map((s, i) => <span key={s.key}>{i ? ', ' : ''}{s.tab} <Num v={data.src[s.key]} go={() => sources(i)} /></span>)}.</>,
+                          ],
+                        },
+                        {
+                          title: 'Money',
+                          lines: [
+                            <><Num v={data.revenue} money go={() => everyone(0)} /> in all{bestMoney ? <>; most from {bestMoney.name} (<Num v={bestMoney.revenue} money go={() => paid(bestMoney)} />)</> : null}.</>,
+                            ...(xr.data ? [<><Num v={xr.data.failed} go={() => people.open(grx('failed', 'Failed payments'))} /> tried to pay and did not; <Num v={xr.data.coupons} go={() => people.open(grx('coupon', 'Used a coupon'))} /> purchases used a coupon.</>] : []),
+                          ],
+                        },
+                        {
+                          title: `Top ${units}`,
+                          lines: [...courses]
+                            .sort((a, b) => b.buyers - a.buyers)
+                            .slice(0, 5)
+                            .map((c) => (
+                              <>{c.name}: <Num v={c.buyers} go={() => course(c, 0)} /> buyers, <Num v={c.new} go={() => course(c, 1)} /> new, <Num v={c.revenue} money go={() => paid(c)} />.</>
+                            )),
+                        },
+                        {
+                          title: 'When they buy',
+                          lines: xr.data && (group === 'dm' || group === 'as') ? [<><Num v={xr.data.t1} go={() => timing(0)} /> in the last 7 days of a sale, <Num v={xr.data.t2} go={() => timing(1)} /> 8 to 30 days before, <Num v={xr.data.t3} go={() => timing(2)} /> earlier.</>] : [],
+                        },
+                      ]}
+                    />
+                  </CeoBlock>
+                </>
+              )
+            })()
+          ) : (
+            <>
 
           <div className="stat-grid">
             <StatCard icon={BookOpen} tone="brand" value={n(courses.length)} label={unit === 'Course' ? 'Courses' : units[0].toUpperCase() + units.slice(1)} hint="with at least one buyer" />
@@ -287,6 +382,8 @@ export function GroupPage({ group, title, subtitle, unit, byRevenue }: { group: 
               </div>
             </Panel>
           </div>
+            </>
+          )}
         </>
       )}
       {people.modal}

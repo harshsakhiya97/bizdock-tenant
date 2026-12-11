@@ -202,6 +202,12 @@ export function openWorkflowFor(q: Ask) {
 }
 // set by a card's "Workflow" button: the next list the card asks for opens a workflow instead of the popup
 let wfIntent = false
+/** run a "see the people" action, but open New workflow for that list instead of the popup */
+export function runAsWorkflow(go: () => void) {
+  wfIntent = true
+  go()
+  wfIntent = false
+}
 
 /** a report card: the usual stat card, plus a small "Workflow" button when it has people behind it */
 export function StatCard(props: Parameters<typeof UiStatCard>[0]) {

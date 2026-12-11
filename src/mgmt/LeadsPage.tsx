@@ -1,5 +1,6 @@
 import { UserCheck, UserX, Users } from 'lucide-react'
 import { PageHead } from '@/components/ui'
+import { CeoActions, CeoBlock, CeoFacts, CeoHead, CeoTiles, ViewToggle, useReportView, type Health } from './ceo'
 import { downloadCsv } from '@/lib/csv'
 import { Bars, C, monthName, n, Num, Panel, pct, StatCard, Story, usePeople, useRpc, type Ask, type Point } from './parts'
 
@@ -15,6 +16,7 @@ type Data = {
 /** Leads -> Customers (Amiett, CEO view): how many leads ever bought, by source and by the month they came in; who never bought. */
 export function LeadsPage() {
   const { data, error } = useRpc<Data>('mgmt_leads', {}, [])
+  const [view, setView] = useReportView()
   const people = usePeople()
 
   const ld = (b: string, t: string, tab?: string, count?: number): Ask => ({ title: `Leads · ${t}`, kind: 'ld', b, dateLabel: 'Lead since', tab, count })
@@ -74,13 +76,76 @@ export function LeadsPage() {
 
   return (
     <>
-      <PageHead title="Leads → Customers" subtitle="How many leads ever bought from us, by source and by the month they came in, and who never bought." onExport={exportCsv} />
+      <PageHead title="Leads → Customers" subtitle="How many leads ever bought from us, by source and by the month they came in, and who never bought." onExport={exportCsv} actions={<ViewToggle view={view} onChange={setView} />} />
       {error && <div className="alert alert-error small">{error}</div>}
       {!data ? (
         <div className="card empty">Loading…</div>
       ) : (
         <>
-          <Story title={`${n(data.leads)} leads · ${pct(data.customers, data.leads)}% became customers`} points={points} />
+          {view === 'classic' && <Story title={`${n(data.leads)} leads · ${pct(data.customers, data.leads)}% became customers`} points={points} />}
+
+          {view === 'beta' ? (
+            (() => {
+              const conv = pct(data.customers, data.leads)
+              const full = data.months.filter((m) => m.m < data.today.slice(0, 7))
+              const lastM = full.at(-1)
+              const health: Health = conv >= 70 ? 'good' : conv >= 40 ? 'warn' : 'bad'
+              return (
+                <>
+                  <CeoHead
+                    eyebrow="Leads → Customers"
+                    sentence={
+                      <>
+                        Of <b>{n(data.leads)}</b> leads, <b>{n(data.customers)}</b> ({conv}%) have bought from us. <b>{n(data.never)}</b> never did.
+                      </>
+                    }
+                    health={health}
+                    why={lastM ? `Leads from ${monthName(lastM.m)}: ${n(lastM.leads)}, ${pct(lastM.customers, lastM.leads)}% have bought so far.` : ''}
+                  />
+                  <CeoTiles
+                    tiles={[
+                      { label: 'Leads', value: n(data.leads), onClick: () => everyone(0) },
+                      { label: 'Became customers', value: `${conv}%`, sub: n(data.customers), onClick: () => everyone(1) },
+                      { label: 'Never bought', value: n(data.never), upIsGood: false, sub: 'the next people to sell to', onClick: () => everyone(2) },
+                    ]}
+                  />
+                  <CeoBlock title="What to do now">
+                    <CeoActions actions={[{ text: <>leads have never bought anything. Start a welcome offer for them.</>, count: data.never, go: () => everyone(2), tone: 'bad' }]} />
+                  </CeoBlock>
+                  <CeoBlock title="Leads by the month they came in">
+                    <Bars
+                      legend={[
+                        { name: 'Bought', color: C.e1 },
+                        { name: 'Not yet', color: C.muted },
+                      ]}
+                      bars={data.months.map((m) => ({
+                        label: monthName(m.m),
+                        tip: `${monthName(m.m)}\n${n(m.leads)} leads\n${n(m.customers)} bought (${pct(m.customers, m.leads)}%)\nClick for the list`,
+                        onClick: () => month(m, 0),
+                        parts: [
+                          { value: m.customers, color: C.e1, name: 'Bought' },
+                          { value: m.leads - m.customers, color: C.muted, name: 'Not yet' },
+                        ],
+                      }))}
+                    />
+                  </CeoBlock>
+                  <CeoBlock title="Everything, in short">
+                    <CeoFacts
+                      groups={[
+                        {
+                          title: 'By source',
+                          lines: data.sources.map((s) => (
+                            <>{s.name}: <Num v={s.leads} go={() => source(s, 0)} /> leads, <Num v={s.customers} go={() => source(s, 1)} /> bought ({pct(s.customers, s.leads)}%).</>
+                          )),
+                        },
+                      ]}
+                    />
+                  </CeoBlock>
+                </>
+              )
+            })()
+          ) : (
+            <>
 
           <div className="stat-grid">
             <StatCard icon={Users} tone="brand" value={n(data.leads)} label="Leads" hint="not archived" onClick={() => everyone(0)} />
@@ -132,6 +197,8 @@ export function LeadsPage() {
               />
             </Panel>
           </div>
+            </>
+          )}
         </>
       )}
       {people.modal}

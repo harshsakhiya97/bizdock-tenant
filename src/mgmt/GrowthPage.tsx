@@ -1,5 +1,6 @@
 import { Crown, DoorOpen, IndianRupee, Moon, Repeat, ShoppingBag, UserPlus, Users } from 'lucide-react'
 import { PageHead } from '@/components/ui'
+import { CeoActions, CeoBlock, CeoFacts, CeoHead, CeoTiles, ViewToggle, useReportView, type Health } from './ceo'
 import { downloadCsv } from '@/lib/csv'
 import { Bars, C, change, monthName, n, Num, Panel, pct, rs, StatCard, Story, usePeople, useRpc, type Point } from './parts'
 
@@ -9,6 +10,7 @@ type Data = { today: string; months: Month[] }
 /** Growth (Amiett, CEO view): month by month, how many people bought and how many of them were really new. */
 export function GrowthPage() {
   const { data, error } = useRpc<Data>('mgmt_growth', {}, [])
+  const [view, setView] = useReportView()
   const xr = useRpc<{ customers: number; doors: { name: string; n: number }[]; dormant: number; dormant_rs: number; top20_rs: number; all_rs: number; months: { m: string; new_rs: number; rep_rs: number }[] }>('mgmt_x_growth', {}, [])
   const gx = (b: string, t: string, dateLabel = 'First bought') => people.open({ title: t, kind: 'gx', b, dateLabel })
   const people = usePeople()
@@ -66,13 +68,106 @@ export function GrowthPage() {
 
   return (
     <>
-      <PageHead title="Growth: New vs Repeat" subtitle="Month by month: how many people bought, and how many of them were really new." onExport={exportCsv} />
+      <PageHead title="Growth: New vs Repeat" subtitle="Month by month: how many people bought, and how many of them were really new." onExport={exportCsv} actions={<ViewToggle view={view} onChange={setView} />} />
       {error && <div className="alert alert-error small">{error}</div>}
       {!data ? (
         <div className="card empty">Loading…</div>
       ) : (
         <>
-          {last && <Story title={`${monthName(last.m)}: ${n(last.people)} buyers, ${n(last.new)} really new`} points={points} />}
+          {view === 'classic' && last && <Story title={`${monthName(last.m)}: ${n(last.people)} buyers, ${n(last.new)} really new`} points={points} />}
+
+          {view === 'beta' ? (
+            !last ? (
+              <div className="card empty">Not enough months yet.</div>
+            ) : (
+            (() => {
+              const chNew = change(last.new, avgNew)
+              const health: Health = chNew >= 0 ? 'good' : chNew >= -20 ? 'warn' : 'bad'
+              const xm = xr.data?.months.find((m) => m.m === last.m)
+              return (
+                <>
+                  <CeoHead
+                    eyebrow={`New vs Repeat · ${monthName(last.m)}`}
+                    sentence={
+                      <>
+                        <b>{n(last.people)}</b> people bought in {monthName(last.m)}, but only <b>{n(last.new)}</b> ({pct(last.new, last.people)}%) were new to us. The rest were customers buying again.
+                      </>
+                    }
+                    health={health}
+                    why={`New people are ${chNew >= 0 ? `${chNew}% above` : `${-chNew}% below`} the 6-month average of ${n(avgNew)} a month.`}
+                  />
+                  <CeoTiles
+                    tiles={[
+                      { label: `New customers, ${monthName(last.m)}`, value: n(last.new), delta: before ? change(last.new, before.new) : null, sub: `6-month average ${n(avgNew)}`, onClick: () => open(last.m, 'new') },
+                      { label: 'Buying again', value: n(last.repeat), delta: before ? change(last.repeat, before.repeat) : null, sub: `${pct(last.repeat, last.people)}% of buyers`, onClick: () => open(last.m, 'repeat') },
+                      { label: 'Money', value: rs(last.revenue), delta: before ? change(last.revenue, before.revenue) : null, sub: xm ? `${rs(Number(xm.new_rs))} from new people` : undefined, onClick: () => open(last.m, 'all') },
+                      { label: 'Sleeping customers', value: n(xr.data?.dormant ?? 0), upIsGood: false, sub: 'nothing bought in 6 months', onClick: () => gx('dormant', 'Sleeping customers: nothing bought in 6 months', 'Last bought') },
+                    ]}
+                  />
+                  <CeoBlock title="What to do now">
+                    <CeoActions
+                      actions={[
+                        { text: <>customers have bought nothing in 6 months. Wake them up with an offer.</>, count: xr.data?.dormant ?? 0, go: () => gx('dormant', 'Sleeping customers: nothing bought in 6 months', 'Last bought'), tone: 'bad' },
+                        { text: <>bought from us for the first time in {monthName(last.m)}. Welcome them and offer the next course.</>, count: last.new, go: () => open(last.m, 'new'), tone: 'good' },
+                        { text: <>are our top 20 customers. Look after them personally.</>, count: 20, go: () => gx('top20', 'Top 20 customers by spend'), tone: 'good' },
+                      ]}
+                    />
+                  </CeoBlock>
+                  <CeoBlock title="People who bought, month by month">
+                    <Bars
+                      legend={[
+                        { name: 'New', color: C.new },
+                        { name: 'Bought before', color: C.repeat },
+                      ]}
+                      bars={months.slice(-12).map((m) => ({
+                        label: monthName(m.m),
+                        dim: m.m === thisM,
+                        tip: `${monthName(m.m)}\n${n(m.people)} people\nNew ${n(m.new)}\n${rs(m.revenue)}\nClick for the new people`,
+                        onClick: () => open(m.m, 'new'),
+                        parts: [
+                          { value: m.new, color: C.new, name: 'New' },
+                          { value: m.repeat, color: C.repeat, name: 'Bought before' },
+                        ],
+                      }))}
+                    />
+                  </CeoBlock>
+                  <CeoBlock title="Everything, in short">
+                    <CeoFacts
+                      groups={[
+                        {
+                          title: monthName(last.m),
+                          lines: [
+                            <><Num v={last.purchases} go={() => open(last.m, 'all')} /> course purchases by <Num v={last.people} go={() => open(last.m, 'all')} /> people: <Num v={last.new} go={() => open(last.m, 'new')} /> new, <Num v={last.repeat} go={() => open(last.m, 'repeat')} /> buying again.</>,
+                            <>Money: <Num v={last.revenue} money go={() => open(last.m, 'all')} />{xm ? <> (<Num v={Number(xm.new_rs)} money go={() => open(last.m, 'new')} /> from new people, <Num v={Number(xm.rep_rs)} money go={() => open(last.m, 'repeat')} /> from people buying again)</> : null}.</>,
+                            ...(before ? [<>{monthName(before.m)} had <Num v={before.new} go={() => open(before.m, 'new')} /> new people.</>] : []),
+                            <>Last 12 full months: <b>{n(yearNew)}</b> new customers.</>,
+                          ],
+                        },
+                        {
+                          title: 'All customers',
+                          lines: xr.data
+                            ? [
+                                <><Num v={xr.data.customers} go={() => gx('top20', 'Top 20 customers by spend')} /> customers have spent <b>{rs(xr.data.all_rs)}</b> with us.</>,
+                                <><Num v={xr.data.dormant} go={() => gx('dormant', 'Sleeping customers', 'Last bought')} /> are sleeping (nothing in 6 months); they spent <b>{rs(xr.data.dormant_rs)}</b> before.</>,
+                                <>The top 20 customers spent <Num v={xr.data.top20_rs} money go={() => gx('top20', 'Top 20 customers by spend')} /> ({pct(Number(xr.data.top20_rs), Number(xr.data.all_rs))}% of everything).</>,
+                              ]
+                            : [],
+                        },
+                        {
+                          title: 'The door: first course people buy',
+                          lines: (xr.data?.doors ?? []).slice(0, 6).map((d) => (
+                            <>{d.name}: <Num v={d.n} go={() => gx(`door:${d.name}`, `First course: ${d.name}`)} /> customers ({pct(d.n, xr.data!.customers)}%).</>
+                          )),
+                        },
+                      ]}
+                    />
+                  </CeoBlock>
+                </>
+              )
+            })()
+            )
+          ) : (
+            <>
           {last && (
             <div className="stat-grid">
               <StatCard icon={ShoppingBag} tone="brand" value={n(last.purchases)} label={`Purchases · ${monthName(last.m)}`} hint={`by ${n(last.people)} people`} onClick={() => open(last.m, 'all', 'People')} />
@@ -198,6 +293,8 @@ export function GrowthPage() {
               </div>
             </Panel>
           </div>
+            </>
+          )}
         </>
       )}
       {people.modal}
