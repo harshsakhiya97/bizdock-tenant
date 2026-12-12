@@ -53,6 +53,12 @@ export const STATUS: Record<SubStatus, { label: string; badge: string }> = {
   revoked: { label: 'Revoked', badge: 'badge-danger' },
 }
 
+/** expired Sampann Sadhana plans whose student carried on (bought a batch or a newer plan): subscription id → how */
+export async function listContinued(tenantId: string): Promise<Map<string, { how: string; on: string | null }>> {
+  const { data, error } = await db().rpc('subscriptions_continued', { p_tenant: tenantId })
+  if (error) throw new Error(error.message)
+  return new Map(((data ?? []) as { subscription_id: string; how: string | null; on_date: string | null }[]).map((r) => [r.subscription_id, { how: r.how ?? 'Carried on', on: r.on_date }]))
+}
 export async function listPlans(tenantId: string): Promise<Plan[]> {
   const { data, error } = await db().from('subscription_plans').select('*').eq('tenant_id', tenantId).order('name')
   if (error) throw new Error(error.message)

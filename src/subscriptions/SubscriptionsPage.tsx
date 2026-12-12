@@ -13,21 +13,30 @@ import { downloadCsv } from '@/lib/csv'
 import { listProducts } from '@/masters/api'
 import type { ProductRow } from '@/masters/types'
 import { useTenant } from '@/tenant/useTenant'
-import { addSub, batchNo, cancelSub, endOf, listPlans, listSubs, savePlan, sendToTagMango, STATUS, type Plan, type Sub, type SubPart } from './api'
+import { addSub, batchNo, cancelSub, endOf, listContinued, listPlans, listSubs, savePlan, sendToTagMango, STATUS, type Plan, type Sub, type SubPart } from './api'
 
 const n = (v: number) => Number(v ?? 0).toLocaleString('en-IN')
 const rs = (v: number) => `₹${Number(v ?? 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`
 const day = (d: string | null) => (d ? new Date(`${d.slice(0, 10)}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '—')
 const today = () => new Date().toLocaleDateString('en-CA')
 const PAY_MODES = ['Bank transfer', 'UPI', 'Cash', 'Card', 'Cheque', 'TagMango', 'Other']
-const TABS = ['Active', 'Expiring soon', 'Dues', 'Expired', 'All', 'Plans'] as const
+const TABS = ['Active', 'Expiring soon', 'Dues', 'Expired', 'Carried on', 'All', 'Plans'] as const
 type Tab = (typeof TABS)[number]
-const inTab = (s: Sub, t: Tab) =>
+type Cont = Map<string, { how: string; on: string | null }>
+/** an expired plan whose student carried on (bought a Sampann Sadhana batch or a newer plan): not "Expired" for follow-up */
+const carried = (s: Sub, c: Cont) => s.status === 'expired' && c.has(s.id)
+const inTab = (s: Sub, t: Tab, c: Cont) =>
   t === 'All'
     ? true
     : t === 'Dues'
       ? s.pending > 0 && s.status !== 'cancelled'
-      : t === 'Active' ? s.status === 'active' || s.status === 'expiring' || s.status === 'upcoming' : t === 'Expiring soon' ? s.status === 'expiring' : s.status === 'expired'
+      : t === 'Active'
+        ? s.status === 'active' || s.status === 'expiring' || s.status === 'upcoming'
+        : t === 'Expiring soon'
+          ? s.status === 'expiring'
+          : t === 'Carried on'
+            ? carried(s, c)
+            : s.status === 'expired' && !c.has(s.id)
 
 /** Subscriptions: a student gets several courses / batches for 6 or 12 months. Active, expiring and expired, with reports; and the plans. */
 export function SubscriptionsPage() {
@@ -36,6 +45,7 @@ export function SubscriptionsPage() {
   const navigate = useNavigate()
   const [tab, setTab] = useState<Tab>('Active')
   const [subs, setSubs] = useState<Sub[] | null>(null)
+  const [cont, setCont] = useState<Cont>(new Map())
   const [plans, setPlans] = useState<Plan[]>([])
   const [products, setProducts] = useState<ProductRow[]>([])
   const [error, setError] = useState<string | null>(null)
@@ -53,6 +63,7 @@ export function SubscriptionsPage() {
 
   const load = useCallback(() => {
     listSubs(tenant.id).then(setSubs, (e: Error) => setError(e.message))
+    listContinued(tenant.id).then(setCont, () => undefined)
     listPlans(tenant.id).then(setPlans, (e: Error) => setError(e.message))
   }, [tenant.id])
   useEffect(() => {
@@ -66,17 +77,18 @@ export function SubscriptionsPage() {
     const t = q.trim().toLowerCase()
     return all.filter(
       (s) =>
-        inTab(s, tab) &&
+        inTab(s, tab, cont) &&
         (!planPick.length || planPick.includes(s.plan_id)) &&
         (!source.length || source.includes(s.source)) &&
         (!t || `${s.student} ${s.phone ?? ''} ${s.plan}`.toLowerCase().includes(t)),
     )
-  }, [all, tab, q, planPick, source])
+  }, [all, tab, q, planPick, source, cont])
   const live = all.filter((s) => s.status === 'active' || s.status === 'expiring' || s.status === 'upcoming')
   const stats = {
     active: live.length,
     expiring: all.filter((s) => s.status === 'expiring').length,
-    expired: all.filter((s) => s.status === 'expired').length,
+    expired: all.filter((s) => s.status === 'expired' && !cont.has(s.id)).length,
+    carried: all.filter((s) => carried(s, cont)).length,
     revenue: live.reduce((a, s) => a + s.amount, 0),
     pending: all.filter((s) => s.status !== 'cancelled').reduce((a, s) => a + s.pending, 0),
     overdue: all.filter((s) => s.status !== 'cancelled' && s.pending > 0 && s.next_due_on && s.next_due_on < today()).length,
@@ -85,7 +97,7 @@ export function SubscriptionsPage() {
   function exportCsv() {
     const out: unknown[][] = [['Student', 'Phone', 'Plan', 'Start', 'End', 'Renewal', 'Days left', 'Status', 'From batch', 'Amount', 'Paid', 'Pending', 'Parts paid', 'Last paid on', 'Last paid', 'Next due on', 'Next due', 'Source', 'Courses given', 'Note']]
     for (const s of shown)
-      out.push([s.student, s.phone, s.plan, s.start_date, s.end_date, s.renewal_on, s.days_left, STATUS[s.status].label, s.start_batch ?? '', s.amount, s.paid, s.pending, s.payments, s.last_paid_on ?? '', s.last_paid_amount ?? '', s.next_due_on ?? '', s.next_due_amount ?? '', s.source === 'tagmango' ? 'TagMango' : s.source === 'import' ? 'Imported' : 'CRM', s.courses.map((c) => c.name).join(' · '), s.note ?? ''])
+      out.push([s.student, s.phone, s.plan, s.start_date, s.end_date, s.renewal_on, s.days_left, carried(s, cont) ? `Carried on: ${cont.get(s.id)?.how ?? ''}` : STATUS[s.status].label, s.start_batch ?? '', s.amount, s.paid, s.pending, s.payments, s.last_paid_on ?? '', s.last_paid_amount ?? '', s.next_due_on ?? '', s.next_due_amount ?? '', s.source === 'tagmango' ? 'TagMango' : s.source === 'import' ? 'Imported' : 'CRM', s.courses.map((c) => c.name).join(' · '), s.note ?? ''])
     downloadCsv(out, `subscriptions-${tab.toLowerCase().replace(/\s+/g, '-')}`)
   }
 
@@ -113,7 +125,7 @@ export function SubscriptionsPage() {
       <div className="stat-grid">
         <StatCard icon={Users} tone="success" value={n(stats.active)} label="Active" onClick={() => setTab('Active')} />
         <StatCard icon={AlarmClock} tone="warning" value={n(stats.expiring)} label="Expiring soon" hint="within 15 days" onClick={() => setTab('Expiring soon')} />
-        <StatCard icon={CalendarClock} tone="info" value={n(stats.expired)} label="Expired" onClick={() => setTab('Expired')} />
+        <StatCard icon={CalendarClock} tone="info" value={n(stats.expired)} label="Expired" hint={stats.carried ? `${n(stats.carried)} more carried on (batch or new plan)` : undefined} onClick={() => setTab('Expired')} />
         <StatCard icon={IndianRupee} tone="danger" value={rs(stats.pending)} label="Pending (OS)" hint={stats.overdue ? `${stats.overdue} past their due date` : `${rs(stats.revenue)} active value`} onClick={() => setTab('Dues')} />
       </div>
       <section className="panel">
@@ -187,7 +199,17 @@ export function SubscriptionsPage() {
                         <div className="muted small">{s.status === 'expired' ? `ended ${-s.days_left} days ago` : s.status === 'cancelled' ? 'cancelled' : `${s.days_left} days left`}</div>
                       </td>
                       <td>
-                        <span className={`badge ${STATUS[s.status].badge}`}>{STATUS[s.status].label}</span>
+                        {carried(s, cont) ? (
+                          <>
+                            <span className="badge badge-success">Carried on</span>
+                            <div className="muted small">
+                              {cont.get(s.id)?.how}
+                              {cont.get(s.id)?.on ? ` · ${day(cont.get(s.id)?.on ?? null)}` : ''}
+                            </div>
+                          </>
+                        ) : (
+                          <span className={`badge ${STATUS[s.status].badge}`}>{STATUS[s.status].label}</span>
+                        )}
                       </td>
                       <td className="small" title={s.courses.map((c) => `${c.name}${c.tm === 'sent' ? ' · on TagMango' : c.tm === 'failed' ? ` · TagMango: ${c.error ?? 'failed'}` : ''}`).join('\n')}>
                         {s.source !== 'crm' ? (
