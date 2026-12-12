@@ -769,7 +769,7 @@ export function MeetingDrawer({
         )}
 
         {/* Zoom registration (workspaces with 'zoom-reg-leads'): who registered on Zoom's form, each a lead */}
-        {meeting && meeting.needs_registration && meeting.zoom_meeting_id && tenant.extra_pages?.includes('zoom-reg-leads') && (
+        {meeting && meeting.needs_registration && meeting.zoom_meeting_id && (
           <FormSection title="Registrations" description="Who registered on Zoom's form for this session, with their answers. Each one is added as a lead.">
             <MeetingRegistrations meetingId={meeting.id} />
           </FormSection>

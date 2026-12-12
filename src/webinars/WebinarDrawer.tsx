@@ -433,7 +433,7 @@ export function WebinarDrawer({
             </div>
           </FormSection>
 
-          {tenant.extra_pages?.includes('zoom-reg-leads') && (
+          {(
             <FormSection
               title="Registration questions"
               description="Asked on each date's Zoom registration form (first name, last name, email and phone are always asked). Whoever registers there is added as a lead and registered for that date, with their answers."
