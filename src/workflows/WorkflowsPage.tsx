@@ -466,6 +466,21 @@ function NewWorkflowModal({
       .rpc('mgmt_list_catalog', { p_tenant: tenant.id })
       .then(({ data }) => setCatalog((data as { key: string; group: string; name: string }[]) ?? []))
   }, [tenant.id, hasReports, initialList])
+  // how many people are in the picked list now
+  const [count, setCount] = useState<number | null>(null)
+  const listKey = JSON.stringify(list ?? null)
+  useEffect(() => {
+    setCount(null)
+    if (!list) return
+    let live = true
+    void db()
+      .rpc('mgmt_list_count', { p_tenant: tenant.id, p_list: list })
+      .then(({ data }) => live && setCount(typeof data === 'number' ? data : null))
+    return () => {
+      live = false
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tenant.id, listKey])
   const [audience, setAudience] = useState<'students' | 'leads'>('leads')
   const [when, setWhen] = useState<'before_event' | 'after_event'>('before_event')
   const trigger: TriggerEvent = kind === 'existing' ? 'existing_leads' : kind === 'new' ? 'lead_added' : kind === 'report' ? 'report_list' : when
@@ -569,6 +584,11 @@ function NewWorkflowModal({
                 if (!name.trim() || name === list?.title) setName(title)
               }}
             />
+            {list && (
+              <p className="small muted" style={{ marginTop: 6 }}>
+                {count == null ? 'Counting who is in this list…' : <><b>{count.toLocaleString('en-IN')}</b> {count === 1 ? 'person is' : 'people are'} in this list now.</>}
+              </p>
+            )}
           </div>
         )}
         {kind === 'webinar' && (
