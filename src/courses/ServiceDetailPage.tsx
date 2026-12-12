@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { PlatformTags, onRigi } from './PlatformTags'
 import { Link, useNavigate, useParams } from 'react-router'
 import { ArrowLeft, BookOpen, Check, Copy, Eye, EyeOff, ExternalLink, IndianRupee, Link2, MoreHorizontal, Pencil, RotateCcw, ShoppingBag, UserPlus, Users, Layers, Percent } from 'lucide-react'
 import { useAuth } from '@/auth/useAuth'
@@ -63,7 +64,12 @@ export function ServiceDetailPage() {
       (e: Error) => setError(e.message),
     )
   }, [tenant.id, id, loadRow])
-  useEffect(refresh, [refresh])
+  // the old platform's (Rigi) courses aren't on TagMango
+  const rigi = row?.source === 'rigi'
+  const src = row?.source
+  useEffect(() => {
+    if (src && src !== 'rigi') refresh()
+  }, [refresh, src])
   useEffect(() => {
     setStats(null)
     void db()
@@ -122,11 +128,22 @@ export function ServiceDetailPage() {
           <aside className="panel sv-card">
             <div className="sv-cover">
               {cover ? <img src={cover} alt="" /> : <div className="sv-cover-empty">No cover</div>}
-              <span className={cn('badge', hidden ? 'badge-muted' : 'badge-success', 'sv-cover-badge')}>{hidden ? 'Hidden' : 'Active'}</span>
+              {rigi ? (
+                <span className="badge badge-brand sv-cover-badge" title="From the old platform (Rigi), Feb 2024 – May 2025">
+                  Rigi
+                </span>
+              ) : (
+                <span className={cn('badge', hidden ? 'badge-muted' : 'badge-success', 'sv-cover-badge')}>{hidden ? 'Hidden' : 'Active'}</span>
+              )}
             </div>
             <div className="sv-body">
               <h2 className="sv-title">{row.name}</h2>
-              {row.external_ref && (
+              {!rigi && onRigi(row) && (
+                <div>
+                  <PlatformTags p={row} tagmango={false} />
+                </div>
+              )}
+              {row.external_ref && !rigi && (
                 <button type="button" className="sv-id" onClick={() => copy(row.external_ref!, 'id')} title="Copy the service ID">
                   Service ID: {row.external_ref} {copied === 'id' ? <Check size={13} /> : <Copy size={13} />}
                 </button>
@@ -157,7 +174,8 @@ export function ServiceDetailPage() {
                   </button>
                 </div>
               )}
-              {staff && (
+              {rigi && <div className="muted small">Sold on the old platform (Rigi), Feb 2024 – May 2025. Not on TagMango.</div>}
+              {staff && !rigi && (
                 <div className="row" style={{ gap: 8, flexWrap: 'nowrap', position: 'relative' }}>
                   <button type="button" className="btn btn-primary" style={{ flex: 1 }} disabled={!mango} onClick={() => setDrawer('edit')}>
                     <Pencil size={14} /> Edit

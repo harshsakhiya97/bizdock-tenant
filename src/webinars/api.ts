@@ -269,7 +269,7 @@ export type Purchase = {
   /** e.g. 'tagmango:<order id>' for an imported purchase */
   external_ref?: string | null
   /** how it was paid: manual = bank / UPI, razorpay; empty = its own source (TagMango order) */
-  pay_source?: 'tagmango' | 'razorpay' | 'manual' | null
+  pay_source?: 'tagmango' | 'razorpay' | 'manual' | 'rigi' | null
   /** TagMango took the access away (the purchase stays; shown as Revoked) */
   tm_revoked_at?: string | null
   /** ordered on TagMango from the CRM: sending | sent | failed (null: not sent / not a TagMango course) */

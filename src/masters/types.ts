@@ -38,6 +38,8 @@ export type ProductRow = {
   level?: number
   /** a major course this course belongs to (every batch / season of it), shown on the Dashboard */
   course_group?: string | null
+  /** platform tags beyond its source, e.g. ['Rigi'] for a course also sold on the old platform */
+  tags?: string[] | null
 }
 
 export type BillingCompanyRow = {

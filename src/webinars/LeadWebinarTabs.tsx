@@ -203,6 +203,11 @@ export function PurchasesTab({
                     <tr key={p.id} className="is-clickable" onClick={() => onOpen(p)}>
                       <td>
                         <b>{p.name}</b>
+                        {p.pay_source === 'rigi' && (
+                          <span className="badge badge-brand" style={{ marginLeft: 6 }} title="Bought on the old platform (Rigi), Feb 2024 – May 2025">
+                            Rigi
+                          </span>
+                        )}
                         {!p.tm_revoked_at && p.status === 'active' && (
                           <span className="badge badge-success" style={{ marginLeft: 6 }}>
                             Active

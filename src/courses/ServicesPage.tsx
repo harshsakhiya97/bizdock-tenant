@@ -12,6 +12,7 @@ import { cn } from '@/lib/cn'
 import { db } from '@/lib/supabase'
 import type { ProductRow } from '@/masters/types'
 import { useTenant } from '@/tenant/useTenant'
+import { PlatformTags } from './PlatformTags'
 import { ServiceDrawer } from './ServiceDrawer'
 import { TYPE_LABEL, rs, tmCall, type TmMeta, type TmType } from './tm'
 
@@ -71,7 +72,8 @@ export function ServicesPage() {
       .from('products')
       .select('*')
       .eq('tenant_id', tenant.id)
-      .eq('source', 'tagmango')
+      // TagMango services, and the old platform's (Rigi) courses
+      .in('source', ['tagmango', 'rigi'])
       .order('created_at', { ascending: false })
       .limit(2000)
       .then(({ data, error: e }) => (e ? setError(e.message) : setRows((data ?? []) as Row[])))
@@ -127,7 +129,7 @@ export function ServicesPage() {
     const out: unknown[][] = [['Sr. No.', 'Service', 'Service ID', 'Type', 'Price', 'Strike price', 'Courses it opens', 'Customers', 'Sales', 'Earnings', 'Failed payments', 'Status', 'Checkout link']]
     shown.forEach((r, i) => {
       const x = st(r.id)
-      out.push([i + 1, r.name, r.external_ref, r.tm_meta?.type ? TYPE_LABEL[r.tm_meta.type] : '', r.tm_meta?.price ?? r.price, r.tm_meta?.strike?.inr ?? '', opens.get(r.id) ?? 0, x.customers, x.sales, x.earnings, x.leads, isHidden(r) ? 'Hidden' : 'Visible', r.tm_meta?.short_link ?? r.tm_meta?.checkout_link ?? ''])
+      out.push([i + 1, r.name, r.external_ref, r.tm_meta?.type ? TYPE_LABEL[r.tm_meta.type] : '', r.tm_meta?.price ?? r.price, r.tm_meta?.strike?.inr ?? '', opens.get(r.id) ?? 0, x.customers, x.sales, x.earnings, x.leads, r.source === 'rigi' ? 'Rigi (old platform)' : isHidden(r) ? 'Hidden' : 'Visible', r.tm_meta?.short_link ?? r.tm_meta?.checkout_link ?? ''])
     })
     downloadCsv(out, 'services')
   }
@@ -224,6 +226,7 @@ export function ServicesPage() {
                               {m.cover?.[0] ? <img src={m.cover[0]} alt="" className="sv-thumb" /> : <span className="sv-thumb" />}
                               <div style={{ minWidth: 0 }}>
                                 <b>{r.name}</b>
+                                <PlatformTags p={r} tagmango={false} />
                                 <div className="muted small">
                                   L{r.level ?? 0}
                                   {r.course_group ? ` · ${r.course_group}` : ''}
@@ -253,7 +256,9 @@ export function ServicesPage() {
                           </td>
                           <td className="right">{stats ? n(st(r.id).leads) : '…'}</td>
                           <td onClick={(e) => e.stopPropagation()}>
-                            {staff ? (
+                            {r.source === 'rigi' ? (
+                              <span className="muted small">Old platform</span>
+                            ) : staff ? (
                               <label className={cn('tgl', !hidden && 'is-on')} title={hidden ? 'Show to customers on TagMango' : 'Hide from customers on TagMango'}>
                                 <input type="checkbox" role="switch" checked={!hidden} disabled={busy === r.id} onChange={() => void toggle(r)} aria-label={`${r.name} visible`} />
                                 <span className="tgl-track" aria-hidden="true">

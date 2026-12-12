@@ -12,7 +12,7 @@ import { db } from '@/lib/supabase'
 import { listProducts } from '@/masters/api'
 import { useTenant } from '@/tenant/useTenant'
 
-type Source = 'paid' | 'manual'
+type Source = 'paid' | 'manual' | 'rigi'
 type Row = {
   id: string
   lead_id: string | null
@@ -44,6 +44,7 @@ const clock = (d: string | null) => (d ? new Date(d).toLocaleTimeString('en-IN',
 const SOURCE: Record<Source, { label: string; tone: string }> = {
   paid: { label: 'Paid', tone: 'badge-success' },
   manual: { label: 'Manually attached', tone: 'badge-info' },
+  rigi: { label: 'Rigi', tone: 'badge-brand' },
 }
 
 /** Billing → Purchases: every course a student has — Paid (TagMango checkout) or Manually attached (given on the TagMango dashboard, or attached in the CRM and ordered on TagMango). */
@@ -161,6 +162,7 @@ export function PurchasesPage() {
               options={[
                 { value: 'paid', label: 'Paid' },
                 { value: 'manual', label: 'Manually attached' },
+                { value: 'rigi', label: 'Rigi (old platform)' },
               ]}
             />
           </div>
@@ -213,7 +215,9 @@ export function PurchasesPage() {
                       {r.status === 'cancelled' && <div className="small tone-danger">Cancelled</div>}
                     </td>
                     <td>
-                      <span className={`badge ${SOURCE[r.source].tone}`}>{SOURCE[r.source].label}</span>
+                      <span className={`badge ${SOURCE[r.source].tone}`} title={r.source === 'rigi' ? 'Bought on the old platform (Rigi), Feb 2024 – May 2025' : undefined}>
+                        {SOURCE[r.source].label}
+                      </span>
                       {r.source === 'manual' && (
                         <div className="muted small">
                           {r.given_on_tagmango ? 'on TagMango' : r.tm_status === 'sent' ? 'from a lead · on TagMango' : r.tm_status === 'failed' ? 'from a lead · not on TagMango' : 'from a lead'}
