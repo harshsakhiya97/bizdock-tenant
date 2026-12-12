@@ -1,8 +1,10 @@
 import { BookOpen, CreditCard, IndianRupee, Repeat, Ticket, UserPlus, Users } from 'lucide-react'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
+import { useNavigate } from 'react-router'
 import { PageHead } from '@/components/ui'
 import { earn, usePrices, CeoActions, CeoBlock, CeoNumbers, CeoHead, CeoTiles, ViewToggle, useReportView, type Health } from './ceo'
 import { downloadCsv } from '@/lib/csv'
+import { CoursePicker, courseLink } from './CoursePage'
 import { Bars, C, change, day, monthName, n, Num, Panel, pct, rs, ShareBar, StatCard, Story, usePeople, useRpc, type Ask, type Point } from './parts'
 
 type Course = { name: string; buyers: number; new: number; old: number; revenue: number; free: number; first: string; last: string }
@@ -32,7 +34,8 @@ const SOURCES: { key: Src; name: string; tab: string; color: string }[] = [
 ]
 
 /** A group of courses (Amiett, CEO view): who bought, new or old, where they came from, month by month, course by course. */
-export function GroupPage({ group, title, subtitle, unit, byRevenue }: { group: Group; title: string; subtitle: string; unit: string; byRevenue?: boolean }) {
+export function GroupPage({ group, title, subtitle, unit, byRevenue, top }: { group: Group; title: string; subtitle: string; unit: string; byRevenue?: boolean; top?: ReactNode }) {
+  const nav = useNavigate()
   const { data, error } = useRpc<Data>('mgmt_group', { p_group: group }, [group])
   const [view, setView] = useReportView()
   const prices = usePrices()
@@ -126,7 +129,18 @@ export function GroupPage({ group, title, subtitle, unit, byRevenue }: { group: 
 
   return (
     <>
-      <PageHead title={title} subtitle={subtitle} onExport={exportCsv} actions={<ViewToggle view={view} onChange={setView} />} />
+      <PageHead
+        title={title}
+        subtitle={subtitle}
+        onExport={exportCsv}
+        actions={
+          <>
+            <CoursePicker from={group} />
+            <ViewToggle view={view} onChange={setView} />
+          </>
+        }
+      />
+      {top}
       {error && <div className="alert alert-error small">{error}</div>}
       {!data ? (
         <div className="card empty">Loading…</div>
@@ -344,7 +358,7 @@ export function GroupPage({ group, title, subtitle, unit, byRevenue }: { group: 
           <div style={{ marginTop: 16 }}>
             <Panel
               title={`${unit} by ${unit.toLowerCase()}`}
-              hint={`${byRevenue ? 'Highest revenue first' : 'Newest first'}. Click a number for the people`}
+              hint={`${byRevenue ? 'Highest revenue first' : 'Newest first'}. Click a name for its full report, a number for the people`}
               actions={<input className="input" style={{ maxWidth: 240 }} placeholder={`Search a ${unit.toLowerCase()}`} value={q} onChange={(e) => setQ(e.target.value)} />}
             >
               <div className="table-wrap">
@@ -365,7 +379,9 @@ export function GroupPage({ group, title, subtitle, unit, byRevenue }: { group: 
                     {shown.map((c) => (
                       <tr key={c.name}>
                         <td>
-                          <b>{c.name}</b>
+                          <button type="button" className="link-btn" style={{ fontSize: 'inherit', textAlign: 'left' }} title="Open its full report" onClick={() => nav(courseLink(c.name, group))}>
+                            {c.name}
+                          </button>
                         </td>
                         <td className="num">
                           <b>{num(c.buyers, () => course(c, 0))}</b>
