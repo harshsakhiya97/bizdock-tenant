@@ -81,13 +81,13 @@ export function WebinarDrawer({
   const [courses, setCourses] = useState<{ id: string; name: string }[]>([])
   useEffect(() => {
     listProducts(tenant.id).then(
-      // every course, the ones on sale first; older (inactive) ones are marked so they're easy to tell apart
+      // every course (on sale first, then the rest, e.g. the Sampann Sadhana 6-month / 1-year editions, which are not on sale but still running)
       (p) =>
         setCourses(
           p
             .filter((x) => x.kind === 'product')
             .sort((a, b) => Number(b.is_active) - Number(a.is_active) || a.name.localeCompare(b.name))
-            .map((x) => ({ id: x.id, name: x.is_active ? x.name : `${x.name} (old)` })),
+            .map((x) => ({ id: x.id, name: x.name })),
         ),
       () => setCourses([]),
     )
