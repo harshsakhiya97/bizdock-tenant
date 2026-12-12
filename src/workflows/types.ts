@@ -32,6 +32,8 @@ export type TriggerData = {
   event_id?: string
   amount?: number
   unit?: Unit
+  /** after_event: only registrations in these categories (keys, by minutes attended); empty = everyone registered */
+  categories?: string[]
   /** report_list: who it goes to */
   list?: ReportList | null
 }

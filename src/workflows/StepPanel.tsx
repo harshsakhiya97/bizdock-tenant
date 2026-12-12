@@ -3,6 +3,7 @@ import { RefreshCw } from 'lucide-react'
 import { cn } from '@/lib/cn'
 import { Button } from '@/components/Button'
 import { db } from '@/lib/supabase'
+import { MultiSelect } from '@/components/MultiSelect'
 import { listProducts } from '@/masters/api'
 import { ArrowUp, Braces, ExternalLink, Eye, EyeOff, GripVertical, Plus, Save, Trash2, X } from 'lucide-react'
 import { Checkbox, Hint, Label, Select, TextInput } from '@/components/Field'
@@ -1741,6 +1742,9 @@ function TriggerFields({
             />
           </div>
           )}
+          {t.event === 'after_event' && t.webinar_id && (
+            <AfterWebinarBreakdown webinarId={t.webinar_id} value={t.categories ?? []} disabled={disabled} onChange={(v) => set({ categories: v })} />
+          )}
           {t.webinar_id && (
             <Hint>
               Runs for every date of the webinar, for each lead registered for that date (Register for webinar), {t.event === 'before_event' ? 'from the moment they’re registered until it starts (set each message’s time on the next step, e.g. 1 day before Webinar start)' : 'this long after it ends'}.
@@ -1757,6 +1761,86 @@ function TriggerFields({
         </>
       )}
     </>
+  )
+}
+
+type Breakdown = {
+  categories: { key: string; name: string; min: number | null }[] | null
+  dates: { id: string; event_date: string; ended: boolean; registered: number; attended: number; not_attended: number; categorized: number; by_cat: Record<string, number> }[]
+}
+/** After a webinar ends: who registered, attended or not, and each category (by minutes attended) for its last dates; pick the categories it goes to */
+function AfterWebinarBreakdown({ webinarId, value, disabled, onChange }: { webinarId: string; value: string[]; disabled?: boolean; onChange: (v: string[]) => void }) {
+  const [b, setB] = useState<Breakdown | null>(null)
+  useEffect(() => {
+    setB(null)
+    void db()
+      .rpc('webinar_reg_breakdown', { p_webinar: webinarId })
+      .then(({ data }) => setB((data as Breakdown) ?? null))
+  }, [webinarId])
+  const cats = b?.categories?.length ? b.categories : []
+  const day = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })
+  const picked = new Set(value)
+  return (
+    <div className="stack" style={{ gap: 8 }}>
+      <span className="field-label">Who registered, who attended</span>
+      {!b ? (
+        <Hint>Loading…</Hint>
+      ) : !b.dates.length ? (
+        <Hint>No dates of this webinar yet.</Hint>
+      ) : (
+        <div className="table-wrap">
+          <table className="table table-compact">
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th className="num">Registered</th>
+                <th className="num">Attended</th>
+                <th className="num">Not attended</th>
+                {cats.map((c) => (
+                  <th key={c.key} className="num" style={picked.has(c.key) ? { color: 'var(--brand)' } : undefined}>
+                    {c.name}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {b.dates.map((d) => (
+                <tr key={d.id}>
+                  <td>
+                    {day(d.event_date)}
+                    {!d.ended && <span className="muted small"> · not held yet</span>}
+                  </td>
+                  <td className="num">{d.registered}</td>
+                  <td className="num">{d.ended ? d.attended : '—'}</td>
+                  <td className="num">{d.ended ? d.not_attended : '—'}</td>
+                  {cats.map((c) => (
+                    <td key={c.key} className="num" style={picked.has(c.key) ? { fontWeight: 700, color: 'var(--brand)' } : undefined}>
+                      {d.ended ? (d.by_cat?.[c.key] ?? 0) : '—'}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <div style={disabled ? { pointerEvents: 'none', opacity: 0.6 } : undefined}>
+        <Label htmlFor="tr-cats">Send to</Label>
+        <MultiSelect
+          value={value}
+          onChange={onChange}
+          placeholder="Everyone registered"
+          noun="categories"
+          ariaLabel="Categories"
+          options={cats.map((c) => ({ value: c.key, label: c.min != null ? `${c.name} (${c.min}+ min)` : c.name }))}
+        />
+        <Hint>
+          {value.length
+            ? `Only leads whose registration is ${cats.filter((c) => picked.has(c.key)).map((c) => c.name).join(' / ')}. A lead starts once the webinar has categorized them by the minutes they attended (shortly after it ends).`
+            : 'Everyone registered for the date, attended or not. Pick categories to send this flow to some of them only (e.g. a separate workflow for Not joined).'}
+        </Hint>
+      </div>
+    </div>
   )
 }
 
