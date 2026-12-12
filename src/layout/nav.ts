@@ -129,7 +129,7 @@ export const navSections: { title: string; /** no heading shown in the side menu
         icon: BarChart3,
         children: [
           { to: '/mgmt/sampann-sadhana', label: 'Sampann Sadhana', icon: Sprout, module: 'mgmt_reports', optIn: true },
-          { to: '/mgmt/method', label: 'Manifest Anything Method', icon: Target, module: 'mgmt_reports', optIn: true },
+          { to: '/mgmt/method', label: 'Method', icon: Target, module: 'mgmt_reports', optIn: true },
           { to: '/mgmt/academy', label: 'Academy', icon: GraduationCap, module: 'mgmt_reports', optIn: true },
           { to: '/mgmt/inner-circle', label: 'Inner Circle', icon: Crown, module: 'mgmt_reports', optIn: true },
           { to: '/mgmt/advanced-courses', label: 'Advanced courses', icon: Award, module: 'mgmt_reports', optIn: true },
