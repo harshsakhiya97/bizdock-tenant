@@ -22,6 +22,7 @@ type MeetingReg = {
   created_at: string
   answers: { title?: string; value?: string }[] | null
   join_url: string | null
+  short_link: string | null
   meetings: { title: string | null; meeting_date: string; start_time: string | null; end_time: string | null } | null
 }
 
@@ -34,7 +35,7 @@ export function LeadWebinarsTab({ leadId }: { leadId: string }) {
   useEffect(() => {
     void db()
       .from('meeting_registrations')
-      .select('id, registered_at, created_at, answers, join_url, meetings(title, meeting_date, start_time, end_time)')
+      .select('id, registered_at, created_at, answers, join_url, short_link, meetings(title, meeting_date, start_time, end_time)')
       .eq('lead_id', leadId)
       .order('created_at', { ascending: false })
       .then(({ data }) => setMregs((data as unknown as MeetingReg[]) ?? []))
@@ -67,11 +68,11 @@ export function LeadWebinarsTab({ leadId }: { leadId: string }) {
               </div>
               <span className="badge badge-muted">Zoom registration</span>
             </div>
-            {!ended && r.join_url && (
+            {!ended && (r.short_link || r.join_url) && (
               <div className="small">
                 Coming up · joining link{' '}
-                <a href={r.join_url} target="_blank" rel="noreferrer">
-                  {r.join_url}
+                <a href={r.short_link || r.join_url || '#'} target="_blank" rel="noreferrer">
+                  {r.short_link || r.join_url}
                 </a>
               </div>
             )}
