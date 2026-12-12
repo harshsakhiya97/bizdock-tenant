@@ -25,7 +25,7 @@ export const monthName = (m: string) => new Date(`${m}-01T00:00:00`).toLocaleDat
 export const change = (a: number, b: number) => (b ? Math.round(((a - b) / b) * 100) : 0)
 
 /** report functions the server keeps ready (public.mgmt_report) */
-const CACHED = ['mgmt_batches', 'mgmt_maa', 'mgmt_ic', 'mgmt_renewals', 'mgmt_growth', 'mgmt_product', 'mgmt_group', 'mgmt_x_batches', 'mgmt_x_maa', 'mgmt_x_ic', 'mgmt_x_renewals', 'mgmt_x_growth', 'mgmt_x_product', 'mgmt_x_group', 'mgmt_leads']
+const CACHED = ['mgmt_batches', 'mgmt_maa', 'mgmt_ic', 'mgmt_renewals', 'mgmt_growth', 'mgmt_product', 'mgmt_group', 'mgmt_x_batches', 'mgmt_x_maa', 'mgmt_x_ic', 'mgmt_x_renewals', 'mgmt_x_growth', 'mgmt_x_product', 'mgmt_x_group', 'mgmt_leads', 'mgmt_mog_after']
 
 export function useRpc<T>(fn: string, args: Record<string, unknown>, deps: unknown[]) {
   const tenant = useTenant()

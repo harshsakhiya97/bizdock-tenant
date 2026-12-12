@@ -90,6 +90,10 @@ function BatchProgramPage({ prog }: { prog: BatchProg }) {
   const prices = usePrices()
   // Magic of Gratitude only: people who were in Sampann Sadhana before their first MoG, and whether they came to an SS batch since
   const ms = useRpc<MogSs>(prog === 'mog' ? 'mgmt_mog_ss' : '', {}, [prog])
+  // Magic of Gratitude only: what MoG people bought after their first MoG, and the money
+  const ma = useRpc<MogAfter>(prog === 'mog' ? 'mgmt_mog_after' : '', {}, [prog])
+  const maOpen = (b: string, who: 'all' | 'new', t: string, count?: number) =>
+    people.open({ title: `Magic of Gratitude · ${who === 'new' ? 'MoG was their first purchase · ' : ''}${t}`, kind: 'mga', a: who, b, dateLabel: 'Last bought', count })
   // Sampann Sadhana only: Inner Circle members who had Inner Circle when the batch started (Inner Circle gives the batches free on TagMango)
   const sic = useRpc<{ batch: number; ic: number; free: number; paid: number; linked: boolean | null; free_maa: number }[]>(prog === 'ss' ? 'mgmt_ss_ic' : '', {}, [prog])
   const icAsks = (batch: number, free: number, paid: number): Ask[] => [
@@ -332,6 +336,11 @@ function BatchProgramPage({ prog }: { prog: BatchProg }) {
                       }))}
                     />
                   </CeoBlock>
+                  {prog === 'mog' && ma.data && (
+                    <CeoBlock title="What Magic of Gratitude people bought after it">
+                      <MogAfterBody d={ma.data} open={maOpen} />
+                    </CeoBlock>
+                  )}
                   {prog === 'mog' && ms.data && (
                     <CeoBlock title="Were in Sampann Sadhana, then stopped after Magic of Gratitude">
                       <MogSsBody d={ms.data} open={(m, at) => people.openAt(mssAsks(m), at)} />
@@ -840,6 +849,13 @@ function BatchProgramPage({ prog }: { prog: BatchProg }) {
               </div>
             </Panel>
           </div>
+          {prog === 'mog' && ma.data && (
+            <div style={{ marginTop: 16 }}>
+              <Panel title="What Magic of Gratitude people bought after it" hint="Purchases after their first Magic of Gratitude. Click a number for the people">
+                <MogAfterBody d={ma.data} open={maOpen} />
+              </Panel>
+            </div>
+          )}
           {prog === 'mog' && ms.data && (
             <Panel title="Were in Sampann Sadhana, then stopped after Magic of Gratitude" hint="By the month of their first Magic of Gratitude. Click a bar or a number for the people">
               <MogSsBody d={ms.data} open={(m, at) => people.openAt(mssAsks(m), at)} />
@@ -850,6 +866,63 @@ function BatchProgramPage({ prog }: { prog: BatchProg }) {
         </>
       )}
       {people.modal}
+    </>
+  )
+}
+
+type MogAfterCat = { cat: string; people: number; people_new: number; revenue: number; revenue_new: number }
+type MogAfter = { people: number; new: number; mog_revenue: number; any: number; any_new: number; after_revenue: number; after_revenue_new: number; cats: MogAfterCat[] }
+const MOG_CATS: Record<string, string> = { ss: 'Sampann Sadhana', maa: 'Academy', ic: 'Inner Circle', method: 'Manifest Anything Method', adv: 'Advanced courses', other: 'Other courses' }
+/** Magic of Gratitude: what its people bought after their first MoG, all of them and those for whom MoG was the first purchase from us */
+function MogAfterBody({ d, open }: { d: MogAfter; open: (b: string, who: 'all' | 'new', t: string, count?: number) => void }) {
+  const none = d.people - d.any
+  const noneNew = d.new - d.any_new
+  return (
+    <>
+      <div className="mss-head">
+        <div>
+          Magic of Gratitude brought <b>{rs(d.mog_revenue)}</b> from <b>{n(d.people)}</b> people. <b>{n(d.new)}</b> ({pct(d.new, d.people)}%) came to us first through it.
+          <br />
+          After their first MoG, <b className="mg-num" onClick={() => open('any', 'all', 'Bought something after MoG', d.any)}>{n(d.any)}</b> ({pct(d.any, d.people)}%) bought more: <b>{rs(d.after_revenue)}</b>. Of the people who came first through MoG,{' '}
+          <b className="mg-num" onClick={() => open('any', 'new', 'Bought something after MoG', d.any_new)}>{n(d.any_new)}</b> ({pct(d.any_new, d.new)}%) bought more: <b>{rs(d.after_revenue_new)}</b>.
+          <br />
+          <b className="mg-num text-danger" onClick={() => open('none', 'all', 'Nothing bought after MoG', none)}>{n(none)}</b> bought nothing after it ({n(noneNew)} of them came first through MoG).
+        </div>
+        <button type="button" className="btn btn-sm" onClick={() => runAsWorkflow(() => open('none', 'all', 'Nothing bought after MoG', none))} title="Opens New workflow in a new tab, for the people who bought nothing after MoG">
+          <Workflow size={13} /> Workflow for them
+        </button>
+      </div>
+      <div className="table-wrap" style={{ marginTop: 10 }}>
+        <table className="table mg-table">
+          <thead>
+            <tr>
+              <th>Bought after MoG</th>
+              <th className="num">People</th>
+              <th className="num">Revenue</th>
+              <th className="num">MoG was their first purchase</th>
+              <th className="num">Their revenue</th>
+            </tr>
+          </thead>
+          <tbody>
+            {d.cats.map((c) => (
+              <tr key={c.cat}>
+                <td>{MOG_CATS[c.cat] ?? c.cat}</td>
+                <td className="num">
+                  <b className="mg-num" onClick={() => open(c.cat, 'all', MOG_CATS[c.cat] ?? c.cat, c.people)}>{n(c.people)}</b> <span className="muted small">{pct(c.people, d.people)}%</span>
+                </td>
+                <td className="num">{rs(c.revenue)}</td>
+                <td className="num">
+                  <span className="mg-num" onClick={() => open(c.cat, 'new', MOG_CATS[c.cat] ?? c.cat, c.people_new)}>{n(c.people_new)}</span> <span className="muted small">{pct(c.people_new, d.new)}%</span>
+                </td>
+                <td className="num">{rs(c.revenue_new)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div className="muted small" style={{ marginTop: 8 }}>
+        A person can be in more than one row. Revenue = what they paid for these courses after their first Magic of Gratitude.
+      </div>
     </>
   )
 }
