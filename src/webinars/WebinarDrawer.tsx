@@ -458,10 +458,8 @@ export function WebinarDrawer({
               title="Registration questions"
               description="Asked on each date's Zoom registration form (first name, last name, email and phone are always asked). Whoever registers there is added as a lead and registered for that date, with their answers."
             >
-              <RegQuestions value={(f.reg_questions ?? []).filter((q) => q.field !== 'phone')} onChange={(v) => set('reg_questions', v)} disabled={!canEdit} alwaysPhone />
-              {f.audience === 'courses' && (
-                <Hint>Students of the courses are registered on Zoom by the CRM without answers, so for this webinar the questions show on Zoom&apos;s form as optional (phone stays required).</Hint>
-              )}
+              <RegQuestions value={(f.reg_questions ?? []).filter((q) => q.field !== 'phone')} onChange={(v) => set('reg_questions', v)} disabled={!canEdit} alwaysPhone optionalOnly />
+              <Hint>Name, email and phone are required. Your other questions are optional, so the CRM can always register people on Zoom (workflows, students of courses).</Hint>
             </FormSection>
           )}
 

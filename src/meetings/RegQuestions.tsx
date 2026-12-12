@@ -38,12 +38,15 @@ export function RegQuestions({
   onChange,
   disabled,
   alwaysPhone,
+  optionalOnly,
 }: {
   value: RegQuestion[]
   onChange: (v: RegQuestion[]) => void
   disabled?: boolean
   /** Phone is always asked (required) too, e.g. on a webinar date's form: shown locked, not offered again */
   alwaysPhone?: boolean
+  /** your questions are never required (e.g. a webinar: the CRM also registers people without answers) */
+  optionalOnly?: boolean
 }) {
   const always = alwaysPhone ? [...ALWAYS, 'Phone'] : ALWAYS
   const [del, setDel] = useState<number | null>(null)
@@ -88,9 +91,13 @@ export function RegQuestions({
               ) : (
                 <span />
               )}
-              <label className="check-inline" title="They must answer it">
-                <input type="checkbox" checked={q.required} disabled={disabled} onChange={(e) => put(i, { required: e.target.checked })} /> Required
-              </label>
+              {optionalOnly ? (
+                <span className="muted small">Optional</span>
+              ) : (
+                <label className="check-inline" title="They must answer it">
+                  <input type="checkbox" checked={q.required} disabled={disabled} onChange={(e) => put(i, { required: e.target.checked })} /> Required
+                </label>
+              )}
               {!disabled && (
                 <button type="button" className="btn btn-ghost btn-icon btn-sm danger-text" title="Remove question" aria-label="Remove question" onClick={() => setDel(i)}>
                   <Trash2 size={15} />
@@ -124,7 +131,7 @@ export function RegQuestions({
         )
       })}
       {!disabled && (
-        <button type="button" className="link-btn small" onClick={() => onChange([...value, { field: '', title: '', type: 'short', required: true, answers: [] }])}>
+        <button type="button" className="link-btn small" onClick={() => onChange([...value, { field: '', title: '', type: 'short', required: !optionalOnly, answers: [] }])}>
           <Plus size={13} /> Add question
         </button>
       )}
