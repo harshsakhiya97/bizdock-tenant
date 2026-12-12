@@ -446,7 +446,7 @@ export function WebinarDrawer({
                 )}
                 <Hint>
                   {f.audience === 'courses'
-                    ? 'Everyone who has one of these courses is registered on each date by themselves, with their own Zoom link; new buyers are added as they come in (about 25 people a minute).'
+                    ? 'Everyone who has one of these courses is registered on each date by themselves, with their own Zoom link; new buyers are added as they come in (about 50 people a minute).'
                     : 'Anyone who registers (through its form or workflow).'}
                 </Hint>
               </div>
