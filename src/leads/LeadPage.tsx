@@ -99,7 +99,7 @@ export function LeadPage() {
   // Razorpay payments with this lead's phone / email (Role access → Payments → view)
   const [payments, setPayments] = useState<LeadPay[] | null>(null)
   const [payError, setPayError] = useState<string | null>(null)
-  const [paySub, setPaySub] = useState<'invoice' | 'manual' | 'direct' | 'tries'>('invoice')
+  const [paySub, setPaySub] = useState<'invoice' | 'manual' | 'rigi' | 'direct' | 'tries'>('invoice')
   // TagMango workspaces: invoices are the imported course purchases; no Razorpay direct payments
   const tmInvoices = !!tenant.extra_pages?.includes('courses-from-tagmango')
   // tab counts: calls (pending + done, as the Calls list) and invoices
@@ -158,6 +158,8 @@ export function LeadPage() {
   // TagMango workspaces: Payments split by how it was paid — TagMango, Manual (bank / UPI), Razorpay
   const tmPaid = (purchases ?? []).filter((p) => !p.pay_source || p.pay_source === 'tagmango')
   const manualPaid = (purchases ?? []).filter((p) => p.pay_source === 'manual')
+  // bought on the old platform (Rigi), Feb 2024 – May 2025
+  const rigiPaid = (purchases ?? []).filter((p) => p.pay_source === 'rigi')
   const directCount = (payments ?? []).filter((p) => p.status === 'captured' || p.status === 'refunded').length
   const payPhone = lead?.phone ?? null
   const payEmail = lead?.email ?? null
@@ -563,6 +565,11 @@ export function LeadPage() {
                       <Landmark size={14} /> Manual <span className="muted small">{manualPaid.length}</span>
                     </button>
                   )}
+                  {tmInvoices && !!rigiPaid.length && (
+                    <button type="button" className={paySub === 'rigi' ? 'is-active' : undefined} onClick={() => setPaySub('rigi')} title="The old platform, Feb 2024 – May 2025">
+                      <History size={14} /> Rigi <span className="muted small">{rigiPaid.length}</span>
+                    </button>
+                  )}
                   <button type="button" className={paySub === 'direct' ? 'is-active' : undefined} onClick={() => setPaySub('direct')}>
                     <Wallet size={14} /> {tmInvoices ? 'Razorpay' : 'Direct Payments'} <span className="muted small">{payments ? directCount : 0}</span>
                   </button>
@@ -580,6 +587,8 @@ export function LeadPage() {
               <LeadTmInvoices purchases={purchases ? tmPaid : null} lead={lead} empty="No TagMango payments for this student yet." />
             ) : tmInvoices && paySub === 'manual' ? (
               <LeadTmInvoices purchases={purchases ? manualPaid : null} lead={lead} empty="No bank / UPI payments for this student yet." />
+            ) : tmInvoices && paySub === 'rigi' ? (
+              <LeadTmInvoices purchases={purchases ? rigiPaid : null} lead={lead} empty="Nothing bought on Rigi." />
             ) : !tmInvoices && canInv && (!canPay || paySub === 'invoice') ? (
               <LeadInvoices leadId={lead.id} refs={refs} onChanged={done} />
             ) : (

@@ -238,7 +238,14 @@ export function TmPaymentsPage() {
                       <b>{r.buyer || '—'}</b>
                       <div className="muted small">{r.phone ?? r.email ?? ''}</div>
                     </td>
-                    <td className="small">{r.name}</td>
+                    <td className="small">
+                      {r.name}
+                      {/^rigi:/.test(r.external_ref ?? '') && (
+                    <span className="badge badge-brand" style={{ marginLeft: 6 }} title="Bought on the old platform (Rigi), Feb 2024 – May 2025">
+                      Rigi
+                    </span>
+                  )}
+                    </td>
                     <td className="num">
                       <b>{rs(r.total_amount, Number(r.total_amount) % 1 ? 2 : 0)}</b>
                     </td>
@@ -429,7 +436,14 @@ export function LeadTmInvoices({
               <tr key={r.id} className="is-clickable" onClick={() => window.open(tmInvoiceHref(r.id), '_blank')}>
                 <td className="nowrap small">{day(r.purchase_date)}</td>
                 <td className="small mono">{invNo(r)}</td>
-                <td>{r.name}</td>
+                <td>
+                  {r.name}
+                  {/^rigi:/.test(r.external_ref ?? '') && (
+                    <span className="badge badge-brand" style={{ marginLeft: 6 }} title="Bought on the old platform (Rigi), Feb 2024 – May 2025">
+                      Rigi
+                    </span>
+                  )}
+                </td>
                 <td className="num">
                   <b>{rs(r.total_amount, Number(r.total_amount) % 1 ? 2 : 0)}</b>
                 </td>

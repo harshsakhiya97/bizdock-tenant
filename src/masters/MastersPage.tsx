@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { PlatformTags } from '@/courses/PlatformTags'
 import { Link, useSearchParams } from 'react-router'
 import { Package, Pencil, Plus } from 'lucide-react'
 import { useAuth } from '@/auth/useAuth'
@@ -222,7 +223,7 @@ export function ProductsTab({
   const [showOff, setShowOff] = useState(false)
   // workspaces whose courses come only from TagMango: no adding here, synced courses can't be edited
   const fromTagMango = kind === 'product' && (tenant.extra_pages ?? []).includes('courses-from-tagmango')
-  const locked = (p: ProductRow) => p.source === 'tagmango'
+  const locked = (p: ProductRow) => p.source === 'tagmango' || p.source === 'rigi'
   // a TagMango course: only its level is set here
   const [levelFor, setLevelFor] = useState<ProductRow | null>(null)
   const courses = kind === 'product'
@@ -303,7 +304,7 @@ export function ProductsTab({
                   >
                     <td>
                       <b>{p.name}</b>
-                      {locked(p) && <span className="badge badge-warning" style={{ marginLeft: 8 }}>TagMango</span>}
+                      <PlatformTags p={p} />
                       {p.sub_business_id && <div className="muted small">{businesses.find((b) => b.id === p.business_id)?.subs.find((x) => x.id === p.sub_business_id)?.name}</div>}
                     </td>
                     {!selected && <td>{bizName.get(p.business_id) ?? '—'}</td>}

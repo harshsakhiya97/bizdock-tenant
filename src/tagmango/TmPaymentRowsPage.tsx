@@ -35,7 +35,7 @@ type Page = { total: number; rows: Row[]; stats: { count?: number; received?: nu
 
 const rs = (n: number | null | undefined) => `₹${Number(n ?? 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`
 const day = (d: string | null) => (d ? new Date(`${d}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '—')
-const invNo = (r: Row) => (r.external_ref ?? '').replace(/^tagmango:/, '') || r.purchase_id.slice(0, 8)
+const invNo = (r: Row) => (/^rigi:/.test(r.external_ref ?? '') ? '—' : (r.external_ref ?? '').replace(/^tagmango:/, '') || r.purchase_id.slice(0, 8))
 
 /** Billing → Payments: each payment received (an invoice can have more than one), with its invoice. */
 export function TmPaymentRowsPage() {
@@ -185,7 +185,15 @@ export function TmPaymentRowsPage() {
                     </td>
                     <td className="small mono">{invNo(r)}</td>
                     <td className="small">{r.course}</td>
-                    <td className="small">{r.label || 'TagMango'}</td>
+                    <td className="small">
+                      {r.label === 'Rigi' ? (
+                        <span className="badge badge-brand" title="Paid on the old platform (Rigi), Feb 2024 – May 2025">
+                          Rigi
+                        </span>
+                      ) : (
+                        r.label || 'TagMango'
+                      )}
+                    </td>
                     <td className="num">
                       <b>{rs(r.amount)}</b>
                       {Number(r.amount) < Number(r.invoice_total) && <div className="muted small">of {rs(r.invoice_total)}</div>}
