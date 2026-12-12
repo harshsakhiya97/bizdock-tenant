@@ -147,6 +147,17 @@ export function LeadWebinarsTab({ leadId }: { leadId: string }) {
                 <span className="muted">Didn’t join (or Zoom’s data isn’t in yet)</span>
               )}
             </div>
+            {(r.answers ?? []).filter((a) => String(a.value ?? '').trim()).length > 0 && (
+              <div className="stack" style={{ gap: 2 }}>
+                {(r.answers ?? [])
+                  .filter((a) => String(a.value ?? '').trim())
+                  .map((a, i) => (
+                    <div key={i} className="small">
+                      <span className="muted">{a.title}:</span> {a.value}
+                    </div>
+                  ))}
+              </div>
+            )}
             {(z?.com.length ?? 0) > 0 && (
               <div className="stack" style={{ gap: 4 }}>
                 {z!.com.map((c, i) => (

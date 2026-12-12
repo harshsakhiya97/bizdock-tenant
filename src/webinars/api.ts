@@ -1,3 +1,4 @@
+import type { RegQuestion } from '@/meetings/types'
 import { fetchAll, rpcAll } from '@/lib/fetchAll'
 import { db } from '@/lib/supabase'
 import { shortBase } from '@/workflows/api'
@@ -35,6 +36,8 @@ export type WebinarRow = {
   /** who it's for: anyone, or the students of some courses (they're registered on each date by themselves) */
   audience?: 'anyone' | 'courses'
   audience_courses?: string[]
+  /** registration questions on each date's Zoom form (workspaces with 'zoom-reg-leads'); last name and phone are always asked */
+  reg_questions?: RegQuestion[]
   /** lead categories by minutes attended (Lead categories tab); min null = Not joined */
   categories: WebinarCategory[]
   /** dates moved on their own (Reschedule → only this date): made on their own date and time (from: the date it replaced) */
@@ -194,6 +197,8 @@ export type Registration = {
   /** its date was deleted and the lead moved to this date */
   moved_to_event: string | null
   moved_to_date: string | null
+  /** their answers on the Zoom registration form */
+  answers?: { title?: string; value?: string }[] | null
   leads?: { first_name: string; last_name: string | null; phone: string; email: string | null } | null
   events?: { title: string; event_date: string; start_time: string; end_time: string | null } | null
 }
@@ -201,7 +206,7 @@ export type Registration = {
 export async function listRegistrations(filter: { eventId?: string; leadId?: string }): Promise<Registration[]> {
   let q = db()
     .from('webinar_registrations')
-    .select('id, webinar_id, event_id, lead_id, join_url, short_link, category, category_name, attended_minutes, categorized_at, created_at, moved_to_event, moved_to_date, leads(first_name, last_name, phone, email), events(title, event_date, start_time, end_time)')
+    .select('id, webinar_id, event_id, lead_id, join_url, short_link, category, category_name, attended_minutes, categorized_at, created_at, moved_to_event, moved_to_date, answers, leads(first_name, last_name, phone, email), events(title, event_date, start_time, end_time)')
   if (filter.eventId) q = q.eq('event_id', filter.eventId)
   if (filter.leadId) q = q.eq('lead_id', filter.leadId)
   const { data, error } = await q.order('created_at', { ascending: false })

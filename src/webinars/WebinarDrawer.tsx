@@ -18,6 +18,7 @@ import { createWebinarWorkflows, syncCategoryPaths } from './workflows'
 import { CategoriesEditor, cleanCategories } from './CategoriesEditor'
 import { WebinarGroupsSection } from './WebinarGroupsSection'
 import { useLinkCheck, type LinkCheck } from './useLinkCheck'
+import { RegQuestions } from '@/meetings/RegQuestions'
 
 const NEW_FUNNEL = '__new'
 const today = () => new Date().toLocaleDateString('en-CA')
@@ -76,6 +77,7 @@ export function WebinarDrawer({
     reg_close_minutes: webinar?.reg_close_minutes ?? 15,
     audience: webinar?.audience ?? 'anyone',
     audience_courses: webinar?.audience_courses ?? [],
+    reg_questions: webinar?.reg_questions ?? [],
   }))
   // courses to pick for a students-only webinar
   const [courses, setCourses] = useState<{ id: string; name: string }[]>([])
@@ -430,6 +432,15 @@ export function WebinarDrawer({
               </div>
             </div>
           </FormSection>
+
+          {tenant.extra_pages?.includes('zoom-reg-leads') && (
+            <FormSection
+              title="Registration questions"
+              description="Asked on each date's Zoom registration form (first name, last name, email and phone are always asked). Whoever registers there is added as a lead and registered for that date, with their answers."
+            >
+              <RegQuestions value={f.reg_questions ?? []} onChange={(v) => set('reg_questions', v)} disabled={!canEdit} />
+            </FormSection>
+          )}
 
           <FormSection title="When" description="Each date gets its own Zoom webinar; the next date is made when the one before ends.">
             <div className="seg">
