@@ -64,7 +64,7 @@ type XData = { loyal5: number; loyal10: number; batches: XBatch[] }
 
 const daysBetween = (a: string, b: string) => Math.round((new Date(`${b}T00:00:00`).getTime() - new Date(`${a}T00:00:00`).getTime()) / 86400000)
 
-/** the batch programs: Sampann Sadhana ('ss': the "Sampann Sadhana" course group and, before it, 21 Days of Manifestation Mastery, Batches 10 to 19; 'dmm' = 21 Days alone, no page now) and Magic of Gratitude ('mog') */
+/** the batch programs: Sampann Sadhana ('ss': the "Sampann Sadhana" course group and, before it, 21 Days of Manifestation Mastery, Batches 1 to 19; 'dmm' = 21 Days alone, no page now) and Magic of Gratitude ('mog') */
 export type BatchProg = 'ss' | 'dmm' | 'mog'
 /** unit = what one batch is called on screen ("Batch 29", "Season 12") */
 const PROGS: Record<BatchProg, { name: string; short: string; unit: string; none: string }> = {
