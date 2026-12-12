@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { db } from '@/lib/supabase'
 import { listProducts } from '@/masters/api'
 import { MultiSelect } from '@/components/MultiSelect'
 import { Check, Copy, Plus, X } from 'lucide-react'
@@ -95,6 +96,20 @@ export function WebinarDrawer({
     )
   }, [tenant.id, webinar?.audience_courses])
   const set = <K extends keyof WebinarInput>(k: K, v: WebinarInput[K]) => setF((d) => ({ ...d, [k]: v }))
+  // Students of some courses: how many students that is now (each registered on Zoom by the CRM for the next date)
+  const [audCount, setAudCount] = useState<number | null>(null)
+  const audKey = (f.audience_courses ?? []).join(',')
+  useEffect(() => {
+    setAudCount(null)
+    if (f.audience !== 'courses' || !audKey) return
+    let live = true
+    void db()
+      .rpc('webinar_audience_count', { p_tenant: tenant.id, p_products: audKey.split(',') })
+      .then(({ data }) => live && setAudCount(typeof data === 'number' ? data : null))
+    return () => {
+      live = false
+    }
+  }, [tenant.id, f.audience, audKey])
   // the join link follows the title until it's typed in (a saved webinar keeps its link)
   const [slugTyped, setSlugTyped] = useState(!!webinar?.slug)
   const slug = slugTyped ? (f.slug ?? '') : slugify(f.title)
@@ -424,6 +439,11 @@ export function WebinarDrawer({
                     />
                   </div>
                 )}
+                {f.audience === 'courses' && audKey && (
+                  <p className="small" style={{ margin: '6px 0 0' }}>
+                    {audCount == null ? 'Counting students…' : <><b>{audCount.toLocaleString('en-IN')}</b> {audCount === 1 ? 'student has' : 'students have'} these courses.</>}
+                  </p>
+                )}
                 <Hint>
                   {f.audience === 'courses'
                     ? 'Everyone who has one of these courses is registered on each date by themselves, with their own Zoom link; new buyers are added as they come in (about 25 people a minute).'
@@ -439,6 +459,9 @@ export function WebinarDrawer({
               description="Asked on each date's Zoom registration form (first name, last name, email and phone are always asked). Whoever registers there is added as a lead and registered for that date, with their answers."
             >
               <RegQuestions value={f.reg_questions ?? []} onChange={(v) => set('reg_questions', v)} disabled={!canEdit} />
+              {f.audience === 'courses' && (
+                <Hint>Students of the courses are registered on Zoom by the CRM without answers, so for this webinar the questions show on Zoom&apos;s form as optional (phone stays required).</Hint>
+              )}
             </FormSection>
           )}
 
