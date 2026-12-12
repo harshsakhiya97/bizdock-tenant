@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router'
-import { CalendarClock, Check, Copy, Pencil, RefreshCw, Trash2 } from 'lucide-react'
+import { CalendarClock, Check, Copy, Pencil, RefreshCw, Trash2, Workflow } from 'lucide-react'
 import { useAuth } from '@/auth/useAuth'
 import { Button } from '@/components/Button'
 import { Drawer } from '@/components/Drawer'
 import { FormSection, Hint } from '@/components/Field'
 import { ConfirmModal, Empty, Paged } from '@/components/ui'
 import { cn } from '@/lib/cn'
+import { db } from '@/lib/supabase'
+import { runAsWorkflow, usePeople, type Ask } from '@/mgmt/parts'
 import { archiveWebinar, categoryLook, dateNeighbours, deleteWebinarDate, joinLink, listRegistrations, listZoomData, plannedSlots, pullZoom, type Attendance, type Registration, type WebinarDate, type WebinarRow, type ZoomComment } from './api'
 import { EMPTY_NOTICE, NoticeFields, noticeOf, type NoticeDraft } from './NoticeFields'
 import { RescheduleDrawer } from './RescheduleDrawer'
@@ -38,6 +40,9 @@ export function WebinarDateDrawer({
   const { can, membership } = useAuth()
   const canEdit = can('webinars', 'edit')
   const [regs, setRegs] = useState<Registration[] | null>(null)
+  // students (bought from us before registering) vs new people (never bought)
+  const [split, setSplit] = useState<{ all: number; students: number; new: number } | null>(null)
+  const people = usePeople()
   const [zoom, setZoom] = useState<{ attendance: Attendance[]; comments: ZoomComment[] } | null>(null)
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState<{ ok?: string; error?: string }>({})
@@ -52,6 +57,9 @@ export function WebinarDateDrawer({
 
   const load = useCallback(() => {
     void listRegistrations({ eventId: date.id }).then(setRegs, () => setRegs([]))
+    void db()
+      .rpc('webinar_reg_students', { p_event: date.id })
+      .then(({ data }) => setSplit((data as { all: number; students: number; new: number } | null) ?? null))
     void listZoomData({ eventId: date.id }).then(setZoom, () => setZoom({ attendance: [], comments: [] }))
   }, [date.id])
   useEffect(load, [load])
@@ -59,6 +67,14 @@ export function WebinarDateDrawer({
   const ended = Date.parse(`${date.event_date}T${(date.end_time ?? date.start_time).slice(0, 5)}:00+05:30`) < Date.now()
   const started = Date.parse(`${date.event_date}T${date.start_time.slice(0, 5)}:00+05:30`) <= Date.now()
   const active = (regs ?? []).filter((r) => !r.moved_to_event)
+  const splitAsks = (): Ask[] => {
+    const t = `${webinar?.title ?? date.title ?? 'Webinar'} · ${fmtDay(date.event_date)}`
+    return [
+      { title: `${t} · Students (bought before)`, kind: 'wreg', a: date.id, b: 'student', dateLabel: 'Registered', tab: 'Students', count: split?.students },
+      { title: `${t} · New (never bought)`, kind: 'wreg', a: date.id, b: 'new', dateLabel: 'Registered', tab: 'New', count: split?.new },
+      { title: `${t} · Everyone registered`, kind: 'wreg', a: date.id, b: 'all', dateLabel: 'Registered', tab: 'All', count: split?.all },
+    ]
+  }
   const attByLead = useMemo(() => {
     const m = new Map<string, Attendance>()
     for (const a of zoom?.attendance ?? []) if (a.lead_id) m.set(a.lead_id, a)
@@ -186,6 +202,21 @@ export function WebinarDateDrawer({
         </FormSection>
 
         <FormSection title={`Registered (${regs?.length ?? 0})`} description={ended ? `${zoom?.attendance.length ?? 0} attended · ${counts.qa} questions · ${counts.chat} chat · ${counts.poll} poll answers` : 'Leads registered for this date by the workflow, each with their own joining link.'}>
+          {split && split.all > 0 && (
+            <div className="reg-split" style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap', marginBottom: 10 }}>
+              <span>
+                <b className="mg-num" onClick={() => people.openAt(splitAsks(), 0)}>{split.students}</b> students{' '}
+                <span className="muted small">(bought from us before)</span>
+              </span>
+              <span>
+                <b className="mg-num" onClick={() => people.openAt(splitAsks(), 1)}>{split.new}</b> new{' '}
+                <span className="muted small">(never bought)</span>
+              </span>
+              <button type="button" className="btn btn-sm" title="Opens New workflow in a new tab, for the new people" onClick={() => runAsWorkflow(() => people.openAt(splitAsks(), 1))}>
+                <Workflow size={13} /> Workflow for new
+              </button>
+            </div>
+          )}
           {!regs ? (
             <div className="muted small">Loading…</div>
           ) : !regs.length ? (
@@ -328,6 +359,7 @@ export function WebinarDateDrawer({
           }}
         />
       )}
+      {people.modal}
     </Drawer>
   )
 }
