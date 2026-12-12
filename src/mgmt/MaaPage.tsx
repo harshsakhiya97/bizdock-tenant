@@ -202,7 +202,7 @@ export function MaaPage() {
 
   return (
     <>
-      <PageHead title="MAA (Manifest Anything Academy)" subtitle="Month by month: who joined the Academy, where they came from, paid or free, and who renewed or left." onExport={exportCsv} actions={<ViewToggle view={view} onChange={setView} />} />
+      <PageHead title="Academy (Manifest Anything Academy)" subtitle="Month by month: who joined the Academy, where they came from, paid or free, and who renewed or left." onExport={exportCsv} actions={<ViewToggle view={view} onChange={setView} />} />
       {error && <div className="alert alert-error small">{error}</div>}
       {!data ? (
         <div className="card empty">Loading…</div>

@@ -6,7 +6,7 @@ export function OtherCoursesPage() {
     <GroupPage
       group="other"
       title="Other courses"
-      subtitle="Every course without a report of its own (not Sampann Sadhana (with 21 Days), Magic of Gratitude, MAA, Inner Circle, Vision Board, Dark Meditation, Aadhyaa Shakti or the Advanced courses)."
+      subtitle="Every course without a report of its own (not Sampann Sadhana (with 21 Days), Manifest Anything Method, Magic of Gratitude, Academy, Inner Circle, Vision Board, Dark Meditation, Aadhyaa Shakti or the Advanced courses)."
       unit="Course"
       byRevenue
     />
@@ -26,7 +26,7 @@ export function AdvancedPage() {
     <GroupPage
       group="adv"
       title="Advanced courses"
-      subtitle="Advanced NLP, Advanced Law of Attraction, Advanced Ho'oponopono, The Manifest Anything Method, NLP Decode, Advanced Art of Money Manifestation."
+      subtitle="Advanced NLP, Advanced Law of Attraction, Advanced Ho'oponopono, NLP Decode, Advanced Art of Money Manifestation."
       unit="Course"
       byRevenue
     />
