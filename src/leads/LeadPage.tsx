@@ -308,7 +308,7 @@ export function LeadPage() {
     { id: 'meetings' as Tab, label: 'Meetings', count: (meetings ?? []).length },
     ...(isWebinar
       ? [
-          { id: 'webinars' as Tab, label: tenant.extra_pages?.includes('zoom-reg-leads') ? 'Workshops' : 'Webinars' },
+          { id: 'webinars' as Tab, label: 'Webinars' },
           { id: 'purchases' as Tab, label: hasSubs ? 'Courses' : 'Purchases', count: (purchases ?? []).filter((p) => p.status === 'active').length },
           ...(hasSubs ? [{ id: 'subscriptions' as Tab, label: 'Subscriptions', count: subCount ?? undefined }] : []),
           // course workspaces (opt-in): the participant's profile and journey

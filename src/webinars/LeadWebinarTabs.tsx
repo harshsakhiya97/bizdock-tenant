@@ -49,7 +49,7 @@ export function LeadWebinarsTab({ leadId }: { leadId: string }) {
   }, [zoom])
 
   if (!regs) return <div className="muted small">Loading…</div>
-  if (!regs.length && !mregs.length) return <Empty>Not registered for any workshop yet.</Empty>
+  if (!regs.length && !mregs.length) return <Empty>Not registered for any webinar yet.</Empty>
   return (
     <div className="stack">
       {mregs.map((r) => {
