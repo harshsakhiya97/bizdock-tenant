@@ -33,13 +33,25 @@ const ALWAYS = ['First Name', 'Last Name', 'Email Address']
 const kindOf = (q: RegQuestion) => q.field || (q.title.trim() ? OTHER : '')
 
 /** Registration questions of a meeting: Zoom's own fields, or your own (short text / single choice); each can be required */
-export function RegQuestions({ value, onChange, disabled }: { value: RegQuestion[]; onChange: (v: RegQuestion[]) => void; disabled?: boolean }) {
+export function RegQuestions({
+  value,
+  onChange,
+  disabled,
+  alwaysPhone,
+}: {
+  value: RegQuestion[]
+  onChange: (v: RegQuestion[]) => void
+  disabled?: boolean
+  /** Phone is always asked (required) too, e.g. on a webinar date's form: shown locked, not offered again */
+  alwaysPhone?: boolean
+}) {
+  const always = alwaysPhone ? [...ALWAYS, 'Phone'] : ALWAYS
   const [del, setDel] = useState<number | null>(null)
   const put = (i: number, q: Partial<RegQuestion>) => onChange(value.map((x, k) => (k === i ? { ...x, ...q } : x)))
   const used = new Set(value.map((q) => q.field).filter(Boolean))
   return (
     <div className="rq">
-      {ALWAYS.map((t) => (
+      {always.map((t) => (
         <div key={t} className="rq-row rq-fixed">
           <span className="rq-fixed-name">
             <Lock size={13} /> {t}
@@ -57,7 +69,7 @@ export function RegQuestions({ value, onChange, disabled }: { value: RegQuestion
                 placeholder={`Question ${i + 1}`}
                 searchPlaceholder="Search fields…"
                 disabled={disabled}
-                options={[...ZOOM_REG_FIELDS.filter((f) => f.value === q.field || !used.has(f.value)), { value: OTHER, label: 'Other (your own question)' }]}
+                options={[...ZOOM_REG_FIELDS.filter((f) => (f.value === q.field || !used.has(f.value)) && !(alwaysPhone && f.value === 'phone')), { value: OTHER, label: 'Other (your own question)' }]}
                 onChange={(v) => {
                   if (!v) return
                   if (v === OTHER) put(i, { field: OTHER, title: q.field && q.field !== OTHER ? '' : q.title, type: 'short', answers: [] })
