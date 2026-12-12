@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { SearchSelect } from '@/components/SearchSelect'
 import { Printer, ShoppingBag, Trash2 } from 'lucide-react'
 import { tmInvoiceHref } from '@/tagmango/TmInvoicePage'
+import { db } from '@/lib/supabase'
 import { ConfirmModal, Empty, Paged } from '@/components/ui'
 import { money } from '@/leads/labels'
 import { categoryLook, deletePurchase, listRegistrations, listZoomData, type Attendance, type Purchase, type Registration, type ZoomComment, pushToTagMango } from './api'
@@ -15,11 +16,28 @@ const fmtDay = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString('en-I
 const clock = (t: string | null) => (t ? new Date(2000, 0, 1, ...(t.slice(0, 5).split(':').map(Number) as [number, number])).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' }) : '')
 const at = (iso: string | null) => (iso ? new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', second: '2-digit' }) : '—')
 
+type MeetingReg = {
+  id: string
+  registered_at: string | null
+  created_at: string
+  answers: { title?: string; value?: string }[] | null
+  join_url: string | null
+  meetings: { title: string | null; meeting_date: string; start_time: string | null; end_time: string | null } | null
+}
+
 /** Lead → Webinars: each webinar date they registered for, how long they attended, their category, Q&A / chat / polls. */
 export function LeadWebinarsTab({ leadId }: { leadId: string }) {
   const [regs, setRegs] = useState<Registration[] | null>(null)
   const [zoom, setZoom] = useState<{ attendance: Attendance[]; comments: ZoomComment[] }>({ attendance: [], comments: [] })
+  // sessions (Calendar meetings with Zoom registration) they registered for on Zoom's form, with their answers
+  const [mregs, setMregs] = useState<MeetingReg[]>([])
   useEffect(() => {
+    void db()
+      .from('meeting_registrations')
+      .select('id, registered_at, created_at, answers, join_url, meetings(title, meeting_date, start_time, end_time)')
+      .eq('lead_id', leadId)
+      .order('created_at', { ascending: false })
+      .then(({ data }) => setMregs((data as unknown as MeetingReg[]) ?? []))
     void listRegistrations({ leadId }).then(setRegs, () => setRegs([]))
     void listZoomData({ leadId }).then(setZoom, () => undefined)
   }, [leadId])
@@ -31,9 +49,44 @@ export function LeadWebinarsTab({ leadId }: { leadId: string }) {
   }, [zoom])
 
   if (!regs) return <div className="muted small">Loading…</div>
-  if (!regs.length) return <Empty>Not registered for any webinar yet.</Empty>
+  if (!regs.length && !mregs.length) return <Empty>Not registered for any workshop yet.</Empty>
   return (
     <div className="stack">
+      {mregs.map((r) => {
+        const m = r.meetings
+        const ended = m ? Date.parse(`${m.meeting_date}T${(m.end_time ?? m.start_time ?? '23:59').slice(0, 5)}:00+05:30`) < Date.now() : false
+        const answers = (r.answers ?? []).filter((a) => String(a.value ?? '').trim())
+        return (
+          <section key={r.id} className="card card-pad stack" style={{ gap: 8 }}>
+            <div className="row-between">
+              <div>
+                <b>{m?.title || 'Session'}</b>
+                <div className="muted small">
+                  {m ? `${fmtDay(m.meeting_date)}${m.start_time ? `, ${clock(m.start_time)}` : ''}${m.end_time ? ` – ${clock(m.end_time)}` : ''}` : ''} · registered on Zoom {at(r.registered_at ?? r.created_at)}
+                </div>
+              </div>
+              <span className="badge badge-muted">Zoom registration</span>
+            </div>
+            {!ended && r.join_url && (
+              <div className="small">
+                Coming up · joining link{' '}
+                <a href={r.join_url} target="_blank" rel="noreferrer">
+                  {r.join_url}
+                </a>
+              </div>
+            )}
+            {answers.length > 0 && (
+              <div className="stack" style={{ gap: 2 }}>
+                {answers.map((a, i) => (
+                  <div key={i} className="small">
+                    <span className="muted">{a.title}:</span> {a.value}
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        )
+      })}
       {regs.map((r) => {
         const ev = r.events
         const z = byEvent.get(r.event_id)

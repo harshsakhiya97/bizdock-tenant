@@ -20,6 +20,7 @@ import { afterZoomSave, InviteToCopy, zoomResultError } from './afterZoom'
 import { MemberPicker } from './MemberPicker'
 import { ZoomBusyNote } from './ZoomBusyNote'
 import { RegQuestions } from './RegQuestions'
+import { MeetingRegistrations } from './MeetingRegistrations'
 import { KIND_LABEL, MEETING_STATUS, MODE_LABEL, type MeetingKind, type MeetingMode, type MeetingRow, type RegQuestion } from './types'
 
 const hm = (t: string | null | undefined) => (t ? t.slice(0, 5) : '')
@@ -764,6 +765,13 @@ export function MeetingDrawer({
               registrationUrl={meeting.needs_registration ? meeting.zoom_registration_url : null}
               ended={meeting.status !== 'scheduled' || new Date(`${meeting.meeting_date}T${(meeting.end_time || meeting.start_time).slice(0, 5)}:00+05:30`).getTime() < Date.now()}
             />
+          </FormSection>
+        )}
+
+        {/* Zoom registration (workspaces with 'zoom-reg-leads'): who registered on Zoom's form, each a lead */}
+        {meeting && meeting.needs_registration && meeting.zoom_meeting_id && tenant.extra_pages?.includes('zoom-reg-leads') && (
+          <FormSection title="Registrations" description="Who registered on Zoom's form for this session, with their answers. Each one is added as a lead.">
+            <MeetingRegistrations meetingId={meeting.id} />
           </FormSection>
         )}
 
