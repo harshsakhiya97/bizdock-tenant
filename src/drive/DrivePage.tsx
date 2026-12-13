@@ -175,7 +175,9 @@ export function DrivePage() {
     }
   })
   const sortBy = (key: SortKey) => {
-    const next = sort?.key === key ? (sort.dir === 'asc' ? { key, dir: 'desc' as const } : null) : { key, dir: key === 'date' || key === 'size' ? ('desc' as const) : ('asc' as const) }
+    // 1st click: the usual way (A→Z, or newest / biggest first), 2nd: the other way, 3rd: back to Drive's own order
+    const first = key === 'date' || key === 'size' ? ('desc' as const) : ('asc' as const)
+    const next = sort?.key !== key ? { key, dir: first } : sort.dir === first ? { key, dir: first === 'asc' ? ('desc' as const) : ('asc' as const) } : null
     setSort(next)
     try {
       localStorage.setItem('drive-sort', JSON.stringify(next))
@@ -884,7 +886,11 @@ export function DrivePage() {
                           ] as const
                         ).map(([k, label, cls]) => (
                           <th key={k} className={cls}>
-                            <button type="button" className={cn('drive-sort', sort?.key === k && 'is-active')} onClick={() => sortBy(k)} title={sort?.key === k ? (sort.dir === 'asc' ? 'Sorted A→Z / oldest / smallest first: click for the other way' : 'Click to go back to Drive’s order') : `Sort by ${label.toLowerCase()}`}>
+                            <button type="button" className={cn('drive-sort', sort?.key === k && 'is-active')} onClick={() => sortBy(k)} title={
+                                sort?.key === k
+                                  ? (sort.dir === (k === 'date' || k === 'size' ? 'desc' : 'asc') ? 'Click to sort the other way' : 'Click to go back to Drive’s order')
+                                  : `Sort by ${label.toLowerCase()}`
+                              }>
                               {label}
                               {sort?.key === k ? sort.dir === 'asc' ? <ArrowUp size={13} /> : <ArrowDown size={13} /> : <ChevronsUpDown size={13} className="drive-sort-idle" />}
                             </button>
