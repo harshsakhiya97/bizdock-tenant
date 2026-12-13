@@ -2645,3 +2645,19 @@ tr.is-past td { opacity: .65; }
 .wa-bal-amt { font-size: 22px; line-height: 1.2; }
 .wa-bal-main .btn { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; white-space: nowrap; }
 .wa-bal-refresh { align-self: flex-start; display: inline-flex; align-items: center; gap: 4px; }
+.drive-sort { display: inline-flex; align-items: center; gap: 4px; border: 0; background: none; padding: 0; font: inherit; color: inherit; text-transform: inherit; letter-spacing: inherit; cursor: pointer; }
+th.num .drive-sort { margin-left: auto; }
+.drive-sort:hover, .drive-sort.is-active { color: var(--primary); }
+.drive-sort-idle { opacity: 0.35; }
+.drive-sort:hover .drive-sort-idle { opacity: 0.8; }
+.drive-marks { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 16px; border-bottom: 1px solid var(--line); }
+.drive-mark { display: inline-flex; align-items: center; gap: 2px; height: 30px; padding: 0 4px 0 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface, #fff); font-size: 13px; font-weight: 600; }
+.drive-mark.is-active { border-color: var(--primary); color: var(--primary); background: var(--primary-soft, #eef0ff); }
+.drive-mark.is-gone { opacity: 0.55; }
+.drive-mark-go { border: 0; background: none; padding: 0 4px 0 0; font: inherit; color: inherit; cursor: pointer; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.drive-mark-act { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border: 0; border-radius: 50%; background: none; color: var(--muted); cursor: pointer; opacity: 0; }
+.drive-mark:hover .drive-mark-act, .drive-mark-act:focus-visible { opacity: 1; }
+.drive-mark-act:hover { background: var(--line); color: var(--text); }
+.drive-mark-add { display: inline-flex; align-items: center; gap: 5px; margin-left: auto; }
+.drive-mark-path { padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg-soft, #f7f8fc); font-size: 13.5px; word-break: break-word; }
+@media (hover: none) { .drive-mark-act { opacity: 1; } }

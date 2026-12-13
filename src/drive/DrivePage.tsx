@@ -1,7 +1,12 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import {
+  ArrowDown,
+  ArrowUp,
+  Bookmark,
+  BookmarkPlus,
   ChevronDown,
+  ChevronsUpDown,
   CloudUpload,
   ChevronRight,
   Clock,
@@ -25,6 +30,7 @@ import {
   RotateCcw,
   Star,
   Trash2,
+  X,
   Upload,
   Users,
 } from 'lucide-react'
@@ -38,7 +44,7 @@ import { SearchSelect } from '@/components/SearchSelect'
 import { cn } from '@/lib/cn'
 import { useAuth } from '@/auth/useAuth'
 import { useTenant } from '@/tenant/useTenant'
-import { moveFiles, type Incoming, folderSizes, type FSize, FOLDER, driveAbout, fetchFile, listDrive, listDriveAccounts, newFolder, renameFile, restoreFile, starFile, trashFile, uploadFile, type DAccount, type DFile, type DView } from './api'
+import { listBookmarks, removeBookmark, saveBookmark, type DBookmark, moveFiles, type Incoming, folderSizes, type FSize, FOLDER, driveAbout, fetchFile, listDrive, listDriveAccounts, newFolder, renameFile, restoreFile, starFile, trashFile, uploadFile, type DAccount, type DFile, type DView } from './api'
 
 const VIEWS: { key: DView; label: string; icon: typeof HardDrive }[] = [
   { key: 'my', label: 'My Drive', icon: HardDrive },
@@ -159,6 +165,32 @@ export function DrivePage() {
   const [over, setOver] = useState<string | null>(null)
   // folder sizes (Drive doesn't keep them: counted on the server, a few folders at a time)
   const [fsizes, setFsizes] = useState<Record<string, FSize | 'loading'>>({})
+  // sorting (every column, across all pages; folders stay first, like Google Drive), remembered in this browser
+  type SortKey = 'name' | 'owner' | 'date' | 'size'
+  const [sort, setSort] = useState<{ key: SortKey; dir: 'asc' | 'desc' } | null>(() => {
+    try {
+      return JSON.parse(localStorage.getItem('drive-sort') ?? 'null')
+    } catch {
+      return null
+    }
+  })
+  const sortBy = (key: SortKey) => {
+    const next = sort?.key === key ? (sort.dir === 'asc' ? { key, dir: 'desc' as const } : null) : { key, dir: key === 'date' || key === 'size' ? ('desc' as const) : ('asc' as const) }
+    setSort(next)
+    try {
+      localStorage.setItem('drive-sort', JSON.stringify(next))
+    } catch {
+      // only remembered in this browser
+    }
+  }
+  // Drive → Bookmarks bar: this person's saved places
+  const [bookmarks, setBookmarks] = useState<DBookmark[]>([])
+  const [marking, setMarking] = useState<{ id?: string; name: string; path: string } | null>(null)
+  const [unmarking, setUnmarking] = useState<DBookmark | null>(null)
+  const loadBookmarks = useCallback(() => {
+    listBookmarks(tenant.id).then(setBookmarks, () => setBookmarks([]))
+  }, [tenant.id])
+  useEffect(() => loadBookmarks(), [loadBookmarks])
 
   // search after a short pause
   useEffect(() => {
@@ -254,6 +286,26 @@ export function DrivePage() {
     if (!s.files && !s.folders) return s.partial ? '—' : 'Empty'
     return `${s.partial ? 'over ' : ''}${size(s.bytes)}`
   }
+  const dateOf = (f: DFile) => (view === 'recent' ? f.viewedByMeTime : view === 'trash' && !folder ? (f.trashedTime ?? f.modifiedTime) : f.modifiedTime)
+  const shown = useMemo(() => {
+    if (!files || !sort) return files
+    const ownerOf = (f: DFile) => (f.ownedByMe ? 'me' : (f.owners?.[0]?.displayName ?? ''))
+    const bytesOf = (f: DFile) => {
+      if (!isFolder(f)) return Number(f.size ?? -1)
+      const z = fsizes[f.id]
+      return z && z !== 'loading' ? z.bytes : -1
+    }
+    const by = (a: DFile, b: DFile) =>
+      sort.key === 'name'
+        ? a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' })
+        : sort.key === 'owner'
+          ? ownerOf(a).localeCompare(ownerOf(b), undefined, { sensitivity: 'base' }) || a.name.localeCompare(b.name, undefined, { numeric: true })
+          : sort.key === 'date'
+            ? new Date(dateOf(a) ?? 0).getTime() - new Date(dateOf(b) ?? 0).getTime()
+            : bytesOf(a) - bytesOf(b)
+    return [...files].sort((a, b) => Number(isFolder(b)) - Number(isFolder(a)) || (sort.dir === 'asc' ? by(a, b) : by(b, a)))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [files, sort, fsizes, view, folder])
   useEffect(() => {
     setAbout(null)
     if (driveId) driveAbout(tenant.id, driveId).then(setAbout, () => setAbout(null))
@@ -631,6 +683,43 @@ export function DrivePage() {
           </div>
         </div>
 
+        {accounts && accounts.length > 0 && (bookmarks.length > 0 || !search) && (
+          <div className="drive-marks">
+            <Bookmark size={15} className="muted" />
+            {bookmarks.length === 0 && <span className="muted small">No bookmarks yet: open a folder and press Bookmark.</span>}
+            {bookmarks.map((b) => {
+              const at = (b.drive_id ?? null) === (driveId ?? null) && b.view === view && (b.folder_id ?? null) === (folder ?? null) && !search
+              const gone = !!b.drive_id && !accounts.some((a) => a.id === b.drive_id)
+              return (
+                <span key={b.id} className={cn('drive-mark', at && 'is-active', gone && 'is-gone')} title={gone ? `${b.path ?? ''} (that Google Drive isn’t connected any more)` : (b.path ?? b.name)}>
+                  <button type="button" className="drive-mark-go" disabled={gone} onClick={() => go(b.view, b.folder_id, b.drive_id ?? driveId)}>
+                    {b.name}
+                  </button>
+                  <button type="button" className="drive-mark-act" title="Rename bookmark" onClick={() => setMarking({ id: b.id, name: b.name, path: b.path ?? '' })}>
+                    <Pencil size={11} />
+                  </button>
+                  <button type="button" className="drive-mark-act" title="Remove bookmark" onClick={() => setUnmarking(b)}>
+                    <X size={12} />
+                  </button>
+                </span>
+              )
+            })}
+            {!search && (
+              <button
+                type="button"
+                className="link-btn small drive-mark-add"
+                onClick={() => {
+                  const acc = accounts.find((a) => a.id === driveId)
+                  const where = [VIEWS.find((v) => v.key === view)?.label ?? 'My Drive', ...path.map((p) => p.name)].join(' › ')
+                  setMarking({ name: path.length ? path[path.length - 1].name : (VIEWS.find((v) => v.key === view)?.label ?? 'My Drive'), path: `${acc ? (acc.email || acc.label) + ' · ' : ''}${where}` })
+                }}
+              >
+                <BookmarkPlus size={14} /> Bookmark this {folder ? 'folder' : 'view'}
+              </button>
+            )}
+          </div>
+        )}
+
         {(folder || search) && (
           <div className="drive-crumbs drive-crumbs-row">
             <button
@@ -734,7 +823,7 @@ export function DrivePage() {
             </Empty>
           )
         ) : (
-          <Paged rows={files} reset={`${view}|${folder}|${search}`}>
+          <Paged rows={shown ?? []} reset={`${view}|${folder}|${search}|${sort?.key ?? ''}${sort?.dir ?? ''}`}>
             {(rows) =>
               grid ? (
                 <div className="drive-grid">
@@ -786,10 +875,21 @@ export function DrivePage() {
                             />
                           </th>
                         )}
-                        <th>Name</th>
-                        <th>Owner</th>
-                        <th>{view === 'recent' ? 'Opened' : view === 'trash' && !folder ? 'Trashed' : 'Modified'}</th>
-                        <th className="num">Size</th>
+                        {(
+                          [
+                            ['name', 'Name', ''],
+                            ['owner', 'Owner', ''],
+                            ['date', view === 'recent' ? 'Opened' : view === 'trash' && !folder ? 'Trashed' : 'Modified', ''],
+                            ['size', 'Size', 'num'],
+                          ] as const
+                        ).map(([k, label, cls]) => (
+                          <th key={k} className={cls}>
+                            <button type="button" className={cn('drive-sort', sort?.key === k && 'is-active')} onClick={() => sortBy(k)} title={sort?.key === k ? (sort.dir === 'asc' ? 'Sorted A→Z / oldest / smallest first: click for the other way' : 'Click to go back to Drive’s order') : `Sort by ${label.toLowerCase()}`}>
+                              {label}
+                              {sort?.key === k ? sort.dir === 'asc' ? <ArrowUp size={13} /> : <ArrowDown size={13} /> : <ChevronsUpDown size={13} className="drive-sort-idle" />}
+                            </button>
+                          </th>
+                        ))}
                         <th />
                       </tr>
                     </thead>
@@ -822,7 +922,7 @@ export function DrivePage() {
                               </span>
                             </td>
                             <td className="muted">{f.ownedByMe ? 'me' : (f.owners?.[0]?.displayName ?? '—')}</td>
-                            <td className="nowrap muted">{when(view === 'recent' ? f.viewedByMeTime : view === 'trash' && !folder ? (f.trashedTime ?? f.modifiedTime) : f.modifiedTime)}</td>
+                            <td className="nowrap muted">{when(dateOf(f))}</td>
                             <td className="num muted nowrap" title={isFolder(f) && typeof fsizes[f.id] === 'object' ? counts(fsizes[f.id] as FSize) : undefined}>
                               {isFolder(f) ? folderSize(f) : size(f.size)}
                               {isFolder(f) && countsOf(f) && <div className="drive-counts">{countsOf(f)}</div>}
@@ -872,6 +972,81 @@ export function DrivePage() {
           )}
         </form>
       </Drawer>
+
+      <Drawer
+        open={!!marking}
+        onClose={() => setMarking(null)}
+        title={marking?.id ? 'Rename bookmark' : 'Add bookmark'}
+        width={480}
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setMarking(null)}>
+              Cancel
+            </Button>
+            <div className="foot-end">
+              <Button type="submit" form="drive-mark" disabled={busy === 'marking' || !marking?.name.trim()}>
+                {busy === 'marking' ? 'Saving…' : marking?.id ? 'Save' : 'Add bookmark'}
+              </Button>
+            </div>
+          </>
+        }
+      >
+        <form
+          id="drive-mark"
+          className="form-grid"
+          onSubmit={async (e) => {
+            e.preventDefault()
+            if (!marking?.name.trim()) return
+            setBusy('marking')
+            try {
+              await saveBookmark(
+                tenant.id,
+                marking.id
+                  ? { id: marking.id, name: marking.name.trim() }
+                  : { name: marking.name.trim(), drive_id: driveId, view, folder_id: folder, path: marking.path, position: bookmarks.length ? Math.max(...bookmarks.map((b) => b.position)) + 1 : 0 },
+              )
+              setMarking(null)
+              loadBookmarks()
+            } catch (err) {
+              setNotice({ error: (err as Error).message })
+            }
+            setBusy(null)
+          }}
+        >
+          <div className="span-2">
+            <Label htmlFor="drive-mark-name" required>
+              Name
+            </Label>
+            <TextInput id="drive-mark-name" autoFocus value={marking?.name ?? ''} onChange={(e) => setMarking((m) => (m ? { ...m, name: e.target.value } : m))} />
+          </div>
+          <div className="span-2">
+            <Label>Drive path</Label>
+            <div className="drive-mark-path">{marking?.path || '—'}</div>
+          </div>
+          <p className="muted small span-2">Bookmarks are yours: other team members don’t see them.</p>
+        </form>
+      </Drawer>
+
+      {unmarking && (
+        <ConfirmModal
+          open
+          title={`Remove the bookmark “${unmarking.name}”?`}
+          message="Only the bookmark goes: the folder and its files stay in Google Drive."
+          confirmLabel="Remove"
+          danger
+          onCancel={() => setUnmarking(null)}
+          onConfirm={async () => {
+            const b = unmarking
+            setUnmarking(null)
+            try {
+              await removeBookmark(b.id)
+              loadBookmarks()
+            } catch (e) {
+              setNotice({ error: (e as Error).message })
+            }
+          }}
+        />
+      )}
 
       {trashing && (
         <ConfirmModal

@@ -96,3 +96,26 @@ export async function uploadFile(tenantId: string, driveId: string | null, paren
     x.send(file)
   })
 }
+
+/** Drive → Bookmarks bar: each person's own saved places (a connected Drive + view + folder) */
+export type DBookmark = { id: string; drive_id: string | null; view: DView; folder_id: string | null; name: string; path: string | null; position: number }
+export async function listBookmarks(tenantId: string): Promise<DBookmark[]> {
+  const { data, error } = await db().from('drive_bookmarks').select('id, drive_id, view, folder_id, name, path, position').eq('tenant_id', tenantId).order('position').order('created_at')
+  if (error) throw error
+  return (data ?? []) as DBookmark[]
+}
+export async function saveBookmark(tenantId: string, b: Partial<DBookmark> & { name: string }) {
+  if (b.id) {
+    const { error } = await db().from('drive_bookmarks').update({ name: b.name }).eq('id', b.id)
+    if (error) throw error
+    return
+  }
+  const { error } = await db()
+    .from('drive_bookmarks')
+    .insert({ tenant_id: tenantId, drive_id: b.drive_id ?? null, view: b.view ?? 'my', folder_id: b.folder_id ?? null, name: b.name, path: b.path ?? null, position: b.position ?? Date.now() % 2_000_000_000 })
+  if (error) throw error
+}
+export async function removeBookmark(id: string) {
+  const { error } = await db().from('drive_bookmarks').delete().eq('id', id)
+  if (error) throw error
+}
