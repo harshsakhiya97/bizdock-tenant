@@ -8,6 +8,7 @@ import { Hint, Label, TextInput } from '@/components/Field'
 import { ConfirmModal, Tabs } from '@/components/ui'
 import { useTenant } from '@/tenant/useTenant'
 import { ShareLinkModal } from './ShareLinkModal'
+import { checkLinkRecording } from './api'
 import { addRecording, listRecordings, recordingCheck, saveRecordingNotes, recordingUrl, redoRecording, REC_BUCKET, removeRecording, type RecTarget, type Recording } from './recordings'
 
 const when = (s: string | null) => (s ? new Date(s).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : '')
@@ -25,6 +26,7 @@ export function RecordingPanel({
   toolbar = true,
   shareUrl,
   compact = false,
+  linkCheck = false,
 }: {
   target: RecTarget
   onCount?: (n: number) => void
@@ -36,6 +38,8 @@ export function RecordingPanel({
   shareUrl?: string
   /** just the recordings (an imported Zoom recording's meeting): no intro line, no Add recording */
   compact?: boolean
+  /** a meeting with a pasted Zoom link: a Check Zoom for recording button */
+  linkCheck?: boolean
 }) {
   const tenant = useTenant()
   const [rows, setRows] = useState<Recording[] | null>(null)
@@ -43,6 +47,8 @@ export function RecordingPanel({
   const [adding, setAdding] = useState(false)
   const [removing, setRemoving] = useState<Recording | null>(null)
   const [check, setCheck] = useState<{ state: string | null; at: string | null } | null>(null)
+  const [checking, setChecking] = useState(false)
+  const [checkNote, setCheckNote] = useState<string | null>(null)
   const { kind, id } = target
   const load = useCallback(() => {
     listRecordings({ kind, id }).then(
@@ -73,13 +79,41 @@ export function RecordingPanel({
       {!compact && (
       <div className="row" style={{ justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
         <span className="muted small">The Zoom cloud recording is copied here about 30 minutes after the meeting ends, then its transcript and summary are written (Gemini AI).</span>
-        {toolbar && (
-          <Button size="sm" variant="outline" onClick={() => setAdding(true)}>
-            <Plus size={14} /> Add recording
-          </Button>
+        {(toolbar || linkCheck) && (
+          <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+            {linkCheck && (
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={checking}
+                onClick={async () => {
+                  setChecking(true)
+                  setCheckNote(null)
+                  setError(null)
+                  try {
+                    const r = await checkLinkRecording(id)
+                    setCheckNote(r.note)
+                    if (r.added) load()
+                  } catch (e) {
+                    setError((e as Error).message)
+                  } finally {
+                    setChecking(false)
+                  }
+                }}
+              >
+                <RefreshCw size={14} /> {checking ? 'Checking Zoom…' : 'Check Zoom for recording'}
+              </Button>
+            )}
+            {toolbar && (
+              <Button size="sm" variant="outline" onClick={() => setAdding(true)}>
+                <Plus size={14} /> Add recording
+              </Button>
+            )}
+          </div>
         )}
       </div>
       )}
+      {checkNote && <div className="alert alert-info small">{checkNote}</div>}
       {error && <div className="alert alert-error small">{error}</div>}
       {!rows ? (
         <div className="muted small">Loading…</div>

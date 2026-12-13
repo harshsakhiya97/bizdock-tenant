@@ -39,6 +39,11 @@ async function call<T>(body: Record<string, unknown>): Promise<T> {
   return data as T
 }
 
+/** a meeting with a pasted Zoom link: look on the workspace's Zoom accounts for its cloud recording and attach it */
+export async function checkLinkRecording(meetingId: string): Promise<{ added: number; note: string }> {
+  return await call<{ added: number; note: string }>({ action: 'link_check', id: meetingId })
+}
+
 export async function listZoomOptions(tenantId: string): Promise<ZoomOption[]> {
   const { data, error } = await db().rpc('zoom_account_options', { p_tenant: tenantId })
   if (error) throw new Error(error.message)

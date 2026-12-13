@@ -827,7 +827,11 @@ export function MeetingDrawer({
         {/* not on Zoom: a recording can still be added by hand (Zoom meetings have it in the Zoom panel's Recording tab) */}
         {meeting && ((imported && !importedZoomId) || (!imported && !(meeting.zoom_account_id && meeting.mode === 'online'))) && (
           <FormSection title="Recording" description={imported ? undefined : 'A recording added by hand (a file or a link), with its summary and transcript.'}>
-            <RecordingPanel target={{ kind: 'meeting', id: meeting.id }} compact={imported} />
+            <RecordingPanel
+              target={{ kind: 'meeting', id: meeting.id }}
+              compact={imported}
+              linkCheck={!imported && !meeting.zoom_meeting_id && /zoom\.us\/(j|w|s|wc)\/\d{9}/.test(meeting.link ?? '')}
+            />
           </FormSection>
         )}
 
