@@ -12,10 +12,13 @@ export type ZoomAttendee = {
   leave_time: string | null
   minutes: number
   sessions: number
+  /** the Zoom session (its recording's UUID) when the meeting was held more than once; null = the meeting as a whole */
+  zoom_session?: string | null
 }
 export type ZoomComment = {
   id: string
   lead_id: string | null
+  zoom_session?: string | null
   kind: 'qa' | 'chat'
   name: string | null
   email: string | null

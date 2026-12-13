@@ -9,6 +9,8 @@ export type Recording = {
   meeting_id: string | null
   event_id: string | null
   source: 'zoom' | 'manual'
+  /** Zoom's session UUID (a meeting held twice = 2 recordings, 2 sessions) */
+  zoom_uuid?: string | null
   title: string | null
   recorded_at: string | null
   duration_sec: number | null
@@ -20,6 +22,8 @@ export type Recording = {
   copy_status: 'waiting' | 'done' | 'error'
   copy_error: string | null
   transcript: string | null
+  /** Zoom's own transcript (its transcript file), as it came */
+  zoom_transcript?: string | null
   summary: string | null
   /** typed by people: pointers etc. (also on the watch page) */
   notes?: string | null

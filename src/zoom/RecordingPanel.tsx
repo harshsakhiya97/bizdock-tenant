@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
-import { Copy, Download, FileAudio, HardDrive, Link2, Plus, RefreshCw, Sparkles, Trash2, Upload } from 'lucide-react'
+import { Copy, Download, FileAudio, FileText, HardDrive, Link2, MessageCircleQuestion, MessageSquare, NotebookPen, Plus, RefreshCw, Sparkles, Trash2, Upload, Users } from 'lucide-react'
 import { Md } from '@/ai/AiInsights'
 import { Button } from '@/components/Button'
 import { Drawer } from '@/components/Drawer'
@@ -10,6 +10,24 @@ import { useTenant } from '@/tenant/useTenant'
 import { ShareLinkModal } from './ShareLinkModal'
 import { checkLinkRecording } from './api'
 import { addRecording, listRecordings, recordingCheck, saveRecordingNotes, recordingUrl, redoRecording, REC_BUCKET, removeRecording, type RecTarget, type Recording } from './recordings'
+
+/** a Zoom meeting's own tabs, shown in each recording's section beside the recording's tabs */
+export type MeetingTabs = {
+  /** the tab open first */
+  first: string
+  /** the recording's session: its counts and its tab */
+  counts: (r: Recording) => { Attendees?: number; 'Q&A'?: number; Chat?: number }
+  render: (tab: 'Attendees' | 'Q&A' | 'Chat', r: Recording) => ReactNode
+}
+const ZOOM_TABS = [
+  ['Attendees', Users],
+  ['Transcript', FileText],
+  ['AI Transcript', Sparkles],
+  ['AI Summary', Sparkles],
+  ['Q&A', MessageCircleQuestion],
+  ['Chat', MessageSquare],
+  ['Notes', NotebookPen],
+] as const
 
 const when = (s: string | null) => (s ? new Date(s).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : '')
 const mb = (n: number | null) => (n ? `${(n / 1_048_576).toFixed(n > 10_485_760 ? 0 : 1)} MB` : '')
@@ -27,6 +45,8 @@ export function RecordingPanel({
   shareUrl,
   compact = false,
   linkCheck = false,
+  meetingTabs,
+  onRows,
 }: {
   target: RecTarget
   onCount?: (n: number) => void
@@ -40,6 +60,10 @@ export function RecordingPanel({
   compact?: boolean
   /** a meeting with a pasted Zoom link: a Check Zoom for recording button */
   linkCheck?: boolean
+  /** a Zoom meeting: each recording's section has the meeting's tabs too (Attendees, Q&A, Chat) */
+  meetingTabs?: MeetingTabs
+  /** the recordings, each time they are loaded */
+  onRows?: (rows: Recording[]) => void
 }) {
   const tenant = useTenant()
   const [rows, setRows] = useState<Recording[] | null>(null)
@@ -55,6 +79,7 @@ export function RecordingPanel({
       (r) => {
         setRows(r)
         onCount?.(r.length)
+        onRows?.(r)
         // none yet: what Zoom said at the last check
         if (!r.length) void recordingCheck({ kind, id }).then(setCheck)
       },
@@ -120,7 +145,7 @@ export function RecordingPanel({
       ) : !rows.length ? (
         <RecWait check={check} />
       ) : (
-        rows.map((r) => <RecordingCard key={r.id} r={r} onChanged={load} onRemove={() => setRemoving(r)} shareUrl={r.source === 'zoom' ? shareUrl : undefined} />)
+        rows.map((r) => <RecordingCard key={r.id} r={r} onChanged={load} onRemove={() => setRemoving(r)} shareUrl={r.source === 'zoom' ? shareUrl : undefined} meetingTabs={meetingTabs} />)
       )}
 
       {adding && (
@@ -157,12 +182,65 @@ export function RecordingPanel({
   )
 }
 
-function RecordingCard({ r, onChanged, onRemove, shareUrl }: { r: Recording; onChanged: () => void; onRemove: () => void; shareUrl?: string }) {
+/** a recording's text tabs, in this order: Zoom's transcript (Zoom recordings), AI transcript, AI summary, notes */
+export const recTabs = (r: Pick<Recording, 'source'>) => [...(r.source === 'zoom' ? ['Transcript'] : []), 'AI Transcript', 'AI Summary', 'Notes']
+
+/** one tab of a recording: Transcript (Zoom's own) · AI Transcript · AI Summary · Notes, with Write again on the AI ones */
+export function RecText({ r, tab, onChanged }: { r: Recording; tab: string; onChanged: () => void }) {
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState<string | null>(null)
+  const path = r.video_path ?? r.audio_path
+  async function redo() {
+    setBusy(true)
+    setMsg(null)
+    try {
+      await redoRecording(r.id)
+      setMsg('Queued: it runs within a minute.')
+      onChanged()
+    } catch (e) {
+      setMsg((e as Error).message)
+    }
+    setBusy(false)
+  }
+  const ai = tab === 'AI Transcript' || tab === 'AI Summary'
+  return (
+    <div className="stack" style={{ gap: 8 }}>
+      {ai && r.copy_status === 'done' && r.ai_status !== 'waiting' && path && (
+        <div className="row" style={{ justifyContent: 'flex-end' }}>
+          <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => void redo()}>
+            {r.ai_status === 'done' ? <RefreshCw size={13} /> : <Sparkles size={13} />} {r.ai_status === 'done' ? 'Write again' : 'Write summary'}
+          </button>
+        </div>
+      )}
+      {tab === 'Notes' ? (
+        <RecNotes r={r} onSaved={onChanged} />
+      ) : tab === 'Transcript' ? (
+        r.zoom_transcript ? (
+          <TranscriptList text={r.zoom_transcript} />
+        ) : (
+          <div className="muted small">No transcript from Zoom (turn on Audio transcript in Zoom’s cloud recording settings). The AI Transcript is made from the audio.</div>
+        )
+      ) : r.copy_status === 'waiting' ? (
+        <div className="muted small">Copying the recording from Zoom…</div>
+      ) : r.ai_status === 'waiting' && r.copy_status === 'done' ? (
+        <div className="muted small">Writing the transcript and summary… (a few minutes)</div>
+      ) : tab === 'AI Summary' ? (
+        r.summary ? <Md text={r.summary} /> : <div className="muted small">{r.ai_error || '—'}</div>
+      ) : r.transcript ? (
+        <TranscriptList text={r.transcript} />
+      ) : (
+        <div className="muted small">{r.ai_error || 'No transcript yet.'}</div>
+      )}
+      {msg && <div className="muted small">{msg}</div>}
+    </div>
+  )
+}
+
+function RecordingCard({ r, onChanged, onRemove, shareUrl, meetingTabs }: { r: Recording; onChanged: () => void; onRemove: () => void; shareUrl?: string; meetingTabs?: MeetingTabs }) {
   const [sharing, setSharing] = useState(false)
   const [url, setUrl] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
-  const [msg, setMsg] = useState<string | null>(null)
-  const [tab, setTab] = useState('AI Summary')
+  const [tab, setTab] = useState(meetingTabs?.first ?? 'AI Summary')
   const path = r.video_path ?? r.audio_path
   const isVideo = !!r.video_path
   useEffect(() => {
@@ -172,13 +250,11 @@ function RecordingCard({ r, onChanged, onRemove, shareUrl }: { r: Recording; onC
 
   async function redo(copy = false) {
     setBusy(true)
-    setMsg(null)
     try {
       await redoRecording(r.id, copy)
-      setMsg('Queued: it runs within a minute.')
       onChanged()
-    } catch (e) {
-      setMsg((e as Error).message)
+    } catch {
+      // shown again on the next load
     }
     setBusy(false)
   }
@@ -264,28 +340,31 @@ function RecordingCard({ r, onChanged, onRemove, shareUrl }: { r: Recording; onC
         <div className="muted small">Couldn’t save to Google Drive: {r.drive_error}</div>
       ) : null}
 
-      <div className="rec-section">
-        <div className="rec-section-head">
-          <Tabs tabs={['AI Summary', 'Notes', 'Transcript']} value={tab} onChange={setTab} />
-          {r.copy_status === 'done' && r.ai_status !== 'waiting' && path && (
-            <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => void redo()}>
-              {r.ai_status === 'done' ? <RefreshCw size={13} /> : <Sparkles size={13} />} {r.ai_status === 'done' ? 'Write again' : 'Write summary'}
-            </button>
-          )}
+      {meetingTabs ? (
+        // a Zoom meeting: Attendees, Transcript, AI Transcript, AI Summary, Q&A, Chat, Notes
+        <div className="rec-section">
+          <div className="tabs zp-tabs" role="tablist">
+            {ZOOM_TABS.map(([t, Icon]) => {
+              const n = t === 'Attendees' || t === 'Q&A' || t === 'Chat' ? meetingTabs.counts(r)[t] : undefined
+              return (
+                <button key={t} type="button" role="tab" aria-selected={tab === t} className={`tab${tab === t ? ' is-active' : ''}`} onClick={() => setTab(t)}>
+                  <Icon size={14} />
+                  {t}
+                  {n ? <span className="tab-count">{n}</span> : null}
+                </button>
+              )
+            })}
+          </div>
+          {tab === 'Attendees' || tab === 'Q&A' || tab === 'Chat' ? meetingTabs.render(tab, r) : <RecText r={r} tab={tab} onChanged={onChanged} />}
         </div>
-        {tab === 'Notes' ? (
-          <RecNotes r={r} onSaved={onChanged} />
-        ) : r.ai_status === 'waiting' && r.copy_status === 'done' ? (
-          <div className="muted small">Writing the transcript and summary… (a few minutes)</div>
-        ) : tab === 'AI Summary' ? (
-          r.summary ? <Md text={r.summary} /> : <div className="muted small">{r.ai_error || '—'}</div>
-        ) : r.transcript ? (
-          <TranscriptList text={r.transcript} />
-        ) : (
-          <div className="muted small">{r.ai_error || 'No transcript yet.'}</div>
-        )}
-        {msg && <div className="muted small">{msg}</div>}
-      </div>
+      ) : (
+        <div className="rec-section">
+          <div className="rec-section-head">
+            <Tabs tabs={recTabs(r)} value={tab} onChange={setTab} />
+          </div>
+          <RecText r={r} tab={tab} onChanged={onChanged} />
+        </div>
+      )}
       {shareUrl && <ShareLinkModal open={sharing} onClose={() => setSharing(false)} recordingId={r.id} title={r.title} />}
     </article>
   )
