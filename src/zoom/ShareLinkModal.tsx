@@ -15,20 +15,26 @@ const EXPIRY: { value: string; label: string; ms: number | null }[] = [
   { value: 'custom', label: 'Pick date & time', ms: null },
 ]
 
+// the recording's tabs, in the same order (Transcript = Zoom's own; AI Transcript = show_transcript)
 const SHOW = [
-  { key: 'video', label: 'Video' },
-  { key: 'summary', label: 'AI Summary' },
-  { key: 'notes', label: 'Notes' },
-  { key: 'transcript', label: 'Transcript' },
+  { key: 'video', label: 'Video', col: 'show_video' },
+  { key: 'attendees', label: 'Attendees', col: 'show_attendees' },
+  { key: 'zoom_transcript', label: 'Transcript', col: 'show_zoom_transcript' },
+  { key: 'transcript', label: 'AI Transcript', col: 'show_transcript' },
+  { key: 'summary', label: 'AI Summary', col: 'show_summary' },
+  { key: 'qa', label: 'Q&A', col: 'show_qa' },
+  { key: 'chat', label: 'Chat', col: 'show_chat' },
+  { key: 'notes', label: 'Notes', col: 'show_notes' },
 ] as const
 type ShowKey = (typeof SHOW)[number]['key']
+const NONE = Object.fromEntries(SHOW.map((s) => [s.key, s.key === 'video'])) as Record<ShowKey, boolean>
 
 /** Recording → Copy link: a link for anyone, with its own expiry and what it shows (the watch page shows only those). */
 export function ShareLinkModal({ open, onClose, recordingId, title }: { open: boolean; onClose: () => void; recordingId: string; title?: string | null }) {
   const tenant = useTenant()
   const [expiry, setExpiry] = useState('all')
   const [until, setUntil] = useState('')
-  const [show, setShow] = useState<Record<ShowKey, boolean>>({ video: true, summary: false, notes: false, transcript: false })
+  const [show, setShow] = useState<Record<ShowKey, boolean>>(NONE)
   const [download, setDownload] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -40,7 +46,7 @@ export function ShareLinkModal({ open, onClose, recordingId, title }: { open: bo
     setExpiry('all')
     setUntil('')
     setDownload(false)
-    setShow({ video: true, summary: false, notes: false, transcript: false })
+    setShow(NONE)
     setError(null)
     setUrl(null)
     setCopied(false)
@@ -57,7 +63,7 @@ export function ShareLinkModal({ open, onClose, recordingId, title }: { open: bo
 
   async function create() {
     setError(null)
-    if (!SHOW.some((s) => show[s.key])) return setError('Tick at least one: Video, AI Summary, Notes or Transcript.')
+    if (!SHOW.some((s) => show[s.key])) return setError('Tick at least one thing to show.')
     let expires_at: string | null = null
     if (expiry === 'custom') {
       if (!until) return setError('Pick the date and time the link stops working.')
@@ -75,10 +81,7 @@ export function ShareLinkModal({ open, onClose, recordingId, title }: { open: bo
         tenant_id: tenant.id,
         recording_id: recordingId,
         expires_at,
-        show_video: show.video,
-        show_summary: show.summary,
-        show_notes: show.notes,
-        show_transcript: show.transcript,
+        ...Object.fromEntries(SHOW.map((s) => [s.col, show[s.key]])),
         allow_download: show.video && download,
       })
       .select('token')
