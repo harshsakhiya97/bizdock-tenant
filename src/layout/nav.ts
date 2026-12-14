@@ -194,7 +194,7 @@ export const navSections: { title: string; /** no heading shown in the side menu
 export type LayoutItem = string | { to: string; label?: string; icon?: LucideIcon }
 export const menuLayouts: Record<string, { title: string; items: LayoutItem[] }[]> = {
   manifest: [
-    { title: 'Overview', items: ['/dashboard', '/my-day', { to: '/meetings', label: 'Calendar' }, '/mgmt'] },
+    { title: 'Overview', items: ['/dashboard', '/my-day', { to: '/meetings', label: 'Calendar' }, '/mgmt', '/social-media'] },
     { title: 'Students', items: ['/leads', '/customers', '/inner-circle', '/subscriptions', '/access-review', '/course-reports', '/webinars', '/consultations', '/follow-ups'] },
     { title: 'Billing', items: [{ to: '/tm-payments', label: 'Invoices', icon: FileText }, '/tm-payment-rows', '/all-purchases', '/affiliate-links', { to: '/payments/logs', label: 'Razorpay' }] },
     { title: 'Team', items: [{ to: '/performance', label: 'Performance' }, '/team-members', '/tasks', '/requests', '/attendance'] },
@@ -205,7 +205,7 @@ export const menuLayouts: Record<string, { title: string; items: LayoutItem[] }[
   ],
   // All businesses (Manifest Anything + Personal Branding): Manifest Anything's menu, and Personal Branding's podcasts
   'manifest:all': [
-    { title: 'Overview', items: ['/dashboard', '/my-day', { to: '/meetings', label: 'Calendar' }, '/mgmt'] },
+    { title: 'Overview', items: ['/dashboard', '/my-day', { to: '/meetings', label: 'Calendar' }, '/mgmt', '/social-media'] },
     { title: 'Students', items: ['/leads', '/customers', '/inner-circle', '/subscriptions', '/access-review', '/course-reports', '/webinars', '/consultations', '/follow-ups'] },
     { title: 'Billing', items: [{ to: '/tm-payments', label: 'Invoices', icon: FileText }, '/tm-payment-rows', '/all-purchases', '/affiliate-links', { to: '/payments/logs', label: 'Razorpay' }] },
     { title: 'Personal Branding', items: [{ to: '/booking-list', label: 'Podcasts' }, { to: '/invoices', label: 'Podcast invoices' }, { to: '/invoice-payments', label: 'Podcast payments' }] },

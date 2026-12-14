@@ -138,7 +138,7 @@ export const PROVIDERS: Provider[] = [
     icon: TrendingUp,
     color: '#d62976',
     description: 'Reads the public numbers of your Instagram, YouTube, Facebook, LinkedIn, X, Telegram, WhatsApp and Threads accounts every morning.',
-    usedFor: 'Reports → Social media (followers, growth, uploads, month by month); Connect YouTube / Facebook',
+    usedFor: 'Social media → Social numbers (followers, growth, uploads, month by month); Connect YouTube / Facebook',
     guide: [
       'YouTube Data API key: console.cloud.google.com → APIs & Services → Credentials → API key (with the YouTube Data API v3 enabled). Free: every YouTube number.',
       'Meta token + Instagram account ID: a System User token (never expires) of the Meta app with instagram_basic, instagram_manage_insights, pages_show_list, pages_read_engagement, business_management, and the numeric ID (17841…) of the Instagram professional account linked to its Facebook Page. Free: Instagram business / creator accounts.',

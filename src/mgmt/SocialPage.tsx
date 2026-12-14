@@ -11,7 +11,7 @@ import { db } from '@/lib/supabase'
 import { useTenant } from '@/tenant/useTenant'
 import { Panel } from './parts'
 
-/** Reports → Social media: the public numbers of the workspace's social accounts, read every morning (edge function social-tracker). */
+/** Social media → Social numbers: the public numbers of the workspace's social accounts, read every morning (edge function social-tracker). */
 
 const PLATFORMS: Record<string, { label: string; hint: string; unit: string; short: string; color: string; posts?: boolean }> = {
   instagram: { label: 'Instagram', hint: '@username or instagram.com/username', unit: 'followers', short: 'IG', color: '#d62976' },
