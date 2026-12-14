@@ -1,42 +1,39 @@
 import { useEffect, useMemo, useState } from 'react'
 import { AlertTriangle, ClipboardCheck } from 'lucide-react'
 import { Avatar } from '@/components/Avatar'
+import { DateRangePicker, defaultRange, rangeLabel, type Range } from '@/components/DateRange'
 import { SearchSelect } from '@/components/SearchSelect'
 import { Empty, PageHead, Paged } from '@/components/ui'
 import { useTenant } from '@/tenant/useTenant'
-import { fmtDay, fmtMonth, isOverdue, loadTasks, monthStart, type WorkTask } from './api'
-import { AutoScoreDrawer, monthEnd } from './AutoScorecards'
+import { fmtDay, isOverdue, loadTasks, today, type WorkTask } from './api'
+import { AutoScoreDrawer } from './AutoScorecards'
 import { autoScore, DONE } from './autoScore'
 import { TeamPulse } from './TeamPulse'
 import { useWork } from './useWork'
 
-const lastMonth = () => {
-  const d = new Date()
-  return monthStart(new Date(d.getFullYear(), d.getMonth() - 1, 1))
-}
 
 /** Management view: Owner sees all teams; a team lead sees their team. Tasks, KPI scores, escalations, overdue. */
 export function TeamDashboardPage({ embedded }: { embedded?: boolean } = {}) {
   const tenant = useTenant()
   const w = useWork()
-  const [month, setMonth] = useState(monthStart())
+  const [range, setRange] = useState<Range>(defaultRange())
   const [tasks, setTasks] = useState<WorkTask[] | null>(null)
   const [team, setTeam] = useState<string | null>(null)
   const [who, setWho] = useState<string | null>(null)
   const [open, setOpen] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  // the dates picked, never past today
+  const from = range.from || '2020-01-01'
+  const to = !range.to || range.to > today() ? today() : range.to
 
   useEffect(() => {
     setTasks(null)
-    loadTasks(tenant.id, month)
+    loadTasks(tenant.id, from)
       .then((t) => {
-        const end = new Date(`${month}T00:00:00`)
-        end.setMonth(end.getMonth() + 1)
-        const endKey = end.toLocaleDateString('en-CA')
-        setTasks(t.filter((x) => x.due_on < endKey))
+        setTasks(t.filter((x) => x.due_on <= to))
       })
       .catch((e: Error) => setError(e.message))
-  }, [tenant.id, month])
+  }, [tenant.id, from, to])
 
   const all = w.isOwner || w.inHr
   const teams = all ? w.teams : w.teams.filter((t) => w.myLed.includes(t.id))
@@ -51,7 +48,7 @@ export function TeamDashboardPage({ embedded }: { embedded?: boolean } = {}) {
     const v = t.filter((x) => DONE.has(x.status)).length
     return { a: t.length, v, p: t.length - v, r: t.length ? Math.round((v / t.length) * 100) : 0 }
   }
-  const score = (id: string) => autoScore(tasks ?? [], id, month, monthEnd(month), w.kras, w.krasOf(id, month))
+  const score = (id: string) => autoScore(tasks ?? [], id, from, to, w.kras, w.krasOf(id, to))
   const lateTasks = mine.filter(isOverdue).sort((a, b) => a.due_on.localeCompare(b.due_on))
   const lateOf = (id: string) => lateTasks.filter((t) => t.assigned_to === id).length
 
@@ -76,9 +73,7 @@ export function TeamDashboardPage({ embedded }: { embedded?: boolean } = {}) {
         <div style={{ width: 220 }}>
           <SearchSelect value={who} onChange={setWho} placeholder="All employees" options={w.scope.filter((m) => !team || w.teamsOf(m.id).includes(team)).map((m) => ({ value: m.id, label: m.name }))} />
         </div>
-        <div style={{ width: 200 }}>
-          <SearchSelect value={month} onChange={(v) => setMonth(v ?? monthStart())} options={[monthStart(), lastMonth()].map((m) => ({ value: m, label: fmtMonth(m) }))} />
-        </div>
+        <DateRangePicker value={range} onChange={setRange} allDates />
       </div>
       {/* the team in one view: today / week / month, ahead and behind, each person's days, each team */}
       <TeamPulse w={w} people={people} onOpen={setOpen} />
@@ -131,7 +126,7 @@ export function TeamDashboardPage({ embedded }: { embedded?: boolean } = {}) {
         ) : !people.length ? (
           <Empty icon={ClipboardCheck}>No one here yet. Add people to teams first.</Empty>
         ) : (
-          <Paged rows={people} reset={[team, who, month]}>
+          <Paged rows={people} reset={[team, who, from, to]}>
             {(paged) => (
               <div className="table-wrap">
                 <table className="table">
@@ -187,7 +182,7 @@ export function TeamDashboardPage({ embedded }: { embedded?: boolean } = {}) {
           </Paged>
         )}
       </section>
-      {open && <AutoScoreDrawer name={w.nameOf(open)} month={month} s={score(open)} onClose={() => setOpen(null)} />}
+      {open && <AutoScoreDrawer name={w.nameOf(open)} label={rangeLabel(range)} s={score(open)} onClose={() => setOpen(null)} />}
     </>
   )
 }

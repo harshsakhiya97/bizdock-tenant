@@ -236,7 +236,7 @@ export function MyPerformance() {
           </section>
         </>
       )}
-      {open && score && <AutoScoreDrawer name={p?.name ?? ''} month={month} s={score} onClose={() => setOpen(null)} />}
+      {open && score && <AutoScoreDrawer name={p?.name ?? ''} label={fmtMonth(month)} s={score} onClose={() => setOpen(null)} />}
       {addOn && (
         <AddOnDrawer
           onClose={() => setAddOn(false)}

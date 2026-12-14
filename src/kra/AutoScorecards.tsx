@@ -2,11 +2,11 @@ import { useEffect, useMemo, useState } from 'react'
 import { Award, TrendingDown, TrendingUp } from 'lucide-react'
 import { Avatar } from '@/components/Avatar'
 import { Button } from '@/components/Button'
+import { DateRangePicker, defaultRange, rangeLabel, type Range } from '@/components/DateRange'
 import { Drawer } from '@/components/Drawer'
-import { SearchSelect } from '@/components/SearchSelect'
 import { Empty } from '@/components/ui'
 import { useTenant } from '@/tenant/useTenant'
-import { fmtDay, fmtMonth, loadTasks, monthStart, nextMonthStart, today, type WorkTask } from './api'
+import { fmtDay, loadTasks, monthStart, nextMonthStart, today, type WorkTask } from './api'
 import { autoScore, bestWorst, lineName, type AutoScore } from './autoScore'
 import type { useWork } from './useWork'
 
@@ -19,11 +19,6 @@ export const monthEnd = (m: string) => {
   d.setDate(d.getDate() - 1)
   return d.toLocaleDateString('en-CA')
 }
-const monthsBack = (n: number) =>
-  Array.from({ length: n }, (_, i) => {
-    const d = new Date()
-    return monthStart(new Date(d.getFullYear(), d.getMonth() - i, 1))
-  })
 
 /**
  * Scorecards, worked out by themselves from tasks: a task marked done counts at once, no rating and no draft.
@@ -32,32 +27,34 @@ const monthsBack = (n: number) =>
  */
 export function AutoScorecards({ w }: { w: Work }) {
   const tenant = useTenant()
-  const [month, setMonth] = useState(monthStart())
+  const [range, setRange] = useState<Range>(defaultRange())
   const [tasks, setTasks] = useState<WorkTask[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [open, setOpen] = useState<string | null>(null)
-  const to = monthEnd(month)
+  // the dates picked, never past today
+  const from = range.from || '2020-01-01'
+  const to = !range.to || range.to > today() ? today() : range.to
 
   useEffect(() => {
     let live = true
     setTasks(null)
-    loadTasks(tenant.id, month)
+    loadTasks(tenant.id, from)
       .then((t) => live && setTasks(t.filter((x) => x.due_on <= to)))
       .catch((e: Error) => live && setError(e.message))
     return () => {
       live = false
     }
-  }, [tenant.id, month, to])
+  }, [tenant.id, from, to])
 
   const rows = useMemo(
     () =>
       w.scope
         .map((p) => {
           const team = w.homeTeam(p.id)
-          return { p, team: team ? (w.teamName.get(team) ?? '') : '', s: autoScore(tasks ?? [], p.id, month, to, w.kras, w.krasOf(p.id, month)) }
+          return { p, team: team ? (w.teamName.get(team) ?? '') : '', s: autoScore(tasks ?? [], p.id, from, to, w.kras, w.krasOf(p.id, to)) }
         })
         .sort((a, b) => (b.s.total ?? -1) - (a.s.total ?? -1) || b.s.done - a.s.done || a.p.name.localeCompare(b.p.name)),
-    [w, tasks, month, to],
+    [w, tasks, from, to],
   )
 
   if (error) return <div className="alert alert-error">{error}</div>
@@ -81,11 +78,9 @@ export function AutoScorecards({ w }: { w: Work }) {
   return (
     <div className="pulse">
       <div className="pulse-head">
-        <div style={{ width: 200 }}>
-          <SearchSelect value={month} onChange={(v) => setMonth(v ?? monthStart())} options={monthsBack(6).map((m) => ({ value: m, label: fmtMonth(m) }))} />
-        </div>
+        <DateRangePicker value={range} onChange={setRange} allDates />
         <span className="muted small">
-          {fmtDay(month)} to {fmtDay(to)}
+          {from === to ? fmtDay(to) : `${fmtDay(from)} to ${fmtDay(to)}`}
           {avg != null && rows.length > 1 ? ` · team average ${avg}/100` : ''}
         </span>
       </div>
@@ -141,7 +136,7 @@ export function AutoScorecards({ w }: { w: Work }) {
 
           <section className="panel">
             <div className="panel-head">
-              <h3>Scorecards · {fmtMonth(month)}</h3>
+              <h3>Scorecards</h3>
               <span className="muted small">Click a person for the breakdown</span>
             </div>
             {!rows.length ? (
@@ -168,25 +163,25 @@ export function AutoScorecards({ w }: { w: Work }) {
               </div>
             )}
             <p className="muted small pulse-note">
-              Updates by itself: a task marked done adds its points at once. Each KRA counts by its weight; tasks without a KRA count as Other work. Only tasks due up to {month === monthStart() ? 'today' : 'the month end'} count. Top and lowest need 3 tasks or more.
+              Updates by itself: a task marked done adds its points at once. Each KRA counts by its weight; tasks without a KRA count as Other work. Only tasks due in the dates picked (up to today) count. Top and lowest need 3 tasks or more.
             </p>
           </section>
         </>
       )}
-      {openRow && <AutoScoreDrawer name={openRow.p.name} sub={openRow.team} month={month} s={openRow.s} onClose={() => setOpen(null)} />}
+      {openRow && <AutoScoreDrawer name={openRow.p.name} sub={openRow.team} label={rangeLabel(range)} s={openRow.s} onClose={() => setOpen(null)} />}
     </div>
   )
 }
 
 /** one person's scorecard: each KRA's tasks done, points, and what is still not done */
-export function AutoScoreDrawer({ name, sub, month, s, onClose }: { name: string; sub?: string; month: string; s: AutoScore; onClose: () => void }) {
+export function AutoScoreDrawer({ name, sub, label, s, onClose }: { name: string; sub?: string; label: string; s: AutoScore; onClose: () => void }) {
   const open = s.lines.flatMap((l) => l.open.map((t) => ({ t, l })))
   return (
     <Drawer
       open
       width={640}
       onClose={onClose}
-      title={`${name} · ${fmtMonth(month)}`}
+      title={`${name} · ${label}`}
       footer={
         <Button variant="outline" onClick={onClose}>
           Close
@@ -204,7 +199,7 @@ export function AutoScoreDrawer({ name, sub, month, s, onClose }: { name: string
         </span>
       </div>
       {!s.lines.length ? (
-        <Empty icon={Award}>No task was due in this month yet.</Empty>
+        <Empty icon={Award}>No task was due in these dates.</Empty>
       ) : (
         <div className="table-wrap">
           <table className="table">
