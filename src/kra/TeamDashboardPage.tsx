@@ -5,8 +5,9 @@ import { DateRangePicker, defaultRange, rangeLabel, type Range } from '@/compone
 import { SearchSelect } from '@/components/SearchSelect'
 import { Empty, PageHead, Paged } from '@/components/ui'
 import { useTenant } from '@/tenant/useTenant'
-import { fmtDay, isOverdue, loadTasks, today, type WorkTask } from './api'
+import { isOverdue, loadTasks, today, type WorkTask } from './api'
 import { AutoScoreDrawer } from './AutoScorecards'
+import { DueDateGroups } from './taskParts'
 import { autoScore, DONE } from './autoScore'
 import { TeamPulse } from './TeamPulse'
 import { useWork } from './useWork'
@@ -85,35 +86,40 @@ export function TeamDashboardPage({ embedded }: { embedded?: boolean } = {}) {
             </h3>
             <span className="muted small">{lateTasks.length} past their due date · chase these</span>
           </div>
-          <div className="table-wrap">
-            <table className="table">
-              <thead>
-                <tr>
-                  <th>Task</th>
-                  <th>Assigned to</th>
-                  <th>Team</th>
-                  <th>Due</th>
-                  <th>Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {lateTasks.slice(0, 15).map((t) => (
-                  <tr key={t.id} className="is-overdue">
-                    <td>
-                      <b>{t.title}</b>
-                    </td>
-                    <td>{w.nameOf(t.assigned_to)}</td>
-                    <td className="small">{t.team_id ? w.teamName.get(t.team_id) : '—'}</td>
-                    <td className="small danger-text">{fmtDay(t.due_on)}</td>
-                    <td>
-                      <span className="badge badge-danger">{t.status === 'sent_back' ? 'Sent back · overdue' : 'Overdue'}</span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          {lateTasks.length > 15 && <p className="muted small" style={{ padding: '0 16px 12px' }}>+ {lateTasks.length - 15} more on the Tasks page (filter: Overdue)</p>}
+          {/* one section per due date, like the Tasks page */}
+          <DueDateGroups
+            tasks={lateTasks}
+            render={(list) => (
+              <div className="table-wrap">
+                <table className="table">
+                  <thead>
+                    <tr>
+                      <th>Task</th>
+                      <th>Assigned to</th>
+                      <th>Given by</th>
+                      <th>Team</th>
+                      <th>Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {list.map((t) => (
+                      <tr key={t.id}>
+                        <td>
+                          <b>{t.title}</b>
+                        </td>
+                        <td>{w.nameOf(t.assigned_to)}</td>
+                        <td className="small">{w.nameOf(t.assigned_by)}</td>
+                        <td className="small">{t.team_id ? w.teamName.get(t.team_id) : '—'}</td>
+                        <td>
+                          <span className="badge badge-danger">{t.status === 'sent_back' ? 'Sent back · overdue' : 'Overdue'}</span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          />
         </section>
       )}
       <section className="panel">
