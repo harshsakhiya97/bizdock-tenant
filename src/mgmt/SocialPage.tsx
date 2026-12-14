@@ -190,6 +190,8 @@ export function SocialPage() {
       load()
     } catch (e) {
       setNotice({ error: (e as Error).message })
+      // the message shows at the top of the page: bring it into view
+      window.scrollTo({ top: 0, behavior: 'smooth' })
     }
     setBusy('')
   }
