@@ -1,4 +1,4 @@
-import { Bot, ChartNoAxesColumn, GraduationCap, CreditCard, Sparkles, Megaphone, MessageCircle, PhoneCall, PhoneOutgoing, Plug, Video, type LucideIcon } from 'lucide-react'
+import { Bot, ChartNoAxesColumn, TrendingUp, GraduationCap, CreditCard, Sparkles, Megaphone, MessageCircle, PhoneCall, PhoneOutgoing, Plug, Video, type LucideIcon } from 'lucide-react'
 
 /** the scopes a Zoom Server-to-Server app needs for BizDock (Add with keys) */
 export const ZOOM_KEYS_SCOPES: { label: string; items: string[] }[] = [
@@ -104,7 +104,7 @@ export const claudeKeyPrompt = () => `In Chrome I'm logged in to the Anthropic C
 3. When the key is shown (it starts with sk-ant-), stop and tell me "Copy the API key now".
 4. Then open Settings → Billing and tell me (no secrets) the credit balance, so I know the key can be used.`
 
-export type ProviderId = 'tagmango' | 'whatsapp' | 'facebook_ads' | 'callyzer' | 'zoom' | 'voice_call' | 'perisclaw' | 'razorpay' | 'google_ads' | 'gemini' | 'hellorix' | 'claude'
+export type ProviderId = 'tagmango' | 'whatsapp' | 'facebook_ads' | 'callyzer' | 'zoom' | 'voice_call' | 'perisclaw' | 'razorpay' | 'google_ads' | 'gemini' | 'hellorix' | 'claude' | 'social_tracker'
 export type ProviderField = {
   key: string
   label: string
@@ -132,6 +132,34 @@ export type Provider = {
 }
 
 export const PROVIDERS: Provider[] = [
+  {
+    id: 'social_tracker',
+    name: 'Social media tracker',
+    icon: TrendingUp,
+    color: '#d62976',
+    description: 'Reads the public numbers of your Instagram, YouTube, Facebook, LinkedIn, X, Telegram, WhatsApp and Threads accounts every morning.',
+    usedFor: 'Reports → Social media (followers, growth, uploads, month by month); Connect YouTube / Facebook',
+    guide: [
+      'YouTube Data API key: console.cloud.google.com → APIs & Services → Credentials → API key (with the YouTube Data API v3 enabled). Free: every YouTube number.',
+      'Meta token + Instagram account ID: a System User token (never expires) of the Meta app with instagram_basic, instagram_manage_insights, pages_show_list, pages_read_engagement, business_management, and the numeric ID (17841…) of the Instagram professional account linked to its Facebook Page. Free: Instagram business / creator accounts.',
+      'Apify token: console.apify.com → Settings → API & Integrations. Paid credit: X, LinkedIn, Threads, personal Instagram, Facebook pages that are not connected. Read every 2 days by default to save credit.',
+      'Connect YouTube (exact subscribers): Google OAuth Web client ID and secret. In Google Cloud add this redirect URI exactly: https://tnnjudehqalkgglzkfik.supabase.co/functions/v1/social-tracker/google-callback (YouTube Data API v3 and YouTube Analytics API on, app In production).',
+      'Connect Facebook (post views): the Meta App ID, App Secret and the Facebook Login for Business configuration ID. In the Meta app add this to Valid OAuth Redirect URIs: https://tnnjudehqalkgglzkfik.supabase.co/functions/v1/social-tracker/fb-callback',
+    ],
+    fields: [
+      { key: 'youtube_api_key', label: 'YouTube Data API v3 key', secret: true, hint: 'console.cloud.google.com → APIs & Services → Credentials → API key.' },
+      { key: 'meta_ig_token', label: 'Meta access token (Instagram)', secret: true, hint: 'System User token of the Meta app (instagram_basic, instagram_manage_insights, pages_show_list, pages_read_engagement, business_management).' },
+      { key: 'meta_ig_user_id', label: 'Our Instagram professional account ID', placeholder: '17841…', hint: 'The Instagram account linked to the token’s Facebook Page (Business Discovery calls are made as this account).' },
+      { key: 'apify_token', label: 'Apify API token', secret: true, hint: 'console.apify.com → Settings → API & Integrations → Personal API tokens.' },
+      { key: 'apify_on', label: 'Use Apify', options: ['Yes', 'No'], hint: 'No: X, LinkedIn, Threads and personal Instagram accounts are not read.' },
+      { key: 'apify_every_days', label: 'Read Apify accounts every', options: ['2', '1', '3', '4', '5', '6', '7'], hint: 'Days. X, LinkedIn and Threads cost Apify credit per reading.' },
+      { key: 'google_client_id', label: 'Google OAuth Client ID', hint: 'Google Cloud → Google Auth Platform → Clients → Web client (for Connect YouTube).' },
+      { key: 'google_client_secret', label: 'Google OAuth Client Secret', secret: true, hint: 'The same Web client’s secret.' },
+      { key: 'fb_app_id', label: 'Meta App ID', placeholder: 'number', hint: 'developers.facebook.com → your app → App settings → Basic (for Connect Facebook).' },
+      { key: 'fb_app_secret', label: 'Meta App Secret', secret: true, hint: 'The same page → App secret.' },
+      { key: 'fb_config_id', label: 'Facebook Login for Business configuration ID', placeholder: 'number', hint: 'Facebook Login for Business → Configurations. Empty = the classic permission list.' },
+    ],
+  },
   {
     id: 'tagmango',
     name: 'TagMango',

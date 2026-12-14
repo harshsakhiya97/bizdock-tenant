@@ -29,6 +29,8 @@ import { MogPage, SampannPage } from '@/mgmt/SampannPage'
 import { ExpiredPage } from '@/mgmt/ExpiredPage'
 import { ProductPage } from '@/mgmt/ProductPage'
 import { CoursePage, ReportBack } from '@/mgmt/CoursePage'
+import { SocialPage } from '@/mgmt/SocialPage'
+import { ConnectPage } from '@/pages/ConnectPage'
 import { LeadsPage as MgmtLeadsPage } from '@/mgmt/LeadsPage'
 import { AadhyaaShaktiPage, AdvancedPage, DarkMeditationPage, OtherCoursesPage } from '@/mgmt/OtherCoursesPage'
 import { GrowthPage } from '@/mgmt/GrowthPage'
@@ -111,6 +113,8 @@ export default function App() {
             {/* a Zoom meeting's recording, for anyone with the link: <app>/zoom/<meeting-id> */}
             <Route path="/zoom/:id" element={<ZoomWatchPage />} />
             <Route path="/join/:id" element={<ZoomJoinPage />} />
+            {/* Social media: the account owner connects their own YouTube / Facebook (no login): <app>/connect/<token> */}
+            <Route path="/connect/:token" element={<ConnectPage />} />
             <Route path="/:code" element={<ShortLinkPage />} />
             <Route element={<RequireAuth />}>
               <Route
@@ -162,6 +166,7 @@ export default function App() {
                 <Route path="/mgmt/aadhyaa-shakti" element={<RequirePermission module="mgmt_reports"><ReportBack to="/mgmt/other-courses" label="Other courses" /><AadhyaaShaktiPage /></RequirePermission>} />
                 <Route path="/mgmt/advanced-courses" element={<RequirePermission module="mgmt_reports"><AdvancedPage /></RequirePermission>} />
                 <Route path="/mgmt/leads" element={<RequirePermission module="mgmt_reports"><MgmtLeadsPage /></RequirePermission>} />
+                <Route path="/mgmt/social" element={<RequirePermission module="mgmt_reports"><SocialPage /></RequirePermission>} />
                 <Route path="/mgmt/course" element={<RequirePermission module="mgmt_reports"><CoursePage /></RequirePermission>} />
                 <Route path="/mgmt/other-courses" element={<RequirePermission module="mgmt_reports"><OtherCoursesPage /></RequirePermission>} />
                 <Route path="/mgmt/vision-board-2027" element={<RequirePermission module="mgmt_reports"><ReportBack to="/mgmt/other-courses" label="Other courses" /><ProductPage name="VISION BOARD 2027" title="Vision Board" label="Vision Board 2027" prev={{ name: 'Power of Vision Board', label: 'Vision Board 2026' }} /></RequirePermission>} />
