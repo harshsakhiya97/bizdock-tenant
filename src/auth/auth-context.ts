@@ -19,6 +19,8 @@ export type Membership = {
   can_add_purchases?: boolean
   /** custom access for this person; null = follows the role */
   permissions: Permissions | null
+  /** leads a team (team chart "Lead", the member's lead switch, or a lead role) */
+  is_lead?: boolean
   role: { name: string; permissions: Permissions; is_system: boolean; level: number; is_admin?: boolean | null; /** access per business { business_id: permissions } (the app uses the picked business's) */ biz_permissions?: Record<string, Permissions> | null }
 }
 

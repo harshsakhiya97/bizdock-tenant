@@ -9,6 +9,7 @@ type MemberRow = {
   id: string
   all_businesses: boolean
   is_support: boolean
+  is_team_lead?: boolean
   can_add_purchases?: boolean
   permissions: Membership['permissions']
   roles: Membership['role'] | null
@@ -41,7 +42,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const ask = () =>
         db()
           .from('tenant_members')
-          .select('id, all_businesses, is_support, can_add_purchases, permissions, roles(name, permissions, is_system, level, is_admin, biz_permissions)')
+          .select('id, all_businesses, is_support, is_team_lead, can_add_purchases, permissions, roles(name, permissions, is_system, level, is_admin, is_lead, biz_permissions)')
           .eq('tenant_id', tenant.id)
           .eq('user_id', userId)
           .eq('status', 'active')
@@ -64,13 +65,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return clear()
       }
 
-      const [{ data: prof }, { data: bizRows }, { data: allowed }, { data: typeRows }] = await Promise.all([
+      const [{ data: prof }, { data: bizRows }, { data: allowed }, { data: typeRows }, { data: ledTeams }] = await Promise.all([
         db().from('profiles').select('id, email, full_name, phone').eq('id', userId).maybeSingle<Profile>(),
         db().from('businesses').select('id, name, type').eq('tenant_id', tenant.id).eq('is_active', true).order('sort_order'),
         member.all_businesses
           ? Promise.resolve({ data: null })
           : db().from('member_businesses').select('business_id').eq('member_id', member.id),
         db().from('business_types').select('id, code, name, is_system, is_active, sort_order').eq('tenant_id', tenant.id).order('sort_order').order('name'),
+        db().from('work_team_members').select('team_id').eq('member_id', member.id).eq('is_lead', true).is('retired_at', null).limit(1),
       ])
 
       // one level of businesses (sub-businesses were turned into businesses); members see the ones they're given
@@ -87,6 +89,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         is_support: member.is_support,
         can_add_purchases: !!member.can_add_purchases,
         permissions: member.permissions,
+        is_lead: !!member.is_team_lead || !!(member.roles as { is_lead?: boolean | null }).is_lead || (ledTeams ?? []).length > 0,
         role: member.roles,
       })
       setBusinesses(list)
@@ -153,6 +156,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     (area: string) => {
       if (!membership) return 'none' as const
       if (membership.is_support || membership.role.is_system || membership.role.level <= 1) return 'all' as const
+      // Dashboards: only the Owner, Tech Support and team leads; members start on My Day
+      if (area === 'dashboards' && !membership.is_lead) return 'none' as const
       const p = perms
       return (p?.scope?.[area] as 'all' | 'team' | 'own' | 'none' | undefined) ?? 'none'
     },

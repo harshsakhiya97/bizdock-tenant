@@ -161,7 +161,8 @@ function Shell() {
                       {groupOpen(to) && (
                         <div className="nav-subs">
                           {children.map((c) => (
-                            <NavLink key={c.to} to={c.to} className="nav-item nav-sub" title={c.label} onClick={() => setMobileOpen(false)}>
+                            // a sub-page whose address starts another one's (Overview /social, YouTube /social/youtube): lit only on its own page
+                            <NavLink key={c.to} to={c.to} end={children.some((o) => o.to.startsWith(`${c.to}/`))} className="nav-item nav-sub" title={c.label} onClick={() => setMobileOpen(false)}>
                               <c.icon size={16} strokeWidth={1.9} />
                               <span className="nav-text">{term(c.label)}</span>
                               {c.to === '/whatsapp/chats' && <LiveChatBadge />}

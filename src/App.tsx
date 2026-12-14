@@ -29,7 +29,8 @@ import { MogPage, SampannPage } from '@/mgmt/SampannPage'
 import { ExpiredPage } from '@/mgmt/ExpiredPage'
 import { ProductPage } from '@/mgmt/ProductPage'
 import { CoursePage, ReportBack } from '@/mgmt/CoursePage'
-import { SocialPage } from '@/mgmt/SocialPage'
+import { SocialRoute } from '@/mgmt/SocialPage'
+import { SocialConnectPage } from '@/pages/SocialConnect'
 import { ConnectPage } from '@/pages/ConnectPage'
 import { LeadsPage as MgmtLeadsPage } from '@/mgmt/LeadsPage'
 import { AadhyaaShaktiPage, AdvancedPage, DarkMeditationPage, OtherCoursesPage } from '@/mgmt/OtherCoursesPage'
@@ -114,6 +115,7 @@ export default function App() {
             {/* widgets embedded on other sites (no login): <app>/embed/<code> */}
             <Route path="/embed/:code" element={<EmbedPage />} />
             <Route path="/zoom-connect" element={<ZoomConnectPage />} />
+            <Route path="/social-connect" element={<SocialConnectPage />} />
             <Route path="/meta-connect" element={<MetaConnectPage />} />
             <Route path="/privacy-policy" element={<PrivacyPage />} />
             <Route path="/terms" element={<TermsPage />} />
@@ -175,7 +177,8 @@ export default function App() {
                 <Route path="/mgmt/aadhyaa-shakti" element={<RequirePermission module="mgmt_reports"><ReportBack to="/mgmt/other-courses" label="Other courses" /><AadhyaaShaktiPage /></RequirePermission>} />
                 <Route path="/mgmt/advanced-courses" element={<RequirePermission module="mgmt_reports"><AdvancedPage /></RequirePermission>} />
                 <Route path="/mgmt/leads" element={<RequirePermission module="mgmt_reports"><MgmtLeadsPage /></RequirePermission>} />
-                <Route path="/social" element={<RequirePermission module="social_media"><SocialPage /></RequirePermission>} />
+                {/* one page for every platform tab (/social, /social/youtube …): switching tabs keeps what is loaded */}
+                <Route path="/social/:platform?" element={<RequirePermission module="social_media"><SocialRoute /></RequirePermission>} />
                 <Route path="/mgmt/social" element={<Navigate to="/social" replace />} />
                 <Route path="/mgmt/course" element={<RequirePermission module="mgmt_reports"><CoursePage /></RequirePermission>} />
                 <Route path="/mgmt/other-courses" element={<RequirePermission module="mgmt_reports"><OtherCoursesPage /></RequirePermission>} />

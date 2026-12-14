@@ -1,19 +1,40 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { BarChart3, Copy, ExternalLink, Link2, Pencil, Plus, RefreshCw, Star, Trash2, TrendingDown, TrendingUp, Users, Video, Globe } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Copy, ExternalLink, Link2, Pencil, Plus, RefreshCw, Star, Trash2, TrendingUp, Users, Video, Globe } from 'lucide-react'
 import { Button } from '@/components/Button'
 import { Drawer } from '@/components/Drawer'
 import { FormSection, Hint, Label, TextInput } from '@/components/Field'
 import { SearchSelect } from '@/components/SearchSelect'
-import { ConfirmModal, Empty, PageHead, StatCard } from '@/components/ui'
+import { ConfirmModal, PageHead, StatCard } from '@/components/ui'
 import { errText } from '@/aicalls/api'
 import { APP_BASE } from '@/lib/base'
 import { db } from '@/lib/supabase'
 import { useTenant } from '@/tenant/useTenant'
+import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router'
+import { AccountDash, AllDash, GoalDrawer, PlatformPills, pageOf, useRecent } from './SocialDash'
+import { useAuth } from '@/auth/useAuth'
+import { Flash } from '@/components/Flash'
 import { Panel } from './parts'
 
-/** Social media → Social numbers: the public numbers of the workspace's social accounts, read every morning (edge function social-tracker). */
+/** Social Media Tracker: the numbers of the workspace's social accounts, read every morning (edge function social-tracker).
+ *  Overview (every account) and one page per platform, each with two tabs: Report & analytics, and Accounts (connect / add). */
 
-const PLATFORMS: Record<string, { label: string; hint: string; unit: string; short: string; color: string; posts?: boolean }> = {
+/** the tracker's pages: side menu, Access Control (social_media.<key>) and which account kinds each one shows */
+export const SOCIAL_PAGES: { key: string; label: string; kinds: string[]; wip?: boolean }[] = [
+  { key: 'youtube', label: 'YouTube', kinds: ['youtube'] },
+  { key: 'instagram', label: 'Instagram', kinds: ['instagram'] },
+  { key: 'facebook', label: 'Facebook', kinds: ['facebook'] },
+  { key: 'threads', label: 'Threads', kinds: ['threads'] },
+  { key: 'linkedin', label: 'LinkedIn', kinds: ['linkedin', 'linkedin_company'] },
+  { key: 'telegram', label: 'Telegram', kinds: ['telegram'] },
+  { key: 'whatsapp', label: 'WhatsApp Channel', kinds: ['whatsapp'] },
+  // Twitter (X): not reliably readable yet (Apify's X tools), so no new accounts for now
+  { key: 'x', label: 'Twitter (X)', kinds: ['x'], wip: true },
+]
+type Setup = { youtube: boolean; facebook: boolean; youtube_key: boolean; apify: boolean }
+const TAB_REPORT = 'Report & analytics'
+const TAB_ACCOUNTS = 'Accounts'
+
+export const PLATFORMS: Record<string, { label: string; hint: string; unit: string; short: string; color: string; posts?: boolean }> = {
   instagram: { label: 'Instagram', hint: '@username or instagram.com/username', unit: 'followers', short: 'IG', color: '#d62976' },
   youtube: { label: 'YouTube', hint: '@handle or youtube.com/@handle', unit: 'subscribers', short: 'YT', color: '#ff0000' },
   facebook: { label: 'Facebook page', hint: 'facebook.com/pagename', unit: 'followers', short: 'FB', color: '#1877f2' },
@@ -27,7 +48,7 @@ const PLATFORMS: Record<string, { label: string; hint: string; unit: string; sho
 }
 
 type Snap = { day: string; followers: number | null; posts: number | null; views: number | null; avg_views: number | null; avg_likes: number | null; eng_rate: number | null; posts_7d: number | null; manual?: boolean; extra?: Record<string, unknown> | null }
-type Acc = {
+export type Acc = {
   id: string
   platform: string
   handle: string
@@ -53,14 +74,16 @@ type Acc = {
   posts_3d: number | null
   posts_7d_seen: number | null
   months: { m: string; f: number | null }[]
+  goal?: number | null
+  goal_by?: string | null
 }
 type Yt = { id: string; channel_id: string; title: string; handle: string; pic: string }
-type Fb = { id: string; page_id: string; name: string; username: string | null; pic: string | null; connected_by: string | null }
+type Fb = { id: string; page_id: string; name: string; username: string | null; pic: string | null; connected_by: string | null; ig_username?: string | null }
 type LinkRow = { id: string; token: string; grp: string | null; note: string | null; expires_at: string; uses: number; last_used_at: string | null; revoked: boolean; created_at: string }
 type Overview = { today: string; accounts: Acc[]; yt: Yt[]; fb: Fb[]; links: LinkRow[] }
 
 const n = (v: number | null | undefined) => (v == null ? '—' : Number(v).toLocaleString('en-IN'))
-const short = (v: number | null | undefined) => {
+export const short = (v: number | null | undefined) => {
   if (v == null) return '—'
   const a = Math.abs(v)
   if (a >= 1e7) return `${(v / 1e7).toFixed(2)} Cr`
@@ -68,12 +91,10 @@ const short = (v: number | null | undefined) => {
   if (a >= 1e3) return `${(v / 1e3).toFixed(1)}K`
   return String(v)
 }
-const pctOf = (d: number | null, base: number | null) => (d == null || !base ? null : (d / base) * 100)
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '—')
 const dayName = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
-const monthName = (m: string) => new Date(`${m}-01T00:00:00`).toLocaleDateString('en-IN', { month: 'short', year: '2-digit' })
 const daysAgo = (iso: string | null) => (iso ? Math.floor((Date.now() - Date.parse(iso)) / 86400_000) : null)
-const nameOf = (a: Acc) => a.label || a.profile?.name || a.handle
+export const nameOf = (a: Acc) => a.label || a.profile?.name || a.handle
 
 function Delta({ v, pct }: { v: number | null | undefined; pct?: number | null }) {
   if (v == null) return <span className="muted">—</span>
@@ -90,6 +111,28 @@ function Badge({ p }: { p: string }) {
   return (
     <span title={x?.label} style={{ display: 'inline-grid', placeItems: 'center', minWidth: 24, height: 20, padding: '0 4px', borderRadius: 5, background: x?.color ?? '#555', color: '#fff', fontSize: 10.5, fontWeight: 700 }}>
       {x?.short ?? '?'}
+    </span>
+  )
+}
+
+/** the account's own picture (channel / profile icon); the platform badge when there's none. tag: also a small
+ *  platform badge on its corner (Overview, where accounts of every platform are listed together) */
+export function AccIcon({ a, size = 26, tag }: { a: Acc; size?: number; tag?: boolean }) {
+  // which picture failed to load (another account's picture starts fresh)
+  const [broken, setBroken] = useState('')
+  const raw = a.profile?.pic || ''
+  // a Facebook photo page (older readings) is not an image: the page's own public picture instead
+  const pic = /facebook\.com\/(photo|[^?#]*\/photos)/i.test(raw) ? (a.platform === 'facebook' ? `https://graph.facebook.com/${encodeURIComponent(a.handle)}/picture?type=large` : '') : raw
+  if (!pic || broken === pic) return <Badge p={a.platform} />
+  const x = PLATFORMS[a.platform]
+  return (
+    <span title={x?.label} style={{ position: 'relative', display: 'inline-block', width: size, height: size, flexShrink: 0 }}>
+      <img src={pic} alt="" width={size} height={size} style={{ borderRadius: '50%', objectFit: 'cover', display: 'block' }} referrerPolicy="no-referrer" onError={() => setBroken(pic)} />
+      {tag && (
+        <span style={{ position: 'absolute', right: -4, bottom: -3, minWidth: 14, height: 12, padding: '0 2px', borderRadius: 3, background: x?.color ?? '#555', color: '#fff', fontSize: 7.5, fontWeight: 700, display: 'grid', placeItems: 'center', boxShadow: '0 0 0 1.5px var(--surface, #fff)' }}>
+          {x?.short ?? '?'}
+        </span>
+      )}
     </span>
   )
 }
@@ -127,57 +170,128 @@ async function call<T = Record<string, unknown>>(body: Record<string, unknown>):
   return data as T
 }
 
-export function SocialPage() {
+/** /social and /social/<platform>: the platform tab must be one this person is ticked for */
+export function SocialRoute() {
+  const { platform } = useParams()
+  const { can } = useAuth()
+  if (platform && (!SOCIAL_PAGES.some((x) => x.key === platform) || !can('social_media', platform))) return <Navigate to="/social" replace />
+  return <SocialPage platform={platform} />
+}
+
+export function SocialPage({ platform }: { platform?: string }) {
   const tenant = useTenant()
+  const { can } = useAuth()
+  const navigate = useNavigate()
+  // the platforms as tabs at the top (each its own tick in Access Control)
+  // no Overview tick: open the first platform tab this person has
+  const noOverview = !platform && !can('social_media', 'overview')
+  const firstTab = SOCIAL_PAGES.find((x) => can('social_media', x.key))
+  useEffect(() => {
+    if (noOverview && firstTab) navigate(`/social/${firstTab.key}`, { replace: true })
+  }, [noOverview, firstTab, navigate])
+  const page = platform ? SOCIAL_PAGES.find((x) => x.key === platform) ?? null : null
+  // the dashboard only (the Manage accounts view has no button any more)
+  const [tab] = useState<string>(TAB_REPORT)
+  // the account picked on a platform (?acc=…), and the account whose goal is being set
+  const [params, setParams] = useSearchParams()
+  const accId = params.get('acc')
+  const [goalFor, setGoalFor] = useState<Acc | null>(null)
+  const [reloads, setReloads] = useState(0)
+  const [setup, setSetup] = useState<Setup | null>(null)
   const [data, setData] = useState<Overview | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<{ ok?: string; error?: string }>({})
-  const [view, setView] = useState('all')
-  const [period, setPeriod] = useState<1 | 7 | 30>(7)
-  const [quiet, setQuiet] = useState(3)
   const [adding, setAdding] = useState(false)
   const [openId, setOpenId] = useState<string | null>(null)
   const [busy, setBusy] = useState('')
 
   const load = useCallback(() => {
+    setReloads((n) => n + 1)
     db()
       .rpc('social_overview', { p_tenant: tenant.id })
       .then(({ data: d, error: e }) => (e ? setError(e.message) : (setData(d as Overview), setError(null))))
   }, [tenant.id])
   useEffect(load, [load])
+  const recent = useRecent(tenant.id, reloads)
+  useEffect(() => {
+    call<Setup>({ action: 'setup', tenant_id: tenant.id }).then(setSetup, () => setSetup(null))
+  }, [tenant.id])
   // while anything is being read, look again every 8 seconds
-  const reading = (data?.accounts ?? []).some((a) => a.status === 'queued' || a.status === 'running')
+  const reading = (data?.accounts ?? []).some((a) => a.status === 'new' || a.status === 'queued' || a.status === 'running')
   useEffect(() => {
     if (!reading) return
     const t = window.setInterval(load, 8000)
     return () => window.clearInterval(t)
   }, [reading, load])
-  // back from Connect YouTube / Connect Facebook
-  useEffect(() => {
-    const q = new URLSearchParams(window.location.search)
+  // how a Sign in with Google / Continue with Facebook went (the popup's ?yt=… / ?fb=…)
+  const showResult = useCallback((q: URLSearchParams) => {
     const yt = q.get('yt')
     const fb = q.get('fb')
-    if (!yt && !fb) return
     if (yt === 'connected') setNotice({ ok: `YouTube connected: ${q.get('name') ?? ''}. Its exact subscriber count is read from now on.` })
     else if (yt === 'error') setNotice({ error: q.get('msg') ?? 'Could not connect YouTube.' })
-    else if (fb === 'ok') setNotice({ ok: `Facebook connected: ${q.get('pages') ?? 0} page(s), ${q.get('added') ?? 0} new. Their post views are read from now on.` })
+    else if (fb === 'ok') setNotice({ ok: `Facebook connected: ${q.get('pages') ?? 0} page(s) and ${q.get('igs') ?? 0} linked Instagram account(s), ${q.get('added') ?? 0} new. Their numbers and post views are read from now on.` })
     else if (fb === 'cancelled') setNotice({ error: 'Facebook connect was cancelled.' })
-    window.history.replaceState(null, '', window.location.pathname)
-  }, [])
+    else if (fb) setNotice({ error: q.get('msg') ?? 'Could not connect Facebook.' })
+    else return
+    load()
+  }, [load])
+  // older links that came back to this page itself
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search)
+    if (!q.get('yt') && !q.get('fb')) return
+    showResult(q)
+    window.history.replaceState(null, '', `${window.location.pathname}${q.get('tab') === 'accounts' ? '?tab=accounts' : ''}`)
+  }, [showResult])
 
-  const all = data?.accounts ?? []
+  const all = (data?.accounts ?? []).filter((a) => !page || page.kinds.includes(a.platform))
   const groups = useMemo(() => [...new Set(all.map((a) => a.grp).filter((g): g is string => !!g))].sort(), [all])
-  const shown = all.filter((a) => (view === 'all' ? true : view === 'main' ? a.main : view === 'watching' ? !a.mine : view.startsWith('g:') ? a.grp === view.slice(2) : true))
-  const total = (k: 'd1' | 'd7' | 'd30') => shown.reduce((t, a) => t + (a[k] ?? 0), 0)
-  const followers = shown.reduce((t, a) => t + (Number(a.last?.followers) || 0), 0)
-  const growth = (a: Acc) => (period === 1 ? pctOf(a.d1, a.f1) : period === 7 ? pctOf(a.d7, a.f7) : pctOf(a.d30, a.f30))
-  const ranked = shown.filter((a) => growth(a) != null).sort((x, y) => (growth(y) ?? 0) - (growth(x) ?? 0))
-  const top = ranked.slice(0, 5)
-  const bottom = ranked.length > 5 ? ranked.slice(-5).reverse() : []
-  const noUpload = shown.filter((a) => PLATFORMS[a.platform]?.posts !== false && (a.last_post_at == null ? a.status === 'ok' && !!a.last : (daysAgo(a.last_post_at) ?? 0) >= quiet))
-  const months = (data?.accounts[0]?.months ?? []).slice(-6).map((m) => m.m)
+
+  // Sign in with Google / Continue with Facebook: in a popup (opened straight from the click, so it isn't blocked),
+  // which ends on <app>/social-connect and tells this page how it went
+  const connect = async (what: string, body: Record<string, unknown>) => {
+    const win = window.open('about:blank', 'bizdock-social', 'width=560,height=760')
+    if (!win) return setNotice({ error: 'Your browser blocked the sign-in window: allow pop-ups for this site and try again.' })
+    setBusy(what)
+    setNotice({})
+    let done = false
+    const finish = () => {
+      done = true
+      window.removeEventListener('message', onMsg)
+      window.clearInterval(timer)
+      setBusy('')
+    }
+    const onMsg = (e: MessageEvent) => {
+      const d = e.data as { source?: string; query?: string } | null
+      if (e.origin !== window.location.origin || d?.source !== 'bizdock-social') return
+      finish()
+      showResult(new URLSearchParams(d.query ?? ''))
+    }
+    window.addEventListener('message', onMsg)
+    // closed without finishing: read the numbers again anyway
+    const timer = window.setInterval(() => {
+      if (win.closed && !done) {
+        finish()
+        load()
+      }
+    }, 800)
+    try {
+      const r = await call<{ url?: string }>({ ...body, return_to: `${window.location.origin}${APP_BASE.replace(/\/$/, '')}/social-connect` })
+      if (!r?.url) throw new Error('Could not start the sign-in.')
+      win.location.href = r.url
+    } catch (e) {
+      finish()
+      try {
+        win.close()
+      } catch {
+        // already gone
+      }
+      setNotice({ error: (e as Error).message })
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+    }
+  }
 
   const act = async (what: string, body: Record<string, unknown>, ok?: string) => {
+    if (body.action === 'yt_connect' || body.action === 'fb_connect') return connect(what, body)
     setBusy(what)
     setNotice({})
     try {
@@ -195,138 +309,165 @@ export function SocialPage() {
     }
     setBusy('')
   }
-  const back = window.location.href.split('?')[0]
+  // back from a sign-in: this page's Accounts tab
+  const back = `${window.location.href.split('?')[0]}?tab=accounts`
   const open = all.find((a) => a.id === openId) ?? null
 
   return (
     <>
       <PageHead
-        title="Social media"
-        subtitle="Followers, posts and views of every account, read every morning after 7 AM. Growth, accounts with no new upload, month by month."
+        title="Social Media Tracker"
+        subtitle={
+          page
+            ? `${page.label}: pick an account for its followers, posts and views of the last 15 days. Read every morning after 7 AM.`
+            : 'Every account together: followers, posts and views of the last 15 days. Read every morning after 7 AM.'
+        }
         actions={
           <>
-            <Button variant="outline" onClick={() => act('all', { action: 'refresh_all', tenant_id: tenant.id }, 'Reading {n} accounts now. It takes a minute or two.')} disabled={!!busy}>
-              <RefreshCw size={15} /> Refresh all now
-            </Button>
-            <Button onClick={() => setAdding(true)}>
-              <Plus size={15} /> Add account
-            </Button>
+            {!page && (
+              <Button
+                variant="outline"
+                onClick={() => act('all', { action: 'refresh_all', tenant_id: tenant.id }, 'Reading {n} accounts now. It takes a minute or two.')}
+                disabled={!!busy}
+              >
+                <RefreshCw size={15} /> Refresh all
+              </Button>
+            )}
+            {!page && (
+              <Button onClick={() => setAdding(true)}>
+                <Plus size={15} /> Add account
+              </Button>
+            )}
           </>
         }
       />
+      <PlatformPills
+        tabs={[
+          ...(can('social_media', 'overview') ? [{ key: 'all', label: 'All', color: '#410c20' }] : []),
+          ...SOCIAL_PAGES.filter((x) => can('social_media', x.key)).map((x) => ({ key: x.key, label: x.label, color: PLATFORMS[x.kinds[0]]?.color ?? '#555' })),
+        ]}
+        value={page?.key ?? 'all'}
+        counts={Object.fromEntries(SOCIAL_PAGES.map((x) => [x.key, (data?.accounts ?? []).filter((a) => x.kinds.includes(a.platform)).length]))}
+        onPick={(k) => navigate(k === 'all' ? '/social' : `/social/${k}`)}
+      />
       {error && <div className="alert alert-error small">{error}</div>}
       {notice.error && <div className="alert alert-error small">{notice.error}</div>}
-      {notice.ok && <div className="alert alert-success small">{notice.ok}</div>}
-      {!data ? (
+      <Flash msg={notice.ok} dep={notice} />
+      {setup && !setup.apify && (page?.key === 'threads' || page?.key === 'linkedin' || page?.key === 'x') && (
+        <div className="alert alert-warning small">
+          {page.label} is read through your Apify account, and it isn’t connected yet. <Link className="link" to="/integrations">System Connections → Apify</Link>
+        </div>
+      )}
+      {!data || !recent ? (
         !error && <div className="muted small">Loading…</div>
-      ) : !all.length ? (
-        <Empty icon={BarChart3}>No accounts yet. Press Add account.</Empty>
+      ) : tab === TAB_ACCOUNTS ? (
+        <AccountsTab
+          page={page}
+          data={data}
+          all={all}
+          setup={setup}
+          tenantId={tenant.id}
+          back={back}
+          busy={busy}
+          act={act}
+          groups={groups}
+          onAdd={() => setAdding(true)}
+          onOpen={setOpenId}
+        />
+      ) : page ? (
+        <AccountDash
+          accs={all}
+          recent={recent}
+          accId={accId}
+          onPick={(id) => setParams({ acc: id }, { replace: true })}
+          onSettings={(a) => setOpenId(a.id)}
+          onGoal={setGoalFor}
+          busy={!!busy}
+          onAdd={() =>
+            page.key === 'youtube'
+              ? act('yt', { action: 'yt_connect', tenant_id: tenant.id })
+              : page.key === 'instagram' || page.key === 'facebook'
+                ? act('fb', { action: 'fb_connect', tenant_id: tenant.id })
+                : setAdding(true)
+          }
+          wip={!!page.wip}
+          onAddLink={page.key === 'youtube' || page.key === 'instagram' || page.key === 'facebook' ? () => setAdding(true) : undefined}
+          signIn={page.key === 'youtube' ? 'Sign in with Google' : page.key === 'instagram' || page.key === 'facebook' ? 'Continue with Facebook' : undefined}
+          onRefresh={(a) => act(`refresh:${a.id}`, { action: 'refresh', id: a.id }, `Reading ${nameOf(a)} now.`)}
+          onRemove={async (a) => {
+            await act('rm', { action: 'archive', id: a.id }, `${nameOf(a)} removed. Its history is kept.`)
+            setParams({}, { replace: true })
+          }}
+        />
       ) : (
-        <>
-          <div className="chip-row" style={{ marginBottom: 12 }}>
-            <Seg
-              value={view}
-              onChange={setView}
-              options={[['all', `All (${all.length})`], ...(all.some((a) => a.main) ? ([['main', '★ Main']] as [string, string][]) : []), ...groups.map((g) => [`g:${g}`, g] as [string, string]), ...(all.some((a) => !a.mine) ? ([['watching', 'Watching']] as [string, string][]) : [])]}
-            />
-          </div>
-          <div className="stat-grid">
-            <StatCard icon={Users} tone="brand" value={short(followers)} label="Followers" hint={`${n(followers)} · ${shown.length} accounts`} />
-            <StatCard icon={TrendingUp} tone={total('d1') >= 0 ? 'success' : 'danger'} value={<Delta v={total('d1')} />} label="Since yesterday" />
-            <StatCard icon={TrendingUp} tone={total('d7') >= 0 ? 'success' : 'danger'} value={<Delta v={total('d7')} />} label="Last 7 days" />
-            <StatCard icon={TrendingUp} tone={total('d30') >= 0 ? 'success' : 'danger'} value={<Delta v={total('d30')} />} label="Last 30 days" />
-          </div>
+        <AllDash
+          accs={all}
+          recent={recent}
+          onOpen={(a) => {
+            const pg = pageOf(a.platform)
+            if (pg) navigate(`/social/${pg.key}?acc=${a.id}`)
+            else setOpenId(a.id)
+          }}
+        />
+      )}
+      {goalFor && (
+        <GoalDrawer
+          a={goalFor}
+          onClose={() => setGoalFor(null)}
+          onSave={async (goal, by) => {
+            await act('goal', { action: 'update', id: goalFor.id, goal: goal || null, goal_by: by || null }, 'Goal saved.')
+            setGoalFor(null)
+          }}
+        />
+      )}
 
-          <div className="grid-2" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 16, marginTop: 16 }}>
-            <Panel title="Growing most / least" hint="By % growth, so big and small accounts compare fairly" actions={<Seg value={period} onChange={setPeriod} options={[[1, '1 day'], [7, '7 days'], [30, '30 days']]} />}>
-              {!ranked.length ? (
-                <div className="muted small">Shows from the 2nd day of readings.</div>
-              ) : (
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-                  <RankList title="Top 5" icon={<TrendingUp size={14} />} rows={top} growth={growth} delta={(a) => (period === 1 ? a.d1 : period === 7 ? a.d7 : a.d30)} onOpen={setOpenId} />
-                  <RankList title="Bottom 5" icon={<TrendingDown size={14} />} rows={bottom} growth={growth} delta={(a) => (period === 1 ? a.d1 : period === 7 ? a.d7 : a.d30)} onOpen={setOpenId} />
-                </div>
-              )}
-            </Panel>
-            <Panel title="No new upload" hint="Accounts with no post seen in the last days" actions={<Seg value={quiet} onChange={setQuiet} options={[[2, '2 days'], [3, '3'], [5, '5'], [7, '7']]} />}>
-              {!noUpload.length ? (
-                <div className="muted small">Every account posted in the last {quiet} days.</div>
-              ) : (
-                <div style={{ display: 'grid', gap: 6 }}>
-                  {noUpload.map((a) => (
-                    <button key={a.id} type="button" className="link-btn" style={{ justifyContent: 'space-between', width: '100%', color: 'var(--text)', fontWeight: 400 }} onClick={() => setOpenId(a.id)}>
-                      <span style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>
-                        <Badge p={a.platform} /> {nameOf(a)}
-                      </span>
-                      <span className="text-danger small">{a.last_post_at ? `${daysAgo(a.last_post_at)} days ago` : 'no post seen'}</span>
-                    </button>
-                  ))}
-                </div>
-              )}
-            </Panel>
-          </div>
+      <AddDrawer open={adding} onClose={() => setAdding(false)} tenantId={tenant.id} groups={groups} kinds={page?.kinds} title={page?.label} onAdded={(msg) => (setAdding(false), setNotice({ ok: msg }), load())} />
+      {open && <AccountDrawer a={open} groups={groups} onClose={() => setOpenId(null)} onChanged={(msg) => (msg && setNotice({ ok: msg }), load())} />}
+    </>
+  )
+}
 
-          {months.length > 1 && (
-            <div style={{ marginTop: 16 }}>
-              <Panel title="Month by month" hint="Followers at the end of each month (this month: the latest reading). The history starts with the first reading.">
-                <div className="table-wrap">
-                  <table className="table">
-                    <thead>
-                      <tr>
-                        <th>Account</th>
-                        {months.map((m) => (
-                          <th key={m} className="num">
-                            {monthName(m)}
-                          </th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {shown.map((a) => {
-                        const row = months.map((m) => a.months.find((x) => x.m === m)?.f ?? null)
-                        return (
-                          <tr key={a.id}>
-                            <td>
-                              <span style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>
-                                <Badge p={a.platform} /> {nameOf(a)}
-                              </span>
-                            </td>
-                            {row.map((f, i) => (
-                              <td key={months[i]} className="num">
-                                {f == null ? <span className="muted">—</span> : short(f)}
-                                {f != null && i > 0 && row[i - 1] != null && f !== row[i - 1] && (
-                                  <div className="small" style={{ color: f > row[i - 1]! ? 'var(--success)' : 'var(--danger)' }}>
-                                    {f > row[i - 1]! ? '+' : ''}
-                                    {short(f - row[i - 1]!)}
-                                  </div>
-                                )}
-                              </td>
-                            ))}
-                          </tr>
-                        )
-                      })}
-                      <tr>
-                        <td>
-                          <b>Total</b>
-                        </td>
-                        {months.map((m) => {
-                          const vals = shown.map((a) => a.months.find((x) => x.m === m)?.f).filter((x): x is number => x != null)
-                          return (
-                            <td key={m} className="num">
-                              <b>{vals.length ? short(vals.reduce((t, x) => t + x, 0)) : '—'}</b>
-                            </td>
-                          )
-                        })}
-                      </tr>
-                    </tbody>
-                  </table>
-                </div>
-              </Panel>
-            </div>
-          )}
-
+/** the Accounts tab: how this platform's accounts are connected or added, then the accounts */
+function AccountsTab({ page, data, all, setup, tenantId, back, busy, act, groups, onAdd, onOpen }: {
+  page: (typeof SOCIAL_PAGES)[number] | null; data: Overview; all: Acc[]; setup: Setup | null; tenantId: string; back: string; busy: string
+  act: (what: string, body: Record<string, unknown>, ok?: string) => Promise<void>; groups: string[]; onAdd: () => void; onOpen: (id: string) => void
+}) {
+  const k = page?.key
+  const viaApify = k === 'threads' || k === 'linkedin' || k === 'x'
+  const show: ('yt' | 'fb' | 'link')[] = !k ? ['yt', 'fb', 'link'] : k === 'youtube' ? ['yt', 'link'] : k === 'facebook' || k === 'instagram' ? ['fb', 'link'] : []
+  return (
+    <>
+      {setup && !setup.apify && (viaApify || !k) && (
+        <div className="alert alert-warning small">
+          Threads, LinkedIn and Twitter (X) are read through your Apify account, and it isn’t connected yet.{' '}
+          <Link className="link" to="/integrations">System Connections → Apify</Link>
+        </div>
+      )}
+      {setup && !setup.facebook && (k === 'facebook' || k === 'instagram') && <div className="alert alert-warning small">Continue with Facebook isn’t ready yet: BizDock is finishing its Meta app set-up. Accounts can still be added by link.</div>}
+      {setup && !setup.youtube && k === 'youtube' && <div className="alert alert-warning small">Sign in with Google isn’t ready yet: BizDock is finishing its Google set-up. Channels can still be added by link (public, rounded numbers).</div>}
+      {show.length > 0 && <Connections data={data} tenantId={tenantId} back={back} busy={busy} act={act} groups={groups} show={show} instagram={k === 'instagram'} />}
+      {k && !show.includes('yt') && !show.includes('fb') && (
+        <div style={{ marginTop: 16 }}>
+          <Panel
+            title={`Add a ${page!.label} account`}
+            hint={
+              viaApify
+                ? 'Paste the profile link or @handle. Its numbers are read through Apify (your token in System Connections).'
+                : 'Paste the public channel link. No sign-in or keys needed.'
+            }
+            actions={
+              <Button size="sm" onClick={onAdd}>
+                <Plus size={14} /> Add account
+              </Button>
+            }
+          >
+            <div className="muted small">{all.length ? `${all.length} tracked below.` : 'None tracked yet.'}</div>
+          </Panel>
+        </div>
+      )}
+      {all.length > 0 && (
           <div style={{ marginTop: 16 }}>
-            <Panel title={`Accounts (${shown.length})`} hint="Click an account for its day-by-day numbers and latest posts">
+            <Panel title={`Accounts (${all.length})`} hint="Click an account for its day-by-day numbers and latest posts">
               <div className="table-wrap">
                 <table className="table">
                   <thead>
@@ -344,12 +485,11 @@ export function SocialPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {shown.map((a) => (
-                      <tr key={a.id} style={{ cursor: 'pointer' }} onClick={() => setOpenId(a.id)}>
+                    {all.map((a) => (
+                      <tr key={a.id} style={{ cursor: 'pointer' }} onClick={() => onOpen(a.id)}>
                         <td>
                           <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                            <Badge p={a.platform} />
-                            {a.profile?.pic ? <img src={a.profile.pic} alt="" width={28} height={28} style={{ borderRadius: '50%', objectFit: 'cover' }} referrerPolicy="no-referrer" onError={(e) => (e.currentTarget.style.display = 'none')} /> : null}
+                            <AccIcon a={a} size={30} tag={!page} />
                             <div>
                               <b>
                                 {a.main && <span style={{ color: '#e0a100' }}>★ </span>}
@@ -395,41 +535,14 @@ export function SocialPage() {
               </div>
             </Panel>
           </div>
-        </>
       )}
-
-      {data && <Connections data={data} tenantId={tenant.id} back={back} busy={busy} act={act} groups={groups} />}
-
-      <AddDrawer open={adding} onClose={() => setAdding(false)} tenantId={tenant.id} groups={groups} onAdded={(msg) => (setAdding(false), setNotice({ ok: msg }), load())} />
-      {open && <AccountDrawer a={open} groups={groups} onClose={() => setOpenId(null)} onChanged={(msg) => (msg && setNotice({ ok: msg }), load())} />}
     </>
   )
 }
 
-function RankList({ title, icon, rows, growth, delta, onOpen }: { title: string; icon: ReactNode; rows: Acc[]; growth: (a: Acc) => number | null; delta: (a: Acc) => number | null; onOpen: (id: string) => void }) {
-  return (
-    <div>
-      <div className="muted small" style={{ display: 'flex', gap: 4, alignItems: 'center', marginBottom: 6 }}>
-        {icon} {title}
-      </div>
-      {!rows.length ? (
-        <div className="muted small">—</div>
-      ) : (
-        rows.map((a) => (
-          <button key={a.id} type="button" className="link-btn" style={{ display: 'flex', justifyContent: 'space-between', width: '100%', color: 'var(--text)', fontWeight: 400, marginBottom: 4 }} onClick={() => onOpen(a.id)}>
-            <span style={{ display: 'inline-flex', gap: 6, alignItems: 'center', overflow: 'hidden' }}>
-              <Badge p={a.platform} /> <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{nameOf(a)}</span>
-            </span>
-            <Delta v={delta(a)} pct={growth(a)} />
-          </button>
-        ))
-      )}
-    </div>
-  )
-}
 
 /** Connect YouTube / Connect Facebook / share links */
-function Connections({ data, tenantId, back, busy, act, groups }: { data: Overview; tenantId: string; back: string; busy: string; act: (what: string, body: Record<string, unknown>, ok?: string) => Promise<void>; groups: string[] }) {
+function Connections({ data, tenantId, back, busy, act, groups, show, instagram }: { data: Overview; tenantId: string; back: string; busy: string; act: (what: string, body: Record<string, unknown>, ok?: string) => Promise<void>; groups: string[]; show: ('yt' | 'fb' | 'link')[]; instagram?: boolean }) {
   const [removing, setRemoving] = useState<{ kind: 'yt' | 'fb' | 'link'; id: string; name: string } | null>(null)
   const [link, setLink] = useState({ grp: '', note: '' })
   const [copied, setCopied] = useState('')
@@ -442,12 +555,13 @@ function Connections({ data, tenantId, back, busy, act, groups }: { data: Overvi
   const live = data.links.filter((l) => !l.revoked && Date.parse(l.expires_at) > Date.now())
   return (
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 16, marginTop: 16 }}>
+      {show.includes('yt') && (
       <Panel
         title="Connect YouTube"
         hint="Google sign-in (read only). Gives the exact subscriber count; the public number is rounded."
         actions={
           <Button size="sm" onClick={() => act('yt', { action: 'yt_connect', tenant_id: tenantId, return_to: back })} disabled={!!busy}>
-            <Video size={14} /> Connect YouTube
+            <Video size={14} /> Sign in with Google
           </Button>
         }
       >
@@ -467,23 +581,29 @@ function Connections({ data, tenantId, back, busy, act, groups }: { data: Overvi
           ))
         )}
       </Panel>
+      )}
+      {show.includes('fb') && (
       <Panel
-        title="Connect Facebook"
-        hint="The page admin signs in with Facebook. Gives views per post, free."
+        title={instagram ? 'Connect Instagram' : 'Connect Facebook'}
+        hint={
+          instagram
+            ? 'Instagram connects through Facebook: sign in with the Facebook profile that manages the page (or business portfolio) linked to the Instagram professional account. Every linked Instagram account is added, with exact numbers and post insights.'
+            : 'The page admin signs in with Facebook. Gives views per post, free. Instagram accounts linked to these pages are added too.'
+        }
         actions={
           <Button size="sm" onClick={() => act('fb', { action: 'fb_connect', tenant_id: tenantId, return_to: back })} disabled={!!busy}>
-            <Globe size={14} /> Connect Facebook
+            <Globe size={14} /> Continue with Facebook
           </Button>
         }
       >
-        {!data.fb.length ? (
-          <div className="muted small">No page connected yet. Sign in with the personal profile that is admin of the pages and keep them ticked.</div>
+        {!(instagram ? data.fb.filter((p) => p.ig_username) : data.fb).length ? (
+          <div className="muted small">{instagram ? 'No Instagram account connected yet.' : 'No page connected yet. Sign in with the personal profile that is admin of the pages and keep them ticked.'}</div>
         ) : (
-          data.fb.map((p) => (
+          (instagram ? data.fb.filter((p) => p.ig_username) : data.fb).map((p) => (
             <div key={p.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 6 }}>
               <span style={{ display: 'inline-flex', gap: 8, alignItems: 'center' }}>
                 {p.pic && <img src={p.pic} alt="" width={22} height={22} style={{ borderRadius: '50%' }} referrerPolicy="no-referrer" />}
-                {p.name} {p.connected_by && <span className="muted small">by {p.connected_by}</span>}
+                {instagram ? `@${p.ig_username}` : p.name} {instagram ? <span className="muted small">via {p.name}</span> : p.connected_by && <span className="muted small">by {p.connected_by}</span>}
               </span>
               <button type="button" className="btn btn-ghost btn-icon btn-sm danger-text" title="Disconnect" aria-label="Disconnect" onClick={() => setRemoving({ kind: 'fb', id: p.id, name: p.name })}>
                 <Trash2 size={14} />
@@ -492,6 +612,8 @@ function Connections({ data, tenantId, back, busy, act, groups }: { data: Overvi
           ))
         )}
       </Panel>
+      )}
+      {show.includes('link') && (
       <Panel title="Send a connect link" hint="The account owner connects their YouTube / Facebook from their own phone. No login needed; valid 30 days.">
         <div style={{ display: 'grid', gap: 8 }}>
           <SearchSelect value={link.grp || null} placeholder="Section (optional)" searchPlaceholder="Pick or type a section…" allowCustom options={groups.map((g) => ({ value: g, label: g }))} onChange={(v) => setLink({ ...link, grp: v ?? '' })} />
@@ -522,38 +644,43 @@ function Connections({ data, tenantId, back, busy, act, groups }: { data: Overvi
           ))}
         </div>
       </Panel>
+      )}
       <ConfirmModal
         open={!!removing}
         icon={Trash2}
         danger
         title={removing?.kind === 'link' ? 'Stop this link?' : `Disconnect ${removing?.name}?`}
-        message={removing?.kind === 'link' ? 'Nobody can connect through it any more.' : 'It stays tracked with its public numbers; the exact numbers / post views stop until it is connected again.'}
+        message={removing?.kind === 'link' ? 'Nobody can connect through it any more.' : removing?.kind === 'yt' ? 'The Google sign-in is removed and the channel is no longer tracked. Its history is kept; connect or add it again any time.' : 'The Facebook sign-in is removed, and the page and its linked Instagram account are no longer tracked. Their history is kept; connect again any time.'}
         confirmLabel={removing?.kind === 'link' ? 'Stop link' : 'Disconnect'}
         busy={!!busy}
         onCancel={() => setRemoving(null)}
         onConfirm={() => {
           const r = removing!
           setRemoving(null)
-          void act('rm', { action: r.kind === 'yt' ? 'yt_remove' : r.kind === 'fb' ? 'fb_remove' : 'link_stop', id: r.id }, r.kind === 'link' ? 'Link stopped.' : 'Disconnected.')
+          void act('rm', { action: r.kind === 'yt' ? 'yt_remove' : r.kind === 'fb' ? 'fb_remove' : 'link_stop', id: r.id }, r.kind === 'link' ? 'Link stopped.' : 'Disconnected and no longer tracked.')
         }}
       />
     </div>
   )
 }
 
-function AddDrawer({ open, onClose, tenantId, groups, onAdded }: { open: boolean; onClose: () => void; tenantId: string; groups: string[]; onAdded: (msg: string) => void }) {
-  const [f, setF] = useState({ platform: 'instagram', handle: '', label: '', grp: '', mine: true })
+function AddDrawer({ open, onClose, tenantId, groups, kinds, title, onAdded }: { open: boolean; onClose: () => void; tenantId: string; groups: string[]; kinds?: string[]; title?: string; onAdded: (msg: string) => void }) {
+  const first = kinds?.[0] ?? 'instagram'
+  const [f, setF] = useState({ platform: first, handle: '', label: '', grp: '', mine: true })
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
   useEffect(() => {
-    if (open) (setF({ platform: 'instagram', handle: '', label: '', grp: '', mine: true }), setErr(null))
-  }, [open])
+    if (open) (setF({ platform: first, handle: '', label: '', grp: '', mine: true }), setErr(null))
+  }, [open, first])
+  // a platform's own page: the platform comes from the page (LinkedIn: a company / showcase / school link is a company page)
+  const fixed = !!kinds?.length
+  const platformOf = (handle: string) => (kinds?.includes('linkedin_company') && /linkedin\.com\/(company|showcase|school)\//i.test(handle) ? 'linkedin_company' : f.platform)
   const p = PLATFORMS[f.platform]
   const save = async () => {
     setBusy(true)
     setErr(null)
     try {
-      await call({ action: 'add', tenant_id: tenantId, ...f })
+      await call({ action: 'add', tenant_id: tenantId, ...f, platform: platformOf(f.handle) })
       onAdded(f.platform === 'manual' ? 'Added. Open it to type its first reading.' : 'Added. Its numbers are being read now.')
     } catch (e) {
       setErr((e as Error).message)
@@ -564,7 +691,7 @@ function AddDrawer({ open, onClose, tenantId, groups, onAdded }: { open: boolean
     <Drawer
       open={open}
       onClose={onClose}
-      title="Add an account"
+      title={title ? `Add ${/^[aeiou]/i.test(title) ? 'an' : 'a'} ${title} account` : 'Add an account'}
       footer={
         <>
           <Button variant="outline" onClick={onClose}>
@@ -578,18 +705,21 @@ function AddDrawer({ open, onClose, tenantId, groups, onAdded }: { open: boolean
     >
       {err && <div className="alert alert-error small">{err}</div>}
       <FormSection title="Account">
-        <Label required>Platform</Label>
-        <SearchSelect value={f.platform} searchPlaceholder="Search a platform…" options={Object.entries(PLATFORMS).map(([k, x]) => ({ value: k, label: x.label }))} onChange={(v) => v && setF({ ...f, platform: v })} />
+        {!fixed && <Label required>Platform</Label>}
+        {!fixed && <SearchSelect value={f.platform} searchPlaceholder="Search a platform…" options={Object.entries(PLATFORMS).filter(([k]) => !kinds || kinds.includes(k)).map(([k, x]) => ({ value: k, label: x.label }))} onChange={(v) => v && setF({ ...f, platform: v })} />}
         <Label required>{f.platform === 'manual' ? 'Name' : 'Link or handle'}</Label>
-        <TextInput placeholder={p?.hint} value={f.handle} onChange={(e) => setF({ ...f, handle: e.target.value })} />
+        <TextInput placeholder={kinds?.includes('linkedin_company') ? 'linkedin.com/in/your-name or linkedin.com/company/name' : p?.hint} value={f.handle} onChange={(e) => setF({ ...f, handle: e.target.value })} />
         {f.platform === 'manual' && <Hint>For accounts no tool can read (e.g. an Instagram broadcast channel): you type its numbers in, e.g. on the 1st of each month.</Hint>}
-        <Label>Name to show</Label>
-        <TextInput placeholder="Optional, e.g. Amiett - Insta" value={f.label} onChange={(e) => setF({ ...f, label: e.target.value })} />
-        <Label>Section</Label>
-        <SearchSelect value={f.grp || null} placeholder="Optional" searchPlaceholder="Pick or type a section…" allowCustom options={groups.map((g) => ({ value: g, label: g }))} onChange={(v) => setF({ ...f, grp: v ?? '' })} />
-        <label className="check-inline" style={{ marginTop: 8 }}>
-          <input type="checkbox" checked={!f.mine} onChange={(e) => setF({ ...f, mine: !e.target.checked })} /> Someone else’s account (watching a competitor)
-        </label>
+        {!fixed && <Label>Name to show</Label>}
+        {!fixed && <TextInput placeholder="Optional, e.g. Amiett - Insta" value={f.label} onChange={(e) => setF({ ...f, label: e.target.value })} />}
+        {fixed && <Hint>Its name and picture come from the platform with each reading.</Hint>}
+        {!fixed && <Label>Section</Label>}
+        {!fixed && <SearchSelect value={f.grp || null} placeholder="Optional" searchPlaceholder="Pick or type a section…" allowCustom options={groups.map((g) => ({ value: g, label: g }))} onChange={(v) => setF({ ...f, grp: v ?? '' })} />}
+        {!fixed && (
+          <label className="check-inline" style={{ marginTop: 8 }}>
+            <input type="checkbox" checked={!f.mine} onChange={(e) => setF({ ...f, mine: !e.target.checked })} /> Someone else’s account (watching a competitor)
+          </label>
+        )}
       </FormSection>
     </Drawer>
   )
@@ -632,8 +762,7 @@ function AccountDrawer({ a, groups, onClose, onChanged }: { a: Acc; groups: stri
       {err && <div className="alert alert-error small">{err}</div>}
       {a.status === 'error' && a.error && <div className="alert alert-error small">Last reading failed: {a.error}</div>}
       <div style={{ display: 'flex', gap: 10, alignItems: 'center', marginBottom: 12 }}>
-        <Badge p={a.platform} />
-        {a.profile?.pic && <img src={a.profile.pic} alt="" width={40} height={40} style={{ borderRadius: '50%' }} referrerPolicy="no-referrer" />}
+        <AccIcon a={a} size={40} tag />
         <div style={{ flex: 1 }}>
           <b>{a.profile?.name || a.handle}</b>
           <div className="muted small">

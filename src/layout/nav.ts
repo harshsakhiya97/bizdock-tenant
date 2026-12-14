@@ -1,4 +1,4 @@
-import { Banknote, Briefcase, CalendarOff, ClipboardList, IdCard, PartyPopper, Settings2, CalendarX2, LineChart, Sparkle, Sprout, BookOpen, Library, Package, ShoppingBag, Link2, Presentation, Crown, Award, ClipboardCheck, FileCheck2, Gauge, Target, BarChart3, BadgeIndianRupee, Zap, Blocks, GraduationCap, TrendingUp, Wallet, Building2, CalendarCheck, CalendarClock, Clock3, Contact, CreditCard, Database, FileText, Handshake, LayoutGrid, Megaphone, MessageCircle, MessageSquareText, MessagesSquare, Network, PackageCheck, Phone, PhoneCall, PhoneOutgoing, Plug, ScrollText, ShieldCheck, Sparkles, Sun, User, Users, Users2, Workflow, Repeat, Share2, type LucideIcon } from 'lucide-react'
+import { Banknote, Briefcase, CalendarOff, ClipboardList, IdCard, PartyPopper, Settings2, CalendarX2, LineChart, Sparkle, Sprout, BookOpen, Library, Package, ShoppingBag, Link2, Presentation, Crown, Award, ClipboardCheck, FileCheck2, Gauge, Target, BarChart3, BadgeIndianRupee, Zap, Blocks, GraduationCap, TrendingUp, Wallet, Building2, CalendarCheck, CalendarClock, Clock3, Contact, CreditCard, Database, FileText, Handshake, LayoutGrid, Megaphone, MessageCircle, MessageSquareText, MessagesSquare, Network, PackageCheck, Phone, PhoneCall, PhoneOutgoing, Plug, ScrollText, ShieldCheck, Sparkles, Sun, User, Users, Users2, Workflow, Repeat, Video, Camera, ThumbsUp, AtSign, Hash, Send, type LucideIcon } from 'lucide-react'
 import { type SubBusinessType } from '@/auth/auth-context'
 
 /** `module` (+ `action`, default view): only shown to people with that permission */
@@ -141,15 +141,8 @@ export const navSections: { title: string; /** no heading shown in the side menu
           { to: '/mgmt/leads', label: 'Leads → Customers', icon: Contact, module: 'mgmt_reports', optIn: true },
         ],
       },
-      // Social media (Amiett): its own dropdown, outside Reports
-      {
-        to: '/social-media',
-        label: 'Social media',
-        icon: Share2,
-        children: [
-          { to: '/social', label: 'Social numbers', icon: TrendingUp, module: 'social_media', optIn: true },
-        ],
-      },
+      // Social Media Tracker (Amiett): one page; its platforms are tabs at the top (each its own tick in Access Control)
+      { to: '/social', label: 'Social Media Tracker', icon: ThumbsUp, module: 'social_media', action: 'view', optIn: true },
       { to: '/subscriptions', label: 'Subscriptions', icon: Repeat, area: 'leads', optIn: true },
       { to: '/access-review', label: 'Rectify Data', icon: ShieldCheck, optIn: true, staffOnly: true },
       { to: '/webinars', label: 'Webinars', icon: Presentation, module: 'calendar', optIn: true },
@@ -214,7 +207,7 @@ export const groupOf = (to: string) => navSections.flatMap((s) => s.items).find(
 export type LayoutItem = string | { to: string; label?: string; icon?: LucideIcon }
 export const menuLayouts: Record<string, { title: string; items: LayoutItem[] }[]> = {
   manifest: [
-    { title: 'Overview', items: ['/dashboard', '/my-day', { to: '/meetings', label: 'Calendar' }, '/mgmt', '/social-media'] },
+    { title: 'Overview', items: ['/dashboard', '/my-day', { to: '/meetings', label: 'Calendar' }, '/mgmt', '/social'] },
     { title: 'Students', items: ['/leads', '/customers', '/inner-circle', '/subscriptions', '/access-review', '/course-reports', '/webinars', '/consultations', '/follow-ups'] },
     { title: 'Billing', items: [{ to: '/tm-payments', label: 'Invoices', icon: FileText }, '/tm-payment-rows', '/all-purchases', '/affiliate-links', { to: '/payments/logs', label: 'Razorpay' }] },
     { title: 'Team', items: [{ to: '/performance', label: 'Performance' }, '/team-members', '/tasks', '/requests', '/attendance', '/hr'] },
@@ -225,7 +218,7 @@ export const menuLayouts: Record<string, { title: string; items: LayoutItem[] }[
   ],
   // All businesses (Manifest Anything + Personal Branding): Manifest Anything's menu, and Personal Branding's podcasts
   'manifest:all': [
-    { title: 'Overview', items: ['/dashboard', '/my-day', { to: '/meetings', label: 'Calendar' }, '/mgmt', '/social-media'] },
+    { title: 'Overview', items: ['/dashboard', '/my-day', { to: '/meetings', label: 'Calendar' }, '/mgmt', '/social'] },
     { title: 'Students', items: ['/leads', '/customers', '/inner-circle', '/subscriptions', '/access-review', '/course-reports', '/webinars', '/consultations', '/follow-ups'] },
     { title: 'Billing', items: [{ to: '/tm-payments', label: 'Invoices', icon: FileText }, '/tm-payment-rows', '/all-purchases', '/affiliate-links', { to: '/payments/logs', label: 'Razorpay' }] },
     { title: 'Personal Branding', items: [{ to: '/booking-list', label: 'Podcasts' }, { to: '/invoices', label: 'Podcast invoices' }, { to: '/invoice-payments', label: 'Podcast payments' }] },
@@ -298,7 +291,15 @@ export const pageMeta: Record<string, { title: string; crumb: string; icon: Luci
   '/mgmt/leads': { title: 'Reports', crumb: 'Leads → Customers', icon: Contact },
   '/mgmt/other-courses': { title: 'Reports', crumb: 'Other courses', icon: Library },
   '/mgmt/course': { title: 'Reports', crumb: 'Course report', icon: Library },
-  '/social': { title: 'Social media', crumb: 'Social numbers: followers and growth of every account', icon: TrendingUp },
+  '/social': { title: 'Social Media Tracker', crumb: 'Every account together', icon: ThumbsUp },
+  '/social/youtube': { title: 'Social Media Tracker', crumb: 'YouTube', icon: Video },
+  '/social/instagram': { title: 'Social Media Tracker', crumb: 'Instagram', icon: Camera },
+  '/social/facebook': { title: 'Social Media Tracker', crumb: 'Facebook', icon: ThumbsUp },
+  '/social/threads': { title: 'Social Media Tracker', crumb: 'Threads', icon: AtSign },
+  '/social/linkedin': { title: 'Social Media Tracker', crumb: 'LinkedIn', icon: Briefcase },
+  '/social/x': { title: 'Social Media Tracker', crumb: 'Twitter (X)', icon: Hash },
+  '/social/telegram': { title: 'Social Media Tracker', crumb: 'Telegram', icon: Send },
+  '/social/whatsapp': { title: 'Social Media Tracker', crumb: 'WhatsApp Channel', icon: MessageCircle },
   '/mgmt/vision-board-2027': { title: 'Reports', crumb: 'Vision Board (2026 vs 2027)', icon: Sparkle },
   '/mgmt/growth': { title: 'Reports', crumb: 'New vs Repeat', icon: LineChart },
   '/tm-payments': { title: 'Invoices', crumb: 'Course purchases, TagMango & CRM', icon: FileText },

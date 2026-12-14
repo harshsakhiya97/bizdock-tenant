@@ -40,7 +40,7 @@ export const MODULE_SECTIONS: { title: string; modules: ModuleDef[] }[] = [
     title: 'Workspace',
     modules: [
       { key: 'my_day', label: 'My Day', open: { kind: 'always', note: 'Everyone' }, actions: [] },
-      { key: 'dashboards', label: 'Dashboards', open: { kind: 'scope', area: 'dashboards', hint: 'Whose numbers their dashboards show' }, actions: [] },
+      { key: 'dashboards', label: 'Dashboards', open: { kind: 'scope', area: 'dashboards', hint: 'Whose numbers their dashboards show. Only the Owner, Tech Support and team leads see Dashboards; members open on My Day' }, actions: [] },
       {
         key: 'leads',
         label: 'Leads',
@@ -128,9 +128,19 @@ export const MODULE_SECTIONS: { title: string; modules: ModuleDef[] }[] = [
       },
       {
         key: 'social_media',
-        label: 'Social media',
-        open: { kind: 'action', module: 'social_media', action: 'view', hint: 'Social media → Social numbers: followers and growth of every account, add accounts, Connect YouTube / Facebook, share links' },
-        actions: [],
+        label: 'Social Media Tracker',
+        open: { kind: 'action', module: 'social_media', action: 'view', hint: 'Followers, posts and views of every social account; connect new accounts' },
+        actions: [
+          { module: 'social_media', action: 'overview', label: 'Overview tab' },
+          { module: 'social_media', action: 'youtube', label: 'YouTube tab' },
+          { module: 'social_media', action: 'instagram', label: 'Instagram tab' },
+          { module: 'social_media', action: 'facebook', label: 'Facebook tab' },
+          { module: 'social_media', action: 'threads', label: 'Threads tab' },
+          { module: 'social_media', action: 'linkedin', label: 'LinkedIn tab' },
+          { module: 'social_media', action: 'telegram', label: 'Telegram tab' },
+          { module: 'social_media', action: 'whatsapp', label: 'WhatsApp Channel tab' },
+          { module: 'social_media', action: 'x', label: 'Twitter (X) tab' },
+        ],
       },
       { key: 'team_report', label: 'Team Report', open: { kind: 'action', module: 'team_report', action: 'view', hint: 'Reports → Team Report: each team member’s follow-ups over the dates picked' }, actions: [] },
       {
@@ -338,7 +348,7 @@ export const scopeTone: Record<Scope, string> = {
 const LOOK_SECTIONS: Record<string, { title: string; modules: [key: string, label?: string][] }[]> = {
   manifest: [
     { title: 'Overview', modules: [['dashboards', 'Dashboard'], ['my_day'], ['calendar', 'Calendar'], ['mgmt_reports', 'Reports (Sampann Sadhana (with 21 Days, Batches 1 to 19), Method, Academy, Inner Circle, Advanced courses, Other courses (with Vision Board, Magic of Gratitude, Dark Meditation, Aadhyaa Shakti and a report for any course), Expired & Renewals, New vs Repeat, Leads → Customers)']] },
-    { title: 'Social media', modules: [['social_media', 'Social numbers (followers and growth of every account, Connect YouTube / Facebook, share links)']] },
+    { title: 'Social Media Tracker', modules: [['social_media']] },
     { title: 'Students', modules: [['leads', 'Leads'], ['customers', 'Students & Subscriptions, and Growth → Courses (Services & Courses)'], ['follow_ups']] },
     { title: 'Billing', modules: [['invoices', 'Invoices & Purchases'], ['invoice_payments', 'Payments'], ['affiliates', 'Affiliate links'], ['payments', 'Razorpay']] },
     { title: 'Team', modules: [['access', 'Team Members (people, teams & access)'], ['team_report', 'Performance → Follow-ups'], ['attendance']] },

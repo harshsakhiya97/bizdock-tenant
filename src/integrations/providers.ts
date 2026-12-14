@@ -1,4 +1,4 @@
-import { Bot, ChartNoAxesColumn, TrendingUp, GraduationCap, CreditCard, Sparkles, Megaphone, MessageCircle, PhoneCall, PhoneOutgoing, Plug, Video, type LucideIcon } from 'lucide-react'
+import { Bot, ChartNoAxesColumn, GraduationCap, CreditCard, Sparkles, Megaphone, MessageCircle, PhoneCall, PhoneOutgoing, Plug, Video, type LucideIcon } from 'lucide-react'
 
 /** the scopes a Zoom Server-to-Server app needs for BizDock (Add with keys) */
 export const ZOOM_KEYS_SCOPES: { label: string; items: string[] }[] = [
@@ -135,89 +135,15 @@ export type Provider = {
 
 export const PROVIDERS: Provider[] = [
   {
+    // stored as provider 'social_tracker' (the Social Media Tracker reads its token from there)
     id: 'social_tracker',
-    name: 'Social media tracker',
-    icon: TrendingUp,
-    color: '#d62976',
-    description: 'Reads the public numbers of your Instagram, YouTube, Facebook, LinkedIn, X, Telegram, WhatsApp and Threads accounts every morning.',
-    usedFor: 'Social media → Social numbers (followers, growth, uploads, month by month); Connect YouTube / Facebook',
-    // the settings panel in parts: each platform's setup steps, then its keys
-    sections: [
-      {
-        title: '1. YouTube: public numbers',
-        about: 'Subscribers (rounded), views and videos of every YouTube channel. Free.',
-        steps: [
-          'console.cloud.google.com: pick (or create) your project.',
-          'APIs & Services → Library → YouTube Data API v3 → Enable.',
-          'APIs & Services → Credentials → Create credentials → API key. Restrict it to YouTube Data API v3.',
-          'Paste the key below.',
-        ],
-        keys: ['youtube_api_key'],
-      },
-      {
-        title: '2. YouTube: Connect YouTube (exact subscribers)',
-        about: 'Optional. The channel owner signs in with Google once; then the exact subscriber count is read.',
-        steps: [
-          'Same Google Cloud project: APIs & Services → Library → YouTube Analytics API → Enable.',
-          'Google Auth Platform → Branding: app name and support email. Audience: External. Add the channel owner’s Google account under Test users (or publish the app).',
-          'Data Access → Add scopes: youtube.readonly and yt-analytics.readonly.',
-          'Clients → Create client → Web application. Authorized redirect URI: https://tnnjudehqalkgglzkfik.supabase.co/functions/v1/social-tracker/google-callback',
-          'Paste the Client ID and Client Secret below. Then Social media → Social numbers → Connect YouTube.',
-        ],
-        keys: ['google_client_id', 'google_client_secret'],
-      },
-      {
-        title: '3. Instagram',
-        about: 'Followers, posts and post views of Instagram business / creator accounts. Free.',
-        steps: [
-          'developers.facebook.com: a Meta app with the Instagram Graph API.',
-          'business.facebook.com → Settings → System users: make a System User, give it the Facebook Page linked to your Instagram account, then Generate token (never expires) with instagram_basic, instagram_manage_insights, pages_show_list, pages_read_engagement, business_management.',
-          'Instagram account ID: the number (17841…) of the Instagram professional account linked to that Page.',
-          'Paste both below.',
-        ],
-        keys: ['meta_ig_token', 'meta_ig_user_id'],
-      },
-      {
-        title: '4. Facebook: Connect Facebook (post views)',
-        about: 'Optional. A page admin signs in with Facebook once; then each post’s views are read.',
-        steps: [
-          'developers.facebook.com → your app → App settings → Basic: App ID and App secret.',
-          'Facebook Login for Business → Configurations: make one with pages_show_list, pages_read_engagement, pages_read_user_content, read_insights, business_management. Copy its Configuration ID.',
-          'Facebook Login for Business → Settings → Valid OAuth Redirect URIs: https://tnnjudehqalkgglzkfik.supabase.co/functions/v1/social-tracker/fb-callback',
-          'While the app is in Development mode, only people in App roles (Admin, Developer, Tester) can connect.',
-          'Paste the three values below. Then Social media → Social numbers → Connect Facebook.',
-        ],
-        keys: ['fb_app_id', 'fb_app_secret', 'fb_config_id'],
-      },
-      {
-        title: '5. Apify: X, LinkedIn, Threads',
-        about: 'Also personal Instagram accounts and Facebook pages that are not connected. Uses Apify credit.',
-        steps: [
-          'console.apify.com → Settings → API & Integrations → Personal API tokens: copy the token.',
-          'Paste it below. Read every 2 days to save credit.',
-        ],
-        keys: ['apify_token', 'apify_on', 'apify_every_days'],
-      },
-      {
-        title: '6. Telegram and WhatsApp channels',
-        about: 'No key needed: their public pages are read.',
-        steps: [],
-        keys: [],
-      },
-    ],
-    fields: [
-      { key: 'youtube_api_key', label: 'YouTube Data API v3 key', secret: true, hint: 'console.cloud.google.com → APIs & Services → Credentials → API key.' },
-      { key: 'meta_ig_token', label: 'Meta access token (Instagram)', secret: true, hint: 'System User token of the Meta app (instagram_basic, instagram_manage_insights, pages_show_list, pages_read_engagement, business_management).' },
-      { key: 'meta_ig_user_id', label: 'Our Instagram professional account ID', placeholder: '17841…', hint: 'The Instagram account linked to the token’s Facebook Page (Business Discovery calls are made as this account).' },
-      { key: 'apify_token', label: 'Apify API token', secret: true, hint: 'console.apify.com → Settings → API & Integrations → Personal API tokens.' },
-      { key: 'apify_on', label: 'Use Apify', options: ['Yes', 'No'], hint: 'No: X, LinkedIn, Threads and personal Instagram accounts are not read.' },
-      { key: 'apify_every_days', label: 'Read Apify accounts every', options: ['2', '1', '3', '4', '5', '6', '7'], hint: 'Days. X, LinkedIn and Threads cost Apify credit per reading.' },
-      { key: 'google_client_id', label: 'Google OAuth Client ID', hint: 'Google Cloud → Google Auth Platform → Clients → Web client (for Connect YouTube).' },
-      { key: 'google_client_secret', label: 'Google OAuth Client Secret', secret: true, hint: 'The same Web client’s secret.' },
-      { key: 'fb_app_id', label: 'Meta App ID', placeholder: 'number', hint: 'developers.facebook.com → your app → App settings → Basic (for Connect Facebook).' },
-      { key: 'fb_app_secret', label: 'Meta App Secret', secret: true, hint: 'The same page → App secret.' },
-      { key: 'fb_config_id', label: 'Facebook Login for Business configuration ID', placeholder: 'number', hint: 'Facebook Login for Business → Configurations. Empty = the classic permission list.' },
-    ],
+    name: 'Apify',
+    icon: Bot,
+    color: '#1d9e5a',
+    description: 'Your Apify account: the Social Media Tracker reads Threads, LinkedIn and Twitter (X) through it, using your Apify credit.',
+    usedFor: 'Social Media Tracker → Threads, LinkedIn, Twitter (X)',
+    guide: ['console.apify.com → Settings → API & Integrations → Personal API tokens → copy the token.', 'Paste it below and Connect.'],
+    fields: [{ key: 'apify_token', label: 'Apify API token', secret: true, required: true, placeholder: 'apify_api_…', hint: 'console.apify.com → Settings → API & Integrations → Personal API tokens.' }],
   },
   {
     id: 'tagmango',
