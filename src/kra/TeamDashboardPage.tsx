@@ -4,8 +4,9 @@ import { Avatar } from '@/components/Avatar'
 import { SearchSelect } from '@/components/SearchSelect'
 import { Empty, PageHead, Paged } from '@/components/ui'
 import { useTenant } from '@/tenant/useTenant'
-import { fmtDay, fmtMonth, isOverdue, loadScorecards, loadTasks, monthStart, SCORE_STATUS, type Scorecard, type WorkTask } from './api'
-import { ScorecardDrawer } from './ScorecardsPage'
+import { fmtDay, fmtMonth, isOverdue, loadTasks, monthStart, type WorkTask } from './api'
+import { AutoScoreDrawer, monthEnd } from './AutoScorecards'
+import { autoScore, DONE } from './autoScore'
 import { TeamPulse } from './TeamPulse'
 import { useWork } from './useWork'
 
@@ -20,7 +21,6 @@ export function TeamDashboardPage({ embedded }: { embedded?: boolean } = {}) {
   const w = useWork()
   const [month, setMonth] = useState(monthStart())
   const [tasks, setTasks] = useState<WorkTask[] | null>(null)
-  const [cards, setCards] = useState<Scorecard[]>([])
   const [team, setTeam] = useState<string | null>(null)
   const [who, setWho] = useState<string | null>(null)
   const [open, setOpen] = useState<string | null>(null)
@@ -28,13 +28,12 @@ export function TeamDashboardPage({ embedded }: { embedded?: boolean } = {}) {
 
   useEffect(() => {
     setTasks(null)
-    Promise.all([loadTasks(tenant.id, month), loadScorecards(tenant.id, month)])
-      .then(([t, c]) => {
+    loadTasks(tenant.id, month)
+      .then((t) => {
         const end = new Date(`${month}T00:00:00`)
         end.setMonth(end.getMonth() + 1)
         const endKey = end.toLocaleDateString('en-CA')
         setTasks(t.filter((x) => x.due_on < endKey))
-        setCards(c)
       })
       .catch((e: Error) => setError(e.message))
   }, [tenant.id, month])
@@ -49,10 +48,10 @@ export function TeamDashboardPage({ embedded }: { embedded?: boolean } = {}) {
   const mine = (tasks ?? []).filter((t) => ids.has(t.assigned_to))
   const stat = (id: string) => {
     const t = mine.filter((x) => x.assigned_to === id)
-    const v = t.filter((x) => x.status === 'verified').length
+    const v = t.filter((x) => DONE.has(x.status)).length
     return { a: t.length, v, p: t.length - v, r: t.length ? Math.round((v / t.length) * 100) : 0 }
   }
-  const score = (id: string) => cards.find((c) => c.member_id === id)
+  const score = (id: string) => autoScore(tasks ?? [], id, month, monthEnd(month), w.kras, w.krasOf(id, month))
   const lateTasks = mine.filter(isOverdue).sort((a, b) => a.due_on.localeCompare(b.due_on))
   const lateOf = (id: string) => lateTasks.filter((t) => t.assigned_to === id).length
 
@@ -140,14 +139,13 @@ export function TeamDashboardPage({ embedded }: { embedded?: boolean } = {}) {
                     <tr>
                       <th>Employee</th>
                       <th>Team</th>
-                      <th>Team</th>
+                      <th>Role</th>
                       <th className="num">Assigned</th>
                       <th className="num">Done</th>
                       <th className="num">Pending</th>
                       <th className="num">Overdue</th>
                       <th>Completion</th>
-                      <th className="num">KPI score</th>
-                      <th>Scorecard</th>
+                      <th className="num">Score</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -177,10 +175,7 @@ export function TeamDashboardPage({ embedded }: { embedded?: boolean } = {}) {
                             <span className="muted small">{s.r}%</span>
                           </td>
                           <td className="num">
-                            <b>{c?.total ?? '—'}</b>
-                          </td>
-                          <td>
-                            <span className={`badge ${SCORE_STATUS[c?.status ?? 'draft'].badge}`}>{SCORE_STATUS[c?.status ?? 'draft'].label}</span>
+                            <b>{c.total ?? '—'}</b>
                           </td>
                         </tr>
                       )
@@ -192,7 +187,7 @@ export function TeamDashboardPage({ embedded }: { embedded?: boolean } = {}) {
           </Paged>
         )}
       </section>
-      {open && <ScorecardDrawer memberId={open} month={month} card={score(open)} onClose={() => setOpen(null)} onSaved={() => setOpen(null)} />}
+      {open && <AutoScoreDrawer name={w.nameOf(open)} month={month} s={score(open)} onClose={() => setOpen(null)} />}
     </>
   )
 }

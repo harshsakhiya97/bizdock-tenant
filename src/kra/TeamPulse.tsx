@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Award, CalendarCheck, CheckCircle2, Clock, TrendingDown, TrendingUp, Users } from 'lucide-react'
+import { CheckCircle2, Clock, TrendingDown, TrendingUp, Users } from 'lucide-react'
 import { Avatar } from '@/components/Avatar'
-import { listAttendance, type AttRow } from '@/attendance/api'
 import type { MemberRow } from '@/team/types'
 import { useTenant } from '@/tenant/useTenant'
-import { fmtDay, fmtMonth, loadScorecards, loadTasks, monthStart, today, type Scorecard, type WorkTask } from './api'
+import { fmtDay, fmtMonth, loadTasks, monthStart, today, type WorkTask } from './api'
+import { autoScore, DONE } from './autoScore'
 import type { useWork } from './useWork'
 
 type Work = ReturnType<typeof useWork>
@@ -15,7 +15,6 @@ const PERIODS: { id: Period; label: string }[] = [
   { id: 'month', label: 'This month' },
 ]
 
-const DONE = new Set(['submitted', 'verified'])
 const addDays = (d: string, k: number) => {
   const x = new Date(`${d}T00:00:00`)
   x.setDate(x.getDate() + k)
@@ -44,11 +43,8 @@ type Stat = {
   onTime: number
   overdue: number
   oldest: number
-  present: number
-  late: number
-  /** 0–100: on-time work (75%) and punctual check-ins (25%); null with fewer than 3 tasks due */
+  /** 0–100: the scorecard for these days (tasks done, by KRA weight); null with fewer than 3 tasks due */
   score: number | null
-  kpi: number | null
 }
 
 /**
@@ -60,8 +56,6 @@ export function TeamPulse({ w, people, onOpen, single }: { w: Work; people: Memb
   const tenant = useTenant()
   const [period, setPeriod] = useState<Period>('week')
   const [tasks, setTasks] = useState<WorkTask[] | null>(null)
-  const [att, setAtt] = useState<AttRow[]>([])
-  const [cards, setCards] = useState<Scorecard[]>([])
   const [error, setError] = useState<string | null>(null)
   const t0 = today()
   const month = monthStart()
@@ -70,18 +64,13 @@ export function TeamPulse({ w, people, onOpen, single }: { w: Work; people: Memb
 
   useEffect(() => {
     let live = true
-    Promise.all([loadTasks(tenant.id, from), listAttendance(tenant.id, from, t0).catch(() => [] as AttRow[]), loadScorecards(tenant.id, month).catch(() => [] as Scorecard[])])
-      .then(([t, a, c]) => {
-        if (!live) return
-        setTasks(t)
-        setAtt(a)
-        setCards(c)
-      })
+    loadTasks(tenant.id, from)
+      .then((t) => live && setTasks(t))
       .catch((e: Error) => live && setError(e.message))
     return () => {
       live = false
     }
-  }, [tenant.id, from, t0, month])
+  }, [tenant.id, from])
 
   const range = period === 'today' ? { a: t0, b: t0 } : period === 'week' ? { a: addDays(t0, -6), b: t0 } : { a: month, b: t0 }
   const prevRange = period === 'today' ? { a: addDays(t0, -1), b: addDays(t0, -1) } : period === 'week' ? { a: addDays(t0, -13), b: addDays(t0, -7) } : null
@@ -90,11 +79,6 @@ export function TeamPulse({ w, people, onOpen, single }: { w: Work; people: Memb
 
   const ids = useMemo(() => new Set(people.map((p) => p.id)), [people])
   const mine = useMemo(() => (tasks ?? []).filter((t) => ids.has(t.assigned_to)), [tasks, ids])
-  const attOf = useMemo(() => {
-    const m = new Map<string, AttRow>()
-    for (const r of att) m.set(`${r.member_id}|${r.work_date}`, r)
-    return m
-  }, [att])
 
   const statFor = (p: MemberRow, r: { a: string; b: string }): Stat => {
     const due = mine.filter((t) => t.assigned_to === p.id && t.due_on >= r.a && t.due_on <= r.b)
@@ -102,11 +86,7 @@ export function TeamPulse({ w, people, onOpen, single }: { w: Work; people: Memb
     const onTime = done.filter((t) => (localDay(t.submitted_at) ?? t.due_on) <= t.due_on)
     const overdueNow = mine.filter((t) => t.assigned_to === p.id && !DONE.has(t.status) && t.due_on < t0)
     const oldest = overdueNow.length ? Math.round((new Date(`${t0}T00:00:00`).getTime() - new Date(`${overdueNow.map((t) => t.due_on).sort()[0]}T00:00:00`).getTime()) / 86400000) : 0
-    const rows = att.filter((x) => x.member_id === p.id && x.work_date >= r.a && x.work_date <= r.b && x.check_in)
-    const late = rows.filter((x) => x.is_late).length
-    const work = due.length ? onTime.length / due.length : null
-    const punctual = rows.length ? 1 - late / rows.length : 1
-    const card = cards.find((c) => c.member_id === p.id && c.total != null && (c.status === 'approved' || c.status === 'published'))
+    const sc = autoScore(mine, p.id, r.a, r.b, w.kras, w.krasOf(p.id))
     const team = w.homeTeam(p.id)
     return {
       id: p.id,
@@ -117,15 +97,12 @@ export function TeamPulse({ w, people, onOpen, single }: { w: Work; people: Memb
       onTime: onTime.length,
       overdue: overdueNow.length,
       oldest,
-      present: rows.length,
-      late,
-      score: work != null && due.length >= 3 ? Math.round(100 * (0.75 * work + 0.25 * punctual)) : null,
-      kpi: card?.total ?? null,
+      score: due.length >= 3 ? sc.total : null,
     }
   }
 
-  const stats = useMemo(() => people.map((p) => statFor(p, range)), [people, mine, att, cards, period, t0]) // eslint-disable-line react-hooks/exhaustive-deps
-  const prevStats = useMemo(() => (prevRange ? people.map((p) => statFor(p, prevRange)) : []), [people, mine, att, period, t0]) // eslint-disable-line react-hooks/exhaustive-deps
+  const stats = useMemo(() => people.map((p) => statFor(p, range)), [people, mine, period, t0]) // eslint-disable-line react-hooks/exhaustive-deps
+  const prevStats = useMemo(() => (prevRange ? people.map((p) => statFor(p, prevRange)) : []), [people, mine, period, t0]) // eslint-disable-line react-hooks/exhaustive-deps
 
   if (error) return <div className="alert alert-error">{error}</div>
   if (!tasks) return <div className="empty">Loading…</div>
@@ -134,8 +111,6 @@ export function TeamPulse({ w, people, onOpen, single }: { w: Work; people: Memb
   const due = sum(stats, 'due')
   const onTime = sum(stats, 'onTime')
   const overdue = sum(stats, 'overdue')
-  const present = sum(stats, 'present')
-  const late = sum(stats, 'late')
   const rate = pct(onTime, due)
   const prevRate = prevStats.length ? pct(sum(prevStats, 'onTime'), sum(prevStats, 'due')) : null
   const delta = prevRate != null && sum(prevStats, 'due') ? rate - prevRate : null
@@ -155,20 +130,19 @@ export function TeamPulse({ w, people, onOpen, single }: { w: Work; people: Memb
   const prevWord = period === 'today' ? 'yesterday' : 'the 7 days before'
 
   const whyGood = (s: Stat) =>
-    [`${s.onTime} of ${s.due} on time`, s.overdue ? `${s.overdue} overdue` : 'nothing overdue', s.present ? (s.late ? `late ${s.late} day${s.late > 1 ? 's' : ''}` : 'on time every day') : null].filter(Boolean).join(' · ')
+    [`${s.done} of ${s.due} done`, s.onTime < s.done ? `${s.done - s.onTime} late` : 'all on time', s.overdue ? `${s.overdue} overdue` : 'nothing overdue'].filter(Boolean).join(' · ')
   const whyBad = (s: Stat) =>
-    [s.overdue ? `${s.overdue} overdue${s.oldest ? `, oldest ${s.oldest} day${s.oldest > 1 ? 's' : ''}` : ''}` : null, s.due ? `${s.onTime} of ${s.due} on time` : null, s.late ? `late ${s.late} day${s.late > 1 ? 's' : ''}` : null].filter(Boolean).join(' · ')
+    [s.overdue ? `${s.overdue} overdue${s.oldest ? `, oldest ${s.oldest} day${s.oldest > 1 ? 's' : ''}` : ''}` : null, s.due ? `${s.done} of ${s.due} done` : null].filter(Boolean).join(' · ')
 
-  // one square per day: share of that day's tasks done on time; a dot for a late check-in
+  // one square per day: how that day's tasks went
   const cell = (id: string, d: string) => {
     const t = mine.filter((x) => x.assigned_to === id && x.due_on === d)
-    const a = attOf.get(`${id}|${d}`)
     const ok = t.filter((x) => DONE.has(x.status) && (localDay(x.submitted_at) ?? x.due_on) <= x.due_on).length
     const doneLate = t.filter((x) => DONE.has(x.status)).length - ok
     const open = t.length - ok - doneLate
     const tone = !t.length ? 'none' : ok === t.length ? 'good' : open && d < t0 ? 'bad' : open ? 'open' : 'mid'
-    const tip = `${fmtDay(d)}${t.length ? ` · ${t.length} task${t.length > 1 ? 's' : ''}: ${ok} on time${doneLate ? `, ${doneLate} late` : ''}${open ? `, ${open} not done` : ''}` : ' · no task due'}${a?.check_in ? (a.is_late ? ` · checked in late (${a.late_minutes} min)` : ' · on time') : ''}`
-    return { tone, late: !!a?.is_late, tip, n: t.length }
+    const tip = `${fmtDay(d)}${t.length ? ` · ${t.length} task${t.length > 1 ? 's' : ''}: ${ok} on time${doneLate ? `, ${doneLate} late` : ''}${open ? `, ${open} not done` : ''}` : ' · no task due'}`
+    return { tone, tip, n: t.length }
   }
   const rows = [...stats].sort((a, b) => a.team.localeCompare(b.team) || (b.score ?? -1) - (a.score ?? -1) || a.name.localeCompare(b.name))
 
@@ -181,8 +155,6 @@ export function TeamPulse({ w, people, onOpen, single }: { w: Work; people: Memb
     .filter((t) => t.due || t.overdue)
     .sort((a, b) => b.rate - a.rate)
 
-  const scored = cards.filter((c) => ids.has(c.member_id) && c.total != null && (c.status === 'approved' || c.status === 'published'))
-  const kpiRank = scored.map((c) => ({ c, s: stats.find((x) => x.id === c.member_id)! })).filter((x) => x.s).sort((a, b) => b.c.total! - a.c.total!)
 
   return (
     <div className="pulse">
@@ -244,12 +216,6 @@ export function TeamPulse({ w, people, onOpen, single }: { w: Work; people: Memb
           <span>overdue now</span>
           <small>{heavy.length ? `with ${heavy.length} ${heavy.length === 1 ? 'person' : 'people'}` : 'none'}</small>
         </div>
-        <div className="pulse-num">
-          <CalendarCheck size={16} />
-          <b>{present ? `${pct(present - late, present)}%` : '–'}</b>
-          <span>on-time check-ins</span>
-          <small>{present ? `${late} late of ${present}` : 'no check-ins'}</small>
-        </div>
         {!single && (
           <div className="pulse-num">
             <Users size={16} />
@@ -309,7 +275,7 @@ export function TeamPulse({ w, people, onOpen, single }: { w: Work; people: Memb
         <div className="panel-head">
           <h3>{single ? 'Day by day' : 'Everyone, day by day'}</h3>
           <span className="pulse-legend">
-            <i className="t-good" /> all on time <i className="t-mid" /> done late <i className="t-bad" /> missed <i className="t-open" /> due today <i className="t-none" /> no task <i className="t-dot" /> late check-in
+            <i className="t-good" /> all on time <i className="t-mid" /> done late <i className="t-bad" /> missed <i className="t-open" /> due today <i className="t-none" /> no task
           </span>
         </div>
         <div className="pulse-grid-wrap">
@@ -339,7 +305,6 @@ export function TeamPulse({ w, people, onOpen, single }: { w: Work; people: Memb
                     return (
                       <td key={d}>
                         <span className={`pulse-cell t-${c.tone}`} title={c.tip}>
-                          {c.late && <i />}
                         </span>
                       </td>
                     )
@@ -351,7 +316,7 @@ export function TeamPulse({ w, people, onOpen, single }: { w: Work; people: Memb
           </table>
         </div>
         <p className="muted small pulse-note">
-          Score (for the {PERIODS.find((p) => p.id === period)!.label.toLowerCase()}) = tasks done by their due date (75%) and on-time check-ins (25%), out of 100; shown from 3 tasks. Hover a square for that day.
+          Score ({period === 'today' ? 'today' : period === 'week' ? 'last 7 days' : 'this month'}) = the scorecard for these days: tasks marked done, each KRA by its weight, out of 100; shown from 3 tasks. Hover a square for that day. Attendance is on its own page.
         </p>
       </section>
 
@@ -376,28 +341,6 @@ export function TeamPulse({ w, people, onOpen, single }: { w: Work; people: Memb
         </section>
       )}
 
-      {!single && !!kpiRank.length && (
-        <section className="panel">
-          <div className="panel-head">
-            <h3>
-              <Award size={15} /> KPI scorecards · {fmtMonth(month)}
-            </h3>
-            <span className="muted small">{kpiRank.length} rated</span>
-          </div>
-          <div className="pulse-teams">
-            {kpiRank.slice(0, 5).map(({ c, s }) => (
-              <div key={c.id} className="pulse-team-row">
-                <span>{s.name}</span>
-                <div className="kra-bar">
-                  <div style={{ width: `${c.total}%` }} />
-                </div>
-                <b>{c.total}/100</b>
-                <span className="muted small">{s.team}</span>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
     </div>
   )
 }
