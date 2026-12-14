@@ -2722,3 +2722,7 @@ tr.is-past td { opacity: .65; }
 /* System Connections: a settings panel in parts (e.g. Social media tracker: YouTube, Instagram, Facebook) */
 .int-section { display: flex; flex-direction: column; gap: 10px; padding-top: 14px; border-top: 1px solid var(--line); }
 .int-section-head b { font-size: 14px; }
+.int-guide ol.int-steps { list-style: none; padding-left: 0; gap: 8px; }
+.int-steps li { display: flex; gap: 8px; align-items: flex-start; }
+.int-step-no { flex: none; width: 20px; height: 20px; border-radius: 50%; background: var(--brand, #4a1028); color: #fff; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; margin-top: 1px; }
+.int-steps li > span:last-child { word-break: break-word; }

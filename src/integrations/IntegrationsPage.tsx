@@ -1234,9 +1234,12 @@ function ConnectDrawer({
                 </div>
                 {sec.steps.length > 0 && (
                   <div className="int-guide">
-                    <ol>
+                    <ol className="int-steps">
                       {sec.steps.map((st, i) => (
-                        <li key={i}>{st}</li>
+                        <li key={i}>
+                          <span className="int-step-no">{i + 1}</span>
+                          <span>{st}</span>
+                        </li>
                       ))}
                     </ol>
                   </div>
