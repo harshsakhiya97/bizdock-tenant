@@ -110,7 +110,7 @@ export function Bars({ bars, height = 180, legend, money }: { bars: Bar[]; heigh
           const total = b.parts.reduce((s, p) => s + p.value, 0)
           return (
             <div
-              key={b.label}
+              key={`${i}-${b.label}`}
               // the tooltip opens inwards at the two ends, so it never sticks out of the chart
               className={['mg-bar', b.onClick && 'is-clickable', i < 2 && 'tip-left', i >= bars.length - 2 && i >= 2 && 'tip-right'].filter(Boolean).join(' ')}
               onClick={b.onClick}

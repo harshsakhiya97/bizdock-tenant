@@ -2,7 +2,7 @@ import { CalendarDays, CreditCard, GraduationCap, IndianRupee, PhoneCall, Repeat
 import { PageHead } from '@/components/ui'
 import { earn, usePrices, CeoActions, CeoBlock, CeoNumbers, CeoHead, CeoTiles, ViewToggle, useReportView, vsWords, type Health } from './ceo'
 import { downloadCsv } from '@/lib/csv'
-import { addDays, Bars, C, change, day, n, Num, Panel, pct, rs, ShareBar, StatCard, Story, usePeople, useRpc, type Ask, type Point } from './parts'
+import { addDays, Bars, C, change, day, monthName, n, Num, Panel, pct, rs, ShareBar, StatCard, Story, usePeople, useRpc, type Ask, type Bar, type Point } from './parts'
 
 type Src = 'ic' | 'maa' | 'ss' | 'dmm' | 'other' | 'new'
 type Data = {
@@ -80,6 +80,8 @@ export function ProductPage({ name, title, label, prev }: { name: string; title:
   const maa = (at: number) => data && people.openAt([ask('no_maa', 'Not in MAA now', 'Not in MAA', data.no_maa), ask('maa_now', 'MAA active now', 'MAA active', data.maa_now)], at)
   const had = (b: string, t: string) => people.open(ask(b, t))
   const onDay = (d: string, count: number) => people.open({ ...ask('day', `Bought on ${day(d)}`, undefined, count), from: d })
+  // the sales chart: a bar a day for a short sale; a bar a week (up to about a year) or a month for a long one, so the bars stay readable
+  const sales = data ? salesBars(data.days, data.today, (from, to, label, count) => people.open({ ...ask('between', `Bought ${label}`, undefined, count), from, to }), onDay) : null
 
   const top = data ? [...SOURCES].sort((a, b) => data.src[b.key] - data.src[a.key])[0] : null
   const points: Point[] = data
@@ -214,16 +216,8 @@ export function ProductPage({ name, title, label, prev }: { name: string; title:
                     ]}
                   />
                   </CeoBlock>
-                  <CeoBlock title="Sales day by day">
-                    <Bars
-                      bars={data.days.map((x) => ({
-                        label: day(x.d),
-                        note: x.d === data.today ? 'today' : undefined,
-                        tip: `${day(x.d)}\n${n(x.n)} buyers\n${rs(x.amount)}${x.n ? '\nClick for the list' : ''}`,
-                        onClick: x.n ? () => onDay(x.d, x.n) : undefined,
-                        parts: [{ value: x.n, color: C.info, name: 'Buyers' }],
-                      }))}
-                    />
+                  <CeoBlock title={sales!.title}>
+                    <Bars bars={sales!.bars} />
                   </CeoBlock>
                   <CeoNumbers
                     groups={[
@@ -403,16 +397,8 @@ export function ProductPage({ name, title, label, prev }: { name: string; title:
           )}
 
           <div style={{ marginTop: 16 }}>
-            <Panel title="Sales day by day" hint="Click a bar for that day's buyers">
-              <Bars
-                bars={data.days.map((d) => ({
-                  label: day(d.d),
-                  note: d.d === data.today ? 'today' : undefined,
-                  tip: `${day(d.d)}\n${n(d.n)} buyers\n${rs(d.amount)}${d.n ? '\nClick for the list' : ''}`,
-                  onClick: d.n ? () => onDay(d.d, d.n) : undefined,
-                  parts: [{ value: d.n, color: C.info, name: 'Buyers' }],
-                }))}
-              />
+            <Panel title={sales!.title} hint={sales!.hint}>
+              <Bars bars={sales!.bars} />
             </Panel>
           </div>
             </>
@@ -422,4 +408,52 @@ export function ProductPage({ name, title, label, prev }: { name: string; title:
       {people.modal}
     </>
   )
+}
+
+/** the sales chart's bars: by day (up to 62 days), by week (up to 60 weeks) or by month; a bar opens the people who bought in it */
+function salesBars(
+  days: { d: string; n: number; amount: number }[],
+  today: string,
+  openRange: (from: string, to: string, label: string, count: number) => void,
+  openDay: (d: string, count: number) => void,
+): { title: string; hint: string; bars: Bar[] } {
+  const tip = (label: string, k: number, amt: number) => `${label}\n${n(k)} buyers\n${rs(amt)}${k ? '\nClick for the list' : ''}`
+  if (days.length <= 62)
+    return {
+      title: 'Sales day by day',
+      hint: "Click a bar for that day's buyers",
+      bars: days.map((x) => ({
+        label: day(x.d),
+        note: x.d === today ? 'today' : undefined,
+        tip: tip(day(x.d), x.n, Number(x.amount)),
+        onClick: x.n ? () => openDay(x.d, x.n) : undefined,
+        parts: [{ value: x.n, color: C.info, name: 'Buyers' }],
+      })),
+    }
+  const weekly = days.length <= 60 * 7
+  const groups: { key: string; from: string; to: string; n: number; amount: number }[] = []
+  days.forEach((x, i) => {
+    const key = weekly ? String(Math.floor(i / 7)) : x.d.slice(0, 7)
+    const g = groups.at(-1)
+    if (g && g.key === key) {
+      g.to = x.d
+      g.n += x.n
+      g.amount += Number(x.amount)
+    } else groups.push({ key, from: x.d, to: x.d, n: x.n, amount: Number(x.amount) })
+  })
+  return {
+    title: weekly ? 'Sales week by week' : 'Sales month by month',
+    hint: weekly ? "A bar is 7 days of the sale. Click a bar for that week's buyers" : "Click a bar for that month's buyers",
+    bars: groups.map((g) => {
+      const label = weekly ? day(g.from) : monthName(g.from.slice(0, 7))
+      const span = weekly ? `${day(g.from)} to ${day(g.to)}` : monthName(g.from.slice(0, 7))
+      return {
+        label,
+        note: g.to === today ? 'now' : undefined,
+        tip: tip(span, g.n, g.amount),
+        onClick: g.n ? () => openRange(g.from, g.to, weekly ? `${day(g.from)} to ${day(g.to)}` : `in ${span}`, g.n) : undefined,
+        parts: [{ value: g.n, color: C.info, name: 'Buyers' }],
+      }
+    }),
+  }
 }
