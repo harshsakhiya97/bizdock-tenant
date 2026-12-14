@@ -84,11 +84,11 @@ export function AutoScorecards({ w }: { w: Work }) {
   return (
     <div className="pulse">
       <div className="pulse-head">
-        <DateRangePicker value={range} onChange={setRange} allDates />
         <span className="muted small">
           {from === to ? fmtDay(to) : `${fmtDay(from)} to ${fmtDay(to)}`}
           {avg != null && rows.length > 1 ? ` · team average ${avg}/100` : ''}
         </span>
+        <DateRangePicker value={range} onChange={setRange} allDates />
       </div>
 
       {!tasks ? (

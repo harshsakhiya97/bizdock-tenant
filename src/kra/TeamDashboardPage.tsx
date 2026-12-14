@@ -58,6 +58,9 @@ export function TeamDashboardPage({ embedded }: { embedded?: boolean } = {}) {
       {!embedded && <PageHead title="Team Dashboard" subtitle={all ? 'Every team: tasks, KPI scores, escalations and overdue work.' : `Your team: ${teams.map((t) => t.name).join(', ') || '—'}.`} />}
       {(error || w.error) && <div className="alert alert-error">{error || w.error}</div>}
       <div className="page-filters">
+        <span className="muted small" style={{ marginRight: 'auto' }}>
+          {people.length} {people.length === 1 ? 'person' : 'people'}
+        </span>
         {teams.length > 1 && (
           <div style={{ width: 220 }}>
             <SearchSelect

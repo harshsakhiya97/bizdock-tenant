@@ -153,12 +153,16 @@ export function TeamPulse({ w, people, onOpen, single, range: given }: { w: Work
 
   return (
     <div className="pulse">
-      <div className="pulse-head">
-        {given ? <span /> : <DateRangePicker value={own} onChange={setOwn} allDates />}
-        <span className="muted small">
-          {a === b ? fmtDay(a) : `${fmtDay(a)} to ${fmtDay(b)}`} · {people.length} {people.length === 1 ? 'person' : 'people'}
-        </span>
-      </div>
+      {/* the page's own filters hold the dates when it passes them in */}
+      {!given && (
+        <div className="pulse-head">
+          <span className="muted small">
+            {a === b ? fmtDay(a) : `${fmtDay(a)} to ${fmtDay(b)}`}
+            {people.length > 1 ? ` · ${people.length} people` : ''}
+          </span>
+          <DateRangePicker value={own} onChange={setOwn} allDates />
+        </div>
+      )}
 
       {!single && (
         <p className="pulse-story">
@@ -221,6 +225,7 @@ export function TeamPulse({ w, people, onOpen, single, range: given }: { w: Work
             <h4>
               <TrendingUp size={15} /> Ahead
             </h4>
+            {!top.length && <div className="muted small">No one has 3 or more tasks in these dates yet.</div>}
             {top.map((s, i) => (
               <button key={s.id} type="button" className="pulse-person" onClick={() => onOpen?.(s.id)}>
                 <span className="pulse-rank">{i + 1}</span>
