@@ -35,8 +35,9 @@ export function CoursesCatalogPage() {
   const navigate = useNavigate()
   const [tick, setTick] = useState(0)
   const [adding, setAdding] = useState(false)
-  const { membership } = useAuth()
-  const staff = isStaff(membership)
+  const { membership, can } = useAuth()
+  // create a course: staff, or a team given Courses → Add
+  const staff = isStaff(membership) || can('courses', 'add')
   // from a service page: /courses?open=<course id>
   const [params, setParams] = useSearchParams()
   useEffect(() => {
@@ -147,8 +148,8 @@ export function CoursesCatalogPage() {
 
 /** a course on the right: the services that open it, with their students and revenue; staff add / remove services (on TagMango) */
 function CourseDrawer({ tenantId, course, onClose, onChanged }: { tenantId: string; course: Course; onClose: () => void; onChanged: () => void }) {
-  const { membership } = useAuth()
-  const canEdit = isStaff(membership)
+  const { membership, can } = useAuth()
+  const canEdit = isStaff(membership) || can('courses', 'edit')
   const [svc, setSvc] = useState<Svc[] | null>(null)
   const [all, setAll] = useState<{ value: string; label: string }[]>([])
   const [busy, setBusy] = useState(false)

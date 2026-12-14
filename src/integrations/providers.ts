@@ -280,7 +280,7 @@ export const PROVIDERS: Provider[] = [
     description: 'Your Razorpay accounts’ payments, brought in every 5 minutes and matched to leads by phone / email. Add as many accounts as you use.',
     usedFor: 'Payments → Razorpay',
     multiple: true,
-    accountHint: 'e.g. Pride Creative Studio, Paid Podcast',
+    accountHint: 'e.g. Manifest Anything, Personal Branding',
     guide: [
       'Sign in at dashboard.razorpay.com. Pick Test or Live mode at the top (the keys differ).',
       'Account & Settings → API keys → Generate key (or Regenerate). Razorpay shows the Key ID and the Key Secret once — copy both into the boxes below.',
@@ -386,7 +386,7 @@ export const PROVIDERS: Provider[] = [
     description: 'Create Zoom meetings and webinars from meetings, the calendar and workflows, and pull attendance, Q&A and chat.',
     usedFor: 'Meetings, webinars, attendance and comments',
     multiple: true,
-    accountHint: 'e.g. Pride main, TVS webinars',
+    accountHint: 'e.g. Main account, Webinars',
     guide: [
       'Sign in at marketplace.zoom.us with the Zoom account’s owner or admin.',
       'Bottom left, click “Developers — Build on Zoom’s platform”. It opens the Created apps page. (Not there? Your Zoom role needs the “Server-to-Server OAuth app” permission: zoom.us → Admin → User Management → Roles → Advanced features.)',

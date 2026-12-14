@@ -75,6 +75,14 @@ import { BookingCalendarsPage } from '@/widgets/BookingCalendarsPage'
 import { WebinarDateWidgetsPage } from '@/widgets/WebinarDateWidgetsPage'
 import { EmbedPage } from '@/widgets/EmbedPage'
 import { AttendancePage } from '@/attendance/AttendancePage'
+import { HrSettingsPage } from '@/hr/HrSettingsPage'
+import { AttendanceReportPage } from '@/hr/AttendanceReportPage'
+import { HrStaffPage } from '@/hr/HrStaffPage'
+import { HolidaysPage } from '@/hr/HolidaysPage'
+import { LeavesPage } from '@/hr/LeavesPage'
+import { SummaryPage } from '@/hr/SummaryPage'
+import { SalaryPage } from '@/hr/SalaryPage'
+import { SalarySlipPage } from '@/hr/SalarySlipPage'
 import { ZoomWatchPage } from '@/pages/ZoomWatch'
 import { ServerListSwitch, InnerCirclePage } from '@/leads/ServerListPage'
 import { TagMangoLogsPage } from './integrations/TagMangoLogsPage'
@@ -126,6 +134,7 @@ export default function App() {
                 }
               />
               <Route path="/tm-invoice/:id" element={<TmInvoicePage />} />
+              <Route path="/hr/salary/:id/slip" element={<RequirePermission module="hr" action="salary"><SalarySlipPage /></RequirePermission>} />
               <Route
                 path="/bookings/:id/invoice"
                 element={
@@ -210,6 +219,14 @@ export default function App() {
                 />
                 <Route path="/meetings" element={<RequirePermission module="calendar"><MeetingsPage /></RequirePermission>} />
                 <Route path="/attendance" element={<RequirePermission area="attendance"><AttendancePage /></RequirePermission>} />
+                {/* HR & Payroll (as in Pride): each page by the team's access (Access Control → HR & Payroll) */}
+                <Route path="/hr/holidays" element={<RequirePermission module="hr" action="holidays_view"><HolidaysPage /></RequirePermission>} />
+                <Route path="/hr/leaves" element={<RequirePermission module="hr" action="leaves_view"><LeavesPage /></RequirePermission>} />
+                <Route path="/hr/summary" element={<RequirePermission module="hr" action="summary"><SummaryPage /></RequirePermission>} />
+                <Route path="/hr/attendance-report" element={<RequirePermission module="hr" action="attendance_report"><AttendanceReportPage /></RequirePermission>} />
+                <Route path="/hr/salary" element={<RequirePermission module="hr" action="salary"><SalaryPage /></RequirePermission>} />
+                <Route path="/hr/staff" element={<RequirePermission module="hr" action="staff"><HrStaffPage /></RequirePermission>} />
+                <Route path="/hr/settings" element={<RequirePermission module="hr" action="settings"><HrSettingsPage /></RequirePermission>} />
                 <Route
                   path="/funnels"
                   element={

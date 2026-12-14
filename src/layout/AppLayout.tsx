@@ -43,7 +43,7 @@ export function AppLayout() {
 
 function Shell() {
   const { pathname } = useLocation()
-  const { profile, user, can, scope, businesses, membership } = useAuth()
+  const { profile, user, can, scope, pageOn, businesses, membership, level } = useAuth()
   const tenant = useTenant()
   const term = useTerm()
   const [collapsed, setCollapsed] = useState(readCollapsed)
@@ -64,7 +64,7 @@ function Shell() {
   // onlyType: shown when that type of business is picked in the top bar, or when all businesses are shown
   const type = activeType(selected, sub)
   // a hidden page hides what's under it too ('/whatsapp' → '/whatsapp/chats')
-  const isHidden = (to: string) => hiddenPages.some((p) => to === p || to.startsWith(`${p}/`))
+  const isHidden = (to: string) => hiddenPages.some((p) => to === p || to.startsWith(`${p}/`)) || !pageOn(to)
   const shows = (i: NavItem) =>
     !isHidden(i.to) &&
     (!i.onlyType || !type || [i.onlyType].flat().includes(type)) &&
@@ -77,6 +77,7 @@ function Shell() {
       ...s,
       items: s.items
         .map((i) => (i.children ? { ...i, children: i.children.filter(shows) } : i))
+        .filter((i) => !i.ownerOnly || level <= 1)
         .filter((i) => (i.children ? i.children.length > 0 : shows(i))),
     }))
     .filter((s) => s.items.length > 0)

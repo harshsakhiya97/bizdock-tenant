@@ -1032,7 +1032,7 @@ function GenerateLinkFields({ d, ctx, set, disabled }: { d: Record<string, unkno
           id="cb-gl-url"
           className="input"
           rows={3}
-          placeholder="https://vsl.viralsakhiya.com/fdf-vsl?fname={full_name}&phone={phone}&email={email}"
+          placeholder="https://your-page.com/offer?fname={full_name}&phone={phone}&email={email}"
           value={url}
           onChange={(e) => set('url', e.target.value)}
           disabled={disabled}

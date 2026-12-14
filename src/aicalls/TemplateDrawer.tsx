@@ -141,7 +141,7 @@ export function TemplateDrawer({
               <Label htmlFor="at-name" required>
                 Name
               </Label>
-              <TextInput id="at-name" value={f.name} onChange={(e) => set('name', e.target.value)} placeholder="e.g. Pride lead qualifier" />
+              <TextInput id="at-name" value={f.name} onChange={(e) => set('name', e.target.value)} placeholder="e.g. Lead qualifier" />
             </div>
             <div>
               <Label htmlFor="at-kind">Type</Label>

@@ -21,7 +21,7 @@ export type Kra = {
   /** a lead's KRA (the role's lead gets these; its other people get the rest) */
   for_lead?: boolean
 }
-export type TaskStatus = 'open' | 'submitted' | 'verified' | 'sent_back'
+export type TaskStatus = 'open' | 'in_progress' | 'submitted' | 'verified' | 'sent_back'
 export type WorkTask = {
   id: string
   title: string
@@ -73,10 +73,11 @@ export type ApprovalRequest = {
 
 export const RATED_BY: Record<RatedBy, string> = { team_lead: 'Team lead', admin_hr: 'Admin / HR', owner: 'Owner', auto: 'Auto count' }
 export const TASK_STATUS: Record<TaskStatus, { label: string; badge: string }> = {
-  open: { label: 'Open', badge: 'badge-warning' },
-  submitted: { label: 'Waiting for review', badge: 'badge-info' },
+  open: { label: 'New', badge: 'badge-warning' },
+  in_progress: { label: 'In process', badge: 'badge-info' },
+  submitted: { label: 'Done', badge: 'badge-success' },
   verified: { label: 'Done', badge: 'badge-success' },
-  sent_back: { label: 'Sent back', badge: 'badge-danger' },
+  sent_back: { label: 'New', badge: 'badge-warning' },
 }
 export const SCORE_STATUS: Record<ScoreStatus, { label: string; badge: string }> = {
   draft: { label: 'Draft', badge: 'badge-muted' },
@@ -175,8 +176,8 @@ export async function loadTasks(tenantId: string, from: string) {
   return (data ?? []) as WorkTask[]
 }
 
-/** past its due date and not done (submitted or verified) */
-export const isOverdue = (t: Pick<WorkTask, 'status' | 'due_on'>) => (t.status === 'open' || t.status === 'sent_back') && t.due_on < today()
+/** past its due date and not done (New or In process) */
+export const isOverdue = (t: Pick<WorkTask, 'status' | 'due_on'>) => (t.status === 'open' || t.status === 'in_progress' || t.status === 'sent_back') && t.due_on < today()
 
 /** proof files: private bucket, path <tenant>/<task>/<time>-<name> */
 export async function uploadProof(tenantId: string, taskId: string, file: File) {

@@ -213,11 +213,11 @@ function CompanyDrawer({ company, nextOrder, onClose, onSaved }: { company: Bill
               <Label htmlFor="co-name" required>
                 Short name
               </Label>
-              <TextInput id="co-name" placeholder="e.g. Pride" value={f.name} onChange={(e) => set('name', e.target.value)} />
+              <TextInput id="co-name" placeholder="e.g. Manifest Anything" value={f.name} onChange={(e) => set('name', e.target.value)} />
             </div>
             <div>
               <Label htmlFor="co-legal">Name on invoice</Label>
-              <TextInput id="co-legal" placeholder="e.g. Pride Educare India Pvt. Ltd" value={f.legal_name} onChange={(e) => set('legal_name', e.target.value)} />
+              <TextInput id="co-legal" placeholder="e.g. the company’s registered name" value={f.legal_name} onChange={(e) => set('legal_name', e.target.value)} />
             </div>
             <div className="span-2">
               <Label htmlFor="co-addr">Address</Label>
@@ -281,7 +281,7 @@ function CompanyDrawer({ company, nextOrder, onClose, onSaved }: { company: Bill
           <div className="form-grid">
             <div>
               <Label htmlFor="co-fmt">Number format</Label>
-              <input ref={fmtRef} id="co-fmt" className="input" placeholder="e.g. {N}/pride/{FY}" value={f.number_format} onChange={(e) => set('number_format', e.target.value)} />
+              <input ref={fmtRef} id="co-fmt" className="input" placeholder="e.g. {N}/ma/{FY}" value={f.number_format} onChange={(e) => set('number_format', e.target.value)} />
               <Select className="input input-sm" style={{ marginTop: 6 }} aria-label="Insert a field" value="" onChange={(e) => e.target.value && insertToken(e.target.value)}>
                 <option value="">Insert a field…</option>
                 <option value="{N}">Number ({next})</option>
@@ -301,7 +301,7 @@ function CompanyDrawer({ company, nextOrder, onClose, onSaved }: { company: Bill
             </div>
             <div className="span-2">
               <Hint>
-                Type the fixed parts (like / or -) and insert the fields where you want them. E.g. Number, “/pride/”, Financial year → 8/pride/26-27, or just Number → 58. Change the next number to
+                Type the fixed parts (like / or -) and insert the fields where you want them. E.g. Number, “/ma/”, Financial year → 8/ma/26-27, or just Number → 58. Change the next number to
                 continue from another series.
               </Hint>
             </div>

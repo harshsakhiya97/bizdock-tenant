@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { groupOf } from '@/layout/nav'
 import type { Session } from '@supabase/supabase-js'
 import { db } from '@/lib/supabase'
 import { useTenant } from '@/tenant/useTenant'
@@ -40,7 +41,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const ask = () =>
         db()
           .from('tenant_members')
-          .select('id, all_businesses, is_support, can_add_purchases, permissions, roles(name, permissions, is_system, level, is_admin)')
+          .select('id, all_businesses, is_support, can_add_purchases, permissions, roles(name, permissions, is_system, level, is_admin, biz_permissions)')
           .eq('tenant_id', tenant.id)
           .eq('user_id', userId)
           .eq('status', 'active')
@@ -113,26 +114,49 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => sub.subscription.unsubscribe()
   }, [loadUser])
 
+  // the business picked in the top bar: a team's access can differ per business (roles.biz_permissions)
+  const [activeBiz, setActiveBiz] = useState<string | null>(null)
+  const setActiveBusiness = useCallback((id: string | null) => setActiveBiz(id), [])
+  /** this person's access: their own (set for them), else their team's for the picked business, else their team's */
+  const perms = useMemo(() => {
+    if (!membership) return null
+    const own = membership.permissions
+    if (own && !(own as Record<string, unknown>)._merged) return own
+    const biz = activeBiz ? membership.role.biz_permissions?.[activeBiz] : undefined
+    return own ?? biz ?? membership.role.permissions
+  }, [membership, activeBiz])
+
   const can = useCallback(
     (module: string, action: PermissionAction) => {
       if (!membership) return false
       // Tech Support Team, system roles and the Owner (level 1) can do everything
       if (membership.is_support || membership.role.is_system || membership.role.level <= 1) return true
-      const p = membership.permissions ?? membership.role.permissions
+      const p = perms
       if (action !== 'view' && p?.mode?.view_only) return false
       return Boolean(p?.[module]?.[action])
     },
-    [membership],
+    [membership, perms],
+  )
+  const pageOn = useCallback(
+    (to: string) => {
+      if (!membership) return false
+      if (membership.is_support || membership.role.is_system || membership.role.level <= 1) return true
+      // the page, and its group in the menu (Courses → Services / Courses)
+      const pages = perms?.pages as Record<string, boolean> | undefined
+      const g = groupOf(to)
+      return pages?.[to] !== false && (!g || pages?.[g] !== false)
+    },
+    [membership, perms],
   )
 
   const scope = useCallback(
     (area: string) => {
       if (!membership) return 'none' as const
       if (membership.is_support || membership.role.is_system || membership.role.level <= 1) return 'all' as const
-      const p = membership.permissions ?? membership.role.permissions
+      const p = perms
       return (p?.scope?.[area] as 'all' | 'team' | 'own' | 'none' | undefined) ?? 'none'
     },
-    [membership],
+    [membership, perms],
   )
 
   const typeName = useCallback((code: string | null | undefined) => (code ? businessTypes.find((t) => t.code === typeCode(code))?.name ?? code : ''), [businessTypes])
@@ -151,12 +175,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       refreshProfile: () => loadUser(session),
       can,
       scope,
+      pageOn,
+      setActiveBusiness,
       level: membership ? (membership.is_support ? 0 : membership.role.level) : Number.MAX_SAFE_INTEGER,
       signOut: async () => {
         await db().auth.signOut()
       },
     }),
-    [session, profile, membership, businesses, businessTypes, typeName, loading, accessError, loadUser, can, scope],
+    [session, profile, membership, businesses, businessTypes, typeName, loading, accessError, loadUser, can, scope, pageOn, setActiveBusiness],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

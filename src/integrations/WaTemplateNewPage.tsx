@@ -374,7 +374,7 @@ export function WaTemplateNewPage() {
             </b>
             <p className="muted small">Good for a disclaimer or a short sign-off.</p>
             <div className="counted">
-              <TextInput placeholder="e.g. Viral Studios · Reply STOP to opt out" maxLength={60} value={footer} onChange={(e) => setFooter(e.target.value)} />
+              <TextInput placeholder="e.g. Manifest Anything · Reply STOP to opt out" maxLength={60} value={footer} onChange={(e) => setFooter(e.target.value)} />
               <span>{footer.length}/60</span>
             </div>
           </section>

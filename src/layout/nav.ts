@@ -1,4 +1,4 @@
-import { CalendarX2, LineChart, Sparkle, Sprout, BookOpen, Library, Package, ShoppingBag, Link2, Presentation, Crown, Award, ClipboardCheck, FileCheck2, Gauge, Target, BarChart3, BadgeIndianRupee, Zap, Blocks, GraduationCap, TrendingUp, Wallet, Building2, CalendarCheck, CalendarClock, Clock3, Contact, CreditCard, Database, FileText, Handshake, LayoutGrid, Megaphone, MessageCircle, MessageSquareText, MessagesSquare, Network, PackageCheck, Phone, PhoneCall, PhoneOutgoing, Plug, ScrollText, ShieldCheck, Sparkles, Sun, User, Users, Users2, Workflow, Repeat, Share2, type LucideIcon } from 'lucide-react'
+import { Banknote, Briefcase, CalendarOff, ClipboardList, IdCard, PartyPopper, Settings2, CalendarX2, LineChart, Sparkle, Sprout, BookOpen, Library, Package, ShoppingBag, Link2, Presentation, Crown, Award, ClipboardCheck, FileCheck2, Gauge, Target, BarChart3, BadgeIndianRupee, Zap, Blocks, GraduationCap, TrendingUp, Wallet, Building2, CalendarCheck, CalendarClock, Clock3, Contact, CreditCard, Database, FileText, Handshake, LayoutGrid, Megaphone, MessageCircle, MessageSquareText, MessagesSquare, Network, PackageCheck, Phone, PhoneCall, PhoneOutgoing, Plug, ScrollText, ShieldCheck, Sparkles, Sun, User, Users, Users2, Workflow, Repeat, Share2, type LucideIcon } from 'lucide-react'
 import { type SubBusinessType } from '@/auth/auth-context'
 
 /** `module` (+ `action`, default view): only shown to people with that permission */
@@ -20,6 +20,8 @@ export type NavItem = {
   optIn?: boolean
   /** only the Owner, Admin / HR and our support team */
   staffOnly?: boolean
+  /** only the Owner and our support team (HR & Payroll, as in Pride) */
+  ownerOnly?: boolean
   /** an accordion: these open under it (it shows when one of them does) */
   children?: NavItem[]
 }
@@ -115,8 +117,8 @@ export const navSections: { title: string; /** no heading shown in the side menu
         label: 'Courses',
         icon: Library,
         children: [
-          { to: '/services', label: 'Services', icon: Package, area: 'leads', optIn: true },
-          { to: '/courses', label: 'Courses', icon: BookOpen, area: 'leads', optIn: true },
+          { to: '/services', label: 'Services', icon: Package, optIn: true },
+          { to: '/courses', label: 'Courses', icon: BookOpen, optIn: true },
         ],
       },
       { to: '/inner-circle', label: 'Inner Circle', icon: Crown, area: 'leads', optIn: true },
@@ -169,6 +171,21 @@ export const navSections: { title: string; /** no heading shown in the side menu
     hideTitle: true,
     items: [
       { to: '/attendance', label: 'Attendance', icon: Clock3, area: 'attendance' },
+      {
+        // HR & Payroll (as in Pride): each page by the team's access (Owner, Administration / HR and support to start)
+        to: '/hr',
+        label: 'HR & Payroll',
+        icon: Briefcase,
+        children: [
+          { to: '/hr/holidays', label: 'Holidays', icon: PartyPopper, module: 'hr', action: 'holidays_view' },
+          { to: '/hr/leaves', label: 'Leave requests', icon: CalendarOff, module: 'hr', action: 'leaves_view' },
+          { to: '/hr/summary', label: 'Monthly summary', icon: ClipboardList, module: 'hr', action: 'summary' },
+          { to: '/hr/attendance-report', label: 'Attendance report', icon: ClipboardCheck, module: 'hr', action: 'attendance_report' },
+          { to: '/hr/salary', label: 'Salary', icon: Banknote, module: 'hr', action: 'salary' },
+          { to: '/hr/staff', label: 'Staff details', icon: IdCard, module: 'hr', action: 'staff' },
+          { to: '/hr/settings', label: 'HR settings', icon: Settings2, module: 'hr', action: 'settings' },
+        ],
+      },
     ],
   },
   {
@@ -189,6 +206,9 @@ export const navSections: { title: string; /** no heading shown in the side menu
   },
 ]
 
+/** a menu page's group (its accordion in the menu), e.g. '/services' → '/course-catalog' */
+export const groupOf = (to: string) => navSections.flatMap((s) => s.items).find((i) => i.children?.some((c) => c.to === to))?.to ?? null
+
 /** A workspace look with its own menu: the sections and the pages in them, by path (from navSections; a group keeps its sub-pages).
  *  Pages not listed don't show in that look's menu. */
 export type LayoutItem = string | { to: string; label?: string; icon?: LucideIcon }
@@ -197,7 +217,7 @@ export const menuLayouts: Record<string, { title: string; items: LayoutItem[] }[
     { title: 'Overview', items: ['/dashboard', '/my-day', { to: '/meetings', label: 'Calendar' }, '/mgmt', '/social-media'] },
     { title: 'Students', items: ['/leads', '/customers', '/inner-circle', '/subscriptions', '/access-review', '/course-reports', '/webinars', '/consultations', '/follow-ups'] },
     { title: 'Billing', items: [{ to: '/tm-payments', label: 'Invoices', icon: FileText }, '/tm-payment-rows', '/all-purchases', '/affiliate-links', { to: '/payments/logs', label: 'Razorpay' }] },
-    { title: 'Team', items: [{ to: '/performance', label: 'Performance' }, '/team-members', '/tasks', '/requests', '/attendance'] },
+    { title: 'Team', items: [{ to: '/performance', label: 'Performance' }, '/team-members', '/tasks', '/requests', '/attendance', '/hr'] },
     // Automation as in Pride: Funnels and Workflows under it
     { title: 'Growth', items: ['/automation', '/whatsapp', '/ai-calling', '/course-catalog'] },
     // Teams & Roles and Access Control are inside Team Members (Teams button, role settings → Access)
@@ -209,7 +229,7 @@ export const menuLayouts: Record<string, { title: string; items: LayoutItem[] }[
     { title: 'Students', items: ['/leads', '/customers', '/inner-circle', '/subscriptions', '/access-review', '/course-reports', '/webinars', '/consultations', '/follow-ups'] },
     { title: 'Billing', items: [{ to: '/tm-payments', label: 'Invoices', icon: FileText }, '/tm-payment-rows', '/all-purchases', '/affiliate-links', { to: '/payments/logs', label: 'Razorpay' }] },
     { title: 'Personal Branding', items: [{ to: '/booking-list', label: 'Podcasts' }, { to: '/invoices', label: 'Podcast invoices' }, { to: '/invoice-payments', label: 'Podcast payments' }] },
-    { title: 'Team', items: [{ to: '/performance', label: 'Performance' }, '/team-members', '/tasks', '/requests', '/attendance'] },
+    { title: 'Team', items: [{ to: '/performance', label: 'Performance' }, '/team-members', '/tasks', '/requests', '/attendance', '/hr'] },
     { title: 'Growth', items: ['/automation', '/whatsapp', '/ai-calling', '/course-catalog'] },
     { title: 'Settings', items: ['/masters', '/integrations'] },
   ],
@@ -218,7 +238,7 @@ export const menuLayouts: Record<string, { title: string; items: LayoutItem[] }[
     { title: 'Overview', items: ['/dashboard', '/my-day', { to: '/meetings', label: 'Calendar' }] },
     { title: 'Leads', items: ['/leads', '/customers', '/follow-ups'] },
     { title: 'Billing', items: [{ to: '/booking-list', label: 'Podcasts' }, '/invoices', '/invoice-payments'] },
-    { title: 'Team', items: [{ to: '/performance', label: 'Performance' }, '/team-members', '/tasks', '/requests', '/attendance'] },
+    { title: 'Team', items: [{ to: '/performance', label: 'Performance' }, '/team-members', '/tasks', '/requests', '/attendance', '/hr'] },
     { title: 'Growth', items: ['/automation', '/whatsapp', '/ai-calling'] },
     { title: 'Settings', items: ['/masters', '/integrations'] },
   ],
@@ -289,6 +309,13 @@ export const pageMeta: Record<string, { title: string; crumb: string; icon: Luci
   '/bookings': { title: 'Studio Schedule', crumb: 'Slots & bookings', icon: CalendarCheck },
   '/meetings': { title: 'My Calendar', crumb: 'Meetings & webinars', icon: Handshake },
   '/attendance': { title: 'Attendance', crumb: 'Check in & discipline', icon: Clock3 },
+  '/hr/staff': { title: 'HR & Payroll', crumb: 'Staff details', icon: IdCard },
+  '/hr/holidays': { title: 'HR & Payroll', crumb: 'Holidays', icon: PartyPopper },
+  '/hr/leaves': { title: 'HR & Payroll', crumb: 'Leave requests', icon: CalendarOff },
+  '/hr/summary': { title: 'HR & Payroll', crumb: 'Monthly summary', icon: ClipboardList },
+  '/hr/attendance-report': { title: 'HR & Payroll', crumb: 'Attendance report', icon: ClipboardCheck },
+  '/hr/salary': { title: 'HR & Payroll', crumb: 'Salary', icon: Banknote },
+  '/hr/settings': { title: 'HR & Payroll', crumb: 'HR settings', icon: Settings2 },
   '/masters': { title: 'Masters', crumb: 'Lists & settings', icon: Database },
   '/widgets': { title: 'Widgets', crumb: 'Overview', icon: Blocks },
   '/leads': { title: 'Leads', crumb: 'Pipeline', icon: Users },

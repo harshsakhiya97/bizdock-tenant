@@ -20,7 +20,7 @@ export function OverdueBadge() {
       .from('work_tasks')
       .select('assigned_to')
       .eq('tenant_id', tenant.id)
-      .in('status', ['open', 'sent_back'])
+      .in('status', ['open', 'in_progress', 'sent_back'])
       .lt('due_on', today())
       .limit(5000)
       .then(({ data }) => !off && setRows((data ?? []).map((r) => r.assigned_to as string)))

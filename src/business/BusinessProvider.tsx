@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useAuth } from '@/auth/useAuth'
 import { useTenant } from '@/tenant/useTenant'
 import { BusinessContext } from './business-context'
@@ -25,7 +25,7 @@ function store(key: string, v: string | null) {
 /** Remembers which business (or "All businesses") is selected in the top bar. */
 export function BusinessProvider({ children }: { children: ReactNode }) {
   const tenant = useTenant()
-  const { businesses } = useAuth()
+  const { businesses, setActiveBusiness } = useAuth()
   const key = storageKey(tenant.id)
   const skey = subKey(tenant.id)
   const [selectedId, setSelectedId] = useState<string | null>(() => readStored(key))
@@ -57,6 +57,9 @@ export function BusinessProvider({ children }: { children: ReactNode }) {
     (businessId: string | null | undefined, _rowSub?: string | null) => !selected || businessId === selected.id,
     [selected],
   )
+
+  // access follows the picked business (a team's access can differ per business)
+  useEffect(() => setActiveBusiness(selected?.id ?? null), [selected?.id, setActiveBusiness])
 
   const value = useMemo(() => ({ selected, sub, select, inScope, canSeeAll, switches }), [selected, select, inScope, canSeeAll, switches])
   return <BusinessContext.Provider value={value}>{children}</BusinessContext.Provider>
