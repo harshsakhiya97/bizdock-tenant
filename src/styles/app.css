@@ -2719,3 +2719,6 @@ tr.is-past td { opacity: .65; }
 .zoom-busy { display: flex; flex-direction: column; gap: 2px; margin-top: 8px; padding: 9px 11px; border-radius: var(--radius-sm); background: var(--warning-soft); color: var(--warning); font-size: 13px; line-height: 1.4; }
 .zoom-busy span { color: var(--text); }
 .zoom-busy small { color: var(--text-muted); }
+/* System Connections: a settings panel in parts (e.g. Social media tracker: YouTube, Instagram, Facebook) */
+.int-section { display: flex; flex-direction: column; gap: 10px; padding-top: 14px; border-top: 1px solid var(--line); }
+.int-section-head b { font-size: 14px; }

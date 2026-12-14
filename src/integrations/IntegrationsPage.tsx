@@ -30,6 +30,7 @@ import {
   watiPrompt,
   zoomKeysPrompt,
   type Provider,
+  type ProviderField,
   type WhatsAppVendor,
 } from './providers'
 import { Flash } from '@/components/Flash'
@@ -1037,6 +1038,47 @@ function ConnectDrawer({
         () => setHookUrl(null),
       )
   }, [provider.id, vendor, tenant.id])
+  /** one setting's box (label, input, hint) */
+  const fieldBox = (f: ProviderField) => (
+            <div key={f.key}>
+              <Label htmlFor={`int-${f.key}`} required={f.required && !(f.secret && existing?.config[f.key])}>
+                {f.label}
+              </Label>
+              {provider.id === 'hellorix' && f.key !== 'api_key' ? (
+                <HxField f={f.key} value={values[f.key] ?? ''} opts={hxOpts} msg={hxMsg} onChange={(v) => setValues((s) => ({ ...s, [f.key]: v }))} />
+              ) : (provider.id === 'gemini' || provider.id === 'claude') && f.key === 'model' ? (
+                <SearchSelect
+                  id={`int-${f.key}`}
+                  value={values[f.key] || null}
+                  disabled={!gModels?.length}
+                  placeholder={gModels?.length ? 'Select a model' : gModelsMsg}
+                  searchPlaceholder="Search models…"
+                  options={(gModels ?? []).map((m) => ({ value: m.id, label: m.name === m.id ? m.id : `${m.name} (${m.id})` }))}
+                  onChange={(v) => setValues({ ...values, [f.key]: v ?? '' })}
+                />
+              ) : f.options ? (
+                <Select id={`int-${f.key}`} value={values[f.key]} onChange={(e) => setValues({ ...values, [f.key]: e.target.value })}>
+                  {f.options.map((o) => (
+                    <option key={o}>{o}</option>
+                  ))}
+                </Select>
+              ) : (
+                <>
+                  {f.secret && existing && <SavedKey integrationId={existing.id} field={f.key} masked={existing.config[f.key]} />}
+                  <TextInput
+                    id={`int-${f.key}`}
+                    type={f.secret ? 'password' : 'text'}
+                    autoComplete="off"
+                    placeholder={f.secret && existing?.config[f.key] ? 'Saved — paste a new one to replace it' : f.placeholder}
+                    value={values[f.key]}
+                    onChange={(e) => setValues({ ...values, [f.key]: e.target.value })}
+                  />
+                </>
+              )}
+              {f.hint && <Hint>{f.hint}</Hint>}
+            </div>
+  )
+
   return (
     <Drawer
       open
@@ -1183,46 +1225,26 @@ function ConnectDrawer({
             <Hint>Your own name for this account, to tell several apart.</Hint>
           </div>
         )}
-        {showForm &&
-          provider.fields.map((f) => (
-            <div key={f.key}>
-              <Label htmlFor={`int-${f.key}`} required={f.required && !(f.secret && existing?.config[f.key])}>
-                {f.label}
-              </Label>
-              {provider.id === 'hellorix' && f.key !== 'api_key' ? (
-                <HxField f={f.key} value={values[f.key] ?? ''} opts={hxOpts} msg={hxMsg} onChange={(v) => setValues((s) => ({ ...s, [f.key]: v }))} />
-              ) : (provider.id === 'gemini' || provider.id === 'claude') && f.key === 'model' ? (
-                <SearchSelect
-                  id={`int-${f.key}`}
-                  value={values[f.key] || null}
-                  disabled={!gModels?.length}
-                  placeholder={gModels?.length ? 'Select a model' : gModelsMsg}
-                  searchPlaceholder="Search models…"
-                  options={(gModels ?? []).map((m) => ({ value: m.id, label: m.name === m.id ? m.id : `${m.name} (${m.id})` }))}
-                  onChange={(v) => setValues({ ...values, [f.key]: v ?? '' })}
-                />
-              ) : f.options ? (
-                <Select id={`int-${f.key}`} value={values[f.key]} onChange={(e) => setValues({ ...values, [f.key]: e.target.value })}>
-                  {f.options.map((o) => (
-                    <option key={o}>{o}</option>
-                  ))}
-                </Select>
-              ) : (
-                <>
-                  {f.secret && existing && <SavedKey integrationId={existing.id} field={f.key} masked={existing.config[f.key]} />}
-                  <TextInput
-                    id={`int-${f.key}`}
-                    type={f.secret ? 'password' : 'text'}
-                    autoComplete="off"
-                    placeholder={f.secret && existing?.config[f.key] ? 'Saved — paste a new one to replace it' : f.placeholder}
-                    value={values[f.key]}
-                    onChange={(e) => setValues({ ...values, [f.key]: e.target.value })}
-                  />
-                </>
-              )}
-              {f.hint && <Hint>{f.hint}</Hint>}
-            </div>
-          ))}
+        {showForm && provider.sections
+          ? provider.sections.map((sec) => (
+              <div key={sec.title} className="int-section">
+                <div className="int-section-head">
+                  <b>{sec.title}</b>
+                  {sec.about && <div className="muted small">{sec.about}</div>}
+                </div>
+                {sec.steps.length > 0 && (
+                  <div className="int-guide">
+                    <ol>
+                      {sec.steps.map((st, i) => (
+                        <li key={i}>{st}</li>
+                      ))}
+                    </ol>
+                  </div>
+                )}
+                {provider.fields.filter((f) => sec.keys.includes(f.key)).map(fieldBox)}
+              </div>
+            ))
+          : showForm && provider.fields.map(fieldBox)}
         {showForm && existing && provider.id === 'whatsapp' && (vendor === 'wati' || vendor === 'interakt') && <WaWebhookBox vendor={vendor} />}
         {showForm && existing && (
           <div className="muted small row" style={{ gap: 6 }}>
