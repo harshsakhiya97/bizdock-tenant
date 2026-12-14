@@ -11,6 +11,7 @@ import { AutoScoreDrawer, AutoScorecards, monthEnd } from './AutoScorecards'
 import { autoScore, DONE } from './autoScore'
 import { TeamDashboardPage } from './TeamDashboardPage'
 import { TeamPulse } from './TeamPulse'
+import { DueDateGroups } from './taskParts'
 import { AddOnDrawer } from './TasksPage'
 import { useWork } from './useWork'
 
@@ -119,8 +120,11 @@ export function MyPerformance() {
               {!open_.length ? (
                 <Empty icon={CheckCircle2}>All done.</Empty>
               ) : (
+                <DueDateGroups
+                  tasks={open_}
+                  render={(list) => (
                 <div className="perf-tasks">
-                  {open_.slice(0, 12).map((t) => {
+                  {list.map((t) => {
                     const o = isOverdue(t)
                     return (
                       <div key={t.id} className={`perf-task${o ? ' is-overdue' : ''}`}>
@@ -134,8 +138,9 @@ export function MyPerformance() {
                       </div>
                     )
                   })}
-                  {open_.length > 12 && <p className="muted small">+ {open_.length - 12} more on the Tasks page</p>}
                 </div>
+                  )}
+                />
               )}
             </section>
             <div className="perf-side">
