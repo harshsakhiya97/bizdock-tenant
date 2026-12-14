@@ -23,7 +23,7 @@ export const monthEnd = (m: string) => {
 /**
  * Scorecards, worked out by themselves from tasks: a task marked done counts at once, no rating and no draft.
  * Who is top and who is lowest this month (and why, in a few words), then everyone ranked. Click a person for the breakdown.
- * People shown are the ones this user may see (Owner and Admin / HR: everyone; a team lead: their teams; others: themselves).
+ * People shown: Owner and Admin / HR see everyone; a team lead sees the people they lead; a member sees their own team.
  */
 export function AutoScorecards({ w }: { w: Work }) {
   const tenant = useTenant()
@@ -46,15 +46,21 @@ export function AutoScorecards({ w }: { w: Work }) {
     }
   }, [tenant.id, from, to])
 
+  // Owner and Admin / HR: everyone; a team lead: the people they lead; a member: everyone in their own team(s)
+  const people = useMemo(() => {
+    if (w.isOwner || w.inHr || w.isLead || !w.me) return w.scope
+    const mine = new Set(w.teamsOf(w.me))
+    return (w.members ?? []).filter((m) => !m.is_support && (m.id === w.me || w.teamsOf(m.id).some((t) => mine.has(t))))
+  }, [w])
   const rows = useMemo(
     () =>
-      w.scope
+      people
         .map((p) => {
           const team = w.homeTeam(p.id)
           return { p, team: team ? (w.teamName.get(team) ?? '') : '', s: autoScore(tasks ?? [], p.id, from, to, w.kras, w.krasOf(p.id, to)) }
         })
         .sort((a, b) => (b.s.total ?? -1) - (a.s.total ?? -1) || b.s.done - a.s.done || a.p.name.localeCompare(b.p.name)),
-    [w, tasks, from, to],
+    [w, people, tasks, from, to],
   )
 
   if (error) return <div className="alert alert-error">{error}</div>
