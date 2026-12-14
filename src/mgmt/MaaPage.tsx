@@ -71,6 +71,20 @@ export function MaaPage() {
   const ssb0 = useRpc<{ batches: { batch: number; close: string | null; participants: number; academy: number }[] }>('mgmt_batches', { p_prog: 'ss' }, [])
   // Inner Circle members with free access count as Sampann Sadhana participants (same as the Sampann Sadhana report)
   const ssic = useRpc<{ batch: number; free: number; free_maa: number }[]>('mgmt_ss_ic', {}, [])
+  // active members who have never registered in any Sampann Sadhana batch
+  const ssma = useRpc<{ maa: number; never_ss: number }>('mgmt_ss_academy', {}, [])
+  const neverSsCard = () =>
+    ssma.data ? (
+      <StatCard
+        className="mg-stat-left"
+        icon={Sparkles}
+        tone="warning"
+        value={n(ssma.data.never_ss)}
+        label="Never joined a Sampann Sadhana batch"
+        hint={`of ${n(ssma.data.maa)} active Academy members (${pct(ssma.data.never_ss, ssma.data.maa)}%)`}
+        onClick={() => people.open({ title: 'Active Academy members who never joined a Sampann Sadhana batch', kind: 'push', b: 'maa_never_ss', dateLabel: 'Date' })}
+      />
+    ) : null
   const ssb = {
     data: ssb0.data
       ? {
@@ -273,6 +287,11 @@ export function MaaPage() {
                       }))}
                     />
                   </CeoBlock>
+                  {ssma.data && (
+                    <CeoBlock title="Academy members and Sampann Sadhana">
+                      <div className="stat-grid">{neverSsCard()}</div>
+                    </CeoBlock>
+                  )}
                   <CeoNumbers
                     groups={[
                       {
@@ -361,6 +380,12 @@ export function MaaPage() {
                 ]}
               />
             </Panel>
+
+            {ssma.data && (
+              <Panel title="Sampann Sadhana" hint="Active Academy members who have never registered in a Sampann Sadhana batch">
+                <div className="stat-grid">{neverSsCard()}</div>
+              </Panel>
+            )}
 
             <Panel title="Renewals" hint="Members whose first 12 months are over, and who ends next">
               <div className="stat-grid">

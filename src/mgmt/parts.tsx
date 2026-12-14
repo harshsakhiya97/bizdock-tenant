@@ -25,7 +25,7 @@ export const monthName = (m: string) => new Date(`${m}-01T00:00:00`).toLocaleDat
 export const change = (a: number, b: number) => (b ? Math.round(((a - b) / b) * 100) : 0)
 
 /** report functions the server keeps ready (public.mgmt_report) */
-const CACHED = ['mgmt_batches', 'mgmt_maa', 'mgmt_ic', 'mgmt_renewals', 'mgmt_growth', 'mgmt_product', 'mgmt_group', 'mgmt_x_batches', 'mgmt_x_maa', 'mgmt_x_ic', 'mgmt_x_renewals', 'mgmt_x_growth', 'mgmt_x_product', 'mgmt_x_group', 'mgmt_leads', 'mgmt_mog_after']
+const CACHED = ['mgmt_batches', 'mgmt_maa', 'mgmt_ic', 'mgmt_renewals', 'mgmt_growth', 'mgmt_product', 'mgmt_group', 'mgmt_x_batches', 'mgmt_x_maa', 'mgmt_x_ic', 'mgmt_x_renewals', 'mgmt_x_growth', 'mgmt_x_product', 'mgmt_x_group', 'mgmt_leads', 'mgmt_mog_after', 'mgmt_ss_academy', 'mgmt_prices', 'mgmt_ss_ic', 'mgmt_mog_ss', 'mgmt_membership']
 
 export function useRpc<T>(fn: string, args: Record<string, unknown>, deps: unknown[]) {
   const tenant = useTenant()
@@ -110,7 +110,7 @@ export function Bars({ bars, height = 180, legend, money }: { bars: Bar[]; heigh
           const total = b.parts.reduce((s, p) => s + p.value, 0)
           return (
             <div
-              key={b.label}
+              key={`${i}-${b.label}`}
               // the tooltip opens inwards at the two ends, so it never sticks out of the chart
               className={['mg-bar', b.onClick && 'is-clickable', i < 2 && 'tip-left', i >= bars.length - 2 && i >= 2 && 'tip-right'].filter(Boolean).join(' ')}
               onClick={b.onClick}
@@ -266,12 +266,13 @@ export function usePeople() {
           ))}
         </div>
       ) : undefined
-    setShow({ title: `${q.title} · loading…`, rows: [], cols: [], head })
-    // all of them: the server sends at most 1,000 rows a call, so read page by page
+    setShow({ title: q.title, rows: [], cols: [], head, loading: true })
+    // the server keeps each list once opened (refreshed after changes), so the next open is quick.
+    // All of them: the server sends at most 1,000 rows a call, so read page by page
     const rows: Person[] = []
     for (let from = 0; ; from += 1000) {
       const { data, error } = await db()
-        .rpc('mgmt_report_people', { p_tenant: tenant.id, p_kind: q.kind, p_a: q.a ?? null, p_b: q.b ?? null, p_from: q.from ?? null, p_to: q.to ?? null })
+        .rpc('mgmt_report_people_fast', { p_tenant: tenant.id, p_kind: q.kind, p_a: q.a ?? null, p_b: q.b ?? null, p_from: q.from ?? null, p_to: q.to ?? null })
         .range(from, from + 999)
       if (mine !== seq.current) return
       if (error) {

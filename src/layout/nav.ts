@@ -266,7 +266,7 @@ export const pageMeta: Record<string, { title: string; crumb: string; icon: Luci
   '/requests': { title: 'Requests', crumb: 'Purchases, refunds & approvals', icon: FileCheck2 },
   '/scorecards': { title: 'Scorecards', crumb: 'Monthly KPI scores', icon: Award },
   '/kra-setup': { title: 'Roles & KRAs', crumb: 'Roles, KRAs, weights & versions', icon: Target },
-  '/performance': { title: 'Performance', crumb: 'Tasks, KPI scores, scorecards & follow-ups', icon: TrendingUp },
+  '/performance': { title: 'Performance', crumb: 'My work, my team and scorecards', icon: TrendingUp },
   '/webinars': { title: 'Webinars', crumb: 'Webinars & their dates', icon: Presentation },
   '/consultations': { title: '1-1 Consultations', crumb: 'Meetings with leads', icon: Handshake },
   '/tm-payment-rows': { title: 'Payments', crumb: 'Payments received', icon: Wallet },

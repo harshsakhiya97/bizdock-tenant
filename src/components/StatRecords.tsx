@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { Loader2 } from 'lucide-react'
 import { Modal } from './Modal'
 import { Empty, Paged } from './ui'
 
@@ -6,7 +7,7 @@ import { Empty, Paged } from './ui'
 export type StatCol<T> = { label: string; num?: boolean; render: (r: T) => ReactNode }
 
 /** a stat card's records: what the number counts, in a modal (20 a page) */
-export type StatShow<T> = { title: string; rows: T[]; cols: StatCol<T>[]; foot?: ReactNode; /** shown above the list */ head?: ReactNode }
+export type StatShow<T> = { title: string; rows: T[]; cols: StatCol<T>[]; foot?: ReactNode; /** shown above the list */ head?: ReactNode; /** the list is still coming: a spinner, not "Nothing here" */ loading?: boolean }
 
 export function StatRecords<T>({
   show,
@@ -22,9 +23,13 @@ export function StatRecords<T>({
 }) {
   if (!show) return null
   return (
-    <Modal open onClose={onClose} width={900} title={`${show.title} · ${show.rows.length}`}>
+    <Modal open onClose={onClose} width={900} title={show.loading ? show.title : `${show.title} · ${show.rows.length}`}>
       {show.head && <div style={{ marginBottom: 12 }}>{show.head}</div>}
-      {!show.rows.length ? (
+      {show.loading ? (
+        <div className="muted" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, padding: '40px 0' }}>
+          <Loader2 size={18} className="spin" /> Loading the list…
+        </div>
+      ) : !show.rows.length ? (
         <Empty>Nothing here.</Empty>
       ) : (
         <Paged rows={show.rows} reset={[show.title]}>

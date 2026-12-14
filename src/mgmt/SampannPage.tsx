@@ -96,6 +96,29 @@ function BatchProgramPage({ prog }: { prog: BatchProg }) {
     people.open({ title: `Magic of Gratitude · ${who === 'new' ? 'MoG was their first purchase · ' : ''}${t}`, kind: 'mga', a: who, b, dateLabel: 'Last bought', count })
   // Sampann Sadhana only: Inner Circle members who had Inner Circle when the batch started (Inner Circle gives the batches free on TagMango)
   const sic = useRpc<{ batch: number; ic: number; free: number; paid: number; linked: boolean | null; free_maa: number }[]>(prog === 'ss' ? 'mgmt_ss_ic' : '', {}, [prog])
+  // Sampann Sadhana only: today's active Academy (MAA) members, and how many of them registered in each batch
+  const sma = useRpc<{ maa: number; never_ss: number; batches: { batch: number; took: number }[] }>(prog === 'ss' ? 'mgmt_ss_academy' : '', {}, [prog])
+  const maaAsks = (batch: number, took: number, not: number): Ask[] => [
+    { title: `${U} ${batch} · active Academy members who did not take it`, kind: 'push', b: `b${batch}_maa_not`, dateLabel: 'Date', tab: 'Not taken', count: not },
+    { title: `${U} ${batch} · active Academy members who took it`, kind: 'push', b: `b${batch}_maa_in`, dateLabel: 'Date', tab: 'Taken', count: took },
+  ]
+  /** the box: active Academy members who have not taken this batch (big), and how many have (small) */
+  const maaCard = (batch: number) => {
+    if (!sma.data) return null
+    const took = sma.data.batches.find((x) => x.batch === batch)?.took ?? 0
+    const not = Math.max(sma.data.maa - took, 0)
+    return (
+      <StatCard
+        className="mg-stat-left"
+        icon={GraduationCap}
+        tone="warning"
+        value={n(not)}
+        label={`Academy students not in ${U} ${batch}`}
+        hint={`${n(took)} of ${n(sma.data.maa)} active Academy (MAA) members took ${U} ${batch} (${pct(took, sma.data.maa)}%)`}
+        onClick={() => people.openAt(maaAsks(batch, took, not), 0)}
+      />
+    )
+  }
   const icAsks = (batch: number, free: number, paid: number): Ask[] => [
     { title: `${U} ${batch} · Inner Circle members, came free`, kind: 'ssic', a: String(batch), b: 'free', dateLabel: 'IC joined', tab: 'Came free (IC)', count: free },
     { title: `${U} ${batch} · Inner Circle members, also bought / on a plan`, kind: 'ssic', a: String(batch), b: 'paid', dateLabel: 'IC joined', tab: 'Also bought', count: paid },
@@ -346,6 +369,11 @@ function BatchProgramPage({ prog }: { prog: BatchProg }) {
                       <MogSsBody d={ms.data} open={(m, at) => people.openAt(mssAsks(m), at)} />
                     </CeoBlock>
                   )}
+                  {prog === 'ss' && sma.data && (
+                    <CeoBlock title={`Academy students and ${U} ${sel.batch}`}>
+                      <div className="stat-grid">{maaCard(sel.batch)}</div>
+                    </CeoBlock>
+                  )}
                   <CeoNumbers
                     groups={[
                       {
@@ -539,6 +567,7 @@ function BatchProgramPage({ prog }: { prog: BatchProg }) {
                 <StatCard icon={Crown} tone="purple" value={n(ic.free)} label="Inner Circle members (free access)" hint={`had Inner Circle when ${U} ${sel.batch} started; counted in the ${n(sel.participants)} participants${ic.paid ? ` · ${n(ic.paid)} other IC members bought it too` : ''}${ic.linked === false ? ' · Inner Circle is not linked to this batch on TagMango' : ''}`} onClick={() => people.openAt(icAsks(sel.batch, ic.free, ic.paid), 0)} />
               ) : null
             })()}
+            {prog === 'ss' && maaCard(sel.batch)}
             {prog === 'mog' && ms.data && (
               <StatCard icon={UserMinus} tone="danger" value={n(ms.data.stopped)} label="Stopped Sampann Sadhana after MoG" hint={`of ${n(ms.data.were)} who were in Sampann Sadhana before their first MoG (${pct(ms.data.stopped, ms.data.were)}%) · all seasons`} onClick={() => people.openAt(mssAsks('all'), 0)} />
             )}
