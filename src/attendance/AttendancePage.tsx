@@ -1,16 +1,15 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { useSearchParams } from 'react-router'
 import { useAuth } from '@/auth/useAuth'
 import { Button } from '@/components/Button'
-import { Label, TextInput, Select } from '@/components/Field'
+import { Select } from '@/components/Field'
 import { Modal } from '@/components/Modal'
-import { PageHead, Paged } from '@/components/ui'
+import { PageHead } from '@/components/ui'
 import { cn } from '@/lib/cn'
 import { useTenant } from '@/tenant/useTenant'
 import {
   clock,
-  hm,
-  shiftPlan,
   correct,
   dayStatus,
   getSettings,
@@ -19,7 +18,6 @@ import {
   listDaysOff,
   listPeople,
   longBreaks,
-  saveSettings,
   setWeeklyOff,
   STATUS_LABEL,
   WEEKDAY_SHORT,
@@ -40,19 +38,21 @@ const monthDays = (ym: string) => {
 export function AttendancePage() {
   const tenant = useTenant()
   const { can, membership, level } = useAuth()
-  // the Owner and Tech Support can open any staff member's calendar
-  const canAll = level <= 1
+  // the Owner, Tech Support and anyone with HR & Payroll access can open any staff member's calendar (view only)
+  const canAll = level <= 1 || ['holidays_view', 'leaves_view', 'summary', 'attendance_report', 'salary', 'staff', 'settings'].some((a) => can('hr', a))
   const me = membership?.id ?? ''
   const canEdit = can('attendance', 'edit')
   const today = isoDay(new Date())
-  const [month, setMonth] = useState(today.slice(0, 7))
+  // ?member=<id>&month=YYYY-MM (e.g. from HR → Monthly summary) opens that person's calendar
+  const [params] = useSearchParams()
+  const askMonth = params.get('month')
+  const [month, setMonth] = useState(askMonth && /^\d{4}-\d{2}$/.test(askMonth) ? askMonth : today.slice(0, 7))
   const [settings, setSettings] = useState<AttSettings | null>(null)
   const [people, setPeople] = useState<Person[]>([])
   const [rows, setRows] = useState<AttRow[]>([])
   const [offs, setOffs] = useState<DayOff[]>([])
-  const [logPerson, setLogPerson] = useState(me)
+  const [logPerson, setLogPerson] = useState(params.get('member') || me)
   const [notice, setNotice] = useState<{ ok?: string; error?: string }>({})
-  const [weeklyFor, setWeeklyFor] = useState<Person | null>(null)
 
   const load = useCallback(() => {
     const days = monthDays(month)
@@ -138,11 +138,10 @@ export function AttendancePage() {
     setMonth(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`)
   }
   const monthLabel = new Date(`${month}-01T00:00:00`).toLocaleDateString('en-IN', { month: 'long', year: 'numeric' })
-  const upcomingHolidays = offs.filter((o) => o.kind === 'holiday' && o.to >= today).slice(0, 6)
 
   return (
     <>
-      <PageHead title="Attendance" subtitle="Check in and out, breaks, late marks and the monthly discipline report." />
+      <PageHead title="Attendance" subtitle="Check in and out, breaks, late marks and your monthly calendar." />
       {notice.error && <div className="alert alert-error">{notice.error}</div>}
       <Flash msg={notice.ok} dep={notice} />
 
@@ -265,179 +264,10 @@ export function AttendancePage() {
         </div>
       </div>
 
-      <div className="att-grid">
-        <div className="stack">
-          {people.length > 1 && (
-            <div className="panel">
-              <div className="panel-bar">
-                <b>Monthly discipline · {monthLabel}</b>
-              </div>
-              <Paged rows={stats}>
-{(paged) => (
-<div className="table-wrap">
-                <table className="table disc-table">
-                  <thead>
-                    <tr>
-                      <th>Member</th>
-                      <th className="right">Working days</th>
-                      <th className="right">Present</th>
-                      <th className="right">On time</th>
-                      <th className="right">Late</th>
-                      <th className="right">Late min</th>
-                      <th className="right">Half days</th>
-                      <th className="right">Leave</th>
-                      <th className="right">Absent</th>
-                      <th className="right">Break issues</th>
-                      <th className="right">Score</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {paged.map((x) => (
-                      <tr key={x.p.id}>
-                        <td>
-                          <button type="button" className="link-btn" onClick={() => setLogPerson(x.p.id)}>
-                            {x.p.name}
-                          </button>
-                          <div className="muted small">
-                            Off: {x.p.weekly_off.map((d) => WEEKDAY_SHORT[d]).join(', ') || 'none'}
-                            {canEdit && (
-                              <button type="button" className="link-btn small" style={{ marginLeft: 6 }} onClick={() => setWeeklyFor(x.p)}>
-                                change
-                              </button>
-                            )}
-                          </div>
-                        </td>
-                        <td className="right">{x.working}</td>
-                        <td className="right">{x.present}</td>
-                        <td className="right">{x.present - x.late}</td>
-                        <td className={cn('right', x.late > 0 && 'text-warning')}>{x.late}</td>
-                        <td className="right">{x.lateMin || '—'}</td>
-                        <td className="right">{x.half || '—'}</td>
-                        <td className="right">{x.leave || '—'}</td>
-                        <td className={cn('right', x.absent > 0 && 'text-danger')}>{x.absent || '—'}</td>
-                        <td className="right">{x.breaksBad || '—'}</td>
-                        <td className="right">
-                          <b className={x.score == null ? 'muted' : x.score >= 90 ? 'text-success' : x.score >= 75 ? 'text-warning' : 'text-danger'}>
-                            {x.score == null ? '—' : `${x.score}%`}
-                          </b>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-)}
-</Paged>
-              <p className="muted small att-foot">
-                Working days skip each person’s weekly off and holidays. Half day = worked under {settings.half_day_hours} h. Break issue = a tea break over{' '}
-                {settings.tea_break_min + 5} min or lunch over {settings.lunch_break_min + 5} min. Score = (present − ½ late − ¼ break issues − ½ half days) ÷ working
-                days excluding leave.
-              </p>
-            </div>
-          )}
+      {canEdit && (
+        <div style={{ maxWidth: 420, marginTop: 16 }}>
+          <CorrectCard people={people} onDone={done} onError={(m) => setNotice({ error: m })} />
         </div>
-
-        <aside className="stack">
-          {people.length > 1 && (
-            <div className="panel">
-              <div className="panel-bar">
-                <b>Team today</b>
-                <span className="muted small">
-                  {people.filter((p) => rowOf(p.id, today)?.check_in).length} of {people.length} in ·{' '}
-                  {people.filter((p) => rowOf(p.id, today)?.is_late).length} late
-                </span>
-              </div>
-              <Paged rows={people}>
-{(paged) => (
-<table className="table table-split">
-                <thead>
-                  <tr>
-                    <th>Member</th>
-                    <th>In</th>
-                    <th>Out</th>
-                    {!!settings.shift_hours && <th>Leave at</th>}
-                    <th>Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {paged.map((p) => {
-                    const r = rowOf(p.id, today)
-                    const st = dayStatus(today, today, p, r, offs, settings)
-                    const onBreak = r?.attendance_breaks.some((b) => !b.ended_at)
-                    return (
-                      <tr key={p.id}>
-                        <td>{p.name}</td>
-                        <td className={cn('nowrap', r?.is_late && 'text-danger')}>{clock(r?.check_in ?? null)}</td>
-                        <td className="nowrap">{clock(r?.check_out ?? null)}</td>
-                        {!!settings.shift_hours && (
-                          <td className="nowrap">
-                            {(() => {
-                              const pl = shiftPlan(r, settings)
-                              if (!pl) return '—'
-                              if (r?.check_out) return pl.short ? <span className="text-danger">Short {hm(pl.short)}</span> : <span className="text-success">Done</span>
-                              return (
-                                <>
-                                  {clock(pl.leaveAt)}
-                                  <div className="muted small">{pl.left ? `${hm(pl.left)} left` : 'shift done'}</div>
-                                </>
-                              )
-                            })()}
-                          </td>
-                        )}
-                        <td>
-                          {onBreak ? (
-                            <span className="badge badge-warning">On break</span>
-                          ) : st === 'absent' ? (
-                            <span className="badge badge-muted">Not in</span>
-                          ) : (
-                            <span className={cn('badge', st === 'in' && r?.is_late ? 'badge-warning' : STATUS_LABEL[st].tone)}>
-                              {st === 'in' ? (r?.is_late ? 'In · late' : 'In') : r?.check_out ? 'Out' : STATUS_LABEL[st].label}
-                            </span>
-                          )}
-                        </td>
-                      </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
-)}
-</Paged>
-            </div>
-          )}
-
-          {canEdit && <CorrectCard people={people} onDone={done} onError={(m) => setNotice({ error: m })} />}
-          {canEdit && <RulesCard settings={settings} onDone={done} onError={(m) => setNotice({ error: m })} />}
-
-          <div className="card card-pad stack" style={{ gap: 8 }}>
-            <b>Holidays</b>
-            {upcomingHolidays.length === 0 ? (
-              <span className="muted small">No upcoming holidays.</span>
-            ) : (
-              upcomingHolidays.map((h) => (
-                <div key={`${h.from}-${h.title}`} className="row-between small">
-                  <span>{h.title}</span>
-                  <span className="muted">{new Date(`${h.from}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</span>
-                </div>
-              ))
-            )}
-            <span className="muted small">
-              Nobody is marked absent on holidays and leaves.
-            </span>
-          </div>
-        </aside>
-      </div>
-
-      {weeklyFor && (
-        <WeeklyOffModal
-          person={weeklyFor}
-          fallback={settings.weekly_off}
-          onClose={() => setWeeklyFor(null)}
-          onSaved={(msg) => {
-            setWeeklyFor(null)
-            done(msg)
-          }}
-          onError={(m) => setNotice({ error: m })}
-        />
       )}
     </>
   )
@@ -489,68 +319,7 @@ function CorrectCard({ people, onDone, onError }: { people: Person[]; onDone: (m
   )
 }
 
-function RulesCard({ settings, onDone, onError }: { settings: AttSettings; onDone: (m: string) => void; onError: (m: string) => void }) {
-  const [s, setS] = useState(settings)
-  const [busy, setBusy] = useState(false)
-  const set = <K extends keyof AttSettings>(k: K, v: AttSettings[K]) => setS((d) => ({ ...d, [k]: v }))
-  async function submit(e: FormEvent) {
-    e.preventDefault()
-    if (s.checkin_end < s.checkin_start) return onError('The window must end after it starts.')
-    setBusy(true)
-    try {
-      await saveSettings(s)
-      onDone('Attendance rules saved.')
-    } catch (err) {
-      onError((err as Error).message)
-    } finally {
-      setBusy(false)
-    }
-  }
-  return (
-    <form className="card card-pad stack" style={{ gap: 10 }} onSubmit={submit}>
-      <b>Rules</b>
-      <div className="form-grid att-rules">
-        <div>
-          <Label htmlFor="ar-start">Window from</Label>
-          <TextInput id="ar-start" type="time" value={s.checkin_start} onChange={(e) => set('checkin_start', e.target.value)} />
-        </div>
-        <div>
-          <Label htmlFor="ar-end">Late after</Label>
-          <TextInput id="ar-end" type="time" value={s.checkin_end} onChange={(e) => set('checkin_end', e.target.value)} />
-        </div>
-        <div>
-          <Label htmlFor="ar-shift">Shift (h from check-in)</Label>
-          <TextInput id="ar-shift" type="number" min={0} max={16} step="0.5" value={s.shift_hours ?? ''} placeholder="Off" onChange={(e) => set('shift_hours', e.target.value === '' ? null : Number(e.target.value))} />
-        </div>
-        <div>
-          <Label htmlFor="ar-extra">Late: add to shift (min)</Label>
-          <TextInput id="ar-extra" type="number" min={0} max={240} value={s.late_extra_min ?? 0} onChange={(e) => set('late_extra_min', Number(e.target.value))} />
-        </div>
-        <div>
-          <Label htmlFor="ar-half">Half day under (h)</Label>
-          <TextInput id="ar-half" type="number" min={1} max={12} step="0.5" value={s.half_day_hours} onChange={(e) => set('half_day_hours', Number(e.target.value))} />
-        </div>
-        <div>
-          <Label htmlFor="ar-tea">Tea break (min)</Label>
-          <TextInput id="ar-tea" type="number" min={0} value={s.tea_break_min} onChange={(e) => set('tea_break_min', Number(e.target.value))} />
-        </div>
-        <div>
-          <Label htmlFor="ar-lunch">Lunch (min)</Label>
-          <TextInput id="ar-lunch" type="number" min={0} value={s.lunch_break_min} onChange={(e) => set('lunch_break_min', Number(e.target.value))} />
-        </div>
-      </div>
-      <span className="field-label">Weekly off (everyone, unless set per person)</span>
-      <WeekdayPicks value={s.weekly_off} onChange={(v) => set('weekly_off', v)} />
-      <div>
-        <Button type="submit" size="sm" disabled={busy}>
-          Save rules
-        </Button>
-      </div>
-    </form>
-  )
-}
-
-function WeekdayPicks({ value, onChange }: { value: number[]; onChange: (v: number[]) => void }) {
+export function WeekdayPicks({ value, onChange }: { value: number[]; onChange: (v: number[]) => void }) {
   return (
     <div className="member-picks">
       {[1, 2, 3, 4, 5, 6, 0].map((d) => (
@@ -563,7 +332,7 @@ function WeekdayPicks({ value, onChange }: { value: number[]; onChange: (v: numb
   )
 }
 
-function WeeklyOffModal({
+export function WeeklyOffModal({
   person,
   fallback,
   onClose,

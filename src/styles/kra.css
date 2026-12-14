@@ -160,3 +160,14 @@ html[data-theme='manifest'] .sidebar .count-pill.is-alert { background: #e8574a;
 .kra-tabs .seg button { gap: 6px; }
 .kra-tab-n { display: inline-grid; place-items: center; min-width: 20px; height: 18px; padding: 0 6px; border-radius: 999px; font-size: 11px; font-weight: 700; background: var(--line); color: var(--text-muted); }
 .kra-tabs .seg button.is-active .kra-tab-n { background: var(--brand); color: #fff; }
+/* Tasks: due-date sections (button head; open = data-open) */
+.acc > .acc-head { all: unset; box-sizing: border-box; width: 100%; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 14px; font-weight: 600; font-size: 13.5px; }
+.acc > .acc-head:hover { color: var(--brand); }
+.acc > .acc-head:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; border-radius: var(--radius); }
+.acc[data-open] { box-shadow: 0 6px 20px -12px color-mix(in srgb, var(--brand) 40%, transparent); }
+.acc[data-open] > .acc-head { border-bottom: 1px solid var(--line); }
+.acc[data-open] .acc-chev { transform: rotate(180deg); color: var(--brand); }
+.acc .acc-body .table-wrap { border: 0; border-radius: 0; }
+/* a task title that opens the task panel: looks like the plain title */
+.task-title-btn { padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.task-title-btn:hover b { text-decoration: underline; }

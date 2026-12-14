@@ -55,6 +55,15 @@ export const MODULE_SECTIONS: { title: string; modules: ModuleDef[] }[] = [
       },
       { key: 'customers', label: 'Customers', open: { kind: 'with', note: 'With Leads' }, actions: [] },
       {
+        key: 'courses',
+        label: 'Courses',
+        open: { kind: 'with', note: 'Courses (Services & Courses, synced with TagMango)' },
+        actions: [
+          { module: 'courses', action: 'add', label: 'Create services and courses', hint: 'On TagMango' },
+          { module: 'courses', action: 'edit', label: 'Edit services and courses', hint: 'Edit, clone, show / hide, publish and course content (on TagMango)' },
+        ],
+      },
+      {
         key: 'follow_ups',
         label: 'Follow-ups',
         open: { kind: 'with', note: 'With Leads' },
@@ -124,6 +133,28 @@ export const MODULE_SECTIONS: { title: string; modules: ModuleDef[] }[] = [
         open: { kind: 'action', module: 'funnel_report', action: 'view', hint: 'Reports → Funnel Report: a funnel’s Overview report (leads, ad spend, Funnel / Scorecard / Lead flow / List)' },
         actions: [],
       },
+    ],
+  },
+  {
+    title: 'HR & Payroll',
+    modules: [
+      {
+        key: 'hr_holidays',
+        label: 'Holidays',
+        open: { kind: 'action', module: 'hr', action: 'holidays_view', hint: 'The company’s holidays' },
+        actions: [{ module: 'hr', action: 'holidays', label: 'Manage holidays', hint: 'Add, edit and delete holidays' }],
+      },
+      {
+        key: 'hr_leaves',
+        label: 'Leave requests',
+        open: { kind: 'action', module: 'hr', action: 'leaves_view', hint: 'Their own leave requests' },
+        actions: [{ module: 'hr', action: 'leaves', label: 'Approve / reject leave', hint: 'Everyone’s leave requests' }],
+      },
+      { key: 'hr_summary', label: 'Monthly summary', open: { kind: 'action', module: 'hr', action: 'summary', hint: 'Each staff member’s working days, present, absent, late marks, leave' }, actions: [] },
+      { key: 'hr_att_report', label: 'Attendance report', open: { kind: 'action', module: 'hr', action: 'attendance_report', hint: 'Everyone’s discipline (late, breaks, score) and who is in today' }, actions: [] },
+      { key: 'hr_salary', label: 'Salary', open: { kind: 'action', module: 'hr', action: 'salary', hint: 'Work out, save, adjust, mark paid and print salary slips' }, actions: [] },
+      { key: 'hr_staff', label: 'Staff details', open: { kind: 'action', module: 'hr', action: 'staff', hint: 'Employee ID, basic salary, UAN / PF and bank details (view and edit)' }, actions: [] },
+      { key: 'hr_settings', label: 'HR settings', open: { kind: 'action', module: 'hr', action: 'settings', hint: 'Office timings, late marks, extra days, leaves, salary and the pay slip' }, actions: [] },
     ],
   },
   {
@@ -236,6 +267,7 @@ export const MODULE_SECTIONS: { title: string; modules: ModuleDef[] }[] = [
         actions: [
           { module: 'team', action: 'add', label: 'Add team members' },
           { module: 'team', action: 'edit', label: 'Edit team members', hint: 'Role, businesses, reset password, deactivate' },
+          { module: 'team', action: 'delete', label: 'Delete team members', hint: 'Login off and out of their teams; their tasks and history stay' },
           { module: 'access', action: 'edit', label: 'Change roles & access', hint: 'Also opens Access Control on its own' },
         ],
       },

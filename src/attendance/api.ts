@@ -5,6 +5,8 @@ export type AttSettings = {
   timezone: string
   checkin_start: string
   checkin_end: string
+  /** office closes (HR settings) */
+  office_out: string
   half_day_hours: number
   tea_break_min: number
   lunch_break_min: number
@@ -29,12 +31,13 @@ export type AttRow = {
 }
 export type Person = { id: string; name: string; weekly_off: number[] }
 /** a calendar leave / holiday that affects attendance */
-export type DayOff = { kind: 'holiday' | 'leave'; title: string; from: string; to: string; members: string[] }
+export type DayOff = { kind: 'holiday' | 'leave'; title: string; from: string; to: string; members: string[]; /** a half-day holiday / leave */ half?: boolean }
 
 export const DEFAULTS: Omit<AttSettings, 'tenant_id'> = {
   timezone: 'Asia/Kolkata',
   checkin_start: '09:30',
   checkin_end: '09:40',
+  office_out: '19:00',
   half_day_hours: 4,
   tea_break_min: 15,
   lunch_break_min: 30,
@@ -51,6 +54,7 @@ export async function getSettings(tenantId: string): Promise<AttSettings> {
     ...s,
     checkin_start: s.checkin_start.slice(0, 5),
     checkin_end: s.checkin_end.slice(0, 5),
+    office_out: String(s.office_out ?? '19:00').slice(0, 5),
     half_day_hours: Number(s.half_day_hours),
     shift_hours: s.shift_hours == null ? null : Number(s.shift_hours),
     late_extra_min: Number(s.late_extra_min ?? 0),
@@ -91,9 +95,24 @@ export async function listDaysOff(tenantId: string, from: string, to: string): P
     .lte('event_date', to)
   if (error) throw error
   type Raw = { title: string; event_date: string; end_date: string | null; event_types: { kind: 'holiday' | 'leave' }; event_members: { member_id: string }[] }
-  return ((data ?? []) as unknown as Raw[])
+  const cal: DayOff[] = ((data ?? []) as unknown as Raw[])
     .map((e) => ({ kind: e.event_types.kind, title: e.title, from: e.event_date, to: e.end_date ?? e.event_date, members: e.event_members.map((m) => m.member_id) }))
     .filter((e) => e.to >= from)
+  // HR → Holidays and approved leave requests
+  const [h, l] = await Promise.all([
+    db().from('hr_holidays').select('name, holiday_date, kind').eq('tenant_id', tenantId).gte('holiday_date', from).lte('holiday_date', to),
+    db().from('hr_leaves').select('member_id, from_date, to_date, kind, reason').eq('tenant_id', tenantId).eq('status', 'approved').lte('from_date', to).gte('to_date', from),
+  ])
+  const hol: DayOff[] = ((h.data ?? []) as { name: string; holiday_date: string; kind: string }[]).map((x) => ({ kind: 'holiday', title: x.name, from: x.holiday_date, to: x.holiday_date, members: [], half: x.kind === 'half' }))
+  const lv: DayOff[] = ((l.data ?? []) as { member_id: string; from_date: string; to_date: string; kind: string; reason: string }[]).map((x) => ({
+    kind: 'leave',
+    title: x.reason,
+    from: x.from_date,
+    to: x.to_date,
+    members: [x.member_id],
+    half: x.kind === 'half',
+  }))
+  return [...cal, ...hol, ...lv]
 }
 
 const rpc = async (fn: string, args: Record<string, unknown>) => {

@@ -18,6 +18,7 @@ export function MultiSelect({
   className,
   style,
   ariaLabel,
+  noAll,
 }: {
   value: string[]
   onChange: (value: string[]) => void
@@ -30,6 +31,8 @@ export function MultiSelect({
   className?: string
   style?: CSSProperties
   ariaLabel?: string
+  /** a form field, not a filter: no "nothing ticked = all" row (the placeholder just says what to pick) */
+  noAll?: boolean
 }) {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
@@ -121,12 +124,12 @@ export function MultiSelect({
               </div>
             </div>
             <ul role="listbox" aria-multiselectable className="ss-list">
-              <li>
+              {!noAll && <li>
                 <button type="button" className={cn('multi-opt is-check', !value.length && 'is-on')} onClick={() => onChange([])}>
                   <span className="multi-box">{!value.length && <Check size={12} />}</span>
                   <span className="cell-clip">{placeholder}</span>
                 </button>
-              </li>
+              </li>}
               {shown.length === 0 ? (
                 <li className="ss-empty">No matches</li>
               ) : (

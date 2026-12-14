@@ -4,14 +4,15 @@ import { AlarmClock, CalendarCheck, CheckCircle2, ClipboardCheck, Pencil } from 
 import { WhenCell } from '@/lib/when'
 import { displayName, useAuth } from '@/auth/useAuth'
 import { Empty, PageHead, StatCard } from '@/components/ui'
+import { MultiSelect } from '@/components/MultiSelect'
 import { MyDayCheckIn } from '@/attendance/MyDayCheckIn'
 import { cn } from '@/lib/cn'
 import { Flash } from '@/components/Flash'
-import { Button } from '@/components/Button'
 import { useTenant } from '@/tenant/useTenant'
 import { useWork } from '@/kra/useWork'
-import { fmtDay, isOverdue, loadTasks, TASK_STATUS, today as todayIso, type WorkTask } from '@/kra/api'
-import { AddOnDrawer, DoneDrawer } from '@/kra/TasksPage'
+import { fmtDay, isOverdue, loadTasks, today as todayIso, type WorkTask } from '@/kra/api'
+import { AddOnDrawer } from '@/kra/TasksPage'
+import { DueDateGroups, OverdueTag, setTaskState, STATE, stateOf, StatusSelect, TaskPanel, type TaskState } from '@/kra/taskParts'
 
 function greeting() {
   const h = new Date().getHours()
@@ -26,14 +27,17 @@ const addDays = (iso: string, n: number) => {
 /** The day's work: today's tasks (KRA and add-on), what's overdue, what's waiting for review, the week ahead. */
 export function MyDayPage() {
   const tenant = useTenant()
-  const { profile, user } = useAuth()
+  const { profile, user, pageOn } = useAuth()
   const w = useWork()
   const navigate = useNavigate()
-  const [mine, setMine] = useState(true)
+  const [mineView, setMine] = useState(true)
+  // team members picked (none = everyone in the team)
+  const [people, setPeople] = useState<string[]>([])
   const [rows, setRows] = useState<WorkTask[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
-  const [done, setDone] = useState<WorkTask | null>(null)
+  // the task panel: files, links, comments ('done' = Done was picked: Save marks it done)
+  const [panel, setPanel] = useState<{ task: WorkTask; mode: 'view' | 'done' } | null>(null)
   // edit an add-on task: the person who gave it, or Owner / Admin / support (as on the Tasks page)
   const [editing, setEditing] = useState<WorkTask | null>(null)
   const d = todayIso()
@@ -51,14 +55,29 @@ export function MyDayPage() {
   const scopeIds = useMemo(() => new Set(w.scope.map((m) => m.id)), [w.scope])
   const kraCode = useMemo(() => new Map(w.kras.map((k) => [k.id, k.code])), [w.kras])
   const kraById = useMemo(() => new Map(w.kras.map((k) => [k.id, k])), [w.kras])
-  const visible = (rows ?? []).filter((t) => (mine ? t.assigned_to === me : scopeIds.has(t.assigned_to)))
-  const open = (t: WorkTask) => t.status === 'open' || t.status === 'sent_back'
+  // a team member sees only their own tasks; a team lead their team's (Owner / Admin / HR: everyone)
+  const seesTeam = w.isOwner || w.inHr || w.isLead
+  const mine = !seesTeam || mineView
+  const visible = (rows ?? []).filter((t) =>
+    mine ? t.assigned_to === me : scopeIds.has(t.assigned_to) && (!people.length || people.includes(t.assigned_to)),
+  )
+  const open = (t: WorkTask) => stateOf(t) !== 'done'
   const overdue = visible.filter(isOverdue)
   const dueToday = visible.filter((t) => t.due_on === d && open(t))
   const doneToday = visible.filter((t) => (t.status === 'submitted' || t.status === 'verified') && (t.submitted_at ?? '').slice(0, 10) === d)
   const todayList = [...overdue, ...dueToday].sort((a, b) => a.due_on.localeCompare(b.due_on))
   // a lead / Admin: their team's tasks waiting for them to verify
   const toReview = (rows ?? []).filter((t) => t.status === 'submitted' && t.assigned_to !== me && scopeIds.has(t.assigned_to))
+  async function pick(t: WorkTask, s: TaskState) {
+    if (s === 'done') return setPanel({ task: t, mode: 'done' })
+    try {
+      await setTaskState(t.id, s)
+      setNotice(`“${t.title}”: ${STATE[s].label}.`)
+      load()
+    } catch (e) {
+      setError((e as Error).message)
+    }
+  }
 
   const byDay = useMemo(() => {
     const m = new Map<string, WorkTask[]>()
@@ -77,14 +96,29 @@ export function MyDayPage() {
         subtitle={new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
         noExport
         actions={
-          <div className="seg">
-            <button type="button" className={cn(mine && 'is-active')} onClick={() => setMine(true)}>
-              Mine
-            </button>
-            <button type="button" className={cn(!mine && 'is-active')} onClick={() => setMine(false)}>
-              Everyone I can see
-            </button>
-          </div>
+          seesTeam ? (
+            <div className="row" style={{ gap: 8 }}>
+              {!mine && (
+                <div style={{ width: 220 }}>
+                  <MultiSelect
+                    value={people}
+                    onChange={setPeople}
+                    placeholder={w.isOwner || w.inHr ? 'Everyone' : 'Everyone in my team'}
+                    noun="people"
+                    options={w.scope.map((m) => ({ value: m.id, label: m.name }))}
+                  />
+                </div>
+              )}
+              <div className="seg">
+                <button type="button" className={cn(mine && 'is-active')} onClick={() => setMine(true)}>
+                  Mine
+                </button>
+                <button type="button" className={cn(!mine && 'is-active')} onClick={() => setMine(false)}>
+                  {w.isOwner || w.inHr ? 'Everyone' : 'My team'}
+                </button>
+              </div>
+            </div>
+          ) : undefined
         }
       />
       <Flash msg={notice} />
@@ -111,6 +145,9 @@ export function MyDayPage() {
             ) : !todayList.length ? (
               <Empty icon={ClipboardCheck}>Nothing left for today. 🎉</Empty>
             ) : (
+              <DueDateGroups
+                tasks={todayList}
+                render={(list) => (
               <div className="table-wrap">
                 <table className="table" data-nosort>
                   <thead>
@@ -125,7 +162,7 @@ export function MyDayPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {todayList.map((t) => {
+                    {list.map((t) => {
                       const late = isOverdue(t)
                       return (
                         <tr key={t.id}>
@@ -133,8 +170,10 @@ export function MyDayPage() {
                             <WhenCell at={t.created_at} />
                           </td>
                           <td>
-                            <b>{t.title}</b>
-                            {t.status === 'sent_back' && t.review_note && <div className="muted small">Sent back: {t.review_note}</div>}
+                            <button type="button" className="task-title-btn" onClick={() => setPanel({ task: t, mode: 'view' })}>
+                              <b>{t.title}</b>
+                            </button>
+                            <OverdueTag task={t} />
                           </td>
                           <td>
                             {/* the KRA the task counts under */}
@@ -150,19 +189,13 @@ export function MyDayPage() {
                           {!mine && <td className="small">{w.nameOf(t.assigned_to)}</td>}
                           <td className={cn('nowrap small', late && 'danger-text')}>{t.due_on === d ? 'Today' : fmtDay(t.due_on)}</td>
                           <td>
-                            <span className={`badge ${late ? 'badge-danger' : TASK_STATUS[t.status].badge}`}>{late ? 'Overdue' : TASK_STATUS[t.status].label}</span>
+                            <StatusSelect task={t} canChange={t.assigned_to === me || w.isOwner} onPick={(s) => void pick(t, s)} />
                           </td>
                           <td className="right nowrap">
-                            {t.kind === 'addon' && t.status !== 'verified' && ((!!t.assigned_by && t.assigned_by === me) || w.assignAnyone) && (
+                            {t.kind === 'addon' && stateOf(t) !== 'done' && ((!!t.assigned_by && t.assigned_by === me) || w.assignAnyone) && pageOn('/tasks#edit') && (
                               <button type="button" className="btn btn-ghost btn-icon btn-sm" title="Edit task" aria-label="Edit task" onClick={() => setEditing(t)} style={{ marginRight: 6 }}>
                                 <Pencil size={15} />
                               </button>
-                            )}
-                            {/* their own task, or the Owner (as on the Tasks page) */}
-                            {(t.assigned_to === me || w.isOwner) && (t.status === 'open' || t.status === 'sent_back') && (
-                              <Button variant="outline" size="sm" onClick={() => setDone(t)}>
-                                <CheckCircle2 size={14} /> Done
-                              </Button>
                             )}
                           </td>
                         </tr>
@@ -171,6 +204,8 @@ export function MyDayPage() {
                   </tbody>
                 </table>
               </div>
+                )}
+              />
             )}
           </div>
 
@@ -236,13 +271,17 @@ export function MyDayPage() {
           }}
         />
       )}
-      {done && (
-        <DoneDrawer
-          task={done}
-          kraCode={done.kra_id ? kraCode.get(done.kra_id) : undefined}
-          onClose={() => setDone(null)}
+      {panel && (
+        <TaskPanel
+          task={panel.task}
+          mode={panel.mode}
+          me={me ?? null}
+          canManage={(!!panel.task.assigned_by && panel.task.assigned_by === me) || w.assignAnyone}
+          nameOf={w.nameOf}
+          kraCode={panel.task.kra_id ? kraCode.get(panel.task.kra_id) : undefined}
+          onClose={() => setPanel(null)}
           onSaved={(m) => {
-            setDone(null)
+            setPanel(null)
             setNotice(m)
             load()
           }}

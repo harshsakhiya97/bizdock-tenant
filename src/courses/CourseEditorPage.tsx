@@ -59,8 +59,8 @@ function Toggle({ on, onChange, title, hint, disabled }: { on: boolean; onChange
 export function CourseEditorPage() {
   const { id = '' } = useParams()
   const tenant = useTenant()
-  const { membership } = useAuth()
-  const staff = isStaff(membership)
+  const { membership, can } = useAuth()
+  const staff = isStaff(membership) || can('courses', 'edit')
   const [c, setC] = useState<Course | null>(null)
   const [productOf, setProductOf] = useState<Record<string, string>>({})
   const [opts, setOpts] = useState<{ value: string; label: string }[]>([])

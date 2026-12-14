@@ -37,8 +37,10 @@ const short = (v: number) => (v >= 1e7 ? `₹${(v / 1e7).toFixed(2)}Cr` : v >= 1
 export function ServicesPage() {
   const tenant = useTenant()
   const navigate = useNavigate()
-  const { membership } = useAuth()
-  const staff = isStaff(membership)
+  const { membership, can } = useAuth()
+  // staff, or a team given Courses → Edit / Add in its access
+  const staff = isStaff(membership) || can('courses', 'edit')
+  const canCreate = isStaff(membership) || can('courses', 'add')
   const [rows, setRows] = useState<Row[] | null>(null)
   const [opens, setOpens] = useState<Map<string, number>>(new Map())
   const [error, setError] = useState<string | null>(null)
@@ -141,7 +143,7 @@ export function ServicesPage() {
         subtitle="What students buy on TagMango: each batch, Edition, Inner Circle or 1on1. A service opens one or more courses."
         onExport={exportCsv}
         actions={
-          staff ? (
+          canCreate ? (
             <button type="button" className="btn btn-primary" onClick={() => setAdding(true)}>
               <Plus size={16} /> Create service
             </button>

@@ -1,4 +1,5 @@
 import { useKept } from '@/lib/useKept'
+import { MultiSelect } from '@/components/MultiSelect'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Download, KeyRound, ShieldCheck, ListTree, Pencil, Plus, Rows3, Settings2, Target, Trash2, UserCheck, UserX, Users, Users2 } from 'lucide-react'
 import { Avatar } from '@/components/Avatar'
@@ -18,7 +19,8 @@ import { setFor } from './api'
 import { KraSetupPage, RoleDrawer } from './KraSetupPage'
 import { TeamDrawer } from './TeamsPage'
 import { useWork, type WorkRole } from './useWork'
-import { AccessMatrix } from '@/access/AccessMatrix'
+import { AccessGrid, BizPicker, bizSave, permsForBiz } from '@/access/AccessGrid'
+import { activeType } from '@/business/activeType'
 import type { Permissions } from '@/access/catalog'
 import { useAuth } from '@/auth/useAuth'
 
@@ -350,6 +352,28 @@ function MemberDrawer({
   const [reportsTo, setReportsTo] = useState<string | null>(member?.reports_to ?? null)
   const [joined, setJoined] = useState(member?.joined_on ?? '')
   const [isLead, setIsLead] = useState(!!member?.is_team_lead)
+  // the businesses they work in (top-bar switcher): all, or the ones picked; a new person starts with the first one
+  const { businesses: allBiz, can: canDo } = useAuth()
+  // Employee ID: the same as HR → Staff details (only people who can see staff details)
+  const canEmp = canDo('hr', 'staff')
+  const [empCode, setEmpCode] = useState('')
+  const [empLoaded, setEmpLoaded] = useState('')
+  useEffect(() => {
+    if (!member || !canEmp) return
+    void db()
+      .from('hr_staff')
+      .select('employee_code')
+      .eq('member_id', member.id)
+      .maybeSingle()
+      .then(({ data }) => {
+        const c = (data?.employee_code as string | null) ?? ''
+        setEmpCode(c)
+        setEmpLoaded(c)
+      })
+  }, [member, canEmp])
+  const [bizIds, setBizIds] = useState<string[]>(() =>
+    member ? (member.all_businesses ? allBiz.map((b) => b.id) : (member.member_businesses ?? []).map((b) => b.business_id)) : allBiz.slice(0, 1).map((b) => b.id),
+  )
   // role = team: the teams they're in, member or lead in each; the first is their main team
   const teamOfRole = (rid: string) => w.teams.find((t) => t.role_id === rid)?.id ?? null
   const [rows, setRows] = useState<{ team: string | null; lead: boolean }[]>(() => {
@@ -363,19 +387,50 @@ function MemberDrawer({
   const roleOfTeam = (tid: string | null) => w.teams.find((t) => t.id === tid)?.role_id ?? ''
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // Delete: the Owner, Admin / HR or a team given Team Members → Delete; not yourself, not the Owner
+  const { membership, can } = useAuth()
+  const [deleting, setDeleting] = useState(false)
+  const canDeleteMember = !!member && (w.isOwner || w.inHr || can('team', 'delete')) && member.id !== membership?.id && (w.roleOf(member.id)?.level ?? 9) > 1
+  async function removeMember() {
+    if (!member) return
+    setBusy(true)
+    setError(null)
+    try {
+      // login off, out of every team; the member row, their tasks, scorecards and history stay
+      const now = new Date().toISOString()
+      const { error: a } = await db()
+        .from('tenant_members')
+        .update({ status: 'disabled', is_team_lead: false, removed_at: now, removed_by: membership?.id ?? null })
+        .eq('id', member.id)
+      if (a) throw a
+      const { error: b } = await db().from('work_team_members').update({ retired_at: now }).eq('member_id', member.id).is('retired_at', null)
+      if (b) throw b
+      await db().rpc('sync_team_access', { p_tenant: tenant.id })
+      setDeleting(false)
+      onSaved(`${member.name} deleted. Their tasks and history are kept.`)
+    } catch (e) {
+      setDeleting(false)
+      setError((e as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
   const roles = w.roles.filter((r) => r.level >= 1)
   const role = w.roles.find((r) => r.id === roleId) ?? null
   const others = (w.members ?? []).filter((m) => !m.is_support && m.id !== member?.id && m.status === 'active')
 
   async function save() {
     if (!name.trim()) return setError('Enter the name.')
+    if (phone.replace(/\D/g, '').length < 10) return setError('Enter the mobile number.')
     const picked = rows.filter((x) => x.team)
     if (w.roleTeams && !picked.length) return setError('Pick a team.')
     if (w.roleTeams && new Set(picked.map((x) => x.team)).size !== picked.length) return setError('A team is listed twice.')
     const mainRole = w.roleTeams ? roleOfTeam(picked[0].team) : roleId
     const mainName = w.roles.find((x) => x.id === mainRole)?.name ?? ''
     if (!mainRole) return setError('Pick a team.')
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return setError('Enter an email (it is their login).')
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return setError('Enter the email (they log in with it).')
+    if (allBiz.length > 1 && !bizIds.length) return setError('Pick at least one business.')
+    const everyBiz = allBiz.length <= 1 || allBiz.every((b) => bizIds.includes(b.id))
     setBusy(true)
     setError(null)
     try {
@@ -388,12 +443,19 @@ function MemberDrawer({
         department: '',
         designation: w.roleTeams ? mainName : (role?.name ?? ''),
         joined_on: joined,
-        all_businesses: true,
-        businesses: [],
+        all_businesses: everyBiz,
+        businesses: everyBiz ? [] : bizIds.map((id) => ({ business_id: id, branch_id: null, sub_business_ids: null })),
       }
       let id = member?.id
       if (member) await updateMember(tenant.id, member, input)
       else id = (await addMember(tenant.id, input)).member_id
+      // Employee ID (HR → Staff details)
+      if (id && canEmp && empCode.trim() !== empLoaded) {
+        const { error: ec } = await db()
+          .from('hr_staff')
+          .upsert({ member_id: id, tenant_id: tenant.id, employee_code: empCode.trim() || null, updated_at: new Date().toISOString() }, { onConflict: 'member_id' })
+        if (ec) throw ec
+      }
       // teams: the ticked ones; a lead leads them all
       if (id) {
         const { error: l } = await db()
@@ -446,9 +508,16 @@ function MemberDrawer({
       title={member ? member.name : 'Add team member'}
       footer={
         <>
-          <Button variant="outline" onClick={onClose}>
-            Cancel
-          </Button>
+          <div className="row" style={{ gap: 8 }}>
+            <Button variant="outline" onClick={onClose}>
+              Cancel
+            </Button>
+            {canDeleteMember && (
+              <Button variant="ghost" disabled={busy} onClick={() => setDeleting(true)} style={{ color: 'var(--danger)' }}>
+                <Trash2 size={14} /> Delete
+              </Button>
+            )}
+          </div>
           <div className="foot-end">
             {error && <p className="err-text">{error}</p>}
             <Button disabled={busy} onClick={() => void save()}>
@@ -459,16 +528,62 @@ function MemberDrawer({
       }
     >
       <FormSection title="Person">
-        <Label htmlFor="tm-name" required>
-          Name
-        </Label>
-        <TextInput id="tm-name" value={name} onChange={(e) => setName(e.target.value)} />
-        <Label htmlFor="tm-phone">Mobile</Label>
-        <TextInput id="tm-phone" value={phone} placeholder="98765 43210" onChange={(e) => setPhone(e.target.value)} />
-        <Label htmlFor="tm-email" required>
-          Email (login)
-        </Label>
-        <TextInput id="tm-email" value={email} placeholder="name@company.com" onChange={(e) => setEmail(e.target.value)} />
+        <div className="form-grid">
+          <div>
+            <Label htmlFor="tm-name" required>
+              Name
+            </Label>
+            <TextInput id="tm-name" value={name} onChange={(e) => setName(e.target.value)} />
+          </div>
+          <div>
+            <Label htmlFor="tm-phone" required>
+              Mobile
+            </Label>
+            <TextInput id="tm-phone" value={phone} placeholder="98765 43210" onChange={(e) => setPhone(e.target.value)} />
+          </div>
+          <div>
+            <Label htmlFor="tm-email" required>
+              Email
+            </Label>
+            <TextInput id="tm-email" value={email} placeholder="name@company.com" onChange={(e) => setEmail(e.target.value)} />
+          </div>
+          <div>
+            <Label htmlFor="tm-joined">Joined on</Label>
+            <TextInput id="tm-joined" type="date" value={joined} onChange={(e) => setJoined(e.target.value)} />
+          </div>
+          {allBiz.length > 1 && (
+            <div>
+              <Label htmlFor="tm-biz" required>
+                Businesses
+              </Label>
+              <MultiSelect
+                value={bizIds}
+                onChange={setBizIds}
+                noAll
+                placeholder="Pick their businesses"
+                noun="businesses"
+                ariaLabel="Businesses"
+                options={allBiz.map((b) => ({ value: b.id, label: b.name }))}
+              />
+            </div>
+          )}
+          <div className={allBiz.length > 1 ? undefined : 'span-2'}>
+            <Label htmlFor="tm-rep">Reports to</Label>
+            <SearchSelect
+              id="tm-rep"
+              value={reportsTo}
+              onChange={(v) => setReportsTo(v ?? null)}
+              placeholder="Nobody (top)"
+              options={others.map((m) => ({ value: m.id, label: `${m.name}${w.roleOf(m.id) ? ` · ${w.roleOf(m.id)!.name}` : ''}` }))}
+            />
+          </div>
+          {canEmp && (
+            <div>
+              <Label htmlFor="tm-emp">Employee ID</Label>
+              <TextInput id="tm-emp" value={empCode} placeholder="e.g. EMP-204" onChange={(e) => setEmpCode(e.target.value)} />
+            </div>
+          )}
+        </div>
         {member && email.trim().toLowerCase() !== (member.email ?? '').toLowerCase() && <p className="muted small">They'll log in with the new email from now on; their password stays the same.</p>}
         {!member && <p className="muted small">They log in with this email and the workspace's default password{password ? ` (${password})` : ''}, then set their own.</p>}
       </FormSection>
@@ -548,16 +663,17 @@ function MemberDrawer({
           </div>
         </FormSection>
       )}
-      <FormSection title="Reports to">
-        <SearchSelect
-          value={reportsTo}
-          onChange={(v) => setReportsTo(v ?? null)}
-          placeholder="Nobody (top)"
-          options={others.map((m) => ({ value: m.id, label: `${m.name}${w.roleOf(m.id) ? ` · ${w.roleOf(m.id)!.name}` : ''}` }))}
-        />
-        <Label htmlFor="tm-joined">Joined on</Label>
-        <TextInput id="tm-joined" type="date" value={joined} onChange={(e) => setJoined(e.target.value)} />
-      </FormSection>
+      <ConfirmModal
+        open={deleting}
+        icon={Trash2}
+        danger
+        busy={busy}
+        title={member ? `Delete ${member.name}?` : 'Delete?'}
+        message="They can no longer log in and are taken out of all their teams. Their tasks, scorecards and history stay in the CRM."
+        confirmLabel="Delete"
+        onConfirm={() => void removeMember()}
+        onCancel={() => setDeleting(false)}
+      />
     </Drawer>
   )
 }
@@ -1006,21 +1122,31 @@ function TeamAccess({ w, q, onKras, onSaved, onError }: { w: ReturnType<typeof u
 function AccessDrawer({ role, editable, onClose, onSaved, onError }: { role: WorkRole; editable: boolean; onClose: () => void; onSaved: (m: string) => void; onError: (m: string) => void }) {
   const tenant = useTenant()
   const [perms, setPerms] = useState<Permissions | null>(null)
+  // its own set per business, and the edits per business
+  const [bizPerms, setBizPerms] = useState<Record<string, Permissions> | null>(null)
+  const [edits, setEdits] = useState<Record<string, Permissions>>({})
+  const { businesses } = useAuth()
+  const [bizId, setBizId] = useState<string | null>(businesses[0]?.id ?? null)
   const [dirty, setDirty] = useState(false)
   const [busy, setBusy] = useState(false)
   useEffect(() => {
     void db()
       .from('roles')
-      .select('permissions')
+      .select('permissions, biz_permissions')
       .eq('id', role.id)
       .maybeSingle()
-      .then(({ data, error }) => (error ? onError(error.message) : setPerms(((data?.permissions as Permissions | undefined) ?? {}) as Permissions)))
+      .then(({ data, error }) => {
+        if (error) return onError(error.message)
+        setPerms(((data?.permissions as Permissions | undefined) ?? {}) as Permissions)
+        setBizPerms((data?.biz_permissions as Record<string, Permissions> | null | undefined) ?? null)
+      })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [role.id])
+  const shown = perms ? (bizId && edits[bizId]) || edits[''] || permsForBiz(perms, bizPerms, bizId) : null
   async function save() {
     if (!perms) return
     setBusy(true)
-    const { error } = await db().from('roles').update({ permissions: perms }).eq('id', role.id)
+    const { error } = await db().from('roles').update(bizSave(perms, bizPerms, edits, businesses.map((b) => b.id))).eq('id', role.id)
     if (error) {
       setBusy(false)
       return onError(error.message)
@@ -1055,16 +1181,22 @@ function AccessDrawer({ role, editable, onClose, onSaved, onError }: { role: Wor
         Which modules this team can open and what it can do there. Own = records they own · Team = theirs + people who report to them · All = everyone’s.
         {!editable && ' Only someone above this team can change it.'}
       </p>
-      {!perms ? (
+      {!shown ? (
         <div className="muted small">Loading…</div>
       ) : (
-        <AccessMatrix
-          columns={[{ id: role.id, head: role.name, perms, editable }]}
-          onChange={(_, p) => {
-            setPerms(p)
-            setDirty(true)
-          }}
-        />
+        <>
+          <BizPicker value={bizId} onChange={setBizId} />
+          <AccessGrid
+            key={bizId ?? 'one'}
+            perms={shown}
+            type={activeType(businesses.find((b) => b.id === bizId) ?? null, null)}
+            editable={editable}
+            onChange={(p) => {
+              setEdits((e) => ({ ...e, [bizId ?? '']: p }))
+              setDirty(true)
+            }}
+          />
+        </>
       )}
     </Drawer>
   )

@@ -11,7 +11,8 @@ import { db } from '@/lib/supabase'
 import { useTenant } from '@/tenant/useTenant'
 import { fmtDay, fmtMonth, nextMonthStart, RATED_BY, saveKraVersion, setFor, today, type Kra, type KraSet, type RatedBy } from './api'
 import { useWork, type WorkRole } from './useWork'
-import { AccessMatrix } from '@/access/AccessMatrix'
+import { AccessGrid, BizPicker, bizSave, permsForBiz } from '@/access/AccessGrid'
+import { activeType } from '@/business/activeType'
 import type { Permissions } from '@/access/catalog'
 
 /**
@@ -455,20 +456,31 @@ export function RoleDrawer({
   const lead = role?.is_lead ?? false
   const admin = role?.is_admin ?? false
   // Access: what this role sees and does in each module (was Access Control)
+  // the role's access (all businesses together) and its own set per business; edits per business
   const [perms, setPerms] = useState<Permissions | null>(null)
+  const [bizPerms, setBizPerms] = useState<Record<string, Permissions> | null>(null)
+  const [edits, setEdits] = useState<Record<string, Permissions>>({})
+  const { businesses } = useAuth()
+  const [bizId, setBizId] = useState<string | null>(businesses[0]?.id ?? null)
+  const bizType = activeType(businesses.find((b) => b.id === bizId) ?? null, null)
   const [permsTouched, setPermsTouched] = useState(false)
   const flat = !!tenant.extra_pages?.includes('flat-levels')
   const canAccess = can('access', 'edit') && (role ? (flat ? role.level > 1 : role.level > myLevel) : true)
   useEffect(() => {
     if (permsTouched) return
-    let q = db().from('roles').select('permissions').eq('tenant_id', tenant.id)
+    let q = db().from('roles').select('permissions, biz_permissions').eq('tenant_id', tenant.id)
     // a new role starts with the access of a similar role
     q = role ? q.eq('id', role.id) : (admin ? q.eq('is_admin', true) : lead ? q.eq('is_lead', true) : q.eq('is_lead', false).eq('is_admin', false)).gte('level', 2)
     void q
       .limit(1)
       .maybeSingle()
-      .then(({ data }) => setPerms(((data?.permissions as Permissions | undefined) ?? {}) as Permissions))
+      .then(({ data }) => {
+        setPerms(((data?.permissions as Permissions | undefined) ?? {}) as Permissions)
+        setBizPerms((data?.biz_permissions as Record<string, Permissions> | null | undefined) ?? null)
+      })
   }, [tenant.id, role, lead, admin, permsTouched])
+  const shownPerms = perms ? (bizId && edits[bizId]) || edits[''] || permsForBiz(perms, bizPerms, bizId) : null
+  const saved = () => (perms ? bizSave(perms, bizPerms, edits, businesses.map((b) => b.id)) : null)
   const [parent, setParent] = useState<string | null>(role ? (role.parent_role_id ?? null) : (presetParent ?? null))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -482,7 +494,7 @@ export function RoleDrawer({
       if (role) {
         const { error: e } = await db()
           .from('roles')
-          .update({ name: d, is_lead: lead && !admin, is_admin: admin, ...(roles.length ? { parent_role_id: parent } : {}), ...(permsTouched && perms && canAccess ? { permissions: perms } : {}) })
+          .update({ name: d, is_lead: lead && !admin, is_admin: admin, ...(roles.length ? { parent_role_id: parent } : {}), ...(permsTouched && perms && canAccess ? saved()! : {}) })
           .eq('id', role.id)
         if (e) throw e
         // people in more than one team: their merged access follows this team's change
@@ -501,7 +513,7 @@ export function RoleDrawer({
         const { data: like } = await likeQ.limit(1).maybeSingle()
         const { data: made, error: e } = await db()
           .from('roles')
-          .insert({ tenant_id: tenant.id, name: d, level: admin || lead ? 2 : 3, is_lead: lead && !admin, is_admin: admin, permissions: (permsTouched && perms) || like?.permissions || {}, parent_role_id: parent })
+          .insert({ tenant_id: tenant.id, name: d, level: admin || lead ? 2 : 3, is_lead: lead && !admin, is_admin: admin, ...(permsTouched && perms ? saved()! : { permissions: like?.permissions || {} }), parent_role_id: parent })
           .select('id')
           .single()
         if (e) throw e
@@ -573,16 +585,22 @@ export function RoleDrawer({
       >
         {role && role.level <= 1 ? (
           <div className="muted small">The Owner always has full access to everything.</div>
-        ) : !perms ? (
+        ) : !shownPerms ? (
           <div className="muted small">Loading…</div>
         ) : (
-          <AccessMatrix
-            columns={[{ id: 'role', head: name.trim() || 'This team', perms, editable: canAccess }]}
-            onChange={(_, p) => {
-              setPerms(p)
-              setPermsTouched(true)
-            }}
-          />
+          <>
+            <BizPicker value={bizId} onChange={setBizId} />
+            <AccessGrid
+              key={bizId ?? 'one'}
+              perms={shownPerms}
+              type={bizType}
+              editable={canAccess}
+              onChange={(p) => {
+                setEdits((e) => ({ ...e, [bizId ?? '']: p }))
+                setPermsTouched(true)
+              }}
+            />
+          </>
         )}
       </FormSection>
     </Drawer>

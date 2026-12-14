@@ -37,10 +37,18 @@ export function useWork() {
       loadTeams(tenant.id),
       loadKraSets(tenant.id),
       db().from('roles').select('id, name, level, is_lead, is_admin, parent_role_id, merged_into').eq('tenant_id', tenant.id).order('level').order('name'),
+      // everyone's name / role / lead flag (a team lead without Team access reads only their own member row)
+      db().rpc('work_directory', { p_tenant: tenant.id }),
     ])
-      .then(([m, t, k, r]) => {
+      .then(([listed, t, k, r, dir]) => {
         if (!live) return
         setRoles(((r.data ?? []) as WorkRole[]).filter((x) => !x.merged_into).map((x) => ({ ...x, is_lead: !!x.is_lead, is_admin: !!x.is_admin })))
+        const have = new Set(listed.map((x) => x.id))
+        type Dir = { id: string; user_id: string; role_id: string; status: 'active' | 'disabled'; is_support: boolean; is_team_lead: boolean; designation: string | null; department: string | null; created_at: string; name: string; all_businesses: boolean; business_ids: string[]; reports_to: string | null; joined_on: string | null }
+        const extra: MemberRow[] = ((dir.data ?? []) as Dir[])
+          .filter((d) => !have.has(d.id))
+          .map(({ business_ids, ...d }) => ({ ...d, permissions: null, member_businesses: (business_ids ?? []).map((b) => ({ business_id: b, branch_id: null, sub_business_ids: null })), email: '', phone: null, last_login: null }))
+        const m = [...listed, ...extra]
         setMembers(m.filter((x) => x.status === 'active'))
         setTeams(t.teams)
         setLinks(t.links)
