@@ -11,6 +11,7 @@ import { useTenant } from '@/tenant/useTenant'
 import { fmtDay, fmtMonth, isOverdue, loadScorecards, loadTasks, monthStart, nextMonthStart, points, RATED_BY, SCORE_STATUS, setFor, TASK_STATUS, today, type Scorecard, type WorkTask } from './api'
 import { ScorecardDrawer, ScorecardsPage } from './ScorecardsPage'
 import { TeamDashboardPage } from './TeamDashboardPage'
+import { TeamPulse } from './TeamPulse'
 import { AddOnDrawer } from './TasksPage'
 import { useWork } from './useWork'
 
@@ -115,6 +116,8 @@ export function MyPerformance() {
         <StatCard icon={AlertTriangle} tone={late.length ? 'danger' : 'warning'} value={pending} label="Pending tasks" hint={`${late.length} overdue`} />
         <StatCard icon={Gauge} tone="info" value={`${rate}%`} label="Completion rate" hint="this month" />
       </div>
+      {/* today / this week / this month, and the last days as coloured squares */}
+      {p && <TeamPulse w={w} people={[p]} single />}
       {!tasks ? (
         <div className="empty">Loading…</div>
       ) : (

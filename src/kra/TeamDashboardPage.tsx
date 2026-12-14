@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
-import { AlertTriangle, Award, ClipboardCheck, Clock, Users } from 'lucide-react'
+import { AlertTriangle, ClipboardCheck } from 'lucide-react'
 import { Avatar } from '@/components/Avatar'
 import { SearchSelect } from '@/components/SearchSelect'
-import { Empty, PageHead, Paged, StatCard } from '@/components/ui'
+import { Empty, PageHead, Paged } from '@/components/ui'
 import { useTenant } from '@/tenant/useTenant'
 import { fmtDay, fmtMonth, isOverdue, loadScorecards, loadTasks, monthStart, SCORE_STATUS, type Scorecard, type WorkTask } from './api'
 import { ScorecardDrawer } from './ScorecardsPage'
+import { TeamPulse } from './TeamPulse'
 import { useWork } from './useWork'
 
 const lastMonth = () => {
@@ -52,21 +53,8 @@ export function TeamDashboardPage({ embedded }: { embedded?: boolean } = {}) {
     return { a: t.length, v, p: t.length - v, r: t.length ? Math.round((v / t.length) * 100) : 0 }
   }
   const score = (id: string) => cards.find((c) => c.member_id === id)
-  const scores = people.map((p) => score(p.id)?.total).filter((x): x is number => x != null)
-  const avg = scores.length ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : null
   const lateTasks = mine.filter(isOverdue).sort((a, b) => a.due_on.localeCompare(b.due_on))
-  const overdue = lateTasks.length
   const lateOf = (id: string) => lateTasks.filter((t) => t.assigned_to === id).length
-  // average KPI score by team (Owner / Admin / HR, all teams)
-  const byTeam = all && !team && !who
-    ? w.teams
-        .map((t) => {
-          const v = people.filter((m) => w.homeTeam(m.id) === t.id).map((m) => score(m.id)?.total).filter((x): x is number => x != null)
-          return { id: t.id, name: t.name, avg: v.length ? Math.round(v.reduce((a, b) => a + b, 0) / v.length) : null, n: v.length }
-        })
-        .filter((x) => people.some((m) => w.homeTeam(m.id) === x.id))
-    : []
-  const escalations = mine.filter((t) => (t.priority === 'urgent' || t.status === 'sent_back') && t.status !== 'verified').length
 
   return (
     <>
@@ -93,31 +81,8 @@ export function TeamDashboardPage({ embedded }: { embedded?: boolean } = {}) {
           <SearchSelect value={month} onChange={(v) => setMonth(v ?? monthStart())} options={[monthStart(), lastMonth()].map((m) => ({ value: m, label: fmtMonth(m) }))} />
         </div>
       </div>
-      <div className="stat-grid">
-        <StatCard icon={Users} tone="brand" value={people.length} label="Team members" />
-        <StatCard icon={Award} tone="success" value={avg != null ? `${avg}/100` : '—'} label="Average KPI score" hint={fmtMonth(month)} />
-        <StatCard icon={AlertTriangle} tone="warning" value={escalations} label="Open escalations" hint="urgent or sent back" />
-        <StatCard icon={Clock} tone="danger" value={overdue} label="Overdue tasks" />
-      </div>
-      {!!byTeam.length && (
-        <section className="panel">
-          <div className="panel-head">
-            <h3>Average KPI score by team</h3>
-            <span className="muted small">{fmtMonth(month)}</span>
-          </div>
-          <div className="perf-bars">
-            {byTeam.map((b) => (
-              <div key={b.id} className="perf-bar">
-                <span>{b.name}</span>
-                <div className="kra-bar">
-                  <div style={{ width: `${b.avg ?? 0}%` }} />
-                </div>
-                <b>{b.avg != null ? `${b.avg}/100` : <span className="muted">—</span>}</b>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
+      {/* the team in one view: today / week / month, ahead and behind, each person's days, each team */}
+      <TeamPulse w={w} people={people} onOpen={setOpen} />
       {!!lateTasks.length && (
         <section className="panel perf-alert">
           <div className="panel-head">
