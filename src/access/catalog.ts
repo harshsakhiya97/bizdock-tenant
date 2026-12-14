@@ -114,7 +114,13 @@ export const MODULE_SECTIONS: { title: string; modules: ModuleDef[] }[] = [
       {
         key: 'mgmt_reports',
         label: 'Management reports',
-        open: { kind: 'action', module: 'mgmt_reports', action: 'view', hint: 'Reports: Sampann Sadhana (with 21 Days, Batches 1 to 19), Method, Academy, Inner Circle, Advanced courses, Other courses (with Vision Board, Magic of Gratitude, Dark Meditation, Aadhyaa Shakti and a report for any course), Expired & Renewals, New vs Repeat, Leads → Customers, Social media (CEO view)' },
+        open: { kind: 'action', module: 'mgmt_reports', action: 'view', hint: 'Reports: Sampann Sadhana (with 21 Days, Batches 1 to 19), Method, Academy, Inner Circle, Advanced courses, Other courses (with Vision Board, Magic of Gratitude, Dark Meditation, Aadhyaa Shakti and a report for any course), Expired & Renewals, New vs Repeat, Leads → Customers (CEO view)' },
+        actions: [],
+      },
+      {
+        key: 'social_media',
+        label: 'Social media',
+        open: { kind: 'action', module: 'social_media', action: 'view', hint: 'Social media → Social numbers: followers and growth of every account, add accounts, Connect YouTube / Facebook, share links' },
         actions: [],
       },
       { key: 'team_report', label: 'Team Report', open: { kind: 'action', module: 'team_report', action: 'view', hint: 'Reports → Team Report: each team member’s follow-ups over the dates picked' }, actions: [] },
@@ -299,7 +305,8 @@ export const scopeTone: Record<Scope, string> = {
  */
 const LOOK_SECTIONS: Record<string, { title: string; modules: [key: string, label?: string][] }[]> = {
   manifest: [
-    { title: 'Overview', modules: [['dashboards', 'Dashboard'], ['my_day'], ['calendar', 'Calendar'], ['mgmt_reports', 'Reports (Sampann Sadhana (with 21 Days, Batches 1 to 19), Method, Academy, Inner Circle, Advanced courses, Other courses (with Vision Board, Magic of Gratitude, Dark Meditation, Aadhyaa Shakti and a report for any course), Expired & Renewals, New vs Repeat, Leads → Customers, Social media)']] },
+    { title: 'Overview', modules: [['dashboards', 'Dashboard'], ['my_day'], ['calendar', 'Calendar'], ['mgmt_reports', 'Reports (Sampann Sadhana (with 21 Days, Batches 1 to 19), Method, Academy, Inner Circle, Advanced courses, Other courses (with Vision Board, Magic of Gratitude, Dark Meditation, Aadhyaa Shakti and a report for any course), Expired & Renewals, New vs Repeat, Leads → Customers)']] },
+    { title: 'Social media', modules: [['social_media', 'Social numbers (followers and growth of every account, Connect YouTube / Facebook, share links)']] },
     { title: 'Students', modules: [['leads', 'Leads'], ['customers', 'Students & Subscriptions, and Growth → Courses (Services & Courses)'], ['follow_ups']] },
     { title: 'Billing', modules: [['invoices', 'Invoices & Purchases'], ['invoice_payments', 'Payments'], ['affiliates', 'Affiliate links'], ['payments', 'Razorpay']] },
     { title: 'Team', modules: [['access', 'Team Members (people, teams & access)'], ['team_report', 'Performance → Follow-ups'], ['attendance']] },

@@ -1,4 +1,4 @@
-import { CalendarX2, LineChart, Sparkle, Sprout, BookOpen, Library, Package, ShoppingBag, Link2, Presentation, Crown, Award, ClipboardCheck, FileCheck2, Gauge, Target, BarChart3, BadgeIndianRupee, Zap, Blocks, GraduationCap, TrendingUp, Wallet, Building2, CalendarCheck, CalendarClock, Clock3, Contact, CreditCard, Database, FileText, Handshake, LayoutGrid, Megaphone, MessageCircle, MessageSquareText, MessagesSquare, Network, PackageCheck, Phone, PhoneCall, PhoneOutgoing, Plug, ScrollText, ShieldCheck, Sparkles, Sun, User, Users, Users2, Workflow, Repeat, type LucideIcon } from 'lucide-react'
+import { CalendarX2, LineChart, Sparkle, Sprout, BookOpen, Library, Package, ShoppingBag, Link2, Presentation, Crown, Award, ClipboardCheck, FileCheck2, Gauge, Target, BarChart3, BadgeIndianRupee, Zap, Blocks, GraduationCap, TrendingUp, Wallet, Building2, CalendarCheck, CalendarClock, Clock3, Contact, CreditCard, Database, FileText, Handshake, LayoutGrid, Megaphone, MessageCircle, MessageSquareText, MessagesSquare, Network, PackageCheck, Phone, PhoneCall, PhoneOutgoing, Plug, ScrollText, ShieldCheck, Sparkles, Sun, User, Users, Users2, Workflow, Repeat, Share2, type LucideIcon } from 'lucide-react'
 import { type SubBusinessType } from '@/auth/auth-context'
 
 /** `module` (+ `action`, default view): only shown to people with that permission */
@@ -137,7 +137,15 @@ export const navSections: { title: string; /** no heading shown in the side menu
           { to: '/mgmt/expired', label: 'Expired & Renewals', icon: CalendarX2, module: 'mgmt_reports', optIn: true },
           { to: '/mgmt/growth', label: 'New vs Repeat', icon: LineChart, module: 'mgmt_reports', optIn: true },
           { to: '/mgmt/leads', label: 'Leads → Customers', icon: Contact, module: 'mgmt_reports', optIn: true },
-          { to: '/mgmt/social', label: 'Social media', icon: TrendingUp, module: 'mgmt_reports', optIn: true },
+        ],
+      },
+      // Social media (Amiett): its own dropdown, outside Reports
+      {
+        to: '/social-media',
+        label: 'Social media',
+        icon: Share2,
+        children: [
+          { to: '/social', label: 'Social numbers', icon: TrendingUp, module: 'social_media', optIn: true },
         ],
       },
       { to: '/subscriptions', label: 'Subscriptions', icon: Repeat, area: 'leads', optIn: true },
@@ -270,7 +278,7 @@ export const pageMeta: Record<string, { title: string; crumb: string; icon: Luci
   '/mgmt/leads': { title: 'Reports', crumb: 'Leads → Customers', icon: Contact },
   '/mgmt/other-courses': { title: 'Reports', crumb: 'Other courses', icon: Library },
   '/mgmt/course': { title: 'Reports', crumb: 'Course report', icon: Library },
-  '/mgmt/social': { title: 'Reports', crumb: 'Social media', icon: TrendingUp },
+  '/social': { title: 'Social media', crumb: 'Social numbers: followers and growth of every account', icon: TrendingUp },
   '/mgmt/vision-board-2027': { title: 'Reports', crumb: 'Vision Board (2026 vs 2027)', icon: Sparkle },
   '/mgmt/growth': { title: 'Reports', crumb: 'New vs Repeat', icon: LineChart },
   '/tm-payments': { title: 'Invoices', crumb: 'Course purchases, TagMango & CRM', icon: FileText },

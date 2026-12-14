@@ -166,7 +166,8 @@ export default function App() {
                 <Route path="/mgmt/aadhyaa-shakti" element={<RequirePermission module="mgmt_reports"><ReportBack to="/mgmt/other-courses" label="Other courses" /><AadhyaaShaktiPage /></RequirePermission>} />
                 <Route path="/mgmt/advanced-courses" element={<RequirePermission module="mgmt_reports"><AdvancedPage /></RequirePermission>} />
                 <Route path="/mgmt/leads" element={<RequirePermission module="mgmt_reports"><MgmtLeadsPage /></RequirePermission>} />
-                <Route path="/mgmt/social" element={<RequirePermission module="mgmt_reports"><SocialPage /></RequirePermission>} />
+                <Route path="/social" element={<RequirePermission module="social_media"><SocialPage /></RequirePermission>} />
+                <Route path="/mgmt/social" element={<Navigate to="/social" replace />} />
                 <Route path="/mgmt/course" element={<RequirePermission module="mgmt_reports"><CoursePage /></RequirePermission>} />
                 <Route path="/mgmt/other-courses" element={<RequirePermission module="mgmt_reports"><OtherCoursesPage /></RequirePermission>} />
                 <Route path="/mgmt/vision-board-2027" element={<RequirePermission module="mgmt_reports"><ReportBack to="/mgmt/other-courses" label="Other courses" /><ProductPage name="VISION BOARD 2027" title="Vision Board" label="Vision Board 2027" prev={{ name: 'Power of Vision Board', label: 'Vision Board 2026' }} /></RequirePermission>} />
