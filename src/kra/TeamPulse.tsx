@@ -1,29 +1,19 @@
 import { useEffect, useMemo, useState } from 'react'
 import { CheckCircle2, Clock, TrendingDown, TrendingUp, Users } from 'lucide-react'
 import { Avatar } from '@/components/Avatar'
+import { DateRangePicker, defaultRange, type Range } from '@/components/DateRange'
 import type { MemberRow } from '@/team/types'
 import { useTenant } from '@/tenant/useTenant'
-import { fmtDay, fmtMonth, loadTasks, monthStart, today, type WorkTask } from './api'
+import { fmtDay, loadTasks, today, type WorkTask } from './api'
 import { autoScore, DONE } from './autoScore'
 import type { useWork } from './useWork'
 
 type Work = ReturnType<typeof useWork>
-export type Period = 'today' | 'week' | 'month'
-const PERIODS: { id: Period; label: string }[] = [
-  { id: 'today', label: 'Today' },
-  { id: 'week', label: 'Last 7 days' },
-  { id: 'month', label: 'This month' },
-]
 
 const addDays = (d: string, k: number) => {
   const x = new Date(`${d}T00:00:00`)
   x.setDate(x.getDate() + k)
   return x.toLocaleDateString('en-CA')
-}
-const weekStart = (d: string) => {
-  const x = new Date(`${d}T00:00:00`)
-  const dow = (x.getDay() + 6) % 7 // Monday = 0
-  return addDays(d, -dow)
 }
 const localDay = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString('en-CA') : null)
 const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0)
@@ -52,15 +42,20 @@ type Stat = {
  * is behind (and why, in a few words), each person's last days as a strip of coloured squares, and each team's share.
  * People shown are the ones this user may see (Owner and Admin / HR: everyone; a team lead: their teams; others: themselves).
  */
-export function TeamPulse({ w, people, onOpen, single }: { w: Work; people: MemberRow[]; onOpen?: (memberId: string) => void; single?: boolean }) {
+export function TeamPulse({ w, people, onOpen, single, range: given }: { w: Work; people: MemberRow[]; onOpen?: (memberId: string) => void; single?: boolean; range?: Range }) {
   const tenant = useTenant()
-  const [period, setPeriod] = useState<Period>('week')
+  // the dates: from the page when it has its own picker, else this panel's picker (This month to start)
+  const [own, setOwn] = useState<Range>(defaultRange())
+  const picked = given ?? own
   const [tasks, setTasks] = useState<WorkTask[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const t0 = today()
-  const month = monthStart()
-  // two weeks back or the month's start, whichever is earlier: enough for every period and the day strip
-  const from = [month, addDays(weekStart(t0), -7)].sort()[0]
+  const a = picked.from || '2020-01-01'
+  const b = !picked.to || picked.to > t0 ? t0 : picked.to
+  const len = days(a, b).length
+  // the same number of days just before, to compare with (up to a quarter)
+  const prevRange = len <= 92 ? { a: addDays(a, -len), b: addDays(a, -1) } : null
+  const from = prevRange?.a ?? a
 
   useEffect(() => {
     let live = true
@@ -72,10 +67,10 @@ export function TeamPulse({ w, people, onOpen, single }: { w: Work; people: Memb
     }
   }, [tenant.id, from])
 
-  const range = period === 'today' ? { a: t0, b: t0 } : period === 'week' ? { a: addDays(t0, -6), b: t0 } : { a: month, b: t0 }
-  const prevRange = period === 'today' ? { a: addDays(t0, -1), b: addDays(t0, -1) } : period === 'week' ? { a: addDays(t0, -13), b: addDays(t0, -7) } : null
-  // the day strip: the last 14 days (this month's days in the month view)
-  const strip = period === 'month' ? days(month, t0) : days(addDays(t0, -13), t0)
+
+  const range = { a, b }
+  // the day strip: the days picked, at most the last 31
+  const strip = days(len > 31 ? addDays(b, -30) : a, b)
 
   const ids = useMemo(() => new Set(people.map((p) => p.id)), [people])
   const mine = useMemo(() => (tasks ?? []).filter((t) => ids.has(t.assigned_to)), [tasks, ids])
@@ -101,8 +96,8 @@ export function TeamPulse({ w, people, onOpen, single }: { w: Work; people: Memb
     }
   }
 
-  const stats = useMemo(() => people.map((p) => statFor(p, range)), [people, mine, period, t0]) // eslint-disable-line react-hooks/exhaustive-deps
-  const prevStats = useMemo(() => (prevRange ? people.map((p) => statFor(p, prevRange)) : []), [people, mine, period, t0]) // eslint-disable-line react-hooks/exhaustive-deps
+  const stats = useMemo(() => people.map((p) => statFor(p, range)), [people, mine, a, b]) // eslint-disable-line react-hooks/exhaustive-deps
+  const prevStats = useMemo(() => (prevRange ? people.map((p) => statFor(p, prevRange)) : []), [people, mine, a, b]) // eslint-disable-line react-hooks/exhaustive-deps
 
   if (error) return <div className="alert alert-error">{error}</div>
   if (!tasks) return <div className="empty">Loading…</div>
@@ -126,8 +121,8 @@ export function TeamPulse({ w, people, onOpen, single }: { w: Work; people: Memb
   const heavy = [...stats].filter((s) => s.overdue).sort((a, b) => b.overdue - a.overdue)
   const heavyTop = heavy.slice(0, 3)
   const heavyShare = pct(sum(heavyTop, 'overdue'), overdue)
-  const periodWord = period === 'today' ? 'Today' : period === 'week' ? 'In the last 7 days' : `In ${fmtMonth(month).split(' ')[0]}`
-  const prevWord = period === 'today' ? 'yesterday' : 'the 7 days before'
+  const periodWord = a === b ? (b === t0 ? 'Today' : `On ${fmtDay(a)}`) : `From ${fmtDay(a)} to ${fmtDay(b)}`
+  const prevWord = len === 1 ? 'the day before' : `the ${len} days before`
 
   const whyGood = (s: Stat) =>
     [`${s.done} of ${s.due} done`, s.onTime < s.done ? `${s.done - s.onTime} late` : 'all on time', s.overdue ? `${s.overdue} overdue` : 'nothing overdue'].filter(Boolean).join(' · ')
@@ -159,15 +154,9 @@ export function TeamPulse({ w, people, onOpen, single }: { w: Work; people: Memb
   return (
     <div className="pulse">
       <div className="pulse-head">
-        <div className="seg" role="tablist" aria-label="Period">
-          {PERIODS.map((p) => (
-            <button key={p.id} type="button" role="tab" aria-selected={period === p.id} className={period === p.id ? 'is-active' : undefined} onClick={() => setPeriod(p.id)}>
-              {p.label}
-            </button>
-          ))}
-        </div>
+        {given ? <span /> : <DateRangePicker value={own} onChange={setOwn} allDates />}
         <span className="muted small">
-          {range.a === range.b ? fmtDay(range.a) : `${fmtDay(range.a)} to ${fmtDay(range.b)}`} · {people.length} {people.length === 1 ? 'person' : 'people'}
+          {a === b ? fmtDay(a) : `${fmtDay(a)} to ${fmtDay(b)}`} · {people.length} {people.length === 1 ? 'person' : 'people'}
         </span>
       </div>
 
@@ -195,7 +184,7 @@ export function TeamPulse({ w, people, onOpen, single }: { w: Work; people: Memb
           )}
           {!!idle.length && people.length > 1 && (
             <>
-              {idle.length} {idle.length === 1 ? 'person has' : 'people have'} no task {period === 'today' ? 'today' : 'in this period'}.
+              {idle.length} {idle.length === 1 ? 'person has' : 'people have'} no task {a === b && b === t0 ? 'today' : 'in these dates'}.
             </>
           )}
         </p>
@@ -316,7 +305,7 @@ export function TeamPulse({ w, people, onOpen, single }: { w: Work; people: Memb
           </table>
         </div>
         <p className="muted small pulse-note">
-          Score ({period === 'today' ? 'today' : period === 'week' ? 'last 7 days' : 'this month'}) = the scorecard for these days: tasks marked done, each KRA by its weight, out of 100; shown from 3 tasks. Hover a square for that day. Attendance is on its own page.
+          Score = the scorecard for the dates picked: tasks marked done, each KRA by its weight, out of 100; shown from 3 tasks. Hover a square for that day{len > 31 ? ' (the last 31 days are shown)' : ''}. Attendance is on its own page.
         </p>
       </section>
 

@@ -75,8 +75,8 @@ export function TeamDashboardPage({ embedded }: { embedded?: boolean } = {}) {
         </div>
         <DateRangePicker value={range} onChange={setRange} allDates />
       </div>
-      {/* the team in one view: today / week / month, ahead and behind, each person's days, each team */}
-      <TeamPulse w={w} people={people} onOpen={setOpen} />
+      {/* the team in one view for the dates picked above: ahead and behind, each person's days, each team */}
+      <TeamPulse w={w} people={people} onOpen={setOpen} range={range} />
       {!!lateTasks.length && (
         <section className="panel perf-alert">
           <div className="panel-head">
