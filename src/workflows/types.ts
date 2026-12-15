@@ -36,6 +36,8 @@ export type TriggerData = {
   categories?: string[]
   /** report_list: who it goes to */
   list?: ReportList | null
+  /** report_list: nobody starts before this time (ISO timestamp); empty = as soon as it is On */
+  start_at?: string | null
 }
 
 /** a lead field ("stage", "email", "x:<extra field>", "meeting", "payment"…), how it's compared, and the value (see conditions.ts) */

@@ -14,7 +14,7 @@ import { WaBubble } from '@/integrations/WaBubble'
 import { DateVarsContext, HasEventContext, HookVarsContext, LeadLookupContext, STEP_VAR_LABEL, StepOrderContext, fieldLabel, orderedGroups, stepGroups, VarOptions, useVarGroups } from './varGroups'
 import { SearchSelect } from '@/components/SearchSelect'
 import { TemplateParams, WhatsAppFields, findTemplate, pickTemplate, templateOptions, templateVars, useWatiTemplates, watiVars } from './WhatsAppFields'
-import { ALL_TRIGGERS, STEP_META, aiGap, aiTries, anchorText, bulkAnchor, rowDir, rowOffset, meetingHooks, TRIGGERS, casesOf, problem, rowsOf } from './steps'
+import { ALL_TRIGGERS, STEP_META, startText, aiGap, aiTries, anchorText, bulkAnchor, rowDir, rowOffset, meetingHooks, TRIGGERS, casesOf, problem, rowsOf } from './steps'
 import { LEAD_FIELDS, OP_LABEL, choicesFor, fieldDef, listValues, needsValue, normalize, opsFor } from './conditions'
 import { TRIGGER_DEFAULTS, VARIABLES, newBulkRow, type ReportList, type BulkRow, type ConditionData, type SwitchCase, type FlowContext, type StepKind, type StepNode, type TriggerData, type TriggerEvent, type Unit, varKey } from './types'
 
@@ -1623,7 +1623,9 @@ function TriggerFields({
         </>
       )}
 
-      {t.event === 'report_list' && <ReportListFields list={t.list ?? null} workflowId={ctx.selfId} disabled={disabled} onChange={(list) => set({ list })} />}
+      {t.event === 'report_list' && (
+        <ReportListFields list={t.list ?? null} startAt={t.start_at ?? null} workflowId={ctx.selfId} disabled={disabled} onChange={(list) => set({ list })} onStart={(start_at) => set({ start_at })} />
+      )}
 
       {t.event === 'existing_leads' && (
         <>
@@ -1846,7 +1848,27 @@ function AfterWebinarBreakdown({ webinarId, value, disabled, onChange }: { webin
 
 /** "Existing leads": how many it's for, and Start (once per lead; the workflow must be saved and On) */
 /** "People from a report list": pick a named Reports list (or keep the one a report number opened); who's in it now; run now */
-function ReportListFields({ list, workflowId, disabled, onChange }: { list: ReportList | null; workflowId?: string; disabled?: boolean; onChange: (l: ReportList | null) => void }) {
+// an ISO time <-> the value of a datetime-local box (the viewer's own time)
+const toLocalInput = (iso: string) => {
+  const d = new Date(iso)
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16)
+}
+
+function ReportListFields({
+  list,
+  startAt,
+  workflowId,
+  disabled,
+  onChange,
+  onStart,
+}: {
+  list: ReportList | null
+  startAt: string | null
+  workflowId?: string
+  disabled?: boolean
+  onChange: (l: ReportList | null) => void
+  onStart: (iso: string | null) => void
+}) {
   const tenant = useTenant()
   const [catalog, setCatalog] = useState<{ key: string; group: string; name: string }[]>([])
   const [count, setCount] = useState<number | null>(null)
@@ -1879,7 +1901,8 @@ function ReportListFields({ list, workflowId, disabled, onChange }: { list: Repo
     const { data, error } = await db().rpc('workflow_report_sync', { p_workflow: workflowId })
     setBusy(false)
     if (error) return setMsg({ error: error.message })
-    const r = (data ?? {}) as { added?: number; stopped?: number }
+    const r = (data ?? {}) as { added?: number; stopped?: number; starts_at?: string }
+    if (r.starts_at) return setMsg({ ok: `Nobody started yet: it starts on ${startText(r.starts_at)}. Save the workflow and keep it On.` })
     setMsg({ ok: `Started for ${(r.added ?? 0).toLocaleString('en-IN')} · stopped ${(r.stopped ?? 0).toLocaleString('en-IN')} who left the list. Follow it under Runs.` })
   }
   return (
@@ -1903,9 +1926,44 @@ function ReportListFields({ list, workflowId, disabled, onChange }: { list: Repo
           }}
         />
       </div>
+      <div>
+        <Label htmlFor="tr-start">Start time</Label>
+        <SearchSelect
+          id="tr-start"
+          value={startAt ? 'at' : 'now'}
+          disabled={disabled}
+          options={[
+            { value: 'now', label: 'Right away (when the workflow is On)' },
+            { value: 'at', label: 'At a date and time' },
+          ]}
+          onChange={(v) => {
+            if (v === 'at') {
+              const d = new Date(Date.now() + 60 * 60000)
+              d.setMinutes(0, 0, 0)
+              onStart(startAt ?? d.toISOString())
+            } else onStart(null)
+          }}
+        />
+      </div>
+      {startAt && (
+        <div>
+          <TextInput
+            id="tr-start-at"
+            type="datetime-local"
+            value={toLocalInput(startAt)}
+            disabled={disabled}
+            onChange={(e) => e.target.value && onStart(new Date(e.target.value).toISOString())}
+          />
+          <Hint>
+            {new Date(startAt).getTime() > Date.now()
+              ? `Nobody starts before ${startText(startAt)}. Keep the workflow On: it starts for the list within 5 minutes of that time.`
+              : 'This time has passed, so it runs as soon as the workflow is On.'}
+          </Hint>
+        </div>
+      )}
       {list && <Hint>{count == null ? 'Counting who is in this list…' : `${count.toLocaleString('en-IN')} ${count === 1 ? 'person is' : 'people are'} in this list now.`}</Hint>}
       <Hint>
-        Turn the workflow On and everyone in the list starts it once. People who come into the list later start within 5 minutes. If someone leaves the list (for example, they bought what we
+        Turn the workflow On and everyone in the list starts it once{startAt ? ' (from the start time)' : ''}. People who come into the list later start within 5 minutes. If someone leaves the list (for example, they bought what we
         pitched), their remaining messages are stopped.
       </Hint>
       <Button size="sm" variant="outline" onClick={() => void runNow()} disabled={disabled || busy || !workflowId || !list}>

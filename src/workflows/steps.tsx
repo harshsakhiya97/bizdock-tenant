@@ -37,6 +37,9 @@ export const aiTries = (data?: Record<string, unknown>) => Math.max(1, Math.min(
 export const aiGap = (data?: Record<string, unknown>) => Math.max(5, Math.min(1440, Math.round(Number(data?.retry_every ?? 30)) || 30))
 
 /** every trigger, including ones no longer offered (older workflows still use them) */
+/** a trigger's start time in words, e.g. "16 Dec, 10:00 am" */
+export const startText = (iso: string) => new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true })
+
 export const ALL_TRIGGERS: { value: TriggerEvent; label: string; hint: string }[] = [
   { value: 'form_submitted', label: 'Funnel form submitted', hint: 'A lead submits a webhook form of a funnel' },
   { value: 'existing_leads', label: 'Existing leads', hint: 'Once, for the leads you already have: those who bought a course, or those who didn’t. Start it from the trigger box.' },
@@ -184,7 +187,7 @@ export function triggerSummary(t: TriggerData, ctx: FlowContext): string {
     case 'webhook_call':
       return 'Own webhook URL · not tied to a funnel'
     case 'report_list':
-      return t.list?.title ?? 'Pick the report list'
+      return t.list ? `${t.list.title ?? 'Report list'}${t.start_at ? ` · starts ${startText(t.start_at)}` : ''}` : 'Pick the report list'
     case 'before_event':
     case 'after_event': {
       const w = (ctx.webinars ?? []).find((x) => x.id === t.webinar_id)
