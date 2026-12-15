@@ -133,6 +133,17 @@ export function BatchPage({ prog, title, subtitle, what }: { prog: string; title
           </>
         }
       />
+      {batches.length > 0 && (
+        // the batches as chips (like the months on Revenue): oldest to newest, the one shown is lit
+        <div className="mg-tabs" style={{ marginBottom: 14 }}>
+          {batches.map((x, i) => (
+            <button key={x.key} type="button" className={x.key === key ? 'mg-chip is-on' : 'mg-chip'} onClick={() => setKey(x.key)} title={`${x.label}: ${n(v(x, 'all'))} people, ${rs(x.revenue)}`}>
+              {x.label}
+              {i === batches.length - 1 ? ' · latest' : ''}
+            </button>
+          ))}
+        </div>
+      )}
       {error && <div className="alert alert-error small">{error}</div>}
       {!data ? (
         !error && <div className="card empty">Loading…</div>
