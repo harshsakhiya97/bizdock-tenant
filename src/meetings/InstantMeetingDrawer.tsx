@@ -10,7 +10,7 @@ import { fullName } from '@/leads/labels'
 import type { LeadRow, MemberOption } from '@/leads/types'
 import { useTenant } from '@/tenant/useTenant'
 import { listZoomOptions, type ZoomOption } from '@/zoom/api'
-import { zoomInviteText } from '@/zoom/ZoomPanel'
+import { zoomInviteText, zoomJoinLink } from '@/zoom/ZoomPanel'
 import { meetingBusy, saveMeeting, type Busy } from './api'
 import { afterZoomSave, InviteToCopy, zoomResultError } from './afterZoom'
 import { MemberPicker } from './MemberPicker'
@@ -133,7 +133,7 @@ export function InstantMeetingDrawer({
           day: t.date,
           time: t.start,
           endTime: t.end,
-          link: z.link,
+          link: z.zoom_meeting_id ? zoomJoinLink(z.zoom_meeting_id) : z.link,
           zoomId: z.zoom_meeting_id,
           password: z.zoom_password,
         }),

@@ -111,8 +111,9 @@ function ZoomPanelInner({
   watchKey?: string
   onChanged?: () => void
 }) {
-  // the common link: <app>/join/<meeting-id> opens the session that's on (or the next), or Zoom's registration form
-  const commonUrl = zoomId && target.kind === 'meeting' && series ? `${window.location.origin}${import.meta.env.BASE_URL}join/${zoomId}` : null
+  // the short link: <app>/join/<meeting-id> opens the meeting (for a recurring one, the session that's on or the next),
+  // or Zoom's registration form; not for a meeting imported from a recording (no Zoom meeting of its own here)
+  const commonUrl = zoomId && target.kind === 'meeting' && !watchKey ? zoomJoinLink(zoomId) : null
   const [data, setData] = useState<{ attendees: ZoomAttendee[]; comments: ZoomComment[] } | null>(null)
   const [tab, setTab] = useState('Attendees')
   const [busy, setBusy] = useState<'pull' | 'retry' | 'join' | null>(null)
@@ -288,7 +289,7 @@ function ZoomPanelInner({
       )}
       {commonUrl && !ended && (
         <div className="zp-common">
-          <span className="muted small">Common link (every session{registrationUrl ? ', with registration' : ''}):</span>
+          <span className="muted small">{series ? `Common link (every session${registrationUrl ? ', with registration' : ''}):` : `Short link${registrationUrl ? ' (with registration)' : ''}:`}</span>
           <code>{commonUrl}</code>
           <button type="button" className="link-btn small" onClick={() => copy('link', commonUrl)}>
             {copied === 'link' ? <Check size={13} /> : <Copy size={13} />} {copied === 'link' ? 'Copied' : 'Copy link'}
@@ -370,6 +371,9 @@ function Comments({ list, empty }: { list: ZoomComment[]; empty: string }) {
     </ul>
   )
 }
+
+/** a Zoom meeting's short link: <app>/join/<meeting-id> (opens the meeting, or Zoom's registration form when it needs one) */
+export const zoomJoinLink = (zoomId: string) => `${window.location.origin}${import.meta.env.BASE_URL}join/${zoomId}`
 
 /** the invitation as Zoom words it (Copy invite; Save & copy invite) */
 export function zoomInviteText(p: {

@@ -14,7 +14,7 @@ import type { LeadRow, MemberOption, Temperature } from '@/leads/types'
 import { useTenant } from '@/tenant/useTenant'
 import { listZoomOptions, type ZoomOption } from '@/zoom/api'
 import { RecordingPanel } from '@/zoom/RecordingPanel'
-import { ZoomPanel, zoomInviteText } from '@/zoom/ZoomPanel'
+import { ZoomPanel, zoomInviteText, zoomJoinLink } from '@/zoom/ZoomPanel'
 import { closeMeeting, deleteMeeting, MAX_SESSIONS, meetingBusy, rescheduleMeeting, saveMeeting, sessionDates, WEEKDAYS, type Busy, type MeetingInput, type SeriesScope } from './api'
 import { afterZoomSave, InviteToCopy, zoomResultError } from './afterZoom'
 import { MemberPicker } from './MemberPicker'
@@ -291,7 +291,7 @@ export function MeetingDrawer({
           endTime: f.end_time,
           series: n > 1 ? { days: f.repeat_days, until: f.repeat_until || null } : null,
           registrationUrl: f.needs_registration ? z.zoom_registration_url : null,
-          link: (f.needs_registration && z.zoom_registration_url) || z.link,
+          link: z.zoom_meeting_id ? zoomJoinLink(z.zoom_meeting_id) : (f.needs_registration && z.zoom_registration_url) || z.link,
           zoomId: z.zoom_meeting_id,
           password: z.zoom_password,
         }),
