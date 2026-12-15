@@ -2581,3 +2581,7 @@ tr.is-past td { opacity: .65; }
 .ceo-earn small { font-weight: 500; opacity: .8; font-size: 11px; }
 /* side menu: a long page name under a dropdown stays on one line (ends with …; the full name shows on hover) */
 .sidebar .nav-sub .nav-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+/* Reports: a panel's title and hint sit inside the card, with room around them */
+.panel > .panel-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 16px 18px 0; }
+.panel > .panel-head h3 { margin: 0 0 2px; font-size: 15px; font-weight: 700; line-height: 1.3; }
+.panel > .panel-head + .panel-body { padding: 12px 18px 18px; }
