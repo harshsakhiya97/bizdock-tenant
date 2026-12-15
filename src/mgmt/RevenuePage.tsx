@@ -3,7 +3,7 @@ import { BadgeIndianRupee, CalendarDays, CalendarRange, Receipt, ShoppingBag, Sp
 import { PageHead, Paged, StatCard } from '@/components/ui'
 import { DateRangePicker, isoDay, presetRange, type Range } from '@/components/DateRange'
 import { downloadCsv } from '@/lib/csv'
-import { Bars, C, change, day, longDay, monthName, n, Num, Panel, PALETTE, pct, rs, ShareBar, Story, usePeople, useRpc, type Point } from './parts'
+import { Bars, C, change, day, longDay, MonthChips, monthName, n, Num, Panel, PALETTE, pct, rs, ShareBar, Story, usePeople, useRpc, type Point } from './parts'
 import { CeoBlock, CeoHead, CeoNumbers, CeoTiles, useReportView, ViewToggle, vsWords, type Health } from './ceo'
 
 /** Reports → Revenue Report: the money that came in (payments received), for the dates picked,
@@ -57,6 +57,7 @@ export function RevenuePage() {
   const [view, setView] = useReportView()
   const { data, error } = useRpc<Report>('rev_report', { p_from: range.from, p_to: range.to }, [range.from, range.to])
   const people = usePeople()
+  const first = useRpc<string | null>('rev_first_day', {}, []).data
 
   /** the payments behind a number */
   const open = (title: string, dim: string, key: string | null = null, from = range.from, to = range.to) =>
@@ -165,6 +166,7 @@ export function RevenuePage() {
           </>
         }
       />
+      <MonthChips first={first} value={range} onChange={setRange} />
       {error && <div className="alert alert-error small">{error}</div>}
       {!r || !cur || !prev ? (
         !error && <div className="card empty">Loading…</div>

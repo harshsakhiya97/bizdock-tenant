@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router'
 import { ArrowDownRight, ArrowUpRight, Download, Info, Minus, Sparkles, TriangleAlert, type LucideIcon } from 'lucide-react'
 import { StatRecords, type StatShow } from '@/components/StatRecords'
+import { isoDay, presetRange, type Range } from '@/components/DateRange'
 import { downloadCsv } from '@/lib/csv'
 import { db } from '@/lib/supabase'
 import { useTenant } from '@/tenant/useTenant'
@@ -246,3 +247,36 @@ export const C = {
 }
 /** one colour per item of a breakup (top 6, then grey) */
 export const PALETTE = ['#0891b2', '#7c3aed', '#16a34a', '#db2777', '#f59e0b', '#2563eb']
+
+/** the people of a course report (pk_people): kind + a + b */
+export const pk = (title: string, kind: string, a: string, b: string, dateLabel = 'Date'): Ask => ({ title, fn: 'pk_people', args: { p_kind: kind, p_a: a, p_b: b }, dateLabel })
+
+/** Month picker: one chip a month, from the first month with data to this month (this month = 1st to today).
+ *  Picking a month sets the date filter; a date range that is exactly a month lights its chip. */
+export function MonthChips({ first, value, onChange }: { first: string | null | undefined; value: Range; onChange: (r: Range) => void }) {
+  if (!first) return null
+  const now = new Date()
+  const months: string[] = []
+  for (let d = new Date(Number(first.slice(0, 4)), Number(first.slice(5, 7)) - 1, 1); d <= now; d = new Date(d.getFullYear(), d.getMonth() + 1, 1)) months.push(isoDay(d).slice(0, 7))
+  const cur = isoDay(now).slice(0, 7)
+  const pick = (m: string): Range => {
+    if (m === cur) return presetRange('thisMonth')
+    const end = isoDay(new Date(Number(m.slice(0, 4)), Number(m.slice(5, 7)), 0))
+    const last = presetRange('lastMonth')
+    return last.from === `${m}-01` ? last : { key: 'custom', from: `${m}-01`, to: end }
+  }
+  return (
+    <div className="mg-tabs" style={{ marginBottom: 14 }}>
+      {months.map((m) => {
+        const r = pick(m)
+        const on = value.from === r.from && value.to === r.to
+        return (
+          <button key={m} type="button" className={on ? 'mg-chip is-on' : 'mg-chip'} onClick={() => onChange(r)}>
+            {monthName(m)}
+            {m === cur ? ' · now' : ''}
+          </button>
+        )
+      })}
+    </div>
+  )
+}

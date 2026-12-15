@@ -28,6 +28,12 @@ import { InvoicePage } from '@/bookings/InvoicePage'
 import { InvoicesPage } from '@/bookings/InvoicesPage'
 import { TeamReportPage } from '@/reports/TeamReportPage'
 import { RevenuePage } from '@/mgmt/RevenuePage'
+import { BatchPage } from '@/mgmt/BatchPage'
+import { UpgradesPage } from '@/mgmt/UpgradesPage'
+import { CoursePage as MgmtCoursePage } from '@/mgmt/CoursePage'
+import { ExpiredPage } from '@/mgmt/ExpiredPage'
+import { GrowthPage } from '@/mgmt/GrowthPage'
+import { LeadsPage as MgmtLeadsPage } from '@/mgmt/LeadsPage'
 import { FunnelReportPage } from '@/reports/FunnelReportPage'
 import { InvoicePaymentsPage } from '@/bookings/InvoicePaymentsPage'
 import { TagMangoLogsPage } from '@/integrations/TagMangoLogsPage'
@@ -134,6 +140,13 @@ export default function App() {
                 <Route path="/invoices" element={<RequirePermission module="bookings"><InvoicesPage /></RequirePermission>} />
                 <Route path="/reports/team" element={<RequirePermission module="team_report"><TeamReportPage /></RequirePermission>} />
                 <Route path="/mgmt/revenue" element={<RequirePermission module="mgmt_reports"><RevenuePage /></RequirePermission>} />
+                <Route path="/mgmt/bootcamp" element={<RequirePermission module="mgmt_reports"><BatchPage key="bootcamp" prog="bootcamp" title="Coach Bootcamp" what="the Bootcamp" subtitle="Parenting & Life Coach Bootcamp, batch by batch: who is new, who continued, who left, and who went on to Coach, Diamond or Lifetime." /></RequirePermission>} />
+                <Route path="/mgmt/ashtlaxmi" element={<RequirePermission module="mgmt_reports"><BatchPage key="ashtlaxmi" prog="ashtlaxmi" title="AshtLaxmi Challenge" what="AshtLaxmi" subtitle="AshtLaxmi Manifestation Challenge, Batch 1 to 5 and then 28-Days month by month: who is new, who continued, who left." /></RequirePermission>} />
+                <Route path="/mgmt/upgrades" element={<RequirePermission module="mgmt_reports"><UpgradesPage /></RequirePermission>} />
+                <Route path="/mgmt/course" element={<RequirePermission module="mgmt_reports"><MgmtCoursePage /></RequirePermission>} />
+                <Route path="/mgmt/expired" element={<RequirePermission module="mgmt_reports"><ExpiredPage /></RequirePermission>} />
+                <Route path="/mgmt/growth" element={<RequirePermission module="mgmt_reports"><GrowthPage /></RequirePermission>} />
+                <Route path="/mgmt/leads" element={<RequirePermission module="mgmt_reports"><MgmtLeadsPage /></RequirePermission>} />
                 <Route path="/reports/funnel" element={<RequirePermission module="funnel_report"><FunnelReportPage /></RequirePermission>} />
                 <Route path="/invoice-payments" element={<RequirePermission module="bookings"><InvoicePaymentsPage /></RequirePermission>} />
                 <Route path="/integrations/tagmango/logs" element={<RequirePermission module="settings" action="edit"><TagMangoLogsPage /></RequirePermission>} />
