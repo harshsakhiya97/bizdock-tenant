@@ -1,79 +1,90 @@
+import { Suspense, lazy, type ComponentType } from 'react'
 import { BrowserRouter, Navigate, Route, Routes, useParams } from 'react-router'
 import { AuthProvider } from '@/auth/AuthProvider'
 import { TenantProvider } from '@/tenant/TenantProvider'
 import { RequireAuth } from '@/auth/RequireAuth'
-import { BusinessesPage } from '@/businesses/BusinessesPage'
 import { RequirePermission } from '@/auth/RequirePermission'
 import { AppLayout } from '@/layout/AppLayout'
-import { DashboardPage } from '@/pages/Dashboard'
 import { LoginPage } from '@/pages/Login'
-import { ShortLinkPage } from '@/pages/ShortLink'
-import { ZoomConnectPage } from '@/pages/ZoomConnect'
-import { MetaConnectPage } from '@/pages/MetaConnect'
-import { GoogleConnectPage } from '@/pages/GoogleConnect'
-import { DrivePage } from '@/drive/DrivePage'
-import { PrivacyPage, SupportPage, TermsPage } from '@/pages/Legal'
-import { ProfilePage } from '@/pages/Profile'
-import { WhatsNewPage } from '@/pages/WhatsNew'
-import { GitGraphPage } from '@/pages/GitGraph'
-import { AccessControlPage } from '@/access/AccessControlPage'
-import { FunnelsPage } from '@/funnels/FunnelsPage'
-import { FunnelPage } from '@/funnels/FunnelPage'
-import { WorkflowsPage } from '@/workflows/WorkflowsPage'
-import { WorkflowPage } from '@/workflows/WorkflowPage'
-import { LeadsPage } from '@/leads/LeadsPage'
-import { FollowUpsPage } from '@/followups/FollowUpsPage'
-import { MyDayPage } from '@/pages/MyDay'
-import { LeadPage } from '@/leads/LeadPage'
-import { BookingCalendarPage } from '@/bookings/BookingCalendarPage'
-import { InvoicePage } from '@/bookings/InvoicePage'
-import { InvoicesPage } from '@/bookings/InvoicesPage'
-import { TeamReportPage } from '@/reports/TeamReportPage'
-import { FunnelReportPage } from '@/reports/FunnelReportPage'
-import { CeoReportPage } from '@/reports/CeoReportPage'
-import { InvoicePaymentsPage } from '@/bookings/InvoicePaymentsPage'
-import { InvoicePrint } from '@/invoices/InvoicePrint'
-import { CustomersPage } from '@/leads/CustomersPage'
-import { OrdersPage } from '@/orders/OrdersPage'
-import { EnrolledCoursesPage } from '@/enrolled/EnrolledCoursesPage'
-import { UpsellPage } from '@/enrolled/UpsellPage'
-import { ExpensesPage } from '@/expenses/ExpensesPage'
-import { MeetingsPage } from '@/meetings/MeetingsPage'
-import { AiCallPage } from '@/aicalls/CallPage'
-import { AiHistoryPage } from '@/aicalls/HistoryPage'
-import { AiTemplatesPage } from '@/aicalls/TemplatesPage'
-import { IntegrationsPage } from '@/integrations/IntegrationsPage'
-import { WaTemplatesPage } from '@/integrations/WaTemplatesPage'
-import { WaTemplateNewPage } from '@/integrations/WaTemplateNewPage'
-import { WaLogsPage } from '@/integrations/WaLogsPage'
-import { CampaignsPage } from '@/whatsapp/CampaignsPage'
-import { CallyzerLogsPage } from '@/callyzer/CallyzerLogsPage'
-import { PaymentsLogsPage } from '@/payments/PaymentsLogsPage'
-import { CallyzerTeamPage } from '@/callyzer/CallyzerTeamPage'
-import { CallyzerReportPage } from '@/callyzer/CallyzerReportPage'
-import { MetaLogsPage } from '@/meta/MetaLogsPage'
-import { GoogleLogsPage } from '@/google/GoogleLogsPage'
-import { MastersPage } from '@/masters/MastersPage'
-import { WidgetsPage } from '@/widgets/WidgetsPage'
-import { BookingCalendarsPage } from '@/widgets/BookingCalendarsPage'
-import { WebinarDateWidgetsPage } from '@/widgets/WebinarDateWidgetsPage'
-import { EmbedPage } from '@/widgets/EmbedPage'
-import { AttendancePage } from '@/attendance/AttendancePage'
-import { HrSettingsPage } from '@/hr/HrSettingsPage'
-import { HrStaffPage } from '@/hr/HrStaffPage'
-import { HolidaysPage } from '@/hr/HolidaysPage'
 import { OwnerOnly } from '@/hr/OwnerOnly'
-import { LeavesPage } from '@/hr/LeavesPage'
-import { SummaryPage } from '@/hr/SummaryPage'
-import { SalaryPage } from '@/hr/SalaryPage'
-import { ZoomWatchPage } from '@/pages/ZoomWatch'
-import { ZoomJoinPage } from '@/pages/ZoomJoin'
+
+/** each page is its own file, loaded when it's first opened (the main file stays small: faster first load and deploys) */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function page<M extends Record<string, any>>(load: () => Promise<M>, name: keyof M) {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return lazy(async () => ({ default: (await load())[name] as ComponentType<any> }))
+}
+const BusinessesPage = page(() => import('@/businesses/BusinessesPage'), 'BusinessesPage')
+const DashboardPage = page(() => import('@/pages/Dashboard'), 'DashboardPage')
+const ShortLinkPage = page(() => import('@/pages/ShortLink'), 'ShortLinkPage')
+const ZoomConnectPage = page(() => import('@/pages/ZoomConnect'), 'ZoomConnectPage')
+const MetaConnectPage = page(() => import('@/pages/MetaConnect'), 'MetaConnectPage')
+const GoogleConnectPage = page(() => import('@/pages/GoogleConnect'), 'GoogleConnectPage')
+const DrivePage = page(() => import('@/drive/DrivePage'), 'DrivePage')
+const PrivacyPage = page(() => import('@/pages/Legal'), 'PrivacyPage')
+const SupportPage = page(() => import('@/pages/Legal'), 'SupportPage')
+const TermsPage = page(() => import('@/pages/Legal'), 'TermsPage')
+const ProfilePage = page(() => import('@/pages/Profile'), 'ProfilePage')
+const WhatsNewPage = page(() => import('@/pages/WhatsNew'), 'WhatsNewPage')
+const GitGraphPage = page(() => import('@/pages/GitGraph'), 'GitGraphPage')
+const AccessControlPage = page(() => import('@/access/AccessControlPage'), 'AccessControlPage')
+const FunnelsPage = page(() => import('@/funnels/FunnelsPage'), 'FunnelsPage')
+const FunnelPage = page(() => import('@/funnels/FunnelPage'), 'FunnelPage')
+const WorkflowsPage = page(() => import('@/workflows/WorkflowsPage'), 'WorkflowsPage')
+const WorkflowPage = page(() => import('@/workflows/WorkflowPage'), 'WorkflowPage')
+const LeadsPage = page(() => import('@/leads/LeadsPage'), 'LeadsPage')
+const FollowUpsPage = page(() => import('@/followups/FollowUpsPage'), 'FollowUpsPage')
+const MyDayPage = page(() => import('@/pages/MyDay'), 'MyDayPage')
+const LeadPage = page(() => import('@/leads/LeadPage'), 'LeadPage')
+const BookingCalendarPage = page(() => import('@/bookings/BookingCalendarPage'), 'BookingCalendarPage')
+const InvoicePage = page(() => import('@/bookings/InvoicePage'), 'InvoicePage')
+const InvoicesPage = page(() => import('@/bookings/InvoicesPage'), 'InvoicesPage')
+const TeamReportPage = page(() => import('@/reports/TeamReportPage'), 'TeamReportPage')
+const FunnelReportPage = page(() => import('@/reports/FunnelReportPage'), 'FunnelReportPage')
+const CeoReportPage = page(() => import('@/reports/CeoReportPage'), 'CeoReportPage')
+const InvoicePaymentsPage = page(() => import('@/bookings/InvoicePaymentsPage'), 'InvoicePaymentsPage')
+const InvoicePrint = page(() => import('@/invoices/InvoicePrint'), 'InvoicePrint')
+const CustomersPage = page(() => import('@/leads/CustomersPage'), 'CustomersPage')
+const OrdersPage = page(() => import('@/orders/OrdersPage'), 'OrdersPage')
+const EnrolledCoursesPage = page(() => import('@/enrolled/EnrolledCoursesPage'), 'EnrolledCoursesPage')
+const UpsellPage = page(() => import('@/enrolled/UpsellPage'), 'UpsellPage')
+const ExpensesPage = page(() => import('@/expenses/ExpensesPage'), 'ExpensesPage')
+const MeetingsPage = page(() => import('@/meetings/MeetingsPage'), 'MeetingsPage')
+const AiCallPage = page(() => import('@/aicalls/CallPage'), 'AiCallPage')
+const AiHistoryPage = page(() => import('@/aicalls/HistoryPage'), 'AiHistoryPage')
+const AiTemplatesPage = page(() => import('@/aicalls/TemplatesPage'), 'AiTemplatesPage')
+const IntegrationsPage = page(() => import('@/integrations/IntegrationsPage'), 'IntegrationsPage')
+const WaTemplatesPage = page(() => import('@/integrations/WaTemplatesPage'), 'WaTemplatesPage')
+const WaTemplateNewPage = page(() => import('@/integrations/WaTemplateNewPage'), 'WaTemplateNewPage')
+const WaLogsPage = page(() => import('@/integrations/WaLogsPage'), 'WaLogsPage')
+const CampaignsPage = page(() => import('@/whatsapp/CampaignsPage'), 'CampaignsPage')
+const CallyzerLogsPage = page(() => import('@/callyzer/CallyzerLogsPage'), 'CallyzerLogsPage')
+const PaymentsLogsPage = page(() => import('@/payments/PaymentsLogsPage'), 'PaymentsLogsPage')
+const CallyzerTeamPage = page(() => import('@/callyzer/CallyzerTeamPage'), 'CallyzerTeamPage')
+const CallyzerReportPage = page(() => import('@/callyzer/CallyzerReportPage'), 'CallyzerReportPage')
+const MetaLogsPage = page(() => import('@/meta/MetaLogsPage'), 'MetaLogsPage')
+const GoogleLogsPage = page(() => import('@/google/GoogleLogsPage'), 'GoogleLogsPage')
+const MastersPage = page(() => import('@/masters/MastersPage'), 'MastersPage')
+const WidgetsPage = page(() => import('@/widgets/WidgetsPage'), 'WidgetsPage')
+const BookingCalendarsPage = page(() => import('@/widgets/BookingCalendarsPage'), 'BookingCalendarsPage')
+const WebinarDateWidgetsPage = page(() => import('@/widgets/WebinarDateWidgetsPage'), 'WebinarDateWidgetsPage')
+const EmbedPage = page(() => import('@/widgets/EmbedPage'), 'EmbedPage')
+const AttendancePage = page(() => import('@/attendance/AttendancePage'), 'AttendancePage')
+const HrSettingsPage = page(() => import('@/hr/HrSettingsPage'), 'HrSettingsPage')
+const HrStaffPage = page(() => import('@/hr/HrStaffPage'), 'HrStaffPage')
+const HolidaysPage = page(() => import('@/hr/HolidaysPage'), 'HolidaysPage')
+const LeavesPage = page(() => import('@/hr/LeavesPage'), 'LeavesPage')
+const SummaryPage = page(() => import('@/hr/SummaryPage'), 'SummaryPage')
+const SalaryPage = page(() => import('@/hr/SalaryPage'), 'SalaryPage')
+const ZoomWatchPage = page(() => import('@/pages/ZoomWatch'), 'ZoomWatchPage')
+const ZoomJoinPage = page(() => import('@/pages/ZoomJoin'), 'ZoomJoinPage')
 
 export default function App() {
   return (
     <TenantProvider>
       <AuthProvider>
         <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, '')}>
+          <Suspense fallback={<div className="page-loading">Loading…</div>}>
           <Routes>
             <Route path="/login" element={<LoginPage />} />
             {/* short links made by workflows: <app>/<code> */}
@@ -314,6 +325,7 @@ export default function App() {
             </Route>
             <Route path="*" element={<Navigate to="/my-day" replace />} />
           </Routes>
+          </Suspense>
         </BrowserRouter>
       </AuthProvider>
     </TenantProvider>

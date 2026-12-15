@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, Suspense } from 'react'
 import { Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import { LiveChatBadge } from '@/whatsapp/LiveChatBadge'
 import { ChevronDown, LayoutGrid, LogOut, Menu, PanelLeft, User } from 'lucide-react'
@@ -229,7 +229,9 @@ function Shell() {
           </header>
 
           <main className="page">
-            <Outlet />
+            <Suspense fallback={<div className="page-loading">Loading…</div>}>
+              <Outlet />
+            </Suspense>
           </main>
         </div>
 

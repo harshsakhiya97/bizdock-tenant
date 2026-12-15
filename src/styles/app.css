@@ -2661,3 +2661,4 @@ th.num .drive-sort { margin-left: auto; }
 .drive-mark-add { display: inline-flex; align-items: center; gap: 5px; margin-left: auto; }
 .drive-mark-path { padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg-soft, #f7f8fc); font-size: 13.5px; word-break: break-word; }
 @media (hover: none) { .drive-mark-act { opacity: 1; } }
+.page-loading { padding: 40px 24px; color: var(--muted); font-size: 14px; }

@@ -90,5 +90,25 @@ export default defineConfig(({ mode }) => {
     resolve: {
       alias: { '@': path.resolve(import.meta.dirname, './src') },
     },
+    // pages load on demand (App.tsx), grouped one file per app section (src/<section>/), so a deploy uploads a few
+    // dozen files, not hundreds; libraries shared by many pages go in one 'vendor' file
+    build: {
+      rolldownOptions: {
+        output: {
+          codeSplitting: {
+            groups: [
+              { name: 'vendor', test: /node_modules/, priority: 2, minShareCount: 2 },
+              {
+                name: (id: string) => {
+                  const m = /[\\/]src[\\/]([^\\/]+)[\\/]/.exec(id)
+                  return m ? `page-${m[1]}` : null
+                },
+                priority: 1,
+              },
+            ],
+          },
+        },
+      },
+    },
   }
 })
