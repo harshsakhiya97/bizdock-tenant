@@ -338,7 +338,7 @@ export default function App() {
                 />
                 <Route path="/ai-calling/call" element={<RequirePermission module="ai_calling"><AiCallPage /></RequirePermission>} />
                 <Route path="/ai-calling/logs" element={<RequirePermission area="ai_calls"><AiHistoryPage /></RequirePermission>} />
-                <Route path="/ai-calling/templates" element={<RequirePermission module="ai_calling" orModule="ai_calling" orAction="templates"><AiTemplatesPage /></RequirePermission>} />
+                <Route path="/ai-calling/templates" element={<RequirePermission module="ai_calling"><AiTemplatesPage /></RequirePermission>} />
                 <Route path="/ai-calling" element={<Navigate to="/ai-calling/call" replace />} />
                 <Route
                   path="/whatsapp/logs"

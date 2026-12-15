@@ -90,7 +90,7 @@ export const navSections: { title: string; /** no heading shown in the side menu
         children: [
           { to: '/ai-calling/call', label: 'Individual call', icon: PhoneOutgoing, module: 'ai_calling' },
           { to: '/ai-calling/logs', label: 'Call history', icon: ScrollText, area: 'ai_calls' },
-          { to: '/ai-calling/templates', label: 'Templates', icon: MessageSquareText, module: 'ai_calling', or: { module: 'ai_calling', action: 'templates' } },
+          { to: '/ai-calling/templates', label: 'Templates', icon: MessageSquareText, module: 'ai_calling' },
         ],
       },
       {
