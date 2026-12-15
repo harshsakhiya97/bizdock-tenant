@@ -154,12 +154,25 @@ const SCOPE_WORD: Record<string, string> = { all: 'All', team: 'Team', own: 'Own
 
 export function AccessGrid({ perms, editable, onChange, type }: { perms: Permissions; editable: boolean; onChange: (p: Permissions) => void; type: string | null }) {
   const sections = useAccessRows(type)
+  /** a page whose View is off keeps none of its Add / Edit / Delete or extra rights */
+  const clean = (p: Permissions): Permissions => {
+    let out = p
+    for (const sec of sections)
+      for (const r of sec.rows) {
+        if (r.group || !r.view || viewOn(out, r.view)) continue
+        for (const a of [r.add, r.edit, r.del, ...r.extras]) if (a && actOn(out, a)) out = actSet(out, a, false)
+        for (const x of r.scopes) if (getScope(out, x.area) !== 'none') out = setScope(out, x.area, 'none')
+      }
+    return out
+  }
+  const change = (p: Permissions) => onChange(clean(p))
+  // a greyed-out tick always shows unticked
   const tick = (checked: boolean, label: string, set: (on: boolean) => void, disabled = false) => (
-    <input type="checkbox" className="am-check" aria-label={label} checked={checked} disabled={!editable || disabled} onChange={(e) => set(e.target.checked)} />
+    <input type="checkbox" className="am-check" aria-label={label} checked={checked && !disabled} disabled={!editable || disabled} onChange={(e) => set(e.target.checked)} />
   )
   const actCell = (a: ActionRow | undefined, rowOn: boolean) =>
     a ? (
-      <span title={a.hint ? `${a.label}: ${a.hint}` : a.label}>{tick(actOn(perms, a), a.label, (on) => onChange(actSet(perms, a, on)), !rowOn)}</span>
+      <span title={a.hint ? `${a.label}: ${a.hint}` : a.label}>{tick(actOn(perms, a), a.label, (on) => change(actSet(perms, a, on)), !rowOn)}</span>
     ) : (
       <span className="muted">—</span>
     )
@@ -207,7 +220,7 @@ export function AccessGrid({ perms, editable, onChange, type }: { perms: Permiss
                           <span className="muted small">With {v.label}</span>
                         ) : (
                           <span className="row" style={{ gap: 6, justifyContent: 'center', flexWrap: 'nowrap' }}>
-                            {tick(on, `View ${r.label}`, (x) => onChange(setView(perms, v, x)))}
+                            {tick(on, `View ${r.label}`, (x) => change(setView(perms, v, x)))}
                             {sc && sc !== 'none' && (
                               <span className="muted small" title="Whose records they see">
                                 {SCOPE_WORD[sc]}
@@ -226,7 +239,7 @@ export function AccessGrid({ perms, editable, onChange, type }: { perms: Permiss
                           <b>{a.label}</b>
                           {a.hint && <small>{a.hint}</small>}
                         </td>
-                        <td className="am-col">{tick(actOn(perms, a), a.label, (x) => onChange(actSet(perms, a, x)), !on)}</td>
+                        <td className="am-col">{tick(actOn(perms, a), a.label, (x) => change(actSet(perms, a, x)), !on)}</td>
                         <td colSpan={3} />
                       </tr>
                     ))}
@@ -237,7 +250,7 @@ export function AccessGrid({ perms, editable, onChange, type }: { perms: Permiss
                           <small>{x.hint}</small>
                         </td>
                         <td className="am-col">
-                          {tick(getScope(perms, x.area) !== 'none', x.label, (y) => onChange(setScope(perms, x.area, y ? (getScope(perms, x.area) !== 'none' ? getScope(perms, x.area) : 'team') : 'none')), !on)}
+                          {tick(getScope(perms, x.area) !== 'none', x.label, (y) => change(setScope(perms, x.area, y ? (getScope(perms, x.area) !== 'none' ? getScope(perms, x.area) : 'team') : 'none')), !on)}
                         </td>
                         <td colSpan={3} />
                       </tr>
@@ -255,7 +268,7 @@ export function AccessGrid({ perms, editable, onChange, type }: { perms: Permiss
               <b>{MODE_ROW.label}</b>
               <small>{MODE_ROW.hint}</small>
             </td>
-            <td className="am-col">{tick(getAction(perms, MODE_ROW.module, MODE_ROW.action), MODE_ROW.label, (x) => onChange(setAction(perms, MODE_ROW.module, MODE_ROW.action, x)))}</td>
+            <td className="am-col">{tick(getAction(perms, MODE_ROW.module, MODE_ROW.action), MODE_ROW.label, (x) => change(setAction(perms, MODE_ROW.module, MODE_ROW.action, x)))}</td>
             <td colSpan={3} />
           </tr>
         </tbody>
