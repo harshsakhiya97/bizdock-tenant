@@ -61,7 +61,7 @@ export function RevenuePage() {
 
   /** the payments behind a number */
   const open = (title: string, dim: string, key: string | null = null, from = range.from, to = range.to) =>
-    people.open({ title, fn: 'rev_report_people', args: { p_from: from, p_to: to, p_dim: dim, p_key: key }, dateLabel: 'Paid on' })
+    people.open({ title, fn: 'rev_report_people_fast', args: { p_from: from, p_to: to, p_dim: dim, p_key: key }, dateLabel: 'Paid on' })
 
   const r = data
   const cur = r?.cur

@@ -28,7 +28,10 @@ export const monthName = (m: string) => new Date(`${m}-01T00:00:00`).toLocaleDat
 /** change from b to a in %, rounded */
 export const change = (a: number, b: number) => (b ? Math.round(((a - b) / b) * 100) : 0)
 
-/** a report function on the server (p_tenant is added) */
+/** reports the server keeps ready (public.pk_report: stored, refreshed within a minute of a change and every 15 minutes) */
+const CACHED = ['rev_report', 'rev_first_day', 'pk_batches', 'pk_products', 'pk_course', 'pk_upgrades', 'pk_expiry', 'pk_growth', 'pk_leads', 'pk_free', 'pk_membership', 'pk_value']
+
+/** a report function on the server (p_tenant is added); a kept-ready one is read from the store */
 export function useRpc<T>(fn: string, args: Record<string, unknown>, deps: unknown[]) {
   const tenant = useTenant()
   const [data, setData] = useState<T | null>(null)
@@ -38,8 +41,10 @@ export function useRpc<T>(fn: string, args: Record<string, unknown>, deps: unkno
     setData(null)
     setError(null)
     if (!fn) return
-    db()
-      .rpc(fn, { p_tenant: tenant.id, ...args })
+    const call = CACHED.includes(fn)
+      ? db().rpc('pk_report', { p_tenant: tenant.id, p_fn: fn, p_arg: Object.values(args).map((v) => (v == null ? '' : String(v))).join('|') })
+      : db().rpc(fn, { p_tenant: tenant.id, ...args })
+    call
       .then(({ data: d, error: e }) => {
         if (!live) return
         if (e) setError(e.message)
@@ -255,7 +260,7 @@ export const C = {
 export const PALETTE = ['#0891b2', '#7c3aed', '#16a34a', '#db2777', '#f59e0b', '#2563eb']
 
 /** the people of a course report (pk_people): kind + a + b */
-export const pk = (title: string, kind: string, a: string, b: string, dateLabel = 'Date'): Ask => ({ title, fn: 'pk_people', args: { p_kind: kind, p_a: a, p_b: b }, dateLabel })
+export const pk = (title: string, kind: string, a: string, b: string, dateLabel = 'Date'): Ask => ({ title, fn: 'pk_people_fast', args: { p_kind: kind, p_a: a, p_b: b }, dateLabel })
 
 /** Month picker: one chip a month, from the first month with data to this month (this month = 1st to today).
  *  Picking a month sets the date filter; a date range that is exactly a month lights its chip. */
