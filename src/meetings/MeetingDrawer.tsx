@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Ban, CalendarCheck, CalendarClock, CircleCheck, History, Trash2, UserX } from 'lucide-react'
+import { Ban, CalendarCheck, CalendarClock, Check, CircleCheck, Copy, History, Trash2, UserX } from 'lucide-react'
 import { useAuth } from '@/auth/useAuth'
 import { useBusiness } from '@/business/useBusiness'
 import { Button } from '@/components/Button'
@@ -15,7 +15,10 @@ import { useTenant } from '@/tenant/useTenant'
 import { listZoomOptions, type ZoomOption } from '@/zoom/api'
 import { RecordingPanel } from '@/zoom/RecordingPanel'
 import { ZoomPanel, zoomInviteText, zoomJoinLink } from '@/zoom/ZoomPanel'
-import { closeMeeting, deleteMeeting, MAX_SESSIONS, meetingBusy, rescheduleMeeting, saveMeeting, sessionDates, WEEKDAYS, type Busy, type MeetingInput, type SeriesScope } from './api'
+import { shortBase } from '@/workflows/api'
+import { slugify } from '@/webinars/api'
+import { cn } from '@/lib/cn'
+import { closeMeeting, deleteMeeting, MAX_SESSIONS, meetingBusy, meetingLinkTaken, rescheduleMeeting, saveMeeting, sessionDates, WEEKDAYS, type Busy, type MeetingInput, type SeriesScope } from './api'
 import { afterZoomSave, InviteToCopy, zoomResultError } from './afterZoom'
 import { MemberPicker } from './MemberPicker'
 import { ZoomBusyNote } from './ZoomBusyNote'
@@ -113,6 +116,8 @@ export function MeetingDrawer({
     recurring: false,
     repeat_days: meeting?.repeat_days ?? [],
     repeat_until: meeting?.repeat_until ?? '',
+    short_link: !!meeting?.short_slug,
+    short_slug: meeting?.short_slug ?? '',
   }))
   // a session of a recurring meeting: changes to this one, or to it and the later ones (as for a webinar series)
   const [scope, setScope] = useState<SeriesScope>('one')
@@ -213,6 +218,26 @@ export function MeetingDrawer({
   }
 
   const guest = leads.find((l) => l.id === f.lead_id) ?? lead ?? null
+  // Create short link: <app>/<name>; the name follows the title until it's typed
+  const [slugTyped, setSlugTyped] = useState(!!meeting?.short_slug)
+  const slug = slugify(slugTyped ? f.short_slug : f.title.trim() || (guest ? `meeting-with-${fullName(guest)}` : ''))
+  const [slugCheck, setSlugCheck] = useState<{ v: string; s: 'ok' | 'taken' } | null>(null)
+  const slugSaved = !!meeting?.short_slug && slug === meeting.short_slug
+  useEffect(() => {
+    if (!f.short_link || slugSaved || slug.length < 3) return
+    let live = true
+    const t = window.setTimeout(() => {
+      void meetingLinkTaken(tenant.id, slug, meeting?.id ?? null, meeting?.series_id ?? null).then((taken) => {
+        if (live && taken !== null) setSlugCheck({ v: slug, s: taken ? 'taken' : 'ok' })
+      })
+    }, 400)
+    return () => {
+      live = false
+      window.clearTimeout(t)
+    }
+  }, [f.short_link, slug, slugSaved, tenant.id, meeting?.id, meeting?.series_id])
+  const slugState = !f.short_link || slugSaved ? 'idle' : slug.length < 3 ? 'short' : slugCheck?.v === slug ? slugCheck.s : 'checking'
+  const [slugCopied, setSlugCopied] = useState(false)
   const doneCat = cat || leadCat()
   useCategoriesVersion()
   const options = useMemo(() => leads.filter((l) => !l.is_archived).map((l) => ({ value: l.id, label: `${fullName(l)} · ${l.phone}` })), [leads])
@@ -267,7 +292,11 @@ export function MeetingDrawer({
     setBusy(true)
     setError(null)
     try {
-      const { n, id } = await saveMeeting(tenant.id, membership?.id, meeting, f, reason, scope)
+      if (f.mode === 'online' && f.short_link && (slugState === 'short' || slugState === 'taken')) {
+        setBusy(false)
+        return setError(slugState === 'short' ? 'Short link: use at least 3 letters or numbers.' : `The short link “${slug}” is already used. Pick another name.`)
+      }
+      const { n, id } = await saveMeeting(tenant.id, membership?.id, meeting, { ...f, short_slug: slug }, reason, scope)
       const name = guest ? fullName(guest) : 'the guest'
       const what = team ? `Team meeting “${f.title.trim()}”` : f.title.trim() ? `“${f.title.trim()}” with ${name}` : `Meeting with ${name}`
       const when = `${fmtDay(f.meeting_date, { day: 'numeric', month: 'short' })}, ${clock(f.start_time)}`
@@ -291,7 +320,7 @@ export function MeetingDrawer({
           endTime: f.end_time,
           series: n > 1 ? { days: f.repeat_days, until: f.repeat_until || null } : null,
           registrationUrl: f.needs_registration ? z.zoom_registration_url : null,
-          link: z.zoom_meeting_id ? zoomJoinLink(z.zoom_meeting_id) : (f.needs_registration && z.zoom_registration_url) || z.link,
+          link: f.short_link && slug ? `${shortBase()}/${slug}` : z.zoom_meeting_id ? zoomJoinLink(z.zoom_meeting_id) : (f.needs_registration && z.zoom_registration_url) || z.link,
           zoomId: z.zoom_meeting_id,
           password: z.zoom_password,
         }),
@@ -669,6 +698,62 @@ export function MeetingDrawer({
                 </>
               )}
             </div>
+            {f.mode === 'online' && (
+              <div className="span-2">
+                <label className="check" style={{ marginTop: 10 }}>
+                  <input type="checkbox" checked={f.short_link} disabled={!canEdit} onChange={(e) => set('short_link', e.target.checked)} />
+                  <span>
+                    <b>Create short link</b>
+                    <small>An easy link to share; it stops working once the meeting is over{f.recurring || meeting?.series_id ? ' (after the last session)' : ''}.</small>
+                  </span>
+                </label>
+                {f.short_link && (
+                  <>
+                    <div className={cn('wb-link', (slugState === 'taken' || slugState === 'short') && 'is-bad')} style={{ marginTop: 8 }}>
+                      <span className="wb-link-base">{shortBase()}/</span>
+                      <input
+                        className="wb-link-slug"
+                        aria-label="Short link name"
+                        value={slug}
+                        maxLength={60}
+                        disabled={!canEdit}
+                        placeholder="meeting-with-client"
+                        onChange={(e) => {
+                          setSlugTyped(true)
+                          set('short_slug', e.target.value.toLowerCase().replace(/[^a-z0-9-]+/g, '-'))
+                        }}
+                        onBlur={() => slugTyped && set('short_slug', slugify(f.short_slug))}
+                      />
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-icon btn-sm"
+                        title="Copy link"
+                        disabled={!slug}
+                        onClick={() =>
+                          void navigator.clipboard.writeText(`${shortBase()}/${slug}`).then(() => {
+                            setSlugCopied(true)
+                            window.setTimeout(() => setSlugCopied(false), 1500)
+                          })
+                        }
+                      >
+                        {slugCopied ? <Check size={15} /> : <Copy size={15} />}
+                      </button>
+                    </div>
+                    {slugState !== 'idle' && (
+                      <div className={cn('link-status', slugState === 'ok' && 'is-ok', (slugState === 'taken' || slugState === 'short') && 'is-bad')}>
+                        {slugState === 'checking' ? 'Checking…' : slugState === 'ok' ? '✓ Available' : slugState === 'short' ? 'Too short: use at least 3 letters or numbers.' : '✗ This link is already used. Try something else.'}
+                      </div>
+                    )}
+                    <Hint>
+                      {f.recurring || meeting?.series_id
+                        ? 'One link for every session: it opens the session that’s on now, else the next one.'
+                        : 'Opens this meeting'}
+                      {f.needs_registration ? ' (Zoom’s registration form first)' : ''}. Copy invite uses it.
+                    </Hint>
+                  </>
+                )}
+              </div>
+            )}
             {onZoom && (
               <div className="span-2">
                 <label className="check" style={{ marginTop: 10 }}>
@@ -807,6 +892,7 @@ export function MeetingDrawer({
               target={{ kind: 'meeting', id: meeting.id }}
               zoomId={imported ? importedZoomId : meeting.zoom_meeting_id}
               watchKey={importedKey}
+              shortLink={meeting.short_slug ? `${shortBase()}/${meeting.short_slug}` : null}
               joinUrl={meeting.link}
               startUrl={meeting.zoom_start_url}
               password={meeting.zoom_password}

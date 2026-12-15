@@ -36,6 +36,9 @@ export type MeetingInput = {
   recurring: boolean
   repeat_days: number[]
   repeat_until: string
+  /** Create short link: <app>/<name> opens the meeting until it's over (a repeating one: its last session) */
+  short_link: boolean
+  short_slug: string
 }
 
 /** the most sessions in one series (Zoom's limit for a recurring meeting is 50) */
@@ -88,6 +91,7 @@ export async function saveMeeting(tenantId: string, memberId: string | undefined
               return { field: own ? 'other' : q.field, title: q.title.trim(), type: own ? q.type : 'short', required: q.required, answers: own && q.type === 'single' ? q.answers.map((a) => a.trim()).filter(Boolean) : [] }
             })
         : [],
+    short_slug: input.mode === 'online' && input.short_link ? input.short_slug.trim().toLowerCase() || null : null,
   }
   if (!existing) {
     // recurring: one row per session, sharing a series id (one Zoom recurring meeting for all of them)
@@ -131,6 +135,11 @@ export async function saveMeeting(tenantId: string, memberId: string | undefined
   }
   const { error } = await db().from('meetings').update({ ...row, reschedules }).eq('id', existing.id)
   if (error) throw error
+  // one short link for the whole series: the other sessions get the same name
+  if (existing.series_id && (existing.short_slug ?? null) !== row.short_slug) {
+    const { error: e3 } = await db().from('meetings').update({ short_slug: row.short_slug }).eq('series_id', existing.series_id).neq('id', existing.id)
+    if (e3) throw e3
+  }
   return { n: 1, id: existing.id }
 }
 
@@ -255,4 +264,11 @@ export async function listStudioVisits(tenantId: string): Promise<Map<string, St
     }
     if (rows.length < 1000) return out
   }
+}
+
+/** Create short link: is this name free? (webinar links and other meetings not over yet use the same names) */
+export async function meetingLinkTaken(tenantId: string, slug: string, exceptId: string | null, exceptSeries: string | null) {
+  const { data, error } = await db().rpc('meeting_link_taken', { p_tenant: tenantId, p_slug: slug, p_except_id: exceptId, p_except_series: exceptSeries })
+  if (error) return null
+  return !!data
 }

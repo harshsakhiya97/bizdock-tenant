@@ -38,6 +38,8 @@ export function ZoomPanel(props: {
   ended?: boolean
   /** a meeting imported from a Zoom recording: its share-link key (<meeting-id>-<yyyymmdd>-<hhmm>) */
   watchKey?: string
+  /** the meeting's own short link (Create short link): used instead of <app>/join/<id> */
+  shortLink?: string | null
   onChanged?: () => void
 }) {
   // just saved: the Zoom meeting is made on the server in a few seconds; look for it every 3 seconds (up to a minute)
@@ -91,6 +93,7 @@ function ZoomPanelInner({
   registrationUrl,
   ended,
   watchKey,
+  shortLink,
   onChanged,
 }: {
   target: ZoomTarget
@@ -109,11 +112,13 @@ function ZoomPanelInner({
   registrationUrl?: string | null
   ended?: boolean
   watchKey?: string
+  /** the meeting's own short link (Create short link): used instead of <app>/join/<id> */
+  shortLink?: string | null
   onChanged?: () => void
 }) {
   // the short link: <app>/join/<meeting-id> opens the meeting (for a recurring one, the session that's on or the next),
   // or Zoom's registration form; not for a meeting imported from a recording (no Zoom meeting of its own here)
-  const commonUrl = zoomId && target.kind === 'meeting' && !watchKey ? zoomJoinLink(zoomId) : null
+  const commonUrl = shortLink || (zoomId && target.kind === 'meeting' && !watchKey ? zoomJoinLink(zoomId) : null)
   const [data, setData] = useState<{ attendees: ZoomAttendee[]; comments: ZoomComment[] } | null>(null)
   const [tab, setTab] = useState('Attendees')
   const [busy, setBusy] = useState<'pull' | 'retry' | 'join' | null>(null)

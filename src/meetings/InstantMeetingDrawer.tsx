@@ -118,6 +118,8 @@ export function InstantMeetingDrawer({
           recurring: false,
           repeat_days: [],
           repeat_until: '',
+          short_link: false,
+          short_slug: '',
         },
         '',
       )
