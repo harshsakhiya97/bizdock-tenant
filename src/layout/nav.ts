@@ -32,6 +32,13 @@ export const navSections: { title: string; /** no heading shown in the side menu
     items: [
       { to: '/my-day', label: 'My Day', icon: Sun },
       { to: '/dashboard', label: 'Dashboards', icon: LayoutGrid, area: 'dashboards' },
+      // Management reports (CEO view): the Reports dropdown in Overview; pages added one by one
+      {
+        to: '/mgmt',
+        label: 'Reports',
+        icon: BarChart3,
+        children: [{ to: '/mgmt/revenue', label: 'Revenue Report', icon: BadgeIndianRupee, module: 'mgmt_reports' }],
+      },
       { to: '/leads', label: 'Leads', icon: Users, area: 'leads' },
       { to: '/customers', label: 'Customers', icon: Contact, area: 'leads' },
       { to: '/follow-ups', label: 'Follow-ups', icon: CalendarClock, area: 'leads' },
@@ -160,7 +167,7 @@ const HAPPY_TAIL: { title: string; items: LayoutItem[] }[] = [
   { title: 'Growth', items: ['/automation', '/whatsapp', '/ai-calling', '/callyzer'] },
   { title: 'Settings', items: ['/businesses', '/masters', '/access-control', '/integrations', '/widgets', '/activity-log'] },
 ]
-const OVERVIEW = { title: 'Overview', items: ['/dashboard', '/my-day', { to: '/meetings', label: 'Calendar' }] as LayoutItem[] }
+const OVERVIEW = { title: 'Overview', items: ['/dashboard', '/my-day', { to: '/meetings', label: 'Calendar' }, '/mgmt'] as LayoutItem[] }
 const COURSE_BILLING = { title: 'Billing', items: ['/tm-payments', '/tm-payment-rows', '/all-purchases', '/collections', '/ledger', '/bank-reconciliation', { to: '/payments/logs', label: 'Razorpay' }] as LayoutItem[] }
 export const menuLayouts: Record<string, { title: string; items: LayoutItem[] }[]> = {
   // Parenting Coaching (course business)
@@ -225,6 +232,7 @@ export const pageMeta: Record<string, { title: string; crumb: string; icon: Luci
   '/enrolled-courses': { title: 'Enrolled Courses', crumb: 'Course purchases & payments', icon: GraduationCap },
   '/upsell': { title: 'Upsell', crumb: 'Who to sell the next course to', icon: TrendingUp },
   '/reports/team': { title: 'Reports', crumb: 'Team Report', icon: BarChart3 },
+  '/mgmt/revenue': { title: 'Reports', crumb: 'Revenue Report', icon: BarChart3 },
   '/reports/funnel': { title: 'Reports', crumb: 'Funnel Report', icon: BarChart3 },
   '/invoice-payments': { title: 'Payments', crumb: 'Payments', icon: BadgeIndianRupee },
   '/tm-payments': { title: 'Payments', crumb: 'Course invoices, TagMango & CRM', icon: FileText },

@@ -27,6 +27,7 @@ import { BookingCalendarPage } from '@/bookings/BookingCalendarPage'
 import { InvoicePage } from '@/bookings/InvoicePage'
 import { InvoicesPage } from '@/bookings/InvoicesPage'
 import { TeamReportPage } from '@/reports/TeamReportPage'
+import { RevenuePage } from '@/mgmt/RevenuePage'
 import { FunnelReportPage } from '@/reports/FunnelReportPage'
 import { InvoicePaymentsPage } from '@/bookings/InvoicePaymentsPage'
 import { TagMangoLogsPage } from '@/integrations/TagMangoLogsPage'
@@ -132,6 +133,7 @@ export default function App() {
                 <Route path="/customers/:id" element={<RequirePermission area="leads"><LeadPage /></RequirePermission>} />
                 <Route path="/invoices" element={<RequirePermission module="bookings"><InvoicesPage /></RequirePermission>} />
                 <Route path="/reports/team" element={<RequirePermission module="team_report"><TeamReportPage /></RequirePermission>} />
+                <Route path="/mgmt/revenue" element={<RequirePermission module="mgmt_reports"><RevenuePage /></RequirePermission>} />
                 <Route path="/reports/funnel" element={<RequirePermission module="funnel_report"><FunnelReportPage /></RequirePermission>} />
                 <Route path="/invoice-payments" element={<RequirePermission module="bookings"><InvoicePaymentsPage /></RequirePermission>} />
                 <Route path="/integrations/tagmango/logs" element={<RequirePermission module="settings" action="edit"><TagMangoLogsPage /></RequirePermission>} />
