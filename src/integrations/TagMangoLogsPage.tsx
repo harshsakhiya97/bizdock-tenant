@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { MultiSelect } from '@/components/MultiSelect'
 import { Link } from 'react-router'
-import { AlertTriangle, ArrowLeft, CheckCircle2, GraduationCap, RefreshCw, ShoppingCart, UserPlus } from 'lucide-react'
+import { AlertTriangle, ArrowLeft, CheckCircle2, GraduationCap, RefreshCw, ShoppingCart } from 'lucide-react'
 import { Drawer } from '@/components/Drawer'
 import { Empty, PageHead, Paged, SearchInput, StatCard } from '@/components/ui'
 import { money } from '@/leads/labels'
@@ -68,6 +68,21 @@ export function TagMangoLogsPage() {
       .then(({ data, error: e }) => (e ? setError(e.message) : setRows((data ?? []) as Ev[])))
   }, [tenant.id])
   useEffect(load, [load])
+  // the cards: exact counts on the server (the list below shows the latest 1,000 rows)
+  const [stats, setStats] = useState<{ events: number; syncs: number; purchases: number; errors: number; lastEvent: string | null } | null>(null)
+  const loadStats = useCallback(() => {
+    const base = () => db().from('tagmango_events').select('id', { count: 'exact', head: true }).eq('tenant_id', tenant.id)
+    void Promise.all([
+      base().like('event', '%.%'),
+      base().in('event', ['sync', 'import']),
+      base().or('and(event.eq.order.created.all,result.like.order_completed*),event.eq.order.recurring.created'),
+      base().eq('status', 'error'),
+      db().from('tagmango_events').select('received_at').eq('tenant_id', tenant.id).like('event', '%.%').order('received_at', { ascending: false }).limit(1),
+    ]).then(([ev, sy, pu, er, last]) =>
+      setStats({ events: ev.count ?? 0, syncs: sy.count ?? 0, purchases: pu.count ?? 0, errors: er.count ?? 0, lastEvent: (last.data?.[0] as { received_at: string } | undefined)?.received_at ?? null }),
+    )
+  }, [tenant.id])
+  useEffect(loadStats, [loadStats])
 
   const list = useMemo(() => {
     const t = q.trim().toLowerCase()
@@ -77,19 +92,26 @@ export function TagMangoLogsPage() {
     )
   }, [rows, q, kind, status])
   const all = rows ?? []
-  const purchases = all.filter((r) => r.event === 'order.completed' || r.event === 'order.recurring.created')
+  const lastSync = all.find((r) => r.event === 'sync' || r.event === 'import')
 
   return (
     <>
       <PageHead
         title="TagMango logs"
-        subtitle="Each sync with TagMango and what it brought in: new students, enquiries, purchases and courses."
+        subtitle="Events TagMango sends as they happen (each purchase, sign-up …, and the workflows they started), and each 15-minute sync with what it brought in."
         actions={
           <div className="row">
             <Link to="/integrations" className="btn btn-outline btn-sm">
               <ArrowLeft size={14} /> System Connections
             </Link>
-            <button type="button" className="btn btn-outline btn-sm" onClick={load}>
+            <button
+              type="button"
+              className="btn btn-outline btn-sm"
+              onClick={() => {
+                load()
+                loadStats()
+              }}
+            >
               <RefreshCw size={14} /> Refresh
             </button>
           </div>
@@ -97,13 +119,13 @@ export function TagMangoLogsPage() {
       />
       {error && <div className="alert alert-error">{error}</div>}
       <div className="stat-grid">
-        <StatCard icon={GraduationCap} tone="brand" value={all.length} label="Events received" hint={all[0] ? `last ${when(all[0].received_at)}` : 'none yet'} />
-        <StatCard icon={ShoppingCart} tone="success" value={purchases.length} label="Purchases" hint={money(purchases.reduce((t, r) => t + Number(r.amount ?? 0), 0))} />
-        <StatCard icon={UserPlus} tone="info" value={all.filter((r) => r.result?.startsWith('New ')).length} label="People added" hint="enquiries and students" />
+        <StatCard icon={GraduationCap} tone="brand" value={stats?.events ?? '…'} label="Events from TagMango" hint={stats?.lastEvent ? `last ${when(stats.lastEvent)}` : 'none yet'} onClick={() => setKind([])} />
+        <StatCard icon={ShoppingCart} tone="success" value={stats?.purchases ?? '…'} label="Purchases" hint="new orders and renewals" />
+        <StatCard icon={RefreshCw} tone="info" value={stats?.syncs ?? '…'} label="Syncs" hint={lastSync ? `last ${when(lastSync.received_at)}` : 'every 15 min'} />
         <StatCard
           icon={AlertTriangle}
           tone="danger"
-          value={all.filter((r) => r.status === 'error').length}
+          value={stats?.errors ?? '…'}
           label="Errors"
           onClick={() => setStatus(status.length === 1 && status[0] === 'error' ? [] : ['error'])}
         />

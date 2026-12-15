@@ -4,7 +4,7 @@ import { LiveChatBadge } from '@/whatsapp/LiveChatBadge'
 import { OverdueBadge } from '@/kra/OverdueBadge'
 import { ChevronDown, LayoutGrid, LogOut, Menu, PanelLeft, User } from 'lucide-react'
 import { displayName, useAuth } from '@/auth/useAuth'
-import { isStaff } from '@/auth/staff'
+import { isStaff, supportOrTicked } from '@/auth/staff'
 import { BusinessProvider } from '@/business/BusinessProvider'
 import { BusinessSwitcher } from '@/business/BusinessSwitcher'
 import { useBusiness } from '@/business/useBusiness'
@@ -70,6 +70,7 @@ function Shell() {
     (!i.onlyType || !type || [i.onlyType].flat().includes(type)) &&
     (i.area ? scope(i.area) !== 'none' : true) &&
     (!i.staffOnly || isStaff(membership)) &&
+    (!i.supportFirst || (!!i.module && supportOrTicked(membership, i.module))) &&
     (!i.module || can(i.module, i.action ?? 'view') || Boolean(i.or && can(i.or.module, i.or.action)))
   // "All businesses" can have its own menu in a look ('<look>:all')
   const sections = menuFor(tenant.sidebar_style, selected ? type : 'all')

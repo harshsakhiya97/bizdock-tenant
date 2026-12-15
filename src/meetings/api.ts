@@ -185,3 +185,74 @@ export async function meetingBusy(tenantId: string, date: string, start: string,
   if (error) throw error
   return (data ?? []) as Busy[]
 }
+
+/** a Studio visit lasts 15 minutes */
+export const STUDIO_VISIT_MINUTES = 15
+/** "14:30" + 15 minutes → "14:45" (kept within the day) */
+const plusMinutes = (t: string, m: number) => {
+  const total = Math.min(23 * 60 + 59, Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5)) + m)
+  return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`
+}
+
+/**
+ * Books a Studio visit (Studio Rental, from a follow-up's "Will visit the studio" tick): an in-person lead meeting of
+ * 15 minutes for the member who logged the follow-up — no link, no Zoom; it shows in Meetings / the calendar, where it
+ * is marked Done / No-show or rescheduled like any meeting.
+ */
+export async function createStudioVisit(
+  tenantId: string,
+  memberId: string,
+  lead: { id: string; business_id: string | null; sub_business_id: string | null },
+  date: string,
+  start: string,
+) {
+  const { error } = await db()
+    .from('meetings')
+    .insert({
+      tenant_id: tenantId,
+      kind: 'lead',
+      purpose: 'studio_visit',
+      // the drawer and the calendar add the lead's name: "Studio visit · <lead>"
+      title: 'Studio visit',
+      lead_id: lead.id,
+      business_id: lead.business_id,
+      sub_business_id: lead.sub_business_id,
+      meeting_date: date,
+      start_time: start,
+      end_time: plusMinutes(start, STUDIO_VISIT_MINUTES),
+      mode: 'in_person',
+      location: 'Studio',
+      status: 'scheduled',
+      members: [memberId],
+      assigned_to: memberId,
+      created_by: memberId,
+    })
+  if (error) throw error
+}
+
+/** each lead's Studio visits: booked (planned, not cancelled), done, no-show */
+export type StudioVisitFacts = { planned: boolean; done: boolean; noshow: boolean; /** the latest visit (by date): its date, start time and status */ on: string; at: string; status: string }
+export async function listStudioVisits(tenantId: string): Promise<Map<string, StudioVisitFacts>> {
+  const out = new Map<string, StudioVisitFacts>()
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await db()
+      .from('meetings')
+      .select('lead_id, status, meeting_date, start_time')
+      .eq('tenant_id', tenantId)
+      .eq('purpose', 'studio_visit')
+      .neq('status', 'cancelled')
+      .not('lead_id', 'is', null)
+      .range(from, from + 999)
+    if (error) throw error
+    const rows = (data ?? []) as { lead_id: string; status: string; meeting_date: string; start_time: string }[]
+    for (const r of rows) {
+      const f = out.get(r.lead_id) ?? { planned: false, done: false, noshow: false, on: '', at: '', status: '' }
+      f.planned = true
+      if (`${r.meeting_date} ${r.start_time}` > `${f.on} ${f.at}`) Object.assign(f, { on: r.meeting_date, at: r.start_time, status: r.status })
+      if (r.status === 'done') f.done = true
+      if (r.status === 'no_show') f.noshow = true
+      out.set(r.lead_id, f)
+    }
+    if (rows.length < 1000) return out
+  }
+}

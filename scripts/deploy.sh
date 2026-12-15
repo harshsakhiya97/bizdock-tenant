@@ -26,7 +26,7 @@ SUPABASE_URL="$(grep '^VITE_SUPABASE_URL=' .env.local | cut -d= -f2-)"
 echo "▸ Building for ${BASE_PATH} …"
 rm -rf dist
 VITE_TENANT_KEY="${TENANT_KEY:-}" VITE_BASE_PATH="$BASE_PATH" npx vite build --logLevel warn
-for php in dist/api/lead-webhook.php dist/api/wa-webhook.php; do
+for php in dist/api/lead-webhook.php dist/api/wa-webhook.php dist/api/zoom-webhook.php; do
   if [ -f "$php" ]; then
     sed -i.bak "s#__SUPABASE_URL__#${SUPABASE_URL}#" "$php" && rm -f "$php.bak"
   fi

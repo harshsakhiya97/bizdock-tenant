@@ -35,7 +35,7 @@ type Entry = { id: string; date: string; start: string; title: string; type: str
 
 /**
  * My Calendar: a person's schedule: the meetings they are in (with leads of the business picked in the header, and team
- * meetings) and the webinars they host. People who may see others pick a team member (or all). Schedule (or drag over
+ * meetings) and every webinar. People who may see others pick a team member (or all). Schedule (or drag over
  * free time) adds a Lead / Team (internal) meeting or a Webinar.
  */
 /** `webinars`: the Webinars page — only webinars (every host), as a list or on the calendar ·
@@ -162,8 +162,8 @@ export function MeetingsPage({ webinars: webinarsOnly = false, consultations: co
     return [...next, ...past]
   }, [consultOnly, cq, visible, leadById, name, members, today])
 
-  // ---- webinars: the ones this team member hosts (all, for All team members) ----
-  const myWebinars = useMemo(() => (webinars ?? []).filter((w) => !who.length || who.includes(w.host_member_id ?? '')), [webinars, who])
+  // ---- webinars: every webinar shows on everyone's calendar (whoever hosts it) ----
+  const myWebinars = useMemo(() => webinars ?? [], [webinars])
   const byId = useMemo(() => new Map((webinars ?? []).map((w) => [w.id, w])), [webinars])
   const showWebinars = !types.length || types.includes('webinar')
   const dateStatus = (d: WebinarDate): MeetingStatus => {
@@ -560,7 +560,7 @@ export function MeetingsPage({ webinars: webinarsOnly = false, consultations: co
             <div>
               <b>Webinars</b>
               <div className="muted small">
-                {who.length === 1 ? `Hosted by ${who[0] === me ? 'me' : (memberName(who[0]) ?? 'this team member')}.` : who.length ? 'Hosted by the team members picked.' : 'Every host.'} Click one to
+                Every webinar, whoever hosts it. Click one to
                 edit it; its next date is made when the one before ends.
               </div>
             </div>

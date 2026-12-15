@@ -92,6 +92,23 @@ export const MODULE_SECTIONS: { title: string; modules: ModuleDef[] }[] = [
       },
 
       { key: 'booking_list', label: 'Bookings', open: { kind: 'action', module: 'booking_list', action: 'view', hint: 'The list of bookings (add / edit / delete as in Studio Schedule)' }, actions: [] },
+      {
+        key: 'drive',
+        label: 'Drive',
+        open: { kind: 'action', module: 'drive', action: 'view', hint: 'The workspace’s Google Drive: browse, open and download. Only Tech Support sees it unless ticked here (the Owner too)' },
+        actions: [
+          { module: 'drive', action: 'add', label: 'Upload files and make folders' },
+          { module: 'drive', action: 'edit', label: 'Rename, star and restore' },
+          { module: 'drive', action: 'delete', label: 'Move to trash', hint: 'Into Google Drive’s Trash (restorable for 30 days)' },
+          { module: 'drive', action: 'personal', label: 'Connect their own Google Drive', hint: 'My Profile → My connections: private, only they see it (when BizDock has turned it on)' },
+        ],
+      },
+      {
+        key: 'email',
+        label: 'Email',
+        open: { kind: 'action', module: 'email', action: 'view', hint: 'Read, reply and send from the mailboxes in System Connections → Email. Only Tech Support sees it unless ticked here (the Owner too)' },
+        actions: [],
+      },
     ],
   },
   {
@@ -351,6 +368,7 @@ const LOOK_SECTIONS: Record<string, { title: string; modules: [key: string, labe
     { title: 'Social Media Tracker', modules: [['social_media']] },
     { title: 'Students', modules: [['leads', 'Leads'], ['customers', 'Students & Subscriptions, and Growth → Courses (Services & Courses)'], ['follow_ups']] },
     { title: 'Billing', modules: [['invoices', 'Invoices & Purchases'], ['invoice_payments', 'Payments'], ['affiliates', 'Affiliate links'], ['payments', 'Razorpay']] },
+    { title: 'Utility', modules: [['drive'], ['email']] },
     { title: 'Team', modules: [['access', 'Team Members (people, teams & access)'], ['team_report', 'Performance → Follow-ups'], ['attendance']] },
     // Personal Branding (only Owner, Admin / HR and PR / Collaboration open it): podcasts, their invoices and payments
     { title: 'Personal Branding', modules: [['bookings', 'Podcasts, invoices & payments'], ['booking_list', 'Podcasts list']] },

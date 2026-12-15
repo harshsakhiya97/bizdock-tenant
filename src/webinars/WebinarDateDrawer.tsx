@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router'
-import { CalendarClock, Check, Copy, Pencil, RefreshCw, Trash2, Workflow } from 'lucide-react'
+import { CalendarClock, Check, Copy, MessageCircleQuestion, MessageSquare, Pencil, RefreshCw, Trash2, UserCheck, Users, Workflow } from 'lucide-react'
 import { useAuth } from '@/auth/useAuth'
 import { Button } from '@/components/Button'
 import { Drawer } from '@/components/Drawer'
@@ -12,6 +12,9 @@ import { runAsWorkflow, usePeople, type Ask } from '@/mgmt/parts'
 import { archiveWebinar, categoryLook, dateNeighbours, deleteWebinarDate, joinLink, listRegistrations, listZoomData, plannedSlots, pullZoom, type Attendance, type Registration, type WebinarDate, type WebinarRow, type ZoomComment } from './api'
 import { EMPTY_NOTICE, NoticeFields, noticeOf, type NoticeDraft } from './NoticeFields'
 import { RescheduleDrawer } from './RescheduleDrawer'
+import { RecordingPanel } from '@/zoom/RecordingPanel'
+import { APP_BASE } from '@/lib/base'
+import type { Recording } from '@/zoom/recordings'
 
 const fmtDay = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })
 const clock = (t: string | null) => (t ? new Date(2000, 0, 1, ...(t.slice(0, 5).split(':').map(Number) as [number, number])).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' }) : '')
@@ -80,11 +83,6 @@ export function WebinarDateDrawer({
     for (const a of zoom?.attendance ?? []) if (a.lead_id) m.set(a.lead_id, a)
     return m
   }, [zoom])
-  const counts = useMemo(() => {
-    const c = { qa: 0, chat: 0, poll: 0 }
-    for (const x of zoom?.comments ?? []) c[x.kind]++
-    return c
-  }, [zoom])
 
   const copy = (k: string, v: string) => {
     void navigator.clipboard.writeText(v)
@@ -103,6 +101,144 @@ export function WebinarDateDrawer({
       setMsg({ error: (e as Error).message })
     }
     setBusy(false)
+  }
+
+  // recording sections (a Zoom recording of this date), else the tabs alone
+  const [recRows, setRecRows] = useState<Recording[] | null>(null)
+  const [tab, setTab] = useState<'Participants' | 'Attendees' | 'Q&A' | 'Chat'>('Participants')
+  const qaList = useMemo(() => (zoom?.comments ?? []).filter((c) => c.kind === 'qa' || c.kind === 'poll'), [zoom])
+  const chatList = useMemo(() => (zoom?.comments ?? []).filter((c) => c.kind === 'chat'), [zoom])
+
+  /** Participants: who registered for this date (students / new, attended, category, their own link) */
+  const participants = () => (
+    <>
+              {split && split.all > 0 && (
+                <div className="reg-split" style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap', marginBottom: 10 }}>
+                  <span>
+                    <b className="mg-num" onClick={() => people.openAt(splitAsks(), 0)}>{split.students}</b> students{' '}
+                    <span className="muted small">(bought from us before)</span>
+                  </span>
+                  <span>
+                    <b className="mg-num" onClick={() => people.openAt(splitAsks(), 1)}>{split.new}</b> new{' '}
+                    <span className="muted small">(never bought)</span>
+                  </span>
+                  <button type="button" className="btn btn-sm" title="Opens New workflow in a new tab, for the new people" onClick={() => runAsWorkflow(() => people.openAt(splitAsks(), 1))}>
+                    <Workflow size={13} /> Workflow for new
+                  </button>
+                </div>
+              )}
+              {!regs ? (
+                <div className="muted small">Loading…</div>
+              ) : !regs.length ? (
+                <Empty>No one registered for this date yet.</Empty>
+              ) : (
+                <Paged rows={regs}>
+                  {(paged) => (
+                    <div className="table-wrap">
+                      <table className="table">
+                        <thead>
+                          <tr>
+                            <th>Lead</th>
+                            <th>Registered on</th>
+                            <th>Attended</th>
+                            <th>Category</th>
+                            <th>Link</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {paged.map((r) => {
+                            const a = attByLead.get(r.lead_id)
+                            const cat = categoryLook(r.category, r.category_name)
+                            return (
+                              <tr key={r.id}>
+                                <td>
+                                  <Link to={`/leads/${r.lead_id}`} className="link-btn">
+                                    {leadName(r)}
+                                  </Link>
+                                  <div className="muted small">{r.leads?.phone}</div>
+                                  {r.moved_to_date && <span className="badge badge-muted">Moved to {fmtDay(r.moved_to_date)}</span>}
+                                </td>
+                                <td className="nowrap">{at(r.created_at)}</td>
+                                <td className="nowrap">{a ? `${a.minutes ?? 0} min · from ${at(a.join_time)}` : ended ? <span className="muted">Didn’t join</span> : '—'}</td>
+                                <td>
+                                  {cat ? (
+                                    <span className="stage-pill" style={{ ['--c' as string]: cat.color }}>
+                                      {cat.label}
+                                    </span>
+                                  ) : (
+                                    <span className="muted">—</span>
+                                  )}
+                                </td>
+                                <td>
+                                  {(r.short_link || r.join_url) && (
+                                    <button type="button" className="btn btn-ghost btn-sm" title={r.short_link || r.join_url || ''} onClick={() => copy(r.id, r.short_link || r.join_url || '')}>
+                                      <Copy size={14} /> {copied === r.id ? 'Copied' : 'Copy'}
+                                    </button>
+                                  )}
+                                </td>
+                              </tr>
+                            )
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </Paged>
+              )}
+    </>
+  )
+
+  /** Zoom's own tabs: who attended, Q&A (and poll answers), chat */
+  const zoomTab = (t: 'Attendees' | 'Q&A' | 'Chat') => {
+    if (!zoom) return <div className="muted small">Loading…</div>
+    if (t === 'Attendees')
+      return zoom.attendance.length ? (
+        <Paged rows={zoom.attendance.map((a, i) => ({ ...a, id: `${i}` }))}>
+          {(paged) => (
+            <table className="table table-compact zp-table">
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th>Joined</th>
+                  <th>Left</th>
+                  <th style={{ textAlign: 'right' }}>Minutes</th>
+                </tr>
+              </thead>
+              <tbody>
+                {paged.map((a) => (
+                  <tr key={a.id}>
+                    <td>
+                      {a.lead_id ? <Link to={`/leads/${a.lead_id}`}>{a.name || a.email}</Link> : a.name || a.email || '—'}
+                      {a.email && <div className="muted small">{a.email}</div>}
+                    </td>
+                    <td className="nowrap">{at(a.join_time)}</td>
+                    <td className="nowrap">{at(a.leave_time)}</td>
+                    <td style={{ textAlign: 'right' }}>
+                      {a.minutes ?? 0}
+                      {(a.sessions ?? 0) > 1 && <div className="muted small">{a.sessions} joins</div>}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </Paged>
+      ) : (
+        <div className="muted small">{ended ? 'No attendance from Zoom yet. Press Fetch Zoom data now.' : 'Attendance comes after the webinar.'}</div>
+      )
+    const list = t === 'Q&A' ? qaList : chatList
+    return list.length ? (
+      <div className="stack" style={{ gap: 6 }}>
+        {list.slice(0, 500).map((c, i) => (
+          <div key={i} className="small">
+            {c.kind === 'poll' && <span className="badge badge-muted">Poll</span>} <b>{c.name ?? c.email ?? 'Someone'}</b> <span className="muted">{at(c.said_at)}</span>: {c.body}
+            {c.answer && <span className="muted"> → {c.answer}</span>}
+          </div>
+        ))}
+      </div>
+    ) : (
+      <div className="muted small">{t === 'Q&A' ? 'No questions.' : 'No chat yet. Chat comes from the cloud recording.'}</div>
+    )
   }
 
   return (
@@ -188,7 +324,7 @@ export function WebinarDateDrawer({
           </dl>
           {date.zoom_error && <div className="alert alert-error small">Zoom: {date.zoom_error}</div>}
           <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-            {date.zoom_start_url && (
+            {date.zoom_start_url && !ended && (
               <a className="btn btn-primary btn-sm" href={date.zoom_start_url} target="_blank" rel="noreferrer">
                 Start as host
               </a>
@@ -201,94 +337,43 @@ export function WebinarDateDrawer({
           </div>
         </FormSection>
 
-        <FormSection title={`Registered (${regs?.length ?? 0})`} description={ended ? `${zoom?.attendance.length ?? 0} attended · ${counts.qa} questions · ${counts.chat} chat · ${counts.poll} poll answers` : 'Leads registered for this date by the workflow, each with their own joining link.'}>
-          {split && split.all > 0 && (
-            <div className="reg-split" style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap', marginBottom: 10 }}>
-              <span>
-                <b className="mg-num" onClick={() => people.openAt(splitAsks(), 0)}>{split.students}</b> students{' '}
-                <span className="muted small">(bought from us before)</span>
-              </span>
-              <span>
-                <b className="mg-num" onClick={() => people.openAt(splitAsks(), 1)}>{split.new}</b> new{' '}
-                <span className="muted small">(never bought)</span>
-              </span>
-              <button type="button" className="btn btn-sm" title="Opens New workflow in a new tab, for the new people" onClick={() => runAsWorkflow(() => people.openAt(splitAsks(), 1))}>
-                <Workflow size={13} /> Workflow for new
-              </button>
-            </div>
+        <div className="form-section">
+          <RecordingPanel
+            target={{ kind: 'event', id: date.id }}
+            toolbar={canEdit}
+            onRows={setRecRows}
+            shareUrl={`${window.location.origin}${APP_BASE}zoom/${date.zoom_webinar_id ?? date.id}`}
+            meetingTabs={{
+              first: 'Participants',
+              lead: { label: 'Participants', count: regs?.length, render: participants },
+              counts: () => ({ Attendees: zoom?.attendance.length, 'Q&A': qaList.length, Chat: chatList.length }),
+              render: zoomTab,
+            }}
+          />
+          {/* no recording (yet): Participants and Zoom's own tabs */}
+          {recRows && !recRows.length && (
+            <>
+              <div className="tabs zp-tabs" role="tablist">
+                {(
+                  [
+                    ['Participants', UserCheck, regs?.length],
+                    ['Attendees', Users, zoom?.attendance.length],
+                    ['Q&A', MessageCircleQuestion, qaList.length],
+                    ['Chat', MessageSquare, chatList.length],
+                  ] as const
+                ).map(([t, Icon, n]) => (
+                  <button key={t} type="button" role="tab" aria-selected={tab === t} className={cn('tab', tab === t && 'is-active')} onClick={() => setTab(t)}>
+                    <Icon size={14} />
+                    {t}
+                    {n ? <span className="tab-count">{n}</span> : null}
+                  </button>
+                ))}
+              </div>
+              {tab === 'Participants' ? participants() : zoomTab(tab)}
+            </>
           )}
-          {!regs ? (
-            <div className="muted small">Loading…</div>
-          ) : !regs.length ? (
-            <Empty>No one registered for this date yet.</Empty>
-          ) : (
-            <Paged rows={regs}>
-              {(paged) => (
-                <div className="table-wrap">
-                  <table className="table">
-                    <thead>
-                      <tr>
-                        <th>Lead</th>
-                        <th>Registered on</th>
-                        <th>Attended</th>
-                        <th>Category</th>
-                        <th>Link</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {paged.map((r) => {
-                        const a = attByLead.get(r.lead_id)
-                        const cat = categoryLook(r.category, r.category_name)
-                        return (
-                          <tr key={r.id}>
-                            <td>
-                              <Link to={`/leads/${r.lead_id}`} className="link-btn">
-                                {leadName(r)}
-                              </Link>
-                              <div className="muted small">{r.leads?.phone}</div>
-                              {r.moved_to_date && <span className="badge badge-muted">Moved to {fmtDay(r.moved_to_date)}</span>}
-                            </td>
-                            <td className="nowrap">{at(r.created_at)}</td>
-                            <td className="nowrap">{a ? `${a.minutes ?? 0} min · from ${at(a.join_time)}` : ended ? <span className="muted">Didn’t join</span> : '—'}</td>
-                            <td>
-                              {cat ? (
-                                <span className="stage-pill" style={{ ['--c' as string]: cat.color }}>
-                                  {cat.label}
-                                </span>
-                              ) : (
-                                <span className="muted">—</span>
-                              )}
-                            </td>
-                            <td>
-                              {(r.short_link || r.join_url) && (
-                                <button type="button" className="btn btn-ghost btn-sm" title={r.short_link || r.join_url || ''} onClick={() => copy(r.id, r.short_link || r.join_url || '')}>
-                                  <Copy size={14} /> {copied === r.id ? 'Copied' : 'Copy'}
-                                </button>
-                              )}
-                            </td>
-                          </tr>
-                        )
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </Paged>
-          )}
-        </FormSection>
+        </div>
 
-        {(zoom?.comments.length ?? 0) > 0 && (
-          <FormSection title="Q&A, chat and polls">
-            <div className="stack" style={{ gap: 6 }}>
-              {zoom!.comments.slice(0, 300).map((c, i) => (
-                <div key={i} className="small">
-                  <span className="badge badge-muted">{c.kind === 'qa' ? 'Q&A' : c.kind === 'poll' ? 'Poll' : 'Chat'}</span> <b>{c.name ?? c.email ?? 'Someone'}</b>: {c.body}
-                  {c.answer && <span className="muted"> → {c.answer}</span>}
-                </div>
-              ))}
-            </div>
-          </FormSection>
-        )}
       </div>
       {webinar && rescheduling && (
         <RescheduleDrawer

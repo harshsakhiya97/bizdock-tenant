@@ -9,6 +9,9 @@ import { DashboardPage } from '@/pages/Dashboard'
 import { LoginPage } from '@/pages/Login'
 import { ShortLinkPage } from '@/pages/ShortLink'
 import { ZoomConnectPage } from '@/pages/ZoomConnect'
+import { GoogleConnectPage } from '@/pages/GoogleConnect'
+import { DrivePage } from '@/drive/DrivePage'
+import { EmailPage } from '@/mail/EmailPage'
 import { MetaConnectPage } from '@/pages/MetaConnect'
 import { PrivacyPage, SupportPage, TermsPage } from '@/pages/Legal'
 import { ProfilePage } from '@/pages/Profile'
@@ -115,6 +118,7 @@ export default function App() {
             {/* widgets embedded on other sites (no login): <app>/embed/<code> */}
             <Route path="/embed/:code" element={<EmbedPage />} />
             <Route path="/zoom-connect" element={<ZoomConnectPage />} />
+            <Route path="/google-connect" element={<GoogleConnectPage />} />
             <Route path="/social-connect" element={<SocialConnectPage />} />
             <Route path="/meta-connect" element={<MetaConnectPage />} />
             <Route path="/privacy-policy" element={<PrivacyPage />} />
@@ -221,6 +225,8 @@ export default function App() {
                   }
                 />
                 <Route path="/meetings" element={<RequirePermission module="calendar"><MeetingsPage /></RequirePermission>} />
+                <Route path="/drive" element={<RequirePermission module="drive" supportFirst><DrivePage /></RequirePermission>} />
+                <Route path="/email/*" element={<RequirePermission module="email" supportFirst><EmailPage /></RequirePermission>} />
                 <Route path="/attendance" element={<RequirePermission area="attendance"><AttendancePage /></RequirePermission>} />
                 {/* HR & Payroll (as in Pride): each page by the team's access (Access Control → HR & Payroll) */}
                 <Route path="/hr/holidays" element={<RequirePermission module="hr" action="holidays_view"><HolidaysPage /></RequirePermission>} />

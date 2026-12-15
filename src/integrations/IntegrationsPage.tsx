@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { hideVendor } from '@/lib/brand'
 import { Link } from 'react-router'
-import { CheckCircle2, CircleAlert, ExternalLink, PlugZap, ScrollText } from 'lucide-react'
+import { CheckCircle2, CircleAlert, ExternalLink, PlugZap, ScrollText, Trash2 } from 'lucide-react'
 import { useAuth } from '@/auth/useAuth'
 import { Button } from '@/components/Button'
 import { Drawer } from '@/components/Drawer'
@@ -17,7 +17,7 @@ import { useTenant } from '@/tenant/useTenant'
 import { WaWebhookBox } from './WaWebhookBox'
 import { FormPromptTabs, PromptBox } from './PromptBox'
 import { waHook, waHookUrl } from './waLogs'
-import { disconnectIntegration, listIntegrations, saveIntegration, setIntegrationEnabled, setZoomDefault, type IntegrationRow } from './api'
+import { disconnectIntegration, listIntegrations, setConnectionMembers, zoomAccountUsage, saveIntegration, setIntegrationEnabled, setZoomDefault, type IntegrationRow } from './api'
 import { db } from '@/lib/supabase'
 import {
   PROVIDERS,
@@ -42,20 +42,29 @@ import { connectMeta, listAdAccounts, syncMeta, updateAdAccount, type AdAccount 
 import { MetaTokenConnect } from '@/meta/MetaTokenConnect'
 import { SavedKey } from './SavedKey'
 import { AiOrderCard } from './AiOrder'
+import { WatchedMeetings } from '@/zoom/WatchedMeetings'
+import { ZoomWebhookBox } from '@/zoom/ZoomWebhookBox'
 import { FundsLine } from '@/meta/FundsLine'
-import { cidText, listGoogleAccounts, syncGoogle, testGoogle, updateGoogleAccount, type GAccount } from '@/google/api'
+import { DrivePicker } from '@/drive/DrivePicker'
+import { MembersDrawer } from '@/connections/MembersDrawer'
+import { EmailCard } from '@/mail/EmailCard'
+import { cidText, connectGoogle, listGoogleAccounts, syncGoogle, testGoogle, updateGoogleAccount, type GAccount } from '@/google/api'
 
 /** System Connections: third-party services (WhatsApp, Callyzer, Zoom, voice calls, Perisclaw). */
 /** TagMango card: the import's progress, else when it last synced */
 function tmStatus(r: IntegrationRow) {
   const s = (r.config as unknown as { sync?: { phase?: string; imported?: boolean; last_done_at?: string; done?: { tx?: number; free?: number }; totals?: { tx?: number; free?: number } } }).sync
+  const hooks = (r.config as unknown as { webhooks?: Record<string, string> }).webhooks
+  const on = hooks ? Object.values(hooks).filter((v) => !String(v).startsWith('error')).length : 0
+  // instant events only (no external API key): nothing is synced
+  if (!r.config.api_key) return on ? 'Instant events on · no sync (no API key)' : 'Instant events not on yet: check the Platform Integrations key'
   if (!s) return 'Connected · the import starts within a minute'
   const n = (x?: number) => (x ?? 0).toLocaleString('en-IN')
   if (s.phase && s.phase !== 'idle' && !s.imported) {
     if (s.phase === 'free') return `Importing sign-ups… ${n(s.done?.free)} of ${n(s.totals?.free)}`
     return `Importing… ${n(s.done?.tx)} of ${n(s.totals?.tx)} transactions`
   }
-  return s.last_done_at ? `Synced ${ago(s.last_done_at)} · every 15 min` : 'Syncing…'
+  return `${s.last_done_at ? `Synced ${ago(s.last_done_at)} · every 15 min` : 'Syncing…'}${on ? ' · instant events on' : ''}`
 }
 
 export function IntegrationsPage() {
@@ -65,6 +74,17 @@ export function IntegrationsPage() {
   const [members, setMembers] = useState<MemberOption[]>([])
   const [open, setOpen] = useState<{ p: Provider; row: IntegrationRow | null } | null>(null)
   const [removing, setRemoving] = useState<IntegrationRow | null>(null)
+  /** a Zoom account being removed: how many meetings / webinars stay without it (null while counting) */
+  const [removeUsage, setRemoveUsage] = useState<{ meetings: number; webinars: number } | null>(null)
+  useEffect(() => {
+    setRemoveUsage(null)
+    if (removing?.provider !== 'zoom') return
+    let live = true
+    zoomAccountUsage(removing.id).then((u) => live && setRemoveUsage(u), () => live && setRemoveUsage({ meetings: 0, webinars: 0 }))
+    return () => {
+      live = false
+    }
+  }, [removing])
   // Connect Callyzer side panel (reconnect: Settings, change the key)
   const [czOpen, setCzOpen] = useState<{ reconnect: boolean; row: IntegrationRow | null } | null>(null)
   const [czBusy, setCzBusy] = useState(false)
@@ -93,6 +113,19 @@ export function IntegrationsPage() {
       load()
     } finally {
       setTmBusy(false)
+    }
+  }
+  // TagMango instant events: ask TagMango to send its events here (with the saved Platform Integrations key)
+  const [tmHookBusy, setTmHookBusy] = useState(false)
+  async function tmHooks(id: string) {
+    setTmHookBusy(true)
+    try {
+      const { data, error: e } = await db().functions.invoke('tagmango', { body: { action: 'register', id } })
+      const why = data?.error ?? (e ? await errText(e) : null)
+      setNotice(why ? { error: `Instant events: ${why}` } : { ok: `Instant events on (${data?.ok} of ${data?.total} events). Each purchase, sign-up and more now shows in TagMango → Logs as it happens.` })
+      load()
+    } finally {
+      setTmHookBusy(false)
     }
   }
   // what BizDock (admin) allows this workspace: { whatsapp: { allowed, provider } }
@@ -174,6 +207,44 @@ export function IntegrationsPage() {
       setNotice({ error: (e as Error).message })
     }
   }
+  // a business Drive limited to some team members
+  const [accessFor, setAccessFor] = useState<IntegrationRow | null>(null)
+  // Connect Google Drive: the popup is open (Cancel stops waiting)
+  const [dWait, setDWait] = useState<{ cancel: () => void } | null>(null)
+  function connectD(integrationId?: string) {
+    try {
+      const c = connectGoogle(tenant.id, 'drive', integrationId)
+      setDWait({ cancel: c.cancel })
+      c.done
+        .then((r) => setNotice(r.ok ? { ok: r.message } : r.message === 'Cancelled.' ? {} : { error: r.message }))
+        .catch((e: Error) => setNotice({ error: e.message }))
+        .finally(() => {
+          setDWait(null)
+          load()
+        })
+    } catch (e) {
+      setNotice({ error: (e as Error).message })
+    }
+  }
+  // Connect Google Ads: the popup is open (Cancel stops waiting)
+  const [gWait, setGWait] = useState<{ cancel: () => void } | null>(null)
+  /** Connect Google Ads: a new Google login, or (integrationId) Change accounts / Reconnect of one already connected */
+  function connectG(integrationId?: string) {
+    try {
+      const c = connectGoogle(tenant.id, 'ads', integrationId)
+      setGWait({ cancel: c.cancel })
+      c.done
+        .then((r) => setNotice(r.ok ? { ok: r.message } : r.message === 'Cancelled.' ? {} : { error: r.message }))
+        .catch((e: Error) => setNotice({ error: e.message }))
+        .finally(() => {
+          setGWait(null)
+          load()
+          window.setTimeout(load, 20000)
+        })
+    } catch (e) {
+      setNotice({ error: (e as Error).message })
+    }
+  }
   // Continue with Facebook: the popup is open (Cancel stops waiting)
   const [metaWait, setMetaWait] = useState<{ cancel: () => void } | null>(null)
   const [metaBusy, setMetaBusy] = useState(false)
@@ -236,12 +307,9 @@ export function IntegrationsPage() {
   }
 
   // Add with keys (a Zoom Server-to-Server app): only its three keys; recording on, default when it's the first
-  const zoomKeys = (p: Provider): Provider => ({ ...p, fields: p.fields.filter((f) => ['account_id', 'client_id', 'client_secret'].includes(f.key)) })
+  const zoomKeys = (p: Provider): Provider => ({ ...p, fields: p.fields.filter((f) => ['account_id', 'client_id', 'client_secret', 'webhook_secret'].includes(f.key)) })
   // Settings of a Zoom account: its keys (a Server-to-Server app) and the host key; connected with Zoom: just the host key
-  const zoomSettings = (p: Provider, oauth: boolean): Provider => ({
-    ...p,
-    fields: p.fields.filter((f) => (oauth ? [] : ['account_id', 'client_id', 'client_secret']).concat('host_key').includes(f.key)),
-  })
+  const zoomSettings = (p: Provider, oauth: boolean): Provider => ({ ...p, fields: p.fields.filter((f) => (oauth ? [] : ['account_id', 'client_id', 'client_secret', 'webhook_secret']).concat('host_key', 'drive_id').includes(f.key)) })
 
   // the Zoom account picked first for new meetings and workflow steps (only one)
   async function makeDefault(r: IntegrationRow) {
@@ -271,6 +339,7 @@ export function IntegrationsPage() {
 
       {allow && !visible.length && <div className="empty">No connections are turned on for your workspace yet. Ask BizDock to enable the ones you need.</div>}
       <div className="int-grid">
+        <EmailCard onNotice={setNotice} />
         {visible.map((p) => {
           const r = p.multiple ? undefined : byProvider.get(p.id)
           const accounts = p.multiple ? allOf(p.id) : []
@@ -478,10 +547,40 @@ export function IntegrationsPage() {
                   )
                 })()}
               {p.id === 'google_ads' && listFor === p.id && (
-                <Modal open onClose={() => setListFor(null)} width={640} title={`Google Ads · ${gAccounts.filter((x) => !x.is_manager).length} ad accounts`}>
+                <Modal open onClose={() => setListFor(null)} width={680} title={`Google Ads · ${gAccounts.filter((x) => !x.is_manager).length} ad accounts`}>
+                  {(() => {
+                    // one group per Google login (a workspace can connect several), then ad accounts no login reads any more
+                    const logins = allOf('google_ads')
+                    const groups = [
+                      ...logins.map((l) => ({ login: l as IntegrationRow | null, list: gAccounts.filter((x) => !x.is_manager && x.integration_id === l.id) })),
+                      { login: null, list: gAccounts.filter((x) => !x.is_manager && !logins.some((l) => l.id === x.integration_id)) },
+                    ].filter((g) => g.login || g.list.length)
+                    return groups.map((g) => (
+                  <div key={g.login?.id ?? 'none'} className="int-login-group">
+                    <div className="int-login-head">
+                      <span>
+                        <b>{g.login ? (g.login.config.auth === 'oauth' ? g.login.config.google_email || 'Google login' : 'Connected with keys') : 'Not connected any more (numbers kept)'}</b>
+                        {g.login && (
+                          <span className="muted small">
+                            {' '}
+                            · {g.list.length} ad account{g.list.length === 1 ? '' : 's'}
+                            {g.login.status === 'error' && g.login.last_error ? ` · ${g.login.last_error}` : ''}
+                          </span>
+                        )}
+                      </span>
+                      {g.login && !off && (
+                        <span className="row" style={{ gap: 6 }}>
+                          <button type="button" className="btn btn-outline btn-sm" disabled={!!gWait} onClick={() => connectG(g.login!.id)}>
+                            {g.login.config.auth === 'oauth' && g.login.status === 'connected' ? 'Change accounts' : 'Reconnect'}
+                          </button>
+                          <button type="button" className="btn btn-ghost btn-sm" onClick={() => setRemoving(g.login)}>
+                            Disconnect
+                          </button>
+                        </span>
+                      )}
+                    </div>
                   <div className="int-accounts">
-                    {gAccounts
-                      .filter((x) => !x.is_manager)
+                    {g.list
                       .map((x) => (
                         <div key={x.id} className="int-account">
                           <label className="switch" title={x.is_enabled ? 'Stop bringing in this account’s numbers' : 'Bring in this account’s numbers'}>
@@ -497,7 +596,11 @@ export function IntegrationsPage() {
                           </div>
                         </div>
                       ))}
+                    {!g.list.length && <div className="int-account muted small">No ad accounts ticked for this login: press Change accounts.</div>}
                   </div>
+                  </div>
+                    ))
+                  })()}
                 </Modal>
               )}
               {p.id === 'facebook_ads' && accounts.some((a) => a.status === 'error') && <div className="int-note">A Facebook connection needs attention: open Logs → Connections.</div>}
@@ -513,7 +616,7 @@ export function IntegrationsPage() {
                 <button type="button" className="int-summary" onClick={() => setListFor(p.id)}>
                   <span>
                     <b>
-                      {accounts.length} {p.id === 'zoom' ? 'Zoom' : p.id === 'razorpay' ? 'Razorpay' : ''} account{accounts.length === 1 ? '' : 's'}
+                      {accounts.length} {p.id === 'zoom' ? 'Zoom' : p.id === 'razorpay' ? 'Razorpay' : p.id === 'google_drive' ? 'Google Drive' : ''} account{accounts.length === 1 ? '' : 's'}
                     </b>
                     {p.id === 'zoom' && accounts.find((a) => a.config.is_default === 'Yes') && <> · default: {accounts.find((a) => a.config.is_default === 'Yes')?.label}</>}
                     {accounts.some((a) => a.status === 'error') && <span className="int-summary-err"> · {accounts.filter((a) => a.status === 'error').length} need attention</span>}
@@ -523,70 +626,94 @@ export function IntegrationsPage() {
               )}
               {p.multiple && p.id !== 'facebook_ads' && accounts.length > 0 && listFor === p.id && (
                 <Modal open onClose={() => setListFor(null)} width={640} title={`${p.name} · ${accounts.length} account${accounts.length === 1 ? '' : 's'}`}>
-                  <div className="int-accounts">
-                    {accounts.map((a) => (
-                      <div key={a.id} className="int-account">
-                        {p.id === 'zoom' ? (
-                          // Zoom: the radio picks the default account (picked first for new meetings and workflow steps)
-                          <label className="int-default" title={a.config.is_default === 'Yes' ? 'Default account' : 'Make this the default account'}>
-                            <input type="radio" name="zoom-default" checked={a.config.is_default === 'Yes'} disabled={off} onChange={() => void makeDefault(a)} />
-                          </label>
-                        ) : (
-                          <label className="switch" title={a.is_enabled ? 'Pause' : 'Turn on'}>
-                            <input type="checkbox" checked={a.is_enabled} disabled={off} onChange={() => void toggle(a)} />
-                          </label>
-                        )}
-                        <div className="int-account-main">
-                          <b>
-                            {a.label || (p.id === 'razorpay' ? 'Razorpay (no name yet)' : a.config.ad_account_id)}
-                            {p.id === 'zoom' && a.config.is_default === 'Yes' && (
-                              <span className="badge badge-muted" style={{ marginLeft: 6 }}>
-                                Default
-                              </span>
-                            )}
-                          </b>
-                          <span className="muted small">
-                            {p.id === 'zoom'
-                              ? a.config.auth === 'oauth'
-                                ? `${a.config.zoom_email || 'Zoom user'} · Connected with Zoom`
-                                : a.config.host_email || 'Connected with keys'
-                              : p.id === 'razorpay'
-                                ? `${String(a.config.key_id ?? '').slice(0, 9)}… · ${a.config.last_sync_at ? `checked ${ago(a.config.last_sync_at)}` : 'first check within 5 minutes'}${String(a.config.auto_capture ?? '').toLowerCase() === 'off' ? '' : ' · auto-capture on'}`
-                                : a.config.ad_account_id}
-                            {a.status === 'error' && a.last_error ? ` · ${a.last_error}` : ''}
-                          </span>
-                        </div>
-                        <div className="int-account-actions">
-                          {!off && p.id === 'zoom' && (a.config.auth !== 'oauth' || a.status === 'error') && (
-                            <button
-                              type="button"
-                              className={cn('btn btn-sm', a.status === 'error' ? 'btn-outline' : 'btn-ghost')}
-                              disabled={!!zoomWait}
-                              title={a.config.auth === 'oauth' ? 'Log in to Zoom again' : 'Replace this account’s keys with Connect with Zoom (same account, its meetings stay linked)'}
-                              onClick={() => connect(a.id)}
-                            >
-                              {a.config.auth === 'oauth' ? 'Reconnect' : 'Connect with Zoom'}
-                            </button>
-                          )}
-                          {!off && (
-                            <button
-                              type="button"
-                              className="btn btn-ghost btn-sm"
-                              onClick={() => {
-                                setListFor(null)
-                                setOpen({ p: p.id === 'zoom' ? zoomSettings(p, a.config.auth === 'oauth') : p, row: a })
-                              }}
-                            >
-                              Settings
-                            </button>
-                          )}
-                          <button type="button" className="btn btn-ghost btn-sm" onClick={() => setRemoving(a)}>
-                            Remove
-                          </button>
-                        </div>
+                <div className="int-accounts">
+                  {accounts.map((a) => (
+                    <div key={a.id} className="int-account">
+                      {p.id === 'zoom' ? (
+                        // Zoom: the radio picks the default account (picked first for new meetings and workflow steps)
+                        <label className="int-default" title={a.config.is_default === 'Yes' ? 'Default account' : 'Make this the default account'}>
+                          <input type="radio" name="zoom-default" checked={a.config.is_default === 'Yes'} disabled={off} onChange={() => void makeDefault(a)} />
+                        </label>
+                      ) : (
+                        <label className="switch" title={a.is_enabled ? 'Pause' : 'Turn on'}>
+                          <input type="checkbox" checked={a.is_enabled} disabled={off} onChange={() => void toggle(a)} />
+                        </label>
+                      )}
+                      <div className="int-account-main">
+                        <b>
+                          {a.label || (p.id === 'razorpay' ? 'Razorpay (no name yet)' : a.config.ad_account_id)}
+                          {p.id === 'zoom' && a.config.is_default === 'Yes' && <span className="badge badge-muted" style={{ marginLeft: 6 }}>Default</span>}
+                        </b>
+                        <span className="muted small">
+                          {p.id === 'google_drive'
+                            ? `${a.config.google_email || 'Google login'} · ${a.access_members?.length ? `${a.access_members.length} team member${a.access_members.length === 1 ? '' : 's'}` : 'everyone with Drive access'}`
+                            : p.id === 'zoom'
+                            ? a.config.auth === 'oauth'
+                              ? `${a.config.zoom_email || 'Zoom user'} · Connected with Zoom`
+                              : a.config.host_email || 'Connected with keys'
+                            : p.id === 'razorpay'
+                              ? `${String(a.config.key_id ?? '').slice(0, 9)}… · ${a.config.last_sync_at ? `checked ${ago(a.config.last_sync_at)}` : 'first check within 5 minutes'}${String(a.config.auto_capture ?? '').toLowerCase() === 'off' ? '' : ' · auto-capture on'}`
+                              : a.config.ad_account_id}
+                          {a.status === 'error' && a.last_error ? ` · ${a.last_error}` : ''}
+                        </span>
                       </div>
-                    ))}
-                  </div>
+                      <div className="int-account-actions">
+                      {!off && p.id === 'zoom' && (a.config.auth !== 'oauth' || a.status === 'error') && (
+                        <button
+                          type="button"
+                          className={cn('btn btn-sm', a.status === 'error' ? 'btn-outline' : 'btn-ghost')}
+                          disabled={!!zoomWait}
+                          title={a.config.auth === 'oauth' ? 'Log in to Zoom again' : 'Replace this account’s keys with Connect with Zoom (same account, its meetings stay linked)'}
+                          onClick={() => connect(a.id)}
+                        >
+                          {a.config.auth === 'oauth' ? 'Reconnect' : 'Connect with Zoom'}
+                        </button>
+                      )}
+                      {!off && p.id === 'google_drive' && (
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-sm"
+                          title="Who can use this Drive"
+                          onClick={() => {
+                            setListFor(null)
+                            setAccessFor(a)
+                          }}
+                        >
+                          Who can use
+                        </button>
+                      )}
+                      {!off && p.id === 'google_drive' && (
+                        <button
+                          type="button"
+                          className={cn('btn btn-sm', a.status === 'error' ? 'btn-outline' : 'btn-ghost')}
+                          disabled={!!dWait}
+                          title="Log in to Google again"
+                          onClick={() => {
+                            setListFor(null)
+                            connectD(a.id)
+                          }}
+                        >
+                          Reconnect
+                        </button>
+                      )}
+                      {!off && p.id !== 'google_drive' && (
+                        <button type="button" className="btn btn-ghost btn-sm" onClick={() => {
+                          setListFor(null)
+                          setOpen({ p: p.id === 'zoom' ? zoomSettings(p, a.config.auth === 'oauth') : p, row: a })
+                        }}>
+                          Settings
+                        </button>
+                      )}
+                      <button type="button" className="btn btn-ghost btn-sm" onClick={() => {
+                        setListFor(null)
+                        setRemoving(a)
+                      }}>
+                        Remove
+                      </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
                 </Modal>
               )}
               {p.id === 'zoom' && zoomWait && (
@@ -635,6 +762,8 @@ export function IntegrationsPage() {
                           ? r.config.last_sync_at
                             ? `Payments checked ${ago(r.config.last_sync_at)} · every 5 min${String(r.config.auto_capture ?? '').toLowerCase() === 'off' ? '' : ' · auto-capture on'}`
                             : 'Connected · first check within 5 minutes'
+                          : p.id === 'google_drive' && !off && r && r.status === 'connected'
+                            ? `Connected with Google${r.config.google_email ? ` · ${r.config.google_email}` : ''}`
                           : (p.id === 'facebook_ads' && !off && accounts.length) || (p.id === 'google_ads' && !off && r && r.status === 'connected')
                             ? 'Numbers every 3 hours · last 7 days again every night'
                             : off
@@ -643,6 +772,8 @@ export function IntegrationsPage() {
                                 ? accounts.length
                                   ? p.id === 'zoom'
                                     ? 'Add as many Zoom accounts as you use'
+                                    : p.id === 'google_drive'
+                                      ? 'Add as many Google Drives as you use'
                                     : p.id === 'razorpay'
                                       ? 'Payments checked every 5 min · add as many accounts as you use'
                                       : 'Add as many ad accounts as you run'
@@ -682,7 +813,7 @@ export function IntegrationsPage() {
                       <PlugZap size={14} /> {metaWait ? 'Waiting for Facebook…' : 'Continue with Facebook'}
                     </button>
                   )}
-                  {p.multiple && p.id !== 'zoom' && p.id !== 'facebook_ads' && !off && (
+                  {p.multiple && p.id !== 'zoom' && p.id !== 'facebook_ads' && p.id !== 'google_drive' && !off && (
                     <button type="button" className={cn('btn btn-sm', accounts.length ? 'btn-outline' : 'btn-primary')} onClick={() => setOpen({ p, row: null })}>
                       <PlugZap size={14} /> {accounts.length ? 'Add account' : 'Connect'}
                     </button>
@@ -697,9 +828,20 @@ export function IntegrationsPage() {
                       <ScrollText size={14} /> Logs
                     </Link>
                   )}
-                  {p.id === 'tagmango' && !off && r && (
+                  {p.id === 'tagmango' && !off && r && !!r.config.api_key && (
                     <button type="button" className="btn btn-outline btn-sm" disabled={tmBusy || !r.is_enabled} onClick={() => void tmSync()}>
                       {tmBusy ? 'Syncing…' : 'Sync now'}
+                    </button>
+                  )}
+                  {p.id === 'tagmango' && !off && r && !!r.config.pi_key && !Object.values((r.config as unknown as { webhooks?: Record<string, string> }).webhooks ?? {}).some((v) => !String(v).startsWith('error')) && (
+                    <button
+                      type="button"
+                      className="btn btn-outline btn-sm"
+                      disabled={tmHookBusy || !r.is_enabled}
+                      title="Ask TagMango to send each purchase, payment, sign-up … to BizDock as it happens (Workflows → TagMango)"
+                      onClick={() => void tmHooks(r.id)}
+                    >
+                      {tmHookBusy ? 'Starting…' : 'Start instant events'}
                     </button>
                   )}
                   {p.id === 'tagmango' && !off && r && (
@@ -712,7 +854,7 @@ export function IntegrationsPage() {
                       {czBusy ? 'Checking…' : 'Sync now'}
                     </button>
                   )}
-                  {r && (
+                  {r && !(p.id === 'google_ads' && gAccounts.some((x) => !x.is_manager)) && (
                     <button type="button" className="btn btn-ghost btn-sm" onClick={() => setRemoving(r)}>
                       Disconnect
                     </button>
@@ -728,7 +870,7 @@ export function IntegrationsPage() {
                       )}
                     </button>
                   )}
-                  {!off && !p.multiple && p.id !== 'callyzer' && (
+                  {!off && !p.multiple && p.id !== 'callyzer' && p.id !== 'google_drive' && (
                     <button type="button" className={cn('btn btn-sm', r && !stale ? 'btn-outline' : 'btn-primary')} onClick={() => setOpen({ p: effective(p), row: r ?? null })}>
                       {r && !stale ? (
                         'Settings'
@@ -737,6 +879,40 @@ export function IntegrationsPage() {
                           <PlugZap size={14} /> {p.id === 'razorpay' || p.id === 'google_ads' || p.id === 'gemini' || p.id === 'hellorix' || p.id === 'claude' ? 'Add with keys' : 'Connect'}
                         </>
                       )}
+                    </button>
+                  )}
+                  {p.id === 'google_drive' && !off && dWait && (
+                    <button type="button" className="btn btn-ghost btn-sm" onClick={dWait.cancel}>
+                      Cancel
+                    </button>
+                  )}
+                  {p.id === 'google_drive' && !off && (
+                    <button type="button" className="btn btn-sm btn-primary" disabled={!!dWait} onClick={() => connectD()}>
+                      <PlugZap size={14} /> {dWait ? 'Waiting for Google…' : accounts.length ? 'Connect another Drive' : 'Connect Google Drive'}
+                    </button>
+                  )}
+                  {p.id === 'google_ads' && !off && gWait && (
+                    <button type="button" className="btn btn-ghost btn-sm" onClick={gWait.cancel}>
+                      Cancel
+                    </button>
+                  )}
+                  {/* one Google login: only Reconnect (or switching a keys connection over) here; Change accounts is per login in View accounts */}
+                  {p.id === 'google_ads' && !off && r && allOf('google_ads').length === 1 && !(r.config.auth === 'oauth' && r.status === 'connected') && (
+                    <button
+                      type="button"
+                      className={cn('btn btn-sm', r.config.auth === 'oauth' && r.status === 'connected' ? 'btn-outline' : 'btn-primary')}
+                      disabled={!!gWait}
+                      title={r.config.auth !== 'oauth' ? 'Switch to Connect Google Ads (the same accounts, their numbers stay)' : 'Tick or untick this Google login’s ad accounts'}
+                      onClick={() => connectG(r.config.auth === 'oauth' ? r.id : undefined)}
+                    >
+                      {r.config.auth !== 'oauth' && <PlugZap size={14} />}{' '}
+                      {gWait ? 'Waiting for Google…' : r.config.auth === 'oauth' ? (r.status === 'connected' ? 'Change accounts' : 'Reconnect') : 'Connect Google Ads'}
+                    </button>
+                  )}
+                  {/* another Google login (ad accounts only another Gmail can see) */}
+                  {p.id === 'google_ads' && !off && (!r || r.config.auth === 'oauth') && (
+                    <button type="button" className="btn btn-sm btn-primary" disabled={!!gWait} onClick={() => connectG()}>
+                      <PlugZap size={14} /> {gWait ? 'Waiting for Google…' : r ? 'Connect another Google login' : 'Connect Google Ads'}
                     </button>
                   )}
                 </div>
@@ -794,6 +970,18 @@ export function IntegrationsPage() {
           }}
         />
       )}
+      <MembersDrawer
+        open={!!accessFor}
+        title={`Who can use ${accessFor?.label ?? 'this Drive'}`}
+        members={members}
+        value={accessFor?.access_members ?? []}
+        onClose={() => setAccessFor(null)}
+        onSave={async (ids) => {
+          await setConnectionMembers(accessFor!.id, ids)
+          setNotice({ ok: ids.length ? `Only ${ids.length} team member${ids.length === 1 ? '' : 's'} can use it now.` : 'Everyone with Drive access can use it now.' })
+          load()
+        }}
+      />
       {removing && (
         <ConfirmModal
           open
@@ -801,16 +989,26 @@ export function IntegrationsPage() {
           message={
             removing.provider === 'facebook_ads'
               ? 'BizDock stops bringing in this Facebook login’s ad numbers. The numbers already brought in, and the funnels’ campaign links, stay.'
-              : 'The saved keys are removed. Anything using this connection stops until it is connected again.'
+              : removing.provider === 'zoom'
+                ? removeUsage === null
+                  ? 'Checking this account’s meetings…'
+                  : removeUsage.meetings + removeUsage.webinars === 0
+                    ? 'This Zoom account has no meetings or webinars in BizDock. Its login is removed from BizDock.'
+                    : `Only the account is removed. Its ${[
+                        removeUsage.meetings ? `${removeUsage.meetings} meeting${removeUsage.meetings === 1 ? '' : 's'}` : '',
+                        removeUsage.webinars ? `${removeUsage.webinars} webinar${removeUsage.webinars === 1 ? '' : 's'}` : '',
+                      ].filter(Boolean).join(' and ')} stay in BizDock, but are no longer linked to this Zoom account: their attendance and recordings stop updating, and they can’t be changed on Zoom from BizDock.`
+                : 'The saved keys are removed. Anything using this connection stops until it is connected again.'
           }
-          confirmLabel="Disconnect"
+          confirmLabel={removing.provider === 'zoom' ? 'Remove account' : 'Disconnect'}
           danger
+          busy={removing.provider === 'zoom' && removeUsage === null}
           onCancel={() => setRemoving(null)}
           onConfirm={async () => {
             const r = removing
             setRemoving(null)
             try {
-              await disconnectIntegration(r.id)
+              await disconnectIntegration(r.id, r.provider)
               setNotice({ ok: 'Disconnected.' })
               load()
             } catch (e) {
@@ -858,6 +1056,9 @@ function ConnectDrawer({
   const [label, setLabel] = useState(existing?.label ?? '')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  // Zoom: "Delete from Zoom after it is in Drive" — asked in a confirm popup before it is ticked
+  const [askZoomDel, setAskZoomDel] = useState(false)
+  const zoomDel = 'zoom_delete_after_drive' in values ? values.zoom_delete_after_drive === 'Yes' : existing?.config.zoom_delete_after_drive === 'Yes'
   const Icon = provider.icon
 
   // Gemini: the models the key can use (the typed key, else the saved one), for the Model dropdown
@@ -943,6 +1144,23 @@ function ConnectDrawer({
       if (f.required && !v) return setError(`${f.label} is required.`)
       config[f.key] = v
     }
+    // TagMango: the sync (API key + dashboard address) and / or instant events (Platform Integrations key)
+    if (provider.id === 'tagmango') {
+      const has = (k: string) => !!(values[k]?.trim() || existing?.config[k])
+      if (!has('api_key') && !has('pi_key')) return setError('Paste the API key (sync) or the Platform Integrations key (instant events), or both.')
+      if (has('api_key') && !has('whitelabel_host')) return setError('With the API key, the TagMango dashboard address is needed too.')
+    }
+    // Zoom: the Drive folder its recordings go to (picked with the Drive)
+    if (provider.id === 'zoom' && 'drive_folder_id' in values) {
+      config.drive_folder_id = values.drive_folder_id ?? ''
+      config.drive_folder_name = values.drive_folder_name ?? ''
+    }
+    // Zoom: delete the Zoom cloud recording once every file of it is in Drive (only recordings saved to Drive after it was ticked)
+    if (provider.id === 'zoom' && 'zoom_delete_after_drive' in values) {
+      const on = values.zoom_delete_after_drive === 'Yes' && !!(config.drive_id ?? '')
+      if (on && config.zoom_delete_after_drive !== 'Yes') config.zoom_delete_since = new Date().toISOString()
+      config.zoom_delete_after_drive = on ? 'Yes' : 'No'
+    }
     if (provider.id === 'zoom' && !existing) {
       config.cloud_record = 'Yes'
       config.is_default = zoomCount ? 'No' : 'Yes'
@@ -952,8 +1170,18 @@ function ConnectDrawer({
       const id = await saveIntegration(tenant.id, membership?.id, existing ?? (replaceId ? ({ id: replaceId } as IntegrationRow) : null), provider.id, config, provider.multiple ? label.trim() : null)
       // TagMango: check the key and address, then the import starts (it carries on by itself every minute)
       if (provider.id === 'tagmango' && id) {
-        const { data, error: e } = await db().functions.invoke('tagmango', { body: { action: 'test', id } })
+        // the sync only with the external API key (a workspace may use instant events alone)
+        const { data, error: e } = config.api_key ? await db().functions.invoke('tagmango', { body: { action: 'test', id } }) : { data: { courses: null }, error: null }
         const why = data?.error ?? (e ? await errText(e) : null)
+        // a Platform Integrations key: ask TagMango to send its events (Workflows → TagMango)
+        if (String(values.pi_key ?? '').trim()) {
+          const { data: h, error: he } = await db().functions.invoke('tagmango', { body: { action: 'register', id } })
+          const hWhy = h?.error ?? (he ? await errText(he) : null)
+          onSaved(
+            `${why ? `TagMango saved, but it refused: ${why}` : 'TagMango connected.'} ${hWhy ? `Instant events: ${hWhy}` : `Instant events on (${h?.ok} of ${h?.total} events): TagMango workflows start as things happen.`}`,
+          )
+          return
+        }
         onSaved(
           why
             ? `TagMango saved, but it refused: ${why}`
@@ -1027,7 +1255,9 @@ function ConnectDrawer({
     provider.id === 'gemini' ||
     (provider.id === 'hellorix' && !!membership?.is_support) ||
     provider.id === 'claude' ||
-    (provider.id === 'whatsapp' && vendor === 'wati')
+    (provider.id === 'whatsapp' && vendor === 'wati') ||
+    // every other connection with setup steps: Keys, then its steps on their own tab (as Add mailbox)
+    (provider.id !== 'hellorix' && !!provider.guide?.length)
   const [tab, setTab] = useState<'keys' | 'prompt'>('keys')
   const showForm = !tabbed || tab === 'keys'
   const [hookUrl, setHookUrl] = useState<string | null>(null)
@@ -1056,6 +1286,16 @@ function ConnectDrawer({
                   options={(gModels ?? []).map((m) => ({ value: m.id, label: m.name === m.id ? m.id : `${m.name} (${m.id})` }))}
                   onChange={(v) => setValues({ ...values, [f.key]: v ?? '' })}
                 />
+              ) : provider.id === 'zoom' && f.key === 'drive_id' ? (
+                <DrivePicker
+                  tenantId={tenant.id}
+                  value={{
+                    driveId: values.drive_id ?? '',
+                    folderId: 'drive_folder_id' in values ? (values.drive_folder_id ?? '') : (existing?.config.drive_folder_id ?? ''),
+                    folderName: 'drive_folder_name' in values ? (values.drive_folder_name ?? '') : (existing?.config.drive_folder_name ?? ''),
+                  }}
+                  onChange={(d) => setValues((s) => ({ ...s, drive_id: d.driveId, drive_folder_id: d.folderId, drive_folder_name: d.folderName }))}
+                />
               ) : f.options ? (
                 <Select id={`int-${f.key}`} value={values[f.key]} onChange={(e) => setValues({ ...values, [f.key]: e.target.value })}>
                   {f.options.map((o) => (
@@ -1076,6 +1316,27 @@ function ConnectDrawer({
                 </>
               )}
               {f.hint && <Hint>{f.hint}</Hint>}
+              {/* a Zoom account with its own app: its webhook address, right under its Secret Token */}
+              {provider.id === 'zoom' && f.key === 'webhook_secret' && existing && existing.config.auth !== 'oauth' && (
+                <div style={{ marginTop: 14 }}>
+                  <ZoomWebhookBox integrationId={existing.id} hasSecret={!!existing.config.webhook_secret} />
+                </div>
+              )}
+              {provider.id === 'zoom' && f.key === 'drive_id' && values.drive_id ? (
+                <label className="check-row" style={{ marginTop: 10 }}>
+                  <input
+                    type="checkbox"
+                    checked={zoomDel}
+                    onChange={(e) => (e.target.checked ? setAskZoomDel(true) : setValues((s) => ({ ...s, zoom_delete_after_drive: 'No' })))}
+                  />
+                  <span>
+                    <b>Delete from Zoom after it is in Drive</b>
+                    <span className="muted small" style={{ display: 'block' }}>
+                      Once every file of a recording is uploaded to Google Drive, it is moved to Zoom’s trash (Zoom keeps it there 30 days, then deletes it). Only recordings saved to Drive after you tick this; BizDock keeps its own copy, summary and transcript.
+                    </span>
+                  </span>
+                </label>
+              ) : null}
             </div>
   )
 
@@ -1249,6 +1510,20 @@ function ConnectDrawer({
             ))
           : showForm && provider.fields.map(fieldBox)}
         {showForm && existing && provider.id === 'whatsapp' && (vendor === 'wati' || vendor === 'interakt') && <WaWebhookBox vendor={vendor} />}
+        {showForm && existing && provider.id === 'zoom' && <WatchedMeetings integrationId={existing.id} />}
+        <ConfirmModal
+          open={askZoomDel}
+          danger
+          icon={Trash2}
+          title="Delete recordings from Zoom?"
+          message="After each new recording is fully in Google Drive, BizDock moves it to Zoom’s trash. Zoom deletes it for good after 30 days. Recordings already in Drive are not touched."
+          confirmLabel="Yes, delete after upload"
+          onConfirm={() => {
+            setValues((s) => ({ ...s, zoom_delete_after_drive: 'Yes' }))
+            setAskZoomDel(false)
+          }}
+          onCancel={() => setAskZoomDel(false)}
+        />
         {showForm && existing && (
           <div className="muted small row" style={{ gap: 6 }}>
             <CheckCircle2 size={14} /> Last updated {ago(existing.updated_at)}

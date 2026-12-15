@@ -28,7 +28,7 @@ import { AddCtx } from './addCtx'
 import { FlowCtx, NODE_TYPES } from './StepBox'
 import { StepPanel } from './StepPanel'
 import { useCopiedStep } from './stepClipboard'
-import { PALETTE, aiExits, STEP_META, WEBINAR_STEPS, addCase, caseLabel, casesOf, flowContext, problem, upstreamOf } from './steps'
+import { PALETTE, exitsOf, STEP_META, TM_STEPS, WEBINAR_STEPS, addCase, caseLabel, casesOf, flowContext, problem, upstreamOf } from './steps'
 import { STEP_DEFAULTS, type FlowEdge, type RefData, type StepKind, type StepNode, type WorkflowHook, type WorkflowRow } from './types'
 import { Flash } from '@/components/Flash'
 
@@ -184,12 +184,13 @@ function Builder({ workflow, refData, canEdit, onSaved }: Props) {
     },
     [setEdges],
   )
-  // one line out of each exit, no loops back into the trigger, no line to itself
+  // an exit can have several lines (the steps after it run at the same time, each as its own branch);
+  // no loops back into the trigger, no line to itself, not the same line twice
   const isValidConnection: IsValidConnection<FlowEdge> = useCallback(
     (c) =>
       c.source !== c.target &&
       c.target !== 'trigger' &&
-      !edges.some((e) => e.source === c.source && (e.sourceHandle ?? null) === (c.sourceHandle ?? null)),
+      !edges.some((e) => e.source === c.source && (e.sourceHandle ?? null) === (c.sourceHandle ?? null) && e.target === c.target),
     [edges],
   )
 
@@ -205,7 +206,7 @@ function Builder({ workflow, refData, canEdit, onSaved }: Props) {
       // under the "+" that was clicked (a Switch / Yes-No exit: under that exit), joined to it
       const w = target.measured?.width ?? 260
       const h = target.measured?.height ?? 90
-      const exits: (string | null)[] = target.type === 'switch' ? casesOf(target.data).map((c) => c.id) : target.type === 'condition' ? ['yes', 'no'] : target.type === 'ai_call' ? aiExits(target.data).map((x) => x.id) : [null]
+      const exits: (string | null)[] = target.type === 'switch' ? casesOf(target.data).map((c) => c.id) : target.type === 'condition' ? ['yes', 'no'] : exitsOf(target.type, target.data)?.map((x) => x.id) ?? [null]
       const i = Math.max(0, exits.indexOf(from.handle))
       const shift = exits.length > 1 ? (i - (exits.length - 1) / 2) * (w + 40) : 0
       pos = { x: target.position.x + shift, y: target.position.y + h + 90 }
@@ -214,7 +215,7 @@ function Builder({ workflow, refData, canEdit, onSaved }: Props) {
       // without a drop position: under the selected box (or the last one), joined to it
       const anchor = nodes.find((n) => n.id === pickedId) ?? nodes[nodes.length - 1]
       pos = position ?? { x: anchor ? anchor.position.x : 0, y: anchor ? anchor.position.y + 130 : 0 }
-      const plain = anchor && anchor.type !== 'condition' && anchor.type !== 'switch' && anchor.type !== 'goto' && anchor.type !== 'ai_call'
+      const plain = anchor && anchor.type !== 'condition' && anchor.type !== 'switch' && anchor.type !== 'goto' && !exitsOf(anchor.type)
       const outs = plain ? edges.filter((e) => e.source === anchor.id) : []
       if (!position && plain && !outs.length) {
         setEdges((eds) => [...eds, withLook({ id: newId('e'), source: anchor.id, target: id } as FlowEdge)])
@@ -239,7 +240,7 @@ function Builder({ workflow, refData, canEdit, onSaved }: Props) {
           ...eds.filter((e) => e.id !== out.id),
           withLook({ id: newId('e'), source: anchor.id, target: id } as FlowEdge),
           // a Switch / Yes-No goes on through its first path / Yes
-          withLook({ id: newId('e'), source: id, sourceHandle: kind === 'switch' ? 'c1' : kind === 'condition' ? 'yes' : kind === 'ai_call' ? 'received' : undefined, target: out.target } as FlowEdge),
+          withLook({ id: newId('e'), source: id, sourceHandle: kind === 'switch' ? 'c1' : kind === 'condition' ? 'yes' : kind === 'ai_call' ? 'received' : kind === 'wait_tm_payment' ? 'paid' : undefined, target: out.target } as FlowEdge),
         ])
       }
     }
@@ -542,6 +543,8 @@ function Builder({ workflow, refData, canEdit, onSaved }: Props) {
                   {PALETTE.filter((k) => {
                     // webinar steps: only with webinars (Webinar businesses)
                     if (WEBINAR_STEPS.includes(k) && !ctx.webinars?.length) return false
+                    // TagMango steps: only after a TagMango trigger
+                    if (TM_STEPS.includes(k) && trig?.event !== 'tagmango') return false
                     const q = find.trim().toLowerCase()
                     return !q || STEP_META[k].label.toLowerCase().includes(q) || STEP_META[k].hint.toLowerCase().includes(q)
                   }).map((k) => {
