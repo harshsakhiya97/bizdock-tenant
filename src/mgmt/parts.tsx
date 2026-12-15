@@ -15,6 +15,12 @@ export const rs = (v: number | null | undefined) => {
   const s = a >= 1e7 ? `₹${(a / 1e7).toFixed(2)} Cr` : a >= 1e5 ? `₹${(a / 1e5).toFixed(2)} L` : `₹${a.toLocaleString('en-IN', { maximumFractionDigits: 0 })}`
   return Number(v ?? 0) < 0 ? `−${s}` : s
 }
+/** short money for chart labels: ₹1.07 L, ₹71.6K, ₹999 */
+export const rsShort = (v: number | null | undefined) => {
+  const a = Math.abs(Number(v ?? 0))
+  const t = a >= 1e7 ? `₹${(a / 1e7).toFixed(1)}Cr` : a >= 1e5 ? `₹${(a / 1e5).toFixed(a >= 1e6 ? 1 : 2)}L` : a >= 1e3 ? `₹${(a / 1e3).toFixed(a >= 1e4 ? 0 : 1)}K` : `₹${Math.round(a)}`
+  return Number(v ?? 0) < 0 ? `−${t}` : t
+}
 export const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0)
 export const day = (d: string | null | undefined) => (d ? new Date(`${d}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : '-')
 export const longDay = (d: string | null | undefined) => (d ? new Date(`${d}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '-')
@@ -86,8 +92,8 @@ export type Bar = { label: string; parts: { value: number; color: string; name: 
  *  money: the number on top of a bar is in rupees */
 export function Bars({ bars, height = 180, legend, money }: { bars: Bar[]; height?: number; legend?: { name: string; color: string }[]; money?: boolean }) {
   const max = Math.max(1, ...bars.map((b) => b.parts.reduce((s, p) => s + p.value, 0)))
-  // many bars (e.g. 31 days): the number on top only on hover
-  const many = bars.length > 16
+  // many bars (e.g. a full month of days): the number on top only on hover (no room)
+  const many = bars.length > 20
   return (
     <div>
       {legend && (
@@ -111,7 +117,7 @@ export function Bars({ bars, height = 180, legend, money }: { bars: Bar[]; heigh
               style={{ opacity: b.dim ? 0.55 : 1 }}
             >
               <div className="mg-tip">{b.tip ?? `${b.label}\n${b.parts.map((p) => `${p.name} ${money ? rs(p.value) : n(p.value)}`).join('\n')}`}</div>
-              <div className="mg-bar-val">{many ? '' : money ? rs(total) : n(total)}</div>
+              <div className="mg-bar-val">{many ? '' : money ? rsShort(total) : n(total)}</div>
               <div className="mg-bar-col" style={{ height: (total / max) * height }}>
                 {b.parts.map((p) => (
                   <div key={p.name} style={{ height: total ? `${(p.value / total) * 100}%` : 0, background: p.color }} />
