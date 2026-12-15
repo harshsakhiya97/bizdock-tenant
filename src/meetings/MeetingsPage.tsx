@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { fetchAll } from '../lib/fetchAll'
 import { useLeadsScope } from '@/business/useLeadsScope'
 import { useKept } from '@/lib/useKept'
 import { Link } from 'react-router'
@@ -94,16 +95,15 @@ export function MeetingsPage({ webinars: webinarsOnly = false, consultations: co
       .catch((e: Error) => setNotice({ error: e.message }))
     listWebinars(tenant.id).then(setWebinars, () => setWebinars([]))
     listWebinarDates(tenant.id).then(setDates, () => setDates([]))
-    void db()
-      .from('webinar_registrations')
-      .select('event_id')
-      .eq('tenant_id', tenant.id)
-      .limit(10000)
-      .then(({ data }) => {
+    // registrations per date: every row, past the 1,000-rows-per-request cap
+    void fetchAll<{ event_id: string }>(() => db().from('webinar_registrations').select('event_id').eq('tenant_id', tenant.id).order('id') as never).then(
+      (rows) => {
         const m: Record<string, number> = {}
-        for (const r of (data ?? []) as { event_id: string }[]) m[r.event_id] = (m[r.event_id] ?? 0) + 1
+        for (const r of rows) m[r.event_id] = (m[r.event_id] ?? 0) + 1
         setRegCount(m)
-      })
+      },
+      () => setRegCount({}),
+    )
   }, [tenant.id])
   useEffect(load, [load])
   useEffect(() => {
