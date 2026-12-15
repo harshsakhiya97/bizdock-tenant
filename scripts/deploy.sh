@@ -48,6 +48,7 @@ n=0
 for f in "${FILES[@]}"; do
   n=$((n + 1))
   printf '  [%d/%d] %s\n' "$n" "${#FILES[@]}" "$f"
-  curl -sS --fail --ftp-create-dirs ${SSL[@]+"${SSL[@]}"} --user "${FTP_USER}:${PASS}" -T "$f" "${REMOTE}/${f}"
+  # a stuck upload gives up after 15 s without progress (or 3 min in all) and is tried again, up to 3 times
+  curl -sS --fail --ftp-create-dirs --connect-timeout 15 --speed-limit 1024 --speed-time 15 --max-time 180 --retry 3 --retry-delay 2 --retry-all-errors ${SSL[@]+"${SSL[@]}"} --user "${FTP_USER}:${PASS}" -T "$f" "${REMOTE}/${f}"
 done
 echo "✓ Deployed ${CLIENT_NAME:-client} → ${SITE_URL:-$FTP_HOST}"
