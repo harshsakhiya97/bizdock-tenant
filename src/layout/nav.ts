@@ -1,4 +1,4 @@
-import { Banknote, Briefcase, CalendarOff, ClipboardList, IdCard, PartyPopper, Settings2, CalendarX2, LineChart, Sparkle, Sprout, BookOpen, Library, Package, ShoppingBag, Link2, Presentation, Crown, Award, ClipboardCheck, FileCheck2, Gauge, Target, BarChart3, BadgeIndianRupee, Zap, Blocks, GraduationCap, TrendingUp, Wallet, Building2, CalendarCheck, CalendarClock, Clock3, Contact, CreditCard, Database, FileText, Handshake, LayoutGrid, Megaphone, MessageCircle, MessageSquareText, MessagesSquare, Network, PackageCheck, Phone, PhoneCall, PhoneOutgoing, Plug, ScrollText, ShieldCheck, Sparkles, Sun, User, Users, Users2, Workflow, Repeat, Video, Camera, ThumbsUp, AtSign, Hash, Send, type LucideIcon } from 'lucide-react'
+import { Mail, HardDrive, Banknote, Briefcase, CalendarOff, ClipboardList, IdCard, PartyPopper, Settings2, CalendarX2, LineChart, Sparkle, Sprout, BookOpen, Library, Package, ShoppingBag, Link2, Presentation, Crown, Award, ClipboardCheck, FileCheck2, Gauge, Target, BarChart3, BadgeIndianRupee, Zap, Blocks, GraduationCap, TrendingUp, Wallet, Building2, CalendarCheck, CalendarClock, Clock3, Contact, CreditCard, Database, FileText, Handshake, LayoutGrid, Megaphone, MessageCircle, MessageSquareText, MessagesSquare, Network, PackageCheck, Phone, PhoneCall, PhoneOutgoing, Plug, ScrollText, ShieldCheck, Sparkles, Sun, User, Users, Users2, Workflow, Repeat, Video, Camera, ThumbsUp, AtSign, Hash, Send, type LucideIcon } from 'lucide-react'
 import { type SubBusinessType } from '@/auth/auth-context'
 
 /** `module` (+ `action`, default view): only shown to people with that permission */
@@ -20,6 +20,8 @@ export type NavItem = {
   optIn?: boolean
   /** only the Owner, Admin / HR and our support team */
   staffOnly?: boolean
+  /** only support, or a person / role with this module's View ticked (the Owner too needs the tick) */
+  supportFirst?: boolean
   /** only the Owner and our support team (HR & Payroll, as in Pride) */
   ownerOnly?: boolean
   /** an accordion: these open under it (it shows when one of them does) */
@@ -38,6 +40,9 @@ export const navSections: { title: string; /** no heading shown in the side menu
       { to: '/customers', label: 'Customers', icon: Contact, area: 'leads' },
       { to: '/follow-ups', label: 'Follow-ups', icon: CalendarClock, area: 'leads' },
       { to: '/meetings', label: 'My Calendar', icon: Handshake, module: 'calendar' },
+      // Utility: only our support team, unless ticked in Access Control (not even the Owner by default)
+      { to: '/drive', label: 'Drive', icon: HardDrive, module: 'drive', supportFirst: true },
+      { to: '/email', label: 'Email', icon: Mail, module: 'email', supportFirst: true },
       { to: '/bookings', label: 'Studio Schedule', icon: CalendarCheck, module: 'bookings' },
       // Orders: hidden for now (the page stays at /orders)
       { to: '/booking-list', label: 'Bookings', icon: PackageCheck, module: 'booking_list' },
@@ -210,6 +215,7 @@ export const menuLayouts: Record<string, { title: string; items: LayoutItem[] }[
     { title: 'Overview', items: ['/dashboard', '/my-day', { to: '/meetings', label: 'Calendar' }, '/mgmt', '/social'] },
     { title: 'Students', items: ['/leads', '/customers', '/inner-circle', '/subscriptions', '/access-review', '/course-reports', '/webinars', '/consultations', '/follow-ups'] },
     { title: 'Billing', items: [{ to: '/tm-payments', label: 'Invoices', icon: FileText }, '/tm-payment-rows', '/all-purchases', '/affiliate-links', { to: '/payments/logs', label: 'Razorpay' }] },
+    { title: 'Utility', items: ['/drive', '/email'] },
     { title: 'Team', items: [{ to: '/performance', label: 'Performance' }, '/team-members', '/tasks', '/requests', '/attendance', '/hr'] },
     // Automation as in Pride: Funnels and Workflows under it
     { title: 'Growth', items: ['/automation', '/whatsapp', '/ai-calling', '/course-catalog'] },
@@ -221,6 +227,7 @@ export const menuLayouts: Record<string, { title: string; items: LayoutItem[] }[
     { title: 'Overview', items: ['/dashboard', '/my-day', { to: '/meetings', label: 'Calendar' }, '/mgmt', '/social'] },
     { title: 'Students', items: ['/leads', '/customers', '/inner-circle', '/subscriptions', '/access-review', '/course-reports', '/webinars', '/consultations', '/follow-ups'] },
     { title: 'Billing', items: [{ to: '/tm-payments', label: 'Invoices', icon: FileText }, '/tm-payment-rows', '/all-purchases', '/affiliate-links', { to: '/payments/logs', label: 'Razorpay' }] },
+    { title: 'Utility', items: ['/drive', '/email'] },
     { title: 'Personal Branding', items: [{ to: '/booking-list', label: 'Podcasts' }, { to: '/invoices', label: 'Podcast invoices' }, { to: '/invoice-payments', label: 'Podcast payments' }] },
     { title: 'Team', items: [{ to: '/performance', label: 'Performance' }, '/team-members', '/tasks', '/requests', '/attendance', '/hr'] },
     { title: 'Growth', items: ['/automation', '/whatsapp', '/ai-calling', '/course-catalog'] },
@@ -231,6 +238,7 @@ export const menuLayouts: Record<string, { title: string; items: LayoutItem[] }[
     { title: 'Overview', items: ['/dashboard', '/my-day', { to: '/meetings', label: 'Calendar' }] },
     { title: 'Leads', items: ['/leads', '/customers', '/follow-ups'] },
     { title: 'Billing', items: [{ to: '/booking-list', label: 'Podcasts' }, '/invoices', '/invoice-payments'] },
+    { title: 'Utility', items: ['/drive', '/email'] },
     { title: 'Team', items: [{ to: '/performance', label: 'Performance' }, '/team-members', '/tasks', '/requests', '/attendance', '/hr'] },
     { title: 'Growth', items: ['/automation', '/whatsapp', '/ai-calling'] },
     { title: 'Settings', items: ['/masters', '/integrations'] },
@@ -309,6 +317,8 @@ export const pageMeta: Record<string, { title: string; crumb: string; icon: Luci
   '/follow-ups': { title: 'Follow-ups', crumb: 'Calls & reminders', icon: CalendarClock },
   '/bookings': { title: 'Studio Schedule', crumb: 'Slots & bookings', icon: CalendarCheck },
   '/meetings': { title: 'My Calendar', crumb: 'Meetings & webinars', icon: Handshake },
+  '/drive': { title: 'Drive', crumb: 'Google Drive', icon: HardDrive },
+  '/email': { title: 'Email', crumb: 'Inbox, replies and new emails', icon: Mail },
   '/attendance': { title: 'Attendance', crumb: 'Check in & discipline', icon: Clock3 },
   '/hr/staff': { title: 'HR & Payroll', crumb: 'Staff details', icon: IdCard },
   '/hr/holidays': { title: 'HR & Payroll', crumb: 'Holidays', icon: PartyPopper },

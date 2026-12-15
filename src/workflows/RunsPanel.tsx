@@ -31,6 +31,11 @@ export type Run = {
   test_data: Record<string, string> | null
   /** started by a post to the workflow's own webhook */
   payload: Record<string, unknown> | null
+  /** a branch (several lines out of one exit): family = the run it branched from, start = its first step */
+  state?: { family?: string | null; start?: string | null } | null
+  /** a branch: the step it branched from (its node_id when made) */
+  /** the branch runs shown inside this run's row */
+  branches?: Run[]
 }
 
 const STATUS: Record<Run['status'], { label: string; tone: string }> = {
@@ -63,14 +68,17 @@ const time = (iso: string) => new Date(iso).toLocaleString('en-IN', { day: 'nume
 const timeSec = (iso: string) => new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', second: '2-digit' })
 
 /** the steps in order, following the main line from the trigger (stops at a Switch / Yes-No box) */
-export function stepPath(w: Pick<WorkflowRow, 'nodes' | 'edges'>): StepNode[] {
+export function stepPath(w: Pick<WorkflowRow, 'nodes' | 'edges'>, from?: string): StepNode[] {
   const byId = new Map(w.nodes.map((n) => [n.id, n]))
   const out: StepNode[] = []
   const seen = new Set<string>()
   let at = 'trigger'
+  // a branch: from its own first step
+  let first: StepNode | undefined = from ? byId.get(from) : undefined
   for (let i = 0; i < 50; i++) {
-    const e = w.edges.find((x) => x.source === at && !x.sourceHandle) ?? w.edges.find((x) => x.source === at)
-    const n = e ? byId.get(e.target) : undefined
+    const e = first ? null : (w.edges.find((x) => x.source === at && !x.sourceHandle) ?? w.edges.find((x) => x.source === at))
+    const n = first ?? (e ? byId.get(e.target) : undefined)
+    first = undefined
     if (!n || seen.has(n.id)) break
     out.push(n)
     seen.add(n.id)
@@ -82,7 +90,7 @@ export function stepPath(w: Pick<WorkflowRow, 'nodes' | 'edges'>): StepNode[] {
 
 const stepText = (n: StepNode) => {
   const d = n.data ?? {}
-  if (n.type === 'whatsapp') return String(d.template || 'no template')
+  if (n.type === 'whatsapp') return String(d.template || (d.template === '' ? '' : 'no template'))
   if (n.type === 'wait') return unitText(Number(d.amount) || 1, (d.unit as Unit) ?? 'days')
   return ''
 }
@@ -124,7 +132,7 @@ export function RunsList({ workflow }: { workflow: WorkflowRow }) {
   const canRun = can('workflows', 'edit')
   const path = stepPath(workflow)
 
-  const RUN_COLS = 'id, status, node_id, next_at, error, log, created_at, updated_at, lead_id, is_test, test_data, payload, leads(first_name, last_name, phone)'
+  const RUN_COLS = 'id, status, node_id, next_at, error, log, created_at, updated_at, lead_id, is_test, test_data, payload, state, leads(first_name, last_name, phone)'
   const load = useCallback(() => {
     setLoading(true)
     void db()
@@ -134,7 +142,18 @@ export function RunsList({ workflow }: { workflow: WorkflowRow }) {
       .order('created_at', { ascending: false })
       .limit(100)
       .then(({ data }) => {
-        setRuns((data ?? []) as unknown as Run[])
+        // branches go inside the row of the run they branched from (one row per lead's run)
+        const all = (data ?? []) as unknown as Run[]
+        const byId = new Map(all.map((r) => [r.id, { ...r, branches: [] as Run[] }]))
+        const rows: Run[] = []
+        for (const r of [...byId.values()]) {
+          const fam = r.state?.family
+          const parent = fam ? byId.get(fam) : undefined
+          if (parent && parent.id !== r.id) parent.branches!.push(r)
+          else rows.push(r)
+        }
+        for (const r of rows) r.branches?.sort((a, b) => a.created_at.localeCompare(b.created_at))
+        setRuns(rows)
         setLoading(false)
       })
   }, [workflow.id])
@@ -153,14 +172,16 @@ export function RunsList({ workflow }: { workflow: WorkflowRow }) {
     const { data, error } = await db().from('workflow_runs').select(RUN_COLS).eq('id', r.id).maybeSingle()
     if (!quiet) setRefreshing(null)
     if (error) return quiet ? undefined : setMsg({ error: error.message })
-    if (data) setRuns((list) => (list ?? []).map((x) => (x.id === r.id ? (data as unknown as Run) : x)))
+    if (data) setRuns((list) => (list ?? []).map((x) => (x.id === r.id ? { ...(data as unknown as Run), branches: x.branches } : x)))
   }
 
   // a waiting run: refreshed by itself ~2 s after its "until" time, then every few seconds until it moves on
   // (the runner picks it up within ~10 s; given up 45 s after the time, e.g. when the workflow is off)
   useEffect(() => {
     const now = Date.now()
-    const next = (runs ?? []).filter((r) => r.status === 'waiting' && r.next_at && new Date(r.next_at).getTime() > now - 45_000).sort((a, b) => a.next_at!.localeCompare(b.next_at!))[0]
+    const next = (runs ?? [])
+      .filter((r) => r.status === 'waiting' && r.next_at && new Date(r.next_at).getTime() > now - 45_000)
+      .sort((a, b) => a.next_at!.localeCompare(b.next_at!))[0]
     if (!next) return
     const at = new Date(next.next_at!).getTime()
     const t = setTimeout(() => void refreshRun(next, true), Math.max(at + 2000 - now, 3000))
@@ -239,151 +260,156 @@ export function RunsList({ workflow }: { workflow: WorkflowRow }) {
         <div className="empty">No {FILTERS.find((f) => f.value === filter)?.label.toLowerCase()} runs.</div>
       ) : (
         <Paged rows={shown} reset={filter}>
-          {(paged) => (
-            <div className="table-wrap run-scroll">
-              <table className="table run-table">
-                <thead>
-                  <tr>
-                    <th>Started</th>
-                    <th>Lead</th>
-                    <th>Status</th>
-                    <th>Steps</th>
-                    <th />
-                  </tr>
-                </thead>
-                <tbody>
-                  {paged.map((r) => {
-                    const st = STATUS[r.status]
-                    const ss = states(r, path)
-                    return (
-                      <Fragment key={r.id}>
-                        <tr className="is-clickable" onClick={() => setOpen(open === r.id ? null : r.id)}>
-                          <td className="nowrap">{when(r.created_at)}</td>
-                          <td className="nowrap">
-                            {r.leads ? (
-                              <Link to={`/leads/${r.lead_id}`} onClick={(e) => e.stopPropagation()} className="strong">
-                                {[r.leads.first_name, r.leads.last_name].filter(Boolean).join(' ')}
-                              </Link>
-                            ) : r.is_test ? (
-                              <span className="strong">{r.test_data?.name ?? 'Test'}</span>
-                            ) : r.payload ? (
-                              <span className="strong">{String(r.payload.name ?? r.payload.first_name ?? 'Webhook post')}</span>
-                            ) : (
-                              <span className="muted">—</span>
-                            )}
-                            {r.is_test && (
-                              <span className="badge badge-purple" style={{ marginLeft: 6 }}>
-                                Test
-                              </span>
-                            )}
-                            {r.payload && (
-                              <span className="badge badge-muted" style={{ marginLeft: 6 }}>
-                                Webhook
-                              </span>
-                            )}
-                            {(r.leads?.phone ?? r.test_data?.phone ?? (r.payload?.phone as string | undefined)) && (
-                              <div className="muted small">{r.leads?.phone ?? r.test_data?.phone ?? String(r.payload?.phone)}</div>
-                            )}
-                          </td>
-                          <td className="nowrap">
-                            <span className={cn('badge', st.tone)}>{st.label}</span>
-                            {r.status === 'waiting' && <div className="muted small">until {timeSec(r.next_at)}</div>}
-                          </td>
-                          <td>
-                            <div className="run-track">
-                              <span className="run-step is-done" title="Trigger · started">
-                                <Check size={11} />
-                                <b>Trigger</b>
-                              </span>
-                              {path.map((n, i) => {
-                                const s = ss[i]
-                                const Icon = STATE_ICON[s]
-                                const meta = STEP_META[n.type as StepKind]
-                                const extra = stepText(n)
-                                return (
-                                  <Fragment key={n.id}>
-                                    <span className="run-arrow">→</span>
-                                    <span className={`run-step is-${s}`} title={`${meta?.label ?? n.type}${extra ? ` · ${extra}` : ''} — ${STATE_LABEL[s]}`}>
-                                      <Icon size={11} />
-                                      <b>{meta?.label ?? n.type}</b>
-                                      {extra && <span className="run-extra">{extra}</span>}
-                                    </span>
-                                  </Fragment>
-                                )
-                              })}
-                              {!path.length && <span className="muted small">No steps after the trigger.</span>}
-                            </div>
-                            {r.error && (
-                              <div className="small text-danger" style={{ marginTop: 4 }}>
-                                {hideVendor(r.error)}
-                              </div>
-                            )}
-                          </td>
-                          <td className="nowrap" style={{ textAlign: 'right' }} onClick={(e) => e.stopPropagation()}>
-                            {r.status === 'waiting' && (
-                              <button
-                                type="button"
-                                className="btn btn-outline btn-sm"
-                                title="Refresh this run"
-                                disabled={refreshing === r.id}
-                                onClick={() => void refreshRun(r)}
-                                style={{ marginRight: 6 }}
-                              >
-                                <RefreshCw size={13} className={refreshing === r.id ? 'spin' : undefined} /> Refresh
-                              </button>
-                            )}
-                            {canRun && (
-                              <>
-                                <button
-                                  type="button"
-                                  className="btn btn-outline btn-sm"
-                                  title="Run the workflow again from the start for this lead"
-                                  disabled={rerunning === r.id || (!r.lead_id && !r.is_test && !r.payload)}
-                                  onClick={() => setConfirmRerun(r)}
-                                >
-                                  <RotateCcw size={13} className={rerunning === r.id ? 'spin' : undefined} /> Re-run
-                                </button>
-                                {isOpen(r) && (
-                                  <button
-                                    type="button"
-                                    className="btn btn-outline btn-sm danger-text"
-                                    style={{ marginLeft: 6 }}
-                                    title="Stop this run here: none of its next steps run"
-                                    disabled={r.status === 'running'}
-                                    onClick={() => setCancelRun(r)}
-                                  >
-                                    <Ban size={13} /> Cancel
-                                  </button>
-                                )}
-                              </>
-                            )}
-                          </td>
-                        </tr>
-                        {open === r.id && (
-                          <tr className="run-detail">
-                            <td colSpan={5}>
-                              {r.log.length ? (
-                                <ol className="run-log">
-                                  {r.log.map((l, i) => (
-                                    <li key={i} className={`is-${l.status}`}>
-                                      <span className="muted small">{time(l.at)}</span> <b>{STEP_META[l.kind as StepKind]?.label ?? l.kind}</b> · {hideVendor(readable(l.detail))}
-                                    </li>
-                                  ))}
-                                </ol>
-                              ) : (
-                                <span className="muted small">No step has run yet.</span>
-                              )}
-                            </td>
-                          </tr>
+{(paged) => (
+<div className="table-wrap run-scroll">
+          <table className="table run-table">
+            <thead>
+              <tr>
+                <th>Started</th>
+                <th>Lead</th>
+                <th>Status</th>
+                <th>Steps</th>
+                <th />
+              </tr>
+            </thead>
+            <tbody>
+              {paged.map((r) => {
+                const st = STATUS[r.status]
+                const ss = states(r, path)
+                return (
+                  <Fragment key={r.id}>
+                    <tr className="is-clickable" onClick={() => setOpen(open === r.id ? null : r.id)}>
+                      <td className="nowrap">{when(r.created_at)}</td>
+                      <td className="nowrap">
+                        {r.leads ? (
+                          <Link to={`/leads/${r.lead_id}`} onClick={(e) => e.stopPropagation()} className="strong">
+                            {[r.leads.first_name, r.leads.last_name].filter(Boolean).join(' ')}
+                          </Link>
+                        ) : r.is_test ? (
+                          <span className="strong">{r.test_data?.name ?? 'Test'}</span>
+                        ) : r.payload ? (
+                          <span className="strong">{String(r.payload.name ?? r.payload.first_name ?? 'Webhook post')}</span>
+                        ) : (
+                          <span className="muted">—</span>
                         )}
-                      </Fragment>
-                    )
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </Paged>
+                        {r.is_test && <span className="badge badge-purple" style={{ marginLeft: 6 }}>Test</span>}
+                        {r.payload && <span className="badge badge-muted" style={{ marginLeft: 6 }}>Webhook</span>}
+                        {(r.leads?.phone ?? r.test_data?.phone ?? (r.payload?.phone as string | undefined)) && (
+                          <div className="muted small">{r.leads?.phone ?? r.test_data?.phone ?? String(r.payload?.phone)}</div>
+                        )}
+                      </td>
+                      <td className="nowrap">
+                        <span className={cn('badge', st.tone)}>{st.label}</span>
+                        {r.status === 'waiting' && <div className="muted small">until {timeSec(r.next_at)}</div>}
+                      </td>
+                      <td>
+                        <Track run={r} path={path} states={ss} />
+                        {(r.branches ?? []).map((b) => {
+                          // its first step (older branches: the first step in its log after the branch line)
+                          const first = b.state?.start ?? b.log.find((l, k) => k > 0 && l.node_id !== b.log[0]?.node_id)?.node_id
+                          // that step taken off the workflow since: the steps it ran, from its log
+                          const bp =
+                            first && workflow.nodes.some((n) => n.id === first)
+                              ? stepPath(workflow, first)
+                              : [
+                                  ...new Map(
+                                    b.log
+                                      .slice(1)
+                                      .map((l) => [l.node_id, { id: l.node_id, type: l.kind, data: { template: /"([^"]+)"/.exec(l.detail)?.[1] ?? '' } } as unknown as StepNode]),
+                                  ).values(),
+                                ]
+                          // the branch starts under the step after the one it branched from
+                          const from = b.log[0]?.node_id
+                          const at = from === 'trigger' ? 0 : path.findIndex((n) => n.id === from) + 1
+                          return (
+                            <div key={b.id} title={`Branch · ${STATUS[b.status].label}`}>
+                              <Track run={b} path={bp} states={states(b, bp)} lead={at > 0 ? path.slice(0, at) : []} />
+                              {b.error && <div className="small text-danger">{b.error}</div>}
+                            </div>
+                          )
+                        })}
+                        {r.error && <div className="small text-danger" style={{ marginTop: 4 }}>{hideVendor(r.error)}</div>}
+                      </td>
+                      <td className="nowrap" style={{ textAlign: 'right' }} onClick={(e) => e.stopPropagation()}>
+                        {r.status === 'waiting' && (
+                        <button
+                          type="button"
+                          className="btn btn-outline btn-sm"
+                          title="Refresh this run"
+                          disabled={refreshing === r.id}
+                          onClick={() => void refreshRun(r)}
+                          style={{ marginRight: 6 }}
+                        >
+                          <RefreshCw size={13} className={refreshing === r.id ? 'spin' : undefined} /> Refresh
+                        </button>
+                        )}
+                      {canRun && (
+                        <>
+                          <button
+                            type="button"
+                            className="btn btn-outline btn-sm"
+                            title="Run the workflow again from the start for this lead"
+                            disabled={rerunning === r.id || (!r.lead_id && !r.is_test && !r.payload)}
+                            onClick={() => setConfirmRerun(r)}
+                          >
+                            <RotateCcw size={13} className={rerunning === r.id ? 'spin' : undefined} /> Re-run
+                          </button>
+                          {isOpen(r) && (
+                            <button
+                              type="button"
+                              className="btn btn-outline btn-sm danger-text"
+                              style={{ marginLeft: 6 }}
+                              title="Stop this run here: none of its next steps run"
+                              disabled={r.status === 'running'}
+                              onClick={() => setCancelRun(r)}
+                            >
+                              <Ban size={13} /> Cancel
+                            </button>
+                          )}
+                        </>
+                      )}
+                      </td>
+                    </tr>
+                    {open === r.id && (
+                      <tr className="run-detail">
+                        <td colSpan={5}>
+                          {r.log.length ? (
+                            <ol className="run-log">
+                              {r.log.map((l, i) => (
+                                <li key={i} className={`is-${l.status}`}>
+                                  <span className="muted small">{time(l.at)}</span> <b>{STEP_META[l.kind as StepKind]?.label ?? l.kind}</b> · {hideVendor(readable(l.detail))}
+                                </li>
+                              ))}
+                            </ol>
+                          ) : (
+                            <span className="muted small">No step has run yet.</span>
+                          )}
+                          {(r.branches ?? []).map((b, bi) => (
+                            <div key={b.id} className="run-branch-log">
+                              <div className="small strong">
+                                ↳ Branch {(r.branches ?? []).length > 1 ? bi + 1 : ''} · {STATUS[b.status].label}
+                              </div>
+                              <ol className="run-log">
+                                {b.log.map((l, i) => (
+                                  <li key={i} className={`is-${l.status}`}>
+                                    <span className="muted small">{time(l.at)}</span> <b>{STEP_META[l.kind as StepKind]?.label ?? l.kind}</b> · {hideVendor(readable(l.detail))}
+                                  </li>
+                                ))}
+                              </ol>
+                              {b.error && <div className="small text-danger">{b.error}</div>}
+                            </div>
+                          ))}
+                        </td>
+                      </tr>
+                    )}
+                  </Fragment>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
+)}
+</Paged>
       )}
       <ConfirmModal
         open={!!confirmRerun}
@@ -431,6 +457,51 @@ export function RunsPanel({ workflow }: { workflow: WorkflowRow }) {
       <div className="panel-body">
         <RunsList workflow={workflow} />
       </div>
+    </div>
+  )
+}
+
+/** one run's steps in a line: Trigger → step → step (a branch starts at its own first step) */
+function Track({ path, states: ss, lead }: { run: Run; path: StepNode[]; states: StepState[]; lead?: StepNode[] }) {
+  const branch = !!lead
+  return (
+    <div className={cn('run-track', branch && 'is-branch')}>
+      {/* a branch: the main line's steps before it, kept invisible, so it starts right under where it branches off */}
+      <span className={cn('run-step is-done', branch && 'run-ghost')} aria-hidden={branch || undefined} title={branch ? undefined : 'Trigger · started'}>
+        <Check size={11} />
+        <b>Trigger</b>
+      </span>
+      {(lead ?? []).map((n) => {
+        const meta = STEP_META[n.type as StepKind]
+        const extra = stepText(n)
+        return (
+          <Fragment key={n.id}>
+            <span className="run-arrow run-ghost">→</span>
+            <span className="run-step run-ghost" aria-hidden>
+              <Circle size={11} />
+              <b>{meta?.label ?? n.type}</b>
+              {extra && <span className="run-extra">{extra}</span>}
+            </span>
+          </Fragment>
+        )
+      })}
+      {path.map((n, i) => {
+        const s = ss[i]
+        const Icon = STATE_ICON[s]
+        const meta = STEP_META[n.type as StepKind]
+        const extra = stepText(n)
+        return (
+          <Fragment key={n.id}>
+            <span className="run-arrow">{branch && i === 0 ? '↳' : '→'}</span>
+            <span className={`run-step is-${s}`} title={`${meta?.label ?? n.type}${extra ? ` · ${extra}` : ''} — ${STATE_LABEL[s]}`}>
+              <Icon size={11} />
+              <b>{meta?.label ?? n.type}</b>
+              {extra && <span className="run-extra">{extra}</span>}
+            </span>
+          </Fragment>
+        )
+      })}
+      {!path.length && <span className="muted small">No steps after the trigger.</span>}
     </div>
   )
 }

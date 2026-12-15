@@ -1,4 +1,4 @@
-import { Bot, ChartNoAxesColumn, GraduationCap, CreditCard, Sparkles, Megaphone, MessageCircle, PhoneCall, PhoneOutgoing, Plug, Video, type LucideIcon } from 'lucide-react'
+import { Bot, ChartNoAxesColumn, GraduationCap, CreditCard, HardDrive, Sparkles, Megaphone, MessageCircle, PhoneCall, PhoneOutgoing, Plug, Video, type LucideIcon } from 'lucide-react'
 
 /** the scopes a Zoom Server-to-Server app needs for BizDock (Add with keys) */
 export const ZOOM_KEYS_SCOPES: { label: string; items: string[] }[] = [
@@ -12,6 +12,7 @@ export const ZOOM_KEYS_SCOPES: { label: string; items: string[] }[] = [
   { label: 'Attendance', items: ['report:read:list_meeting_participants:admin', 'report:read:list_webinar_participants:admin'] },
   { label: 'Q&A and polls', items: ['report:read:meeting_qa:admin', 'meeting:read:list_past_poll_results:admin', 'webinar:read:list_past_poll_results:admin'] },
   { label: 'Chat (cloud recording)', items: ['cloud_recording:read:list_recording_files:admin'] },
+  { label: 'Past sessions and their recordings', items: ['meeting:read:list_past_instances:admin', 'cloud_recording:read:list_user_recordings:admin'] },
 ]
 
 /** a prompt for Claude in Chrome that makes the Zoom Server-to-Server app (the person is logged in to Zoom as the owner / admin) */
@@ -104,7 +105,7 @@ export const claudeKeyPrompt = () => `In Chrome I'm logged in to the Anthropic C
 3. When the key is shown (it starts with sk-ant-), stop and tell me "Copy the API key now".
 4. Then open Settings → Billing and tell me (no secrets) the credit balance, so I know the key can be used.`
 
-export type ProviderId = 'tagmango' | 'whatsapp' | 'facebook_ads' | 'callyzer' | 'zoom' | 'voice_call' | 'perisclaw' | 'razorpay' | 'google_ads' | 'gemini' | 'hellorix' | 'claude' | 'social_tracker'
+export type ProviderId = 'tagmango' | 'whatsapp' | 'facebook_ads' | 'callyzer' | 'zoom' | 'voice_call' | 'perisclaw' | 'razorpay' | 'google_ads' | 'google_drive' | 'gemini' | 'hellorix' | 'claude' | 'social_tracker'
 export type ProviderField = {
   key: string
   label: string
@@ -155,11 +156,13 @@ export const PROVIDERS: Provider[] = [
     guide: [
       'API key: TagMango’s external API key (starts with tm…). It is on the Ultimate plan; ask your TagMango account manager for it.',
       'Dashboard address: the address in your browser when you’re in your TagMango dashboard (e.g. mydomain.tagmango.com), without https://. TagMango needs it on every call.',
-      'Paste both below and press Connect. BizDock brings in everything once (it can take an hour for a big account), then syncs every 15 minutes: courses go to Masters, people who paid become Students with their purchases, and sign-ups who bought nothing become Enquiries.',
+      'Instant events (optional): the Platform Integrations key, from TagMango → Automation → Platform Integrations (the key Pabbly uses). With it, TagMango tells BizDock about each purchase, payment, sign-up and more as it happens, and the workflows with a TagMango trigger start straight away.',
+      'Paste them below and press Connect. BizDock brings in everything once (it can take an hour for a big account), then syncs every 15 minutes: courses go to Masters, people who paid become Students with their purchases, and sign-ups who bought nothing become Enquiries.',
     ],
     fields: [
-      { key: 'api_key', label: 'API key', secret: true, required: true, placeholder: 'tm…', hint: 'TagMango’s external API key (from your TagMango account manager).' },
-      { key: 'whitelabel_host', label: 'TagMango dashboard address', required: true, placeholder: 'mydomain.tagmango.com', hint: 'The address you open your TagMango dashboard on (e.g. mydomain.tagmango.com or your own domain), without https://. TagMango needs it on every API call (x-whitelabel-host).' },
+      { key: 'api_key', label: 'API key (sync)', secret: true, placeholder: 'tm…', hint: 'TagMango’s external API key (from your TagMango account manager): brings in courses, students, enquiries and purchases every 15 minutes. Leave empty to use instant events only.' },
+      { key: 'whitelabel_host', label: 'TagMango dashboard address', placeholder: 'mydomain.tagmango.com', hint: 'The address you open your TagMango dashboard on (e.g. mydomain.tagmango.com or your own domain), without https://. TagMango needs it on every API call (x-whitelabel-host).' },
+      { key: 'pi_key', label: 'Platform Integrations key (instant events)', secret: true, placeholder: 'From TagMango → Automation → Platform Integrations', hint: 'For Workflows → TagMango (purchase, payment, sign-up, welcome …, as they happen). The same key Pabbly uses: TagMango → Automation → Platform Integrations → API key. Saving it asks TagMango to send its events to BizDock.' },
     ],
   },
   {
@@ -248,6 +251,16 @@ export const PROVIDERS: Provider[] = [
     ],
   },
   {
+    id: 'google_drive',
+    name: 'Google Drive',
+    icon: HardDrive,
+    color: '#188038',
+    description: 'Your Google Drives inside BizDock (the Drive page), and Zoom recordings saved into them. Connect as many as you use.',
+    usedFor: 'Drive page (files and folders), Zoom recordings (each Zoom account picks its Drive and folder)',
+    fields: [],
+    multiple: true,
+  },
+  {
     id: 'gemini',
     name: 'Gemini AI',
     icon: Sparkles,
@@ -329,10 +342,12 @@ export const PROVIDERS: Provider[] = [
       { key: 'account_id', label: 'Account ID', required: true, hint: 'The first value on your app’s App credentials page (step 3 above).' },
       { key: 'client_id', label: 'Client ID', required: true, hint: 'Just below the Account ID on the App credentials page.' },
       { key: 'client_secret', label: 'Client secret', secret: true, required: true, hint: 'Below the Client ID — click the copy icon next to it (or the eye to show it).' },
+      { key: 'webhook_secret', label: 'Webhook Secret Token', secret: true, hint: 'Only for Auto-import recordings: this app → Features → Event Subscriptions → Secret Token (copy it). Zoom signs every “recording ready” message with it.' },
       { key: 'host_email', label: 'Host (Zoom user email)', placeholder: 'host@yourcompany.com', hint: 'Meetings are created under this Zoom user. Empty = the app’s owner.' },
       { key: 'host_key', label: 'Host key', placeholder: '6-digit host key', hint: 'Zoom → Profile → Host key. Shown when someone joins, to claim host if Zoom opens them as a guest.' },
       { key: 'cloud_record', label: 'Cloud-record meetings', options: ['Yes', 'No'], hint: 'Needed to fetch the in-meeting chat afterwards.' },
       { key: 'is_default', label: 'Default account', options: ['No', 'Yes'], hint: 'Picked first for new meetings and workflow steps.' },
+      { key: 'drive_id', label: 'Save recordings in Google Drive', hint: 'Every file Zoom gives (videos, audio, each person’s audio, transcript, chat…), past and new, with Zoom’s file names, in <picked folder> / BizDock / Zoom / a folder per meeting (its title in BizDock · date, time). No folder picked = My Drive / BizDock / Zoom. Connect Google Drive first.' },
     ],
   },
   {

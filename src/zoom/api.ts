@@ -13,10 +13,13 @@ export type ZoomAttendee = {
   leave_time: string | null
   minutes: number
   sessions: number
+  /** the Zoom session (its recording's UUID) when the meeting was held more than once; null = the meeting as a whole */
+  zoom_session?: string | null
 }
 export type ZoomComment = {
   id: string
   lead_id: string | null
+  zoom_session?: string | null
   kind: 'qa' | 'chat'
   name: string | null
   email: string | null
@@ -38,6 +41,11 @@ async function call<T>(body: Record<string, unknown>): Promise<T> {
   }
   if (data?.error) throw new Error(data.error)
   return data as T
+}
+
+/** a meeting with a pasted Zoom link: look on the workspace's Zoom accounts for its cloud recording and attach it */
+export async function checkLinkRecording(meetingId: string): Promise<{ added: number; note: string }> {
+  return await call<{ added: number; note: string }>({ action: 'link_check', id: meetingId })
 }
 
 export async function listZoomOptions(tenantId: string): Promise<ZoomOption[]> {

@@ -104,6 +104,8 @@ export function LeadPage() {
   const tmInvoices = !!tenant.extra_pages?.includes('courses-from-tagmango')
   // tab counts: calls (pending + done, as the Calls list) and invoices
   const [fuCount, setFuCount] = useState<number | null>(null)
+  // Webinars tab: webinar dates + Zoom-registration sessions they registered for
+  const [webCount, setWebCount] = useState<number | null>(null)
   const [invCount, setInvCount] = useState<number | null>(null)
   const [removing, setRemoving] = useState(false)
   // the activity timeline, in a pop-up (header → History)
@@ -154,6 +156,10 @@ export function LeadPage() {
       .in('status', ['pending', 'done'])
       .then(({ count }) => setFuCount(count ?? 0))
     if (canInv) countLeadInvoices(tenant.id, id).then(setInvCount, () => setInvCount(null))
+    void Promise.all([
+      db().from('webinar_registrations').select('id', { count: 'exact', head: true }).eq('lead_id', id),
+      db().from('meeting_registrations').select('id', { count: 'exact', head: true }).eq('lead_id', id),
+    ]).then(([w, m]) => setWebCount((w.count ?? 0) + (m.count ?? 0)))
   }, [id, tenant.id, canInv, refresh])
   // TagMango workspaces: Payments split by how it was paid — TagMango, Manual (bank / UPI), Razorpay
   const tmPaid = (purchases ?? []).filter((p) => !p.pay_source || p.pay_source === 'tagmango')
@@ -310,7 +316,7 @@ export function LeadPage() {
     { id: 'meetings' as Tab, label: 'Meetings', count: (meetings ?? []).length },
     ...(isWebinar
       ? [
-          { id: 'webinars' as Tab, label: 'Webinars' },
+          { id: 'webinars' as Tab, label: 'Webinars', count: webCount ?? undefined },
           { id: 'purchases' as Tab, label: hasSubs ? 'Courses' : 'Purchases', count: (purchases ?? []).filter((p) => p.status === 'active').length },
           ...(hasSubs ? [{ id: 'subscriptions' as Tab, label: 'Subscriptions', count: subCount ?? undefined }] : []),
           // course workspaces (opt-in): the participant's profile and journey

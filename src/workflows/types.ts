@@ -3,7 +3,9 @@ import type { Edge, Node } from '@xyflow/react'
 export type Unit = 'minutes' | 'hours' | 'days'
 
 /** what starts a workflow (the trigger box) */
-export type TriggerEvent = 'form_submitted' | 'lead_added' | 'existing_leads' | 'stage_changed' | 'tag_added' | 'before_event' | 'after_event' | 'webhook_call' | 'report_list'
+export type TriggerEvent = 'form_submitted' | 'lead_added' | 'existing_leads' | 'stage_changed' | 'tag_added' | 'before_event' | 'after_event' | 'webhook_call' | 'report_list' | 'tagmango'
+/** a TagMango trigger's event (TagMango → BizDock as it happens) */
+export type TmEvent = 'order_any' | 'order_completed' | 'order_initiated' | 'order_failed' | 'recurring' | 'refund' | 'user_signup' | 'free_signup' | 'lead_capture' | 'course_progress' | 'course_completed' | 'webinar_attended' | 'subscription_expired'
 /** report_list: a named list from the Reports catalog ({ key }), or the exact list behind a report number (kind / a / b / from / to, as public.mgmt_report_people) */
 export type ReportList = { key?: string; kind?: string; a?: string | null; b?: string | null; from?: string | null; to?: string | null; title?: string }
 export type TriggerData = {
@@ -38,6 +40,8 @@ export type TriggerData = {
   list?: ReportList | null
   /** report_list: nobody starts before this time (ISO timestamp); empty = as soon as it is On */
   start_at?: string | null
+  /** tagmango: which TagMango event (course_id / course_name: only that course; empty = any) */
+  tm_event?: TmEvent
 }
 
 /** a lead field ("stage", "email", "x:<extra field>", "meeting", "payment"…), how it's compared, and the value (see conditions.ts) */
@@ -85,6 +89,8 @@ export type StepKind =
   | 'trigger' | 'whatsapp' | 'bulk_whatsapp' | 'generate_link' | 'zoom_meeting' | 'lead_lookup' | 'email' | 'call' | 'wait' | 'wait_event' | 'condition' | 'switch' | 'goto'
   // Webinar businesses
   | 'register_webinar' | 'wait_zoom' | 'webinar_analytics'
+  // TagMango workflows
+  | 'wait_tm_payment'
   // AI Calling (HelloRix)
   | 'ai_call'
 
@@ -195,6 +201,7 @@ export const STEP_DEFAULTS: Record<Exclude<StepKind, 'trigger'>, Record<string, 
   goto: { workflow_id: '' },
   register_webinar: { webinar_id: '', short_link: true },
   wait_zoom: {},
+  wait_tm_payment: { amount: 2, unit: 'hours' },
   webinar_analytics: {},
   ai_call: { to: 'lead', member_id: '', custom_phone: '', objective_id: '', objective_name: '' },
 }
@@ -209,6 +216,7 @@ export const TRIGGER_DEFAULTS: Record<TriggerEvent, TriggerData> = {
   after_event: { event: 'after_event', webinar_id: '', event_id: '', amount: 0, unit: 'minutes' },
   webhook_call: { event: 'webhook_call' },
   report_list: { event: 'report_list', list: null },
+  tagmango: { event: 'tagmango', tm_event: 'order_completed' },
 }
 
 /** the own webhook of an "On webhook call" workflow */

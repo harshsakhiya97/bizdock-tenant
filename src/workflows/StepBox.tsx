@@ -3,7 +3,7 @@ import { Handle, Position, useUpdateNodeInternals, type NodeProps } from '@xyflo
 import { AlertCircle, Check, Copy, Plus as PlusIcon } from 'lucide-react'
 import { cn } from '@/lib/cn'
 import { AddCtx } from './addCtx'
-import { STEP_META, aiExits, caseLabel, casesOf, messageBlocks, problem, summary, triggerLabel } from './steps'
+import { STEP_META, exitsOf, caseLabel, casesOf, messageBlocks, problem, summary, triggerLabel } from './steps'
 import { copyStep } from './stepClipboard'
 import type { FlowContext, StepKind, StepNode, TriggerData } from './types'
 
@@ -137,19 +137,19 @@ function StepBoxInner({ id, type, data, selected }: NodeProps<StepNode>) {
             </>
           )
         })()
-      ) : type === 'ai_call' ? (
+      ) : exitsOf(type, data) ? (
         <>
           <div className="cb-paths">
-            {aiExits(data).map((x) => (
+            {exitsOf(type, data)!.map((x) => (
               <span key={x.id} title={x.label}>
                 {x.label}
               </span>
             ))}
           </div>
-          {aiExits(data).map((x, i, all) => (
+          {exitsOf(type, data)!.map((x, i, all) => (
             <Handle key={x.id} id={x.id} type="source" position={Position.Bottom} className="cb-handle" style={{ left: `${((i + 0.5) / all.length) * 100}%` }} />
           ))}
-          {aiExits(data).map((x, i, all) => (
+          {exitsOf(type, data)!.map((x, i, all) => (
             <Plus key={x.id} show={free(x.id)} left={`${((i + 0.5) / all.length) * 100}%`} label={`Add a step on “${x.label}”`} onClick={() => add.onAdd(id, x.id)} />
           ))}
         </>

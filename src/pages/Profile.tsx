@@ -8,18 +8,20 @@ import { LogoutDialog } from '@/components/LogoutDialog'
 import { cn } from '@/lib/cn'
 import { db } from '@/lib/supabase'
 import { Flash } from '@/components/Flash'
+import { MyConnections } from '@/connections/MyConnections'
 
-type Tab = 'profile' | 'password'
+type Tab = 'profile' | 'password' | 'connections'
 type Msg = { error?: string; ok?: string }
 
 const tabs: { id: Tab; label: string }[] = [
   { id: 'profile', label: 'My Profile' },
   { id: 'password', label: 'Reset Password' },
+  { id: 'connections', label: 'My connections' },
 ]
 
 export function ProfilePage() {
   const [params, setParams] = useSearchParams()
-  const tab: Tab = params.get('tab') === 'password' ? 'password' : 'profile'
+  const tab: Tab = params.get('tab') === 'password' ? 'password' : params.get('tab') === 'connections' ? 'connections' : 'profile'
   const { user } = useAuth()
   const onDefault = Boolean(user?.user_metadata?.must_change_password)
 
@@ -48,7 +50,7 @@ export function ProfilePage() {
             </button>
           ))}
         </nav>
-        <div className="settings-body">{tab === 'profile' ? <ProfileView /> : <ResetPasswordView />}</div>
+        <div className="settings-body">{tab === 'profile' ? <ProfileView /> : tab === 'connections' ? <MyConnections /> : <ResetPasswordView />}</div>
       </div>
     </>
   )

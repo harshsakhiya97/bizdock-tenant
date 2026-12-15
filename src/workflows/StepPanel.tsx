@@ -14,7 +14,7 @@ import { WaBubble } from '@/integrations/WaBubble'
 import { DateVarsContext, HasEventContext, HookVarsContext, LeadLookupContext, STEP_VAR_LABEL, StepOrderContext, fieldLabel, orderedGroups, stepGroups, VarOptions, useVarGroups } from './varGroups'
 import { SearchSelect } from '@/components/SearchSelect'
 import { TemplateParams, WhatsAppFields, findTemplate, pickTemplate, templateOptions, templateVars, useWatiTemplates, watiVars } from './WhatsAppFields'
-import { ALL_TRIGGERS, STEP_META, startText, aiGap, aiTries, anchorText, bulkAnchor, rowDir, rowOffset, meetingHooks, TRIGGERS, casesOf, problem, rowsOf } from './steps'
+import { ALL_TRIGGERS, STEP_META, startText, aiGap, aiTries, anchorText, bulkAnchor, rowDir, rowOffset, meetingHooks, TRIGGERS, TM_EVENTS, casesOf, problem, rowsOf } from './steps'
 import { LEAD_FIELDS, OP_LABEL, choicesFor, fieldDef, listValues, needsValue, normalize, opsFor } from './conditions'
 import { TRIGGER_DEFAULTS, VARIABLES, newBulkRow, type ReportList, type BulkRow, type ConditionData, type SwitchCase, type FlowContext, type StepKind, type StepNode, type TriggerData, type TriggerEvent, type Unit, varKey } from './types'
 
@@ -103,6 +103,18 @@ export function StepPanel({
         {kind === 'lead_lookup' && <LeadLookupFields d={d} set={set} put={(p) => onChange({ ...d, ...p })} disabled={ro} hookOnly={hookOnly} fieldKeys={ctx.fieldKeys} />}
         {kind === 'generate_link' && <GenerateLinkFields d={d} ctx={ctx} set={set} disabled={ro} />}
         {kind === 'register_webinar' && <RegisterWebinarFields d={d} ctx={ctx} set={set} disabled={ro} />}
+        {kind === 'wait_tm_payment' && (
+          <>
+            <div>
+              <span className="field-label">Wait for the payment up to</span>
+              <TimeRow amount={Number(d.amount) || 0} unit={(d.unit as Unit) ?? 'hours'} onAmount={(v) => set('amount', v)} onUnit={(v) => set('unit', v)} disabled={ro} />
+            </div>
+            <Hint>
+              Waits for TagMango to say this person’s order was paid or failed, then goes down Paid or Failed straight away. If nothing comes in this long, it goes down
+              “Not paid in …” (e.g. a reminder to finish the payment). Use it after a TagMango trigger “Order started, not paid” or “Order: any status”.
+            </Hint>
+          </>
+        )}
         {kind === 'wait_zoom' && (
           <Hint>
             After the webinar date ends, Zoom’s report (who joined and for how long, Q&amp;A, chat, polls) is fetched 5 minutes later and tried again every 5
@@ -1244,6 +1256,11 @@ function CondEditor({ id, c: raw, ctx, disabled, onChange }: { id: string; c: Co
       <div>
         <Label htmlFor={`${id}-f`}>If the lead’s</Label>
         <Select id={`${id}-f`} value={c.field.startsWith('x:') && !extras.includes(c.field.slice(2)) ? 'x:' : c.field} disabled={disabled} onChange={(e) => pickField(e.target.value)}>
+          {(ctx.triggerEvent === 'tagmango' || c.field === 'v:tm_order') && (
+            <optgroup label="TagMango (the event)">
+              <option value="v:tm_order">TagMango order (started / paid / failed)</option>
+            </optgroup>
+          )}
           <optgroup label="Lead">
             {LEAD_FIELDS.filter((f) => f.group === 'Lead').map((f) => (
               <option key={f.value} value={f.value}>
@@ -1620,6 +1637,29 @@ function TriggerFields({
               {!pages.length && <Hint>This funnel has no webhooks yet.</Hint>}
             </div>
           )}
+        </>
+      )}
+
+      {t.event === 'tagmango' && (
+        <>
+          <div>
+            <Label htmlFor="tr-tm-event" required>
+              TagMango event
+            </Label>
+            <SearchSelect
+              id="tr-tm-event"
+              value={t.tm_event ?? 'order_completed'}
+              disabled={disabled}
+              searchPlaceholder="Search events…"
+              options={TM_EVENTS.map((x) => ({ value: x.value, label: x.label }))}
+              onChange={(v) => v && set({ tm_event: v as TriggerData['tm_event'], ...(TM_EVENTS.find((x) => x.value === v)?.course ? {} : { course_id: '', course_name: '' }) })}
+            />
+            <Hint>{TM_EVENTS.find((x) => x.value === (t.tm_event ?? 'order_completed'))?.hint}. Starts as soon as TagMango tells BizDock (needs the Platform Integrations key in System Connections → TagMango).</Hint>
+          </div>
+          {TM_EVENTS.find((x) => x.value === (t.tm_event ?? 'order_completed'))?.course && (
+            <CoursePick value={t.course_id ?? ''} disabled={disabled} onChange={(id, name) => set({ course_id: id, course_name: name })} />
+          )}
+          <Hint>In the messages: {'{{tm_course}}'}, {'{{tm_amount}}'}, {'{{tm_order_id}}'}, {'{{tm_status}}'}, plus the person’s name, phone and email.</Hint>
         </>
       )}
 

@@ -457,7 +457,7 @@ function NewWorkflowModal({
   const tenant = useTenant()
   const [name, setName] = useState(initialList?.title ?? '')
   // Existing leads / New leads / Webinar (then Before or After) / a Reports list
-  const [kind, setKind] = useState<'existing' | 'new' | 'webinar' | 'report'>(initialList ? 'report' : 'existing')
+  const [kind, setKind] = useState<'existing' | 'new' | 'webinar' | 'report' | 'tagmango'>(initialList ? 'report' : 'existing')
   const [list, setList] = useState<ReportList | null>(initialList ?? null)
   const [catalog, setCatalog] = useState<{ key: string; group: string; name: string }[]>([])
   useEffect(() => {
@@ -483,7 +483,7 @@ function NewWorkflowModal({
   }, [tenant.id, listKey])
   const [audience, setAudience] = useState<'students' | 'leads'>('leads')
   const [when, setWhen] = useState<'before_event' | 'after_event'>('before_event')
-  const trigger: TriggerEvent = kind === 'existing' ? 'existing_leads' : kind === 'new' ? 'lead_added' : kind === 'report' ? 'report_list' : when
+  const trigger: TriggerEvent = kind === 'existing' ? 'existing_leads' : kind === 'new' ? 'lead_added' : kind === 'report' ? 'report_list' : kind === 'tagmango' ? 'tagmango' : when
   const [funnelId, setFunnelId] = useState(initialFunnel ?? '')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -537,6 +537,7 @@ function NewWorkflowModal({
                 ['existing', 'Existing leads', 'Once, for the leads you already have'],
                 ['new', 'New leads', 'Each new lead, as it comes in'],
                 ['webinar', 'Webinar', 'Before a webinar starts or after it ends, for the leads registered'],
+                ['tagmango', 'TagMango', 'A purchase, payment, sign-up, welcome … on TagMango, as it happens'],
                 ...(hasReports || initialList ? ([['report', 'From a report list', 'People in a Reports list; stops for anyone who leaves it']] as const) : []),
               ] as const
             ).map(([k, label, hint]) => (
@@ -626,6 +627,8 @@ function NewWorkflowModal({
             ? 'Add the steps in the builder, turn the workflow On, then press Start on the trigger box. Each lead gets it once.'
             : kind === 'webinar'
               ? 'Pick the webinar and the timing on the trigger box in the builder.'
+              : kind === 'tagmango'
+                ? 'Pick the TagMango event (and a course, if you like) on the trigger box in the builder.'
               : 'It runs for every lead added from now on.'}
         </Hint>
       </div>

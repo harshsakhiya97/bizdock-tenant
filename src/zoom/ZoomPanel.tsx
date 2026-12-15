@@ -3,7 +3,7 @@ import { Check, CircleAlert, Copy, MessageCircleQuestion, Plus, MessageSquare, R
 import { Link } from 'react-router'
 import { Paged } from '@/components/ui'
 import { cn } from '@/lib/cn'
-import { listRecordings } from './recordings'
+import type { Recording } from './recordings'
 import { db } from '@/lib/supabase'
 import { listZoomData, pullZoom, retryZoom, startZoom, type ZoomAttendee, type ZoomComment, type ZoomTarget } from './api'
 import { RecordingPanel } from './RecordingPanel'
@@ -37,6 +37,8 @@ export function ZoomPanel(props: {
   registrationUrl?: string | null
   /** the meeting is done / over: no Join or Copy invite */
   ended?: boolean
+  /** a meeting imported from a Zoom recording: its share-link key (<meeting-id>-<yyyymmdd>-<hhmm>) */
+  watchKey?: string
   onChanged?: () => void
 }) {
   // just saved: the Zoom meeting is made on the server in a few seconds; look for it every 3 seconds (up to a minute)
@@ -89,6 +91,7 @@ function ZoomPanelInner({
   series,
   registrationUrl,
   ended,
+  watchKey,
   onChanged,
 }: {
   target: ZoomTarget
@@ -106,29 +109,77 @@ function ZoomPanelInner({
   series?: { days: number[]; until: string | null } | null
   registrationUrl?: string | null
   ended?: boolean
+  watchKey?: string
   onChanged?: () => void
 }) {
   // the common link: <app>/join/<meeting-id> opens the session that's on (or the next), or Zoom's registration form
   const commonUrl = zoomId && target.kind === 'meeting' && series ? `${window.location.origin}${APP_BASE}join/${zoomId}` : null
   const [data, setData] = useState<{ attendees: ZoomAttendee[]; comments: ZoomComment[] } | null>(null)
-  const [tab, setTab] = useState('Attendance')
+  const [tab, setTab] = useState('Attendees')
   const [busy, setBusy] = useState<'pull' | 'retry' | 'join' | null>(null)
   const [hostKey, setHostKey] = useState<string | null>(null)
   // Add recording (top row): opens the Recording tab's add form
   const [addRec, setAddRec] = useState(0)
   const [msg, setMsg] = useState<{ ok?: string; error?: string }>({})
-  const [recCount, setRecCount] = useState<number | undefined>(undefined)
   const [recKey, setRecKey] = useState(0)
+  const [recRows, setRecRows] = useState<Recording[] | null>(null)
 
   const { kind, id } = target
   const load = useCallback(() => {
     listZoomData({ kind, id }).then(setData, (e: Error) => setMsg({ error: e.message }))
   }, [kind, id])
   useEffect(load, [load])
-  // the Recording tab's count before it is opened
-  useEffect(() => {
-    listRecordings({ kind, id }).then((r) => setRecCount(r.length), () => undefined)
-  }, [kind, id, recKey])
+
+  // what Zoom sent for one recording's session (held twice = 2 sessions); kept for the meeting as a whole (older
+  // fetches) = shown in every recording's section
+  const bySession = <T extends { zoom_session?: string | null }>(rows: T[], r?: Recording) =>
+    !r?.zoom_uuid || !rows.some((x) => x.zoom_session) ? rows : rows.filter((x) => x.zoom_session === r.zoom_uuid)
+  const sessionData = (r?: Recording) =>
+    data ? { attendees: bySession(data.attendees, r), qa: bySession(qa, r), chat: bySession(chat, r) } : null
+  // the meeting's tabs: Attendees, Q&A, Chat (in each recording's section: that session's)
+  const meetingTab = (t: 'Attendees' | 'Q&A' | 'Chat', r?: Recording) => {
+    const d = sessionData(r)
+    return !d ? (
+      <div className="muted small">Loading…</div>
+    ) : t === 'Attendees' ? (
+      d.attendees.length ? (
+        <Paged rows={d.attendees}>
+          {(paged) => (
+            <table className="table table-compact zp-table">
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th>Joined</th>
+                  <th>Left</th>
+                  <th style={{ textAlign: 'right' }}>Minutes</th>
+                </tr>
+              </thead>
+              <tbody>
+                {paged.map((a) => (
+                  <tr key={a.id}>
+                    <td>
+                      {a.lead_id ? <Link to={`/leads/${a.lead_id}`}>{a.name || a.email}</Link> : a.name || a.email || '—'}
+                      {a.email && <div className="muted small">{a.email}</div>}
+                    </td>
+                    <td className="nowrap">{time(a.join_time)}</td>
+                    <td className="nowrap">{time(a.leave_time)}</td>
+                    <td style={{ textAlign: 'right' }}>
+                      {a.minutes}
+                      {a.sessions > 1 && <div className="muted small">{a.sessions} joins</div>}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </Paged>
+      ) : (
+        <div className="muted small">No attendance yet.</div>
+      )
+    ) : (
+      <Comments list={t === 'Q&A' ? d.qa : d.chat} empty={t === 'Q&A' ? 'No questions.' : 'No chat yet. Chat comes from the cloud recording.'} />
+    )
+  }
 
   async function pull() {
     setBusy('pull')
@@ -254,8 +305,8 @@ function ZoomPanelInner({
           {/* Refresh once the details were fetched (after it ended); Add recording once it ended */}
           {ended && (
             <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-              {pulledAt && refreshBtn}
-              <button type="button" className="btn btn-outline btn-sm" onClick={() => (setTab('Recording'), setAddRec((n) => n + 1))}>
+              {(pulledAt || watchKey) && refreshBtn}
+              <button type="button" className="btn btn-outline btn-sm" onClick={() => setAddRec((n) => n + 1)}>
                 <Plus size={14} /> Add recording
               </button>
             </div>
@@ -263,63 +314,39 @@ function ZoomPanelInner({
           <div className="muted small">
             {pulledAt ? `Last fetched ${when(pulledAt)}.` : 'Attendance and Q&A come in 5 minutes after it ends (tried again every 5 minutes if Zoom isn’t ready); chat after 4 hours.'}
           </div>
-          <div className="tabs zp-tabs" role="tablist">
-            {(
-              [
-                ['Attendance', Users, data?.attendees.length],
-                ['Q&A', MessageCircleQuestion, data ? qa.length : undefined],
-                ['Chat', MessageSquare, data ? chat.length : undefined],
-                ['Recording', Video, recCount],
-              ] as const
-            ).map(([t, Icon, n]) => (
-              <button key={t} type="button" role="tab" aria-selected={tab === t} className={cn('tab', tab === t && 'is-active')} onClick={() => setTab(t)}>
-                <Icon size={14} />
-                {t}
-                {n ? <span className="tab-count">{n}</span> : null}
-              </button>
-            ))}
-          </div>
-          {tab === 'Recording' ? (
-            <RecordingPanel key={recKey} target={target} onCount={setRecCount} addSignal={addRec} toolbar={false} shareUrl={zoomId ? `${window.location.origin}${APP_BASE}zoom/${zoomId}${series && inviteDay ? `-${inviteDay.slice(0, 10).replace(/-/g, '')}` : ''}` : undefined} />
-          ) : !data ? (
-            <div className="muted small">Loading…</div>
-          ) : tab === 'Attendance' ? (
-            data.attendees.length ? (
-              <Paged rows={data.attendees}>
-{(paged) => (
-<table className="table table-compact zp-table">
-                <thead>
-                  <tr>
-                    <th>Name</th>
-                    <th>Joined</th>
-                    <th>Left</th>
-                    <th style={{ textAlign: 'right' }}>Minutes</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {paged.map((a) => (
-                    <tr key={a.id}>
-                      <td>
-                        {a.lead_id ? <Link to={`/leads/${a.lead_id}`}>{a.name || a.email}</Link> : a.name || a.email || '—'}
-                        {a.email && <div className="muted small">{a.email}</div>}
-                      </td>
-                      <td className="nowrap">{time(a.join_time)}</td>
-                      <td className="nowrap">{time(a.leave_time)}</td>
-                      <td style={{ textAlign: 'right' }}>
-                        {a.minutes}
-                        {a.sessions > 1 && <div className="muted small">{a.sessions} joins</div>}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-)}
-</Paged>
-            ) : (
-              <div className="muted small">No attendance yet.</div>
-            )
-          ) : (
-            <Comments list={tab === 'Q&A' ? qa : chat} empty={tab === 'Q&A' ? 'No questions.' : 'No chat yet. Chat comes from the cloud recording.'} />
+          {/* each recording: its player on top, then all the tabs (two recordings → this section twice) */}
+          <RecordingPanel
+            key={recKey}
+            target={target}
+            onRows={setRecRows}
+            addSignal={addRec}
+            toolbar={false}
+            meetingTabs={{ first: watchKey ? 'AI Summary' : 'Attendees', counts: (r) => {
+                const d = sessionData(r)
+                return { Attendees: d?.attendees.length, 'Q&A': d?.qa.length, Chat: d?.chat.length }
+              }, render: meetingTab }}
+            shareUrl={zoomId ? `${window.location.origin}${APP_BASE}zoom/${watchKey ?? `${zoomId}${series && inviteDay ? `-${inviteDay.slice(0, 10).replace(/-/g, '')}` : ''}`}` : undefined}
+          />
+          {/* no recording (yet): just the meeting's own tabs */}
+          {recRows && !recRows.length && (
+            <>
+              <div className="tabs zp-tabs" role="tablist">
+                {(
+                  [
+                    ['Attendees', Users, data?.attendees.length],
+                    ['Q&A', MessageCircleQuestion, data ? qa.length : undefined],
+                    ['Chat', MessageSquare, data ? chat.length : undefined],
+                  ] as const
+                ).map(([t, Icon, n]) => (
+                  <button key={t} type="button" role="tab" aria-selected={tab === t} className={cn('tab', tab === t && 'is-active')} onClick={() => setTab(t)}>
+                    <Icon size={14} />
+                    {t}
+                    {n ? <span className="tab-count">{n}</span> : null}
+                  </button>
+                ))}
+              </div>
+              {meetingTab(tab === 'Q&A' || tab === 'Chat' ? tab : 'Attendees')}
+            </>
           )}
         </>
       )}

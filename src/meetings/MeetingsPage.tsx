@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { fetchAll } from '../lib/fetchAll'
 import { useLeadsScope } from '@/business/useLeadsScope'
 import { useKept } from '@/lib/useKept'
 import { Link } from 'react-router'
@@ -35,7 +36,7 @@ type Entry = { id: string; date: string; start: string; title: string; type: str
 
 /**
  * My Calendar: a person's schedule: the meetings they are in (with leads of the business picked in the header, and team
- * meetings) and the webinars they host. People who may see others pick a team member (or all). Schedule (or drag over
+ * meetings) and every webinar. People who may see others pick a team member (or all). Schedule (or drag over
  * free time) adds a Lead / Team (internal) meeting or a Webinar.
  */
 /** `webinars`: the Webinars page — only webinars (every host), as a list or on the calendar ·
@@ -94,16 +95,15 @@ export function MeetingsPage({ webinars: webinarsOnly = false, consultations: co
       .catch((e: Error) => setNotice({ error: e.message }))
     listWebinars(tenant.id).then(setWebinars, () => setWebinars([]))
     listWebinarDates(tenant.id).then(setDates, () => setDates([]))
-    void db()
-      .from('webinar_registrations')
-      .select('event_id')
-      .eq('tenant_id', tenant.id)
-      .limit(10000)
-      .then(({ data }) => {
+    // registrations per date: every row, past the 1,000-rows-per-request cap
+    void fetchAll<{ event_id: string }>(() => db().from('webinar_registrations').select('event_id').eq('tenant_id', tenant.id).order('id') as never).then(
+      (rows) => {
         const m: Record<string, number> = {}
-        for (const r of (data ?? []) as { event_id: string }[]) m[r.event_id] = (m[r.event_id] ?? 0) + 1
+        for (const r of rows) m[r.event_id] = (m[r.event_id] ?? 0) + 1
         setRegCount(m)
-      })
+      },
+      () => setRegCount({}),
+    )
   }, [tenant.id])
   useEffect(load, [load])
   useEffect(() => {
@@ -162,8 +162,8 @@ export function MeetingsPage({ webinars: webinarsOnly = false, consultations: co
     return [...next, ...past]
   }, [consultOnly, cq, visible, leadById, name, members, today])
 
-  // ---- webinars: the ones this team member hosts (all, for All team members) ----
-  const myWebinars = useMemo(() => (webinars ?? []).filter((w) => !who.length || who.includes(w.host_member_id ?? '')), [webinars, who])
+  // ---- webinars: every webinar shows on everyone's calendar (whoever hosts it) ----
+  const myWebinars = useMemo(() => webinars ?? [], [webinars])
   const byId = useMemo(() => new Map((webinars ?? []).map((w) => [w.id, w])), [webinars])
   const showWebinars = !types.length || types.includes('webinar')
   const dateStatus = (d: WebinarDate): MeetingStatus => {
@@ -560,7 +560,7 @@ export function MeetingsPage({ webinars: webinarsOnly = false, consultations: co
             <div>
               <b>Webinars</b>
               <div className="muted small">
-                {who.length === 1 ? `Hosted by ${who[0] === me ? 'me' : (memberName(who[0]) ?? 'this team member')}.` : who.length ? 'Hosted by the team members picked.' : 'Every host.'} Click one to
+                Every webinar, whoever hosts it. Click one to
                 edit it; its next date is made when the one before ends.
               </div>
             </div>

@@ -9,6 +9,8 @@ export type Recording = {
   meeting_id: string | null
   event_id: string | null
   source: 'zoom' | 'manual'
+  /** Zoom's session UUID (a meeting held twice = 2 recordings, 2 sessions) */
+  zoom_uuid?: string | null
   title: string | null
   recorded_at: string | null
   duration_sec: number | null
@@ -20,10 +22,21 @@ export type Recording = {
   copy_status: 'waiting' | 'done' | 'error'
   copy_error: string | null
   transcript: string | null
+  /** Zoom's own transcript (its transcript file), as it came */
+  zoom_transcript?: string | null
   summary: string | null
+  /** typed by people: pointers etc. (also on the watch page) */
+  notes?: string | null
   ai_status: 'waiting' | 'done' | 'error' | 'skipped'
   ai_error: string | null
   ai_at: string | null
+  /** the copy in the client's Google Drive (Zoom accounts with “Save recordings in Google Drive”) */
+  drive_status?: 'waiting' | 'copying' | 'done' | 'error' | 'gone' | null
+  /** moved to Zoom's trash after it was saved to Drive (Zoom account: Delete from Zoom after it is in Drive) */
+  zoom_deleted_at?: string | null
+  zoom_delete_error?: string | null
+  drive_folder_id?: string | null
+  drive_error?: string | null
   created_at: string
 }
 export type RecTarget = { kind: 'meeting' | 'event'; id: string }
@@ -89,4 +102,20 @@ export async function redoRecording(id: string, copy = false) {
   const { data, error } = await db().functions.invoke('zoom', { body: { action: 'rec_ai', id, copy } })
   const why = data?.error ?? (error ? error.message : null)
   if (why) throw new Error(String(why))
+}
+
+/** what Zoom said about the cloud recording at the last check (processing / none / error / ready) and when */
+export async function recordingCheck(t: RecTarget): Promise<{ state: string | null; at: string | null }> {
+  const { data } = await db()
+    .from(t.kind === 'meeting' ? 'meetings' : 'events')
+    .select('rec_state, rec_checked_at')
+    .eq('id', t.id)
+    .maybeSingle()
+  return { state: (data?.rec_state as string | null) ?? null, at: (data?.rec_checked_at as string | null) ?? null }
+}
+
+/** the recording's notes (anyone who can see the recording) */
+export async function saveRecordingNotes(id: string, notes: string): Promise<void> {
+  const { error } = await db().rpc('recording_set_notes', { p_id: id, p_notes: notes })
+  if (error) throw new Error(error.message)
 }

@@ -42,6 +42,15 @@ const nowHm = () => {
  */
 export type MeetingAction = 'done' | 'reschedule' | 'no_show' | 'cancelled'
 
+
+/** "Meeting · <title> · <guest>", without the guest's name twice when the title already has it ("Meeting with Aashish shah") */
+function meetingTitle(title: string | null | undefined, guest: string) {
+  const t = String(title ?? '').trim()
+  const g = guest.trim()
+  const parts = [t, g && !t.toLowerCase().includes(g.toLowerCase()) ? g : ''].filter(Boolean)
+  return ['Meeting', ...parts].join(' · ')
+}
+
 export function MeetingDrawer({
   meeting,
   initialAction,
@@ -117,7 +126,15 @@ export function MeetingDrawer({
       if (!meeting && z.length) setF((p) => (p.zoom_account_id ? p : { ...p, zoom_account_id: (z.find((x) => x.is_default) ?? z[0]).id }))
     }, () => setZooms([]))
   }, [tenant.id, meeting])
-  const onZoom = f.mode === 'online' && !!f.zoom_account_id
+  // an imported Zoom recording's meeting: its Zoom account only copies the files, nothing is made on Zoom
+  const imported = !!meeting?.zoom_import
+  // its Zoom meeting ID (from "Zoom meeting 82320530268") and share-link key: that ID + day + start time
+  const importedZoomId = imported ? (meeting?.agenda?.match(/Zoom meeting (\d+)/)?.[1] ?? null) : null
+  const importedKey = importedZoomId && meeting ? `${importedZoomId}-${meeting.meeting_date.replace(/-/g, '')}-${meeting.start_time.slice(0, 5).replace(':', '')}` : undefined
+  const onZoom = f.mode === 'online' && !!f.zoom_account_id && !imported
+  // a done meeting opens short (2–3 lines on top, then its recording); Edit details shows the whole form
+  const [expand, setExpand] = useState(false)
+  const brief = !!meeting && (imported || (meeting.status === 'done' && !expand))
   const team = f.kind === 'team'
   // who is busy at the meeting's time
   const [busyList, setBusyList] = useState<Busy[] | null>(null)
@@ -310,7 +327,7 @@ export function MeetingDrawer({
       open
       onClose={zoomWait ? () => undefined : savedMsg !== null ? () => onSaved(savedMsg) : onClose}
       width={620}
-      title={meeting ? (meeting.kind === 'team' ? `Team meeting · ${meeting.title ?? ''}` : `Meeting · ${meeting.title ? `${meeting.title} · ` : ''}${guest ? fullName(guest) : ''}`) : onWebinar ? 'Schedule' : 'Schedule meeting'}
+      title={meeting ? (imported ? (meeting.title ?? 'Meeting') : meeting.kind === 'team' ? `Team meeting · ${meeting.title ?? ''}` : meetingTitle(meeting.title, guest ? fullName(guest) : '')) : onWebinar ? 'Schedule' : 'Schedule meeting'}
       footer={
         <>
           {canDelete ? (
@@ -368,7 +385,7 @@ export function MeetingDrawer({
               <Button onClick={() => onSaved(savedMsg)}>Close</Button>
             ) : (
             <Button variant="outline" onClick={onClose} disabled={zoomWait}>
-              {canEdit ? 'Cancel' : 'Close'}
+              {canEdit && !imported ? 'Cancel' : 'Close'}
             </Button>
             )}
             {meeting?.status === 'done' && !team && guest && onBook && can('bookings', 'add') && (
@@ -381,7 +398,7 @@ export function MeetingDrawer({
                 {busy ? 'Saving…' : act === 'done' ? 'Mark done' : act === 'no_show' ? 'Mark no-show' : act === 'cancelled' ? 'Cancel meeting' : 'Reschedule'}
               </Button>
             )}
-            {canEdit && !act && savedMsg === null && (
+            {canEdit && !act && !imported && savedMsg === null && (
               <>
                 {!meeting && onZoom && (
                   <Button variant="outline" onClick={() => void save(true)} disabled={busy}>
@@ -422,6 +439,43 @@ export function MeetingDrawer({
             {history.length > 1 ? ` (rescheduled ${history.length}×, see the history below)` : ''}.
           </div>
         )}
+        {meeting && brief && (
+          <div className="mt-imported">
+            {meeting.kind !== 'team' && guest && (
+              <div>
+                <b>{fullName(guest)}</b>
+                {guest.phone ? ` · ${guest.phone}` : ''}
+              </div>
+            )}
+            <div>
+              <b>{fmtDay(meeting.meeting_date, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}</b>, {clock(meeting.start_time)} – {clock(meeting.end_time)}
+              {(() => {
+                const names = (meeting.members?.length ? meeting.members : [meeting.assigned_to]).map((id) => who(id)).filter(Boolean)
+                return names.length ? ` · ${names.join(', ')}` : ''
+              })()}
+            </div>
+            <div className="muted small">
+              {imported ? `Imported from ${meeting.agenda?.match(/Zoom meeting \d+/)?.[0] ?? 'Zoom'}` : meeting.zoom_meeting_id ? `Zoom meeting ${meeting.zoom_meeting_id}` : MODE_LABEL[meeting.mode]}
+              {meeting.link?.startsWith('http') && (
+                <>
+                  {' · '}
+                  <a className="link" href={meeting.link} target="_blank" rel="noreferrer">
+                    {imported ? 'Open in Zoom' : 'Open link'}
+                  </a>
+                </>
+              )}
+              {!imported && (
+                <>
+                  {' · '}
+                  <button type="button" className="link-btn small" onClick={() => setExpand(true)}>
+                    {canEdit ? 'Edit details' : 'All details'}
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+        )}
+        {!brief && (
         <FormSection title="Meeting" description={meeting ? KIND_LABEL[meeting.kind] : undefined}>
           <div className="form-grid">
             {!meeting && !lead && (
@@ -572,7 +626,7 @@ export function MeetingDrawer({
               </Select>
             </div>
             <div>
-              {f.mode === 'online' && zooms.length > 0 && (
+              {f.mode === 'online' && zooms.length > 0 && !imported && (
                 <>
                   <Label htmlFor="mt-zoom">Zoom</Label>
                   <Select
@@ -635,6 +689,7 @@ export function MeetingDrawer({
             )}
           </div>
         </FormSection>
+        )}
 
         {meeting && upcoming && canEdit && (
           <FormSection
@@ -734,7 +789,7 @@ export function MeetingDrawer({
           </FormSection>
         )}
 
-        {meeting && !upcoming && (
+        {meeting && !upcoming && !imported && (
           <FormSection title={MEETING_STATUS[meeting.status].label}>
             <div className="form-grid">
               <div className="span-2">
@@ -746,11 +801,12 @@ export function MeetingDrawer({
         )}
 
         {/* a cancelled meeting's Zoom meeting is deleted: no Zoom section */}
-        {meeting && meeting.zoom_account_id && meeting.mode === 'online' && meeting.status !== 'cancelled' && (
+        {meeting && (imported ? !!importedZoomId : true) && meeting.zoom_account_id && meeting.mode === 'online' && meeting.status !== 'cancelled' && (
           <FormSection title="Zoom" description="Attendance, Q&A, chat and the recording from Zoom.">
             <ZoomPanel
               target={{ kind: 'meeting', id: meeting.id }}
-              zoomId={meeting.zoom_meeting_id}
+              zoomId={imported ? importedZoomId : meeting.zoom_meeting_id}
+              watchKey={importedKey}
               joinUrl={meeting.link}
               startUrl={meeting.zoom_start_url}
               password={meeting.zoom_password}
@@ -763,7 +819,7 @@ export function MeetingDrawer({
               endTime={meeting.end_time}
               series={meeting.series_id ? { days: meeting.repeat_days ?? [], until: meeting.repeat_until } : null}
               registrationUrl={meeting.needs_registration ? meeting.zoom_registration_url : null}
-              ended={meeting.status !== 'scheduled' || new Date(`${meeting.meeting_date}T${(meeting.end_time || meeting.start_time).slice(0, 5)}:00+05:30`).getTime() < Date.now()}
+              ended={imported || meeting.status !== 'scheduled' || new Date(`${meeting.meeting_date}T${(meeting.end_time || meeting.start_time).slice(0, 5)}:00+05:30`).getTime() < Date.now()}
             />
           </FormSection>
         )}
@@ -776,9 +832,13 @@ export function MeetingDrawer({
         )}
 
         {/* not on Zoom: a recording can still be added by hand (Zoom meetings have it in the Zoom panel's Recording tab) */}
-        {meeting && !(meeting.zoom_account_id && meeting.mode === 'online') && (
-          <FormSection title="Recording" description="A recording added by hand (a file or a link), with its summary and transcript.">
-            <RecordingPanel target={{ kind: 'meeting', id: meeting.id }} />
+        {meeting && ((imported && !importedZoomId) || (!imported && !(meeting.zoom_account_id && meeting.mode === 'online'))) && (
+          <FormSection title="Recording" description={imported ? undefined : 'A recording added by hand (a file or a link), with its summary and transcript.'}>
+            <RecordingPanel
+              target={{ kind: 'meeting', id: meeting.id }}
+              compact={imported}
+              linkCheck={!imported && !meeting.zoom_meeting_id && /zoom\.us\/(j|w|s|wc)\/\d{9}/.test(meeting.link ?? '')}
+            />
           </FormSection>
         )}
 

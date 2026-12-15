@@ -204,14 +204,16 @@ export type Registration = {
 }
 
 export async function listRegistrations(filter: { eventId?: string; leadId?: string }): Promise<Registration[]> {
-  let q = db()
-    .from('webinar_registrations')
-    .select('id, webinar_id, event_id, lead_id, join_url, short_link, category, category_name, attended_minutes, categorized_at, created_at, moved_to_event, moved_to_date, answers, leads(first_name, last_name, phone, email), events(title, event_date, start_time, end_time)')
-  if (filter.eventId) q = q.eq('event_id', filter.eventId)
-  if (filter.leadId) q = q.eq('lead_id', filter.leadId)
-  const { data, error } = await q.order('created_at', { ascending: false })
-  if (error) throw error
-  return (data ?? []) as unknown as Registration[]
+  // every registration, past the 1,000-rows-per-request cap (a date can have more than 1,000)
+  const make = () => {
+    let q = db()
+      .from('webinar_registrations')
+      .select('id, webinar_id, event_id, lead_id, join_url, short_link, category, category_name, attended_minutes, categorized_at, created_at, moved_to_event, moved_to_date, answers, leads(first_name, last_name, phone, email), events(title, event_date, start_time, end_time)')
+    if (filter.eventId) q = q.eq('event_id', filter.eventId)
+    if (filter.leadId) q = q.eq('lead_id', filter.leadId)
+    return q.order('created_at', { ascending: false }).order('id')
+  }
+  return (await fetchAll(make as never)) as unknown as Registration[]
 }
 
 export type Attendance = { event_id: string; lead_id: string | null; name: string | null; email: string | null; join_time: string | null; leave_time: string | null; minutes: number | null; sessions: number | null }

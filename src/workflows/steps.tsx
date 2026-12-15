@@ -1,7 +1,7 @@
-import { BarChart3, CalendarPlus, Clock, CloudDownload, GitFork, Hourglass, Link2, Mail, MessageCircle, MessagesSquare, PhoneCall, PhoneOutgoing, Split, UserSearch, Video, Workflow, Zap, type LucideIcon } from 'lucide-react'
+import { CreditCard, BarChart3, CalendarPlus, Clock, CloudDownload, GitFork, Hourglass, Link2, Mail, MessageCircle, MessagesSquare, PhoneCall, PhoneOutgoing, Split, UserSearch, Video, Workflow, Zap, type LucideIcon } from 'lucide-react'
 import { conditionProblem, conditionText } from './conditions'
 import { STEP_VAR_LABEL, looksLikeWhen, namedLikeWhen } from './varGroups'
-import type { BulkRow, ConditionData, FlowContext, RefData, StepKind, StepNode, SwitchCase, TriggerData, TriggerEvent, Unit, UpstreamStep } from './types'
+import type { BulkRow, ConditionData, FlowContext, RefData, StepKind, StepNode, SwitchCase, TmEvent, TriggerData, TriggerEvent, Unit, UpstreamStep } from './types'
 
 export const STEP_META: Record<StepKind, { label: string; hint: string; icon: LucideIcon; color: string }> = {
   trigger: { label: 'Trigger', hint: 'What starts this workflow', icon: Zap, color: '#16a34a' },
@@ -18,6 +18,7 @@ export const STEP_META: Record<StepKind, { label: string; hint: string; icon: Lu
   switch: { label: 'Switch', hint: 'Different paths for different leads (several conditions)', icon: GitFork, color: '#475569' },
   goto: { label: 'Go to workflow', hint: 'Continue in another workflow', icon: Workflow, color: '#0d9488' },
   register_webinar: { label: 'Register for webinar', hint: 'Registers the lead on Zoom for the webinar’s coming date; later messages use their joining link', icon: CalendarPlus, color: '#7c3aed' },
+  wait_tm_payment: { label: 'Wait for payment (TagMango)', hint: 'After an order is started: waits for TagMango to say it was paid or failed; then Paid, Failed, or Not paid in time', icon: CreditCard, color: '#f2700f' },
   wait_zoom: { label: 'Wait until Zoom data is in', hint: 'After the webinar ends: waits until its attendance, Q&A, chat and polls are fetched from Zoom', icon: CloudDownload, color: '#0b5cff' },
   ai_call: { label: 'AI call', hint: 'An AI voice call with a template, tried again if not received; then Received, Received & lead updated, or Not received', icon: PhoneOutgoing, color: '#0f766e' },
   webinar_analytics: { label: 'Get webinar analytics', hint: 'How long the lead attended, their questions / chat / polls, and their category (Super Hot / Hot / Warm / Cold)', icon: BarChart3, color: '#db2777' },
@@ -33,6 +34,14 @@ export const aiExits = (data?: Record<string, unknown>): { id: string; label: st
     { id: 'not_reached', label: `Not received after ${n} ${n === 1 ? 'try' : 'tries'}` },
   ]
 }
+/** Wait for payment's paths, by what TagMango says about the person's order */
+export const tmPayExits = (data?: Record<string, unknown>): { id: string; label: string }[] => [
+  { id: 'paid', label: 'Paid' },
+  { id: 'failed', label: 'Failed' },
+  { id: 'timeout', label: `Not paid in ${unitText(Number(data?.amount) || 2, (data?.unit as Unit) ?? 'hours')}` },
+]
+/** a step with its own paths (AI call, Wait for payment) */
+export const exitsOf = (type: string | undefined, data?: Record<string, unknown>) => (type === 'ai_call' ? aiExits(data) : type === 'wait_tm_payment' ? tmPayExits(data) : null)
 export const aiTries = (data?: Record<string, unknown>) => Math.max(1, Math.min(10, Math.round(Number(data?.tries ?? 3)) || 3))
 export const aiGap = (data?: Record<string, unknown>) => Math.max(5, Math.min(1440, Math.round(Number(data?.retry_every ?? 30)) || 30))
 
@@ -49,17 +58,38 @@ export const ALL_TRIGGERS: { value: TriggerEvent; label: string; hint: string }[
   { value: 'before_event', label: 'Before a webinar starts', hint: 'Some time before each date of the webinar starts, for the leads registered for that date' },
   { value: 'after_event', label: 'After a webinar ends', hint: 'Some time after each date of the webinar ends, for the leads registered for that date' },
   { value: 'webhook_call', label: 'On webhook call', hint: 'A post to this workflow’s own webhook URL; not tied to a funnel, nothing is saved on leads' },
+  { value: 'tagmango', label: 'TagMango', hint: 'As it happens on TagMango: a purchase, a payment, a sign-up, a welcome … (System Connections → TagMango → Platform Integrations key). Pick the event and, if you like, one course.' },
   { value: 'report_list', label: 'People from a report list', hint: 'Everyone in a Reports list starts it once. People who join the list later start within 5 minutes; anyone who leaves the list (e.g. bought what we pitched) is stopped.' },
 ]
 /** triggers offered for new workflows (a webhook workflow is made from the webhook itself; older triggers stay on the workflows that use them) */
-export const TRIGGERS = ALL_TRIGGERS.filter((t) => ['existing_leads', 'lead_added', 'before_event', 'after_event'].includes(t.value))
+export const TRIGGERS = ALL_TRIGGERS.filter((t) => ['existing_leads', 'lead_added', 'before_event', 'after_event', 'tagmango'].includes(t.value))
+/** a TagMango trigger's events (as in Pabbly's TagMango app) */
+export const TM_EVENTS: { value: TmEvent; label: string; hint: string; course: boolean }[] = [
+  { value: 'order_any', label: 'Order: any status (started, paid, failed)', hint: 'Each order update: started, paid or failed. Add a Switch on “TagMango order” to send a different message for each', course: true },
+  { value: 'order_completed', label: 'New purchase (order completed)', hint: 'Someone paid for a course', course: true },
+  { value: 'order_initiated', label: 'Order started, not paid', hint: 'Someone started the checkout and didn’t pay (yet)', course: true },
+  { value: 'order_failed', label: 'Payment failed', hint: 'Someone’s payment failed', course: true },
+  { value: 'recurring', label: 'Recurring payment', hint: 'A subscription / instalment was charged again', course: true },
+  { value: 'refund', label: 'Refund started', hint: 'A refund was started for an order', course: true },
+  { value: 'user_signup', label: 'New user sign-up (welcome)', hint: 'A new account was made on your TagMango', course: false },
+  { value: 'free_signup', label: 'Free sign-up (registered)', hint: 'Someone signed up for a free course / webinar', course: true },
+  { value: 'lead_capture', label: 'Lead captured', hint: 'A lead form on your TagMango site was filled', course: false },
+  { value: 'course_progress', label: 'Course progress', hint: 'A student moved forward in a course', course: true },
+  { value: 'course_completed', label: 'Course completed', hint: 'A student finished a course', course: true },
+  { value: 'webinar_attended', label: 'Attended a TagMango webinar', hint: 'Someone joined a webinar on TagMango', course: false },
+  { value: 'subscription_expired', label: 'Subscription expired', hint: 'Someone’s access ended', course: true },
+]
+/** what a TagMango trigger gives later steps */
+export const TM_VARS = ['tm_order', 'tm_course', 'tm_amount', 'tm_order_id', 'tm_status', 'tm_progress', 'tm_webinar']
 export const triggerLabel = (e: TriggerEvent | undefined) => ALL_TRIGGERS.find((t) => t.value === e)?.label ?? 'Trigger'
 
 /** the steps that can be dragged onto the canvas */
 // Email and Call are hidden for now (steps already made with them still show and can be edited)
-export const PALETTE: Exclude<StepKind, 'trigger'>[] = ['whatsapp', 'bulk_whatsapp', 'ai_call', 'generate_link', 'zoom_meeting', 'lead_lookup', 'register_webinar', 'wait_zoom', 'webinar_analytics', 'wait', 'wait_event', 'switch', 'goto']
+export const PALETTE: Exclude<StepKind, 'trigger'>[] = ['whatsapp', 'bulk_whatsapp', 'ai_call', 'generate_link', 'zoom_meeting', 'lead_lookup', 'register_webinar', 'wait_zoom', 'webinar_analytics', 'wait_tm_payment', 'wait', 'wait_event', 'switch', 'goto']
 /** only offered when the workspace has webinars (Webinar businesses) */
 export const WEBINAR_STEPS: StepKind[] = ['register_webinar', 'wait_zoom', 'webinar_analytics']
+/** only in a workflow with a TagMango trigger */
+export const TM_STEPS: StepKind[] = ['wait_tm_payment']
 /** what Register for webinar / a Before / After webinar trigger give later steps */
 export const WEBINAR_VARS = ['webinar_start', 'webinar_end', 'webinar_date_time', 'webinar_title', 'webinar_date', 'webinar_time', 'webinar_short_link', 'webinar_short_link_code', 'webinar_join_link', 'webinar_group_link']
 /** a Before / After webinar workflow: the webinar's next date after this one ("Next webinar") */
@@ -188,6 +218,10 @@ export function triggerSummary(t: TriggerData, ctx: FlowContext): string {
       return 'Own webhook URL · not tied to a funnel'
     case 'report_list':
       return t.list ? `${t.list.title ?? 'Report list'}${t.start_at ? ` · starts ${startText(t.start_at)}` : ''}` : 'Pick the report list'
+    case 'tagmango': {
+      const e = TM_EVENTS.find((x) => x.value === t.tm_event)
+      return e ? `${e.label}${e.course ? ` · ${t.course_name || 'any course'}` : ''}` : 'Pick the TagMango event'
+    }
     case 'before_event':
     case 'after_event': {
       const w = (ctx.webinars ?? []).find((x) => x.id === t.webinar_id)
@@ -208,7 +242,7 @@ export const addCase = (cases: SwitchCase[], c: SwitchCase) => [...cases.filter(
 /** the variable a Generate link step fills ("generated_link" unless named) */
 /** the values a step makes for later steps (Generate link: its link; Create Zoom meeting: the meeting's) */
 export function stepVarKeys(n: StepNode): string[] {
-  if (n.type === 'trigger') return webinarTrigger(n.data as { event?: string }) ? ['submitted_at', ...WEBINAR_VARS, ...NEXT_WEBINAR_VARS] : ['submitted_at']
+  if (n.type === 'trigger') return webinarTrigger(n.data as { event?: string }) ? ['submitted_at', ...WEBINAR_VARS, ...NEXT_WEBINAR_VARS] : (n.data as { event?: string }).event === 'tagmango' ? ['submitted_at', ...TM_VARS] : ['submitted_at']
   if (n.type === 'register_webinar') return n.data.short_link === false ? WEBINAR_VARS.filter((k) => !k.startsWith('webinar_short_link')) : WEBINAR_VARS
   if (n.type === 'webinar_analytics') return ANALYTICS_VARS
   if (n.type === 'generate_link') {
@@ -386,6 +420,8 @@ export function summary(kind: StepKind, d: Record<string, unknown>, ctx: FlowCon
     }
     case 'wait_zoom':
       return 'Until the webinar’s Zoom data is fetched (at most 2 hours after it ends)'
+    case 'wait_tm_payment':
+      return `Paid, failed, or not paid within ${unitText(Number(d.amount) || 0, (d.unit as Unit) ?? 'hours')}`
     case 'ai_call':
       return `${toWho(d, ctx)}${(d.objective_name as string) || 'Pick the template'}`
     case 'webinar_analytics':
@@ -472,6 +508,8 @@ export function problem(kind: StepKind, d: Record<string, unknown>, ctx: FlowCon
     case 'wait_zoom':
     case 'webinar_analytics':
       return null
+    case 'wait_tm_payment':
+      return Number(d.amount) > 0 ? null : 'Set how long to wait'
     case 'ai_call':
       if (d.to === 'team' && !d.member_id) return 'Pick the team member'
       if (d.to === 'custom' && !/^\d{10}$/.test(String(d.custom_phone ?? ''))) return 'Enter the 10-digit number'
