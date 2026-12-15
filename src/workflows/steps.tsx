@@ -299,14 +299,15 @@ export const linkVarOf = (d: Record<string, unknown>) =>
 /** what a Create Zoom meeting step gives later steps */
 export const ZOOM_VARS = ['zoom_link', 'zoom_date_time', 'zoom_meeting_id', 'zoom_password', 'zoom_date', 'zoom_time', 'zoom_start']
 /** Bulk WhatsApp: what the times count from, and before or after it */
-export type BulkAnchor = 'start' | 'var'
-export const bulkAnchor = (d: Record<string, unknown>): BulkAnchor => (d.anchor === 'var' ? 'var' : 'start')
+export type BulkAnchor = 'start' | 'var' | 'fixed'
+export const bulkAnchor = (d: Record<string, unknown>): BulkAnchor => (d.anchor === 'var' ? 'var' : d.anchor === 'fixed' ? 'fixed' : 'start')
 export const bulkBefore = (d: Record<string, unknown>) => bulkAnchor(d) !== 'start' && d.direction === 'before'
 /** a message's own before / after (older steps: the step's one setting) */
 export const rowDir = (r: Pick<BulkRow, 'dir'>, d: Record<string, unknown>): 'before' | 'after' =>
   bulkAnchor(d) === 'start' ? 'after' : (r.dir ?? (bulkBefore(d) ? 'before' : 'after'))
 /** minutes from the moment the times count from: negative = before it */
-export const rowOffset = (r: BulkRow, d: Record<string, unknown>) => (rowDir(r, d) === 'before' ? -1 : 1) * rowMinutes(r)
+export const rowOffset = (r: BulkRow, d: Record<string, unknown>) =>
+  bulkAnchor(d) === 'fixed' ? (r.at ? Date.parse(r.at) / 60000 : 0) : (rowDir(r, d) === 'before' ? -1 : 1) * rowMinutes(r)
 /** what a Wait for event counts from: a date-time field ("Zoom meeting start") or (older steps) the webinar / event */
 export function waitEventFrom(d: Record<string, unknown>, ctx: FlowContext) {
   if (d.anchor === 'var') return d.anchor_var ? (STEP_VAR_LABEL[String(d.anchor_var)] ?? String(d.anchor_var)) : 'a date-time (pick one)'
@@ -315,6 +316,7 @@ export function waitEventFrom(d: Record<string, unknown>, ctx: FlowContext) {
 /** "the start" / the picked field ("Zoom meeting start") */
 export function anchorText(d: Record<string, unknown>, _ctx: FlowContext, label?: (k: string) => string) {
   const a = bulkAnchor(d)
+  if (a === 'fixed') return 'fixed dates'
   if (a === 'var') return d.anchor_var ? (label ? label(String(d.anchor_var)) : `{{${String(d.anchor_var)}}}`) : 'a field'
   return 'the start'
 }
@@ -377,7 +379,9 @@ export function summary(kind: StepKind, d: Record<string, unknown>, ctx: FlowCon
       if (!rows.length) return 'No messages yet'
       // one line per message: template · 10 minutes before / after
       const from = anchorText(d, ctx)
-      const lines = rows.map((r) => `${r.template || 'No template'} · ${unitText(Number(r.amount) || 0, r.unit)} ${rowDir(r, d)} ${from}`)
+      const lines = rows.map((r) =>
+        bulkAnchor(d) === 'fixed' ? `${r.template || 'No template'} · ${r.at ? startText(r.at) : 'no date yet'}` : `${r.template || 'No template'} · ${unitText(Number(r.amount) || 0, r.unit)} ${rowDir(r, d)} ${from}`,
+      )
       const stop = d.stop_on ? [`Stops if ${conditionText(d.stop as ConditionData, ctx).replace(/^\w/, (c) => c.toLowerCase())}`] : []
       return [...lines, ...stop].join('\n')
     }
@@ -465,7 +469,7 @@ export function problem(kind: StepKind, d: Record<string, unknown>, ctx: FlowCon
         if (r.to === 'custom' && !/^\d{10}$/.test(r.custom_phone ?? '')) return `Message ${i + 1}: enter the 10-digit number`
         if (!r.template) return `Message ${i + 1}: pick a template`
         if (Object.values(r.params ?? {}).some((v) => !String(v ?? '').trim())) return `Message ${i + 1}: fill every template variable`
-        if (!(Number(r.amount) >= 0)) return `Message ${i + 1}: set when it goes`
+        if (bulkAnchor(d) === 'fixed' ? !r.at : !(Number(r.amount) >= 0)) return `Message ${i + 1}: set when it goes`
       }
       const stopIssue = d.stop_on ? conditionProblem(d.stop as ConditionData | undefined) : null
       if (stopIssue) return `Stop condition: ${stopIssue.toLowerCase()}`

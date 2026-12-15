@@ -557,6 +557,8 @@ function BulkFields({
 
   function add() {
     const last = rows[rows.length - 1]
+    // fixed dates: the next one a day after the last (or tomorrow, 10 am)
+    if (anchor === 'fixed') return put([...rows, { ...newBulkRow(0, 'minutes'), at: last?.at ? new Date(Date.parse(last.at) + 86400000).toISOString() : nextDay(0) }])
     // the next one a day after the last
     const dir = last ? rowDir(last, d) : 'after'
     put([...rows, { ...(last ? newBulkRow(last.unit === 'days' ? (Number(last.amount) || 0) + 1 : 1, last.unit === 'days' ? 'days' : 'days') : newBulkRow(0, 'minutes')), dir }])
@@ -577,14 +579,19 @@ function BulkFields({
           <Select
             className="input input-sm"
             aria-label="Times count from"
-            value={anchor === 'var' ? `v:${String(d.anchor_var ?? '')}` : 'start'}
+            value={anchor === 'var' ? `v:${String(d.anchor_var ?? '')}` : anchor}
             onChange={(e) => {
               const v = e.target.value
-              onChange(v === 'start' ? { ...d, anchor: 'start', anchor_var: '' } : { ...d, anchor: 'var', anchor_var: v.slice(2) })
+              onChange(
+                v === 'start' || v === 'fixed'
+                  ? { ...d, anchor: v, anchor_var: '', ...(v === 'fixed' ? { rows: rows.map((r, i) => ({ ...r, at: r.at ?? nextDay(i) })) } : {}) }
+                  : { ...d, anchor: 'var', anchor_var: v.slice(2) },
+              )
             }}
             disabled={disabled}
           >
             <option value="start">The start (trigger)</option>
+            <option value="fixed">Fixed date and time (same for everyone)</option>
             {anchor === 'var' && !d.anchor_var && <option value="v:">— pick a field —</option>}
             {dateGroups.map((g) => (
               <optgroup key={g.label} label={g.label}>
@@ -692,6 +699,17 @@ function BulkFields({
                         )}
                       </td>
                       <td>
+                        {anchor === 'fixed' ? (
+                          <input
+                            className="input input-sm"
+                            type="datetime-local"
+                            aria-label="Date and time"
+                            value={r.at ? toLocalInput(r.at) : ''}
+                            onChange={(e) => e.target.value && setRow(r.id, { at: new Date(e.target.value).toISOString() })}
+                            disabled={disabled}
+                          />
+                        ) : (
+                        <>
                         <div className="bulk-when">
                           <input className="input input-sm" type="number" min={0} aria-label="Amount" value={r.amount} onChange={(e) => setRow(r.id, { amount: Math.max(0, Number(e.target.value) || 0) })} disabled={disabled} />
                           <Select className="input input-sm" aria-label="Unit" value={r.unit} onChange={(e) => setRow(r.id, { unit: e.target.value as Unit })} disabled={disabled}>
@@ -707,6 +725,8 @@ function BulkFields({
                           </Select>
                         </div>
                         <span className="bulk-when-label">{anchor === 'start' ? 'the start' : anchorName}</span>
+                        </>
+                        )}
                       </td>
                       <td className="nowrap" style={{ textAlign: 'right' }}>
                         {vars.length > 0 && (
@@ -769,15 +789,17 @@ function BulkFields({
           </button>
         )}
         <Hint>
-          {anchor === 'start'
+          {anchor === 'fixed'
+            ? 'Each message goes on its own date and time, the same for everyone in the workflow: people who join later get only the messages still ahead (dates already gone are skipped). With a report list, people who leave the list get nothing more.'
+            : anchor === 'start'
             ? 'Each message goes this long after the workflow started for the lead (0 = right away).'
             : 'Each message goes this long before or after (set on each row) the date-time in the picked field (e.g. 2026-11-02 16:00, India time).'}{' '}
-          {d.skip_past ? 'A time already passed is skipped.' : 'If a time has already passed, it goes right away.'} After the last one the workflow carries on to the next step.
+          {anchor === 'fixed' ? '' : d.skip_past ? 'A time already passed is skipped. ' : 'If a time has already passed, it goes right away. '}After the last one the workflow carries on to the next step.
         </Hint>
         {outOfOrder && <Hint>The list order is only for you: each message goes at its own time.</Hint>}
       </div>
 
-      {anchor !== 'start' && (
+      {anchor === 'var' && (
         <label className="check-inline">
           <input type="checkbox" checked={!!d.skip_past} onChange={(e) => onChange({ ...d, skip_past: e.target.checked })} disabled={disabled} /> Skip messages whose time has
           already passed when the lead reaches this step (e.g. “1 day before” for someone who registers an hour before)
@@ -1888,6 +1910,13 @@ function AfterWebinarBreakdown({ webinarId, value, disabled, onChange }: { webin
 
 /** "Existing leads": how many it's for, and Start (once per lead; the workflow must be saved and On) */
 /** "People from a report list": pick a named Reports list (or keep the one a report number opened); who's in it now; run now */
+/** a fixed-date message's default: tomorrow (plus i days), 10 am */
+const nextDay = (i: number) => {
+  const t = new Date()
+  t.setDate(t.getDate() + 1 + i)
+  t.setHours(10, 0, 0, 0)
+  return t.toISOString()
+}
 // an ISO time <-> the value of a datetime-local box (the viewer's own time)
 const toLocalInput = (iso: string) => {
   const d = new Date(iso)
