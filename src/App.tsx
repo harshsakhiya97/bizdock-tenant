@@ -34,6 +34,9 @@ import { CoursePage as MgmtCoursePage } from '@/mgmt/CoursePage'
 import { ExpiredPage } from '@/mgmt/ExpiredPage'
 import { GrowthPage } from '@/mgmt/GrowthPage'
 import { LeadsPage as MgmtLeadsPage } from '@/mgmt/LeadsPage'
+import { FreePage } from '@/mgmt/FreePage'
+import { MembershipPage } from '@/mgmt/MembershipPage'
+import { ValuePage } from '@/mgmt/ValuePage'
 import { FunnelReportPage } from '@/reports/FunnelReportPage'
 import { InvoicePaymentsPage } from '@/bookings/InvoicePaymentsPage'
 import { TagMangoLogsPage } from '@/integrations/TagMangoLogsPage'
@@ -143,6 +146,10 @@ export default function App() {
                 <Route path="/mgmt/bootcamp" element={<RequirePermission module="mgmt_reports"><BatchPage key="bootcamp" prog="bootcamp" title="Coach Bootcamp" what="the Bootcamp" subtitle="Parenting & Life Coach Bootcamp, batch by batch: who is new, who continued, who left, and who went on to Coach, Diamond or Lifetime." /></RequirePermission>} />
                 <Route path="/mgmt/ashtlaxmi" element={<RequirePermission module="mgmt_reports"><BatchPage key="ashtlaxmi" prog="ashtlaxmi" title="AshtLaxmi Challenge" what="AshtLaxmi" subtitle="AshtLaxmi Manifestation Challenge, Batch 1 to 5 and then 28-Days month by month: who is new, who continued, who left." /></RequirePermission>} />
                 <Route path="/mgmt/upgrades" element={<RequirePermission module="mgmt_reports"><UpgradesPage /></RequirePermission>} />
+                <Route path="/mgmt/free" element={<RequirePermission module="mgmt_reports"><FreePage /></RequirePermission>} />
+                <Route path="/mgmt/vip" element={<RequirePermission module="mgmt_reports"><MembershipPage key="vip" mkey="vip" title="Happy Parenting VIP" subtitle="Happy Parenting Club VIP members: paid or free, where they came from, and who went on to Diamond, Master or Lifetime." /></RequirePermission>} />
+                <Route path="/mgmt/diamond" element={<RequirePermission module="mgmt_reports"><MembershipPage key="diamond" mkey="diamond" title="Diamond Membership" subtitle="Diamond members: payments and EMIs, where they came from, and who went on to Master or Lifetime." /></RequirePermission>} />
+                <Route path="/mgmt/value" element={<RequirePermission module="mgmt_reports"><ValuePage /></RequirePermission>} />
                 <Route path="/mgmt/course" element={<RequirePermission module="mgmt_reports"><MgmtCoursePage /></RequirePermission>} />
                 <Route path="/mgmt/expired" element={<RequirePermission module="mgmt_reports"><ExpiredPage /></RequirePermission>} />
                 <Route path="/mgmt/growth" element={<RequirePermission module="mgmt_reports"><GrowthPage /></RequirePermission>} />

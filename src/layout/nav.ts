@@ -1,4 +1,4 @@
-import { ShoppingBag, BookOpenText, HandCoins, History, Landmark, Banknote, Briefcase, CalendarOff, ClipboardList, IdCard, PartyPopper, Settings2, BarChart3, BadgeIndianRupee, Zap, Blocks, GraduationCap, TrendingUp, Wallet, Building2, CalendarCheck, CalendarClock, Clock3, Contact, CreditCard, Database, FileText, Handshake, LayoutGrid, Megaphone, MessageCircle, MessageSquareText, MessagesSquare, Network, PackageCheck, Phone, PhoneCall, PhoneOutgoing, Plug, ScrollText, ShieldCheck, Sparkles, Sun, User, Users, Users2, Workflow, type LucideIcon } from 'lucide-react'
+import { Crown, Gem, Gift, ShoppingBag, BookOpenText, HandCoins, History, Landmark, Banknote, Briefcase, CalendarOff, ClipboardList, IdCard, PartyPopper, Settings2, BarChart3, BadgeIndianRupee, Zap, Blocks, GraduationCap, TrendingUp, Wallet, Building2, CalendarCheck, CalendarClock, Clock3, Contact, CreditCard, Database, FileText, Handshake, LayoutGrid, Megaphone, MessageCircle, MessageSquareText, MessagesSquare, Network, PackageCheck, Phone, PhoneCall, PhoneOutgoing, Plug, ScrollText, ShieldCheck, Sparkles, Sun, User, Users, Users2, Workflow, type LucideIcon } from 'lucide-react'
 import { type SubBusinessType } from '@/auth/auth-context'
 
 /** `module` (+ `action`, default view): only shown to people with that permission */
@@ -42,6 +42,10 @@ export const navSections: { title: string; /** no heading shown in the side menu
           { to: '/mgmt/bootcamp', label: 'Coach Bootcamp', icon: GraduationCap, module: 'mgmt_reports' },
           { to: '/mgmt/ashtlaxmi', label: 'AshtLaxmi Challenge', icon: Sparkles, module: 'mgmt_reports' },
           { to: '/mgmt/upgrades', label: 'Upgrades', icon: TrendingUp, module: 'mgmt_reports' },
+          { to: '/mgmt/free', label: 'Free → Paid', icon: Gift, module: 'mgmt_reports' },
+          { to: '/mgmt/vip', label: 'Happy Parenting VIP', icon: Crown, module: 'mgmt_reports' },
+          { to: '/mgmt/diamond', label: 'Diamond Membership', icon: Gem, module: 'mgmt_reports' },
+          { to: '/mgmt/value', label: 'Customer value', icon: Wallet, module: 'mgmt_reports' },
           { to: '/mgmt/course', label: 'Course by course', icon: BookOpenText, module: 'mgmt_reports' },
           { to: '/mgmt/expired', label: 'Expired & Renewals', icon: CalendarOff, module: 'mgmt_reports' },
           { to: '/mgmt/growth', label: 'New vs Repeat', icon: Users2, module: 'mgmt_reports' },
@@ -245,6 +249,10 @@ export const pageMeta: Record<string, { title: string; crumb: string; icon: Luci
   '/mgmt/bootcamp': { title: 'Reports', crumb: 'Coach Bootcamp', icon: BarChart3 },
   '/mgmt/ashtlaxmi': { title: 'Reports', crumb: 'AshtLaxmi Challenge', icon: BarChart3 },
   '/mgmt/upgrades': { title: 'Reports', crumb: 'Upgrades', icon: BarChart3 },
+  '/mgmt/free': { title: 'Reports', crumb: 'Free → Paid', icon: BarChart3 },
+  '/mgmt/vip': { title: 'Reports', crumb: 'Happy Parenting VIP', icon: BarChart3 },
+  '/mgmt/diamond': { title: 'Reports', crumb: 'Diamond Membership', icon: BarChart3 },
+  '/mgmt/value': { title: 'Reports', crumb: 'Customer value', icon: BarChart3 },
   '/mgmt/course': { title: 'Reports', crumb: 'Course by course', icon: BarChart3 },
   '/mgmt/expired': { title: 'Reports', crumb: 'Expired & Renewals', icon: BarChart3 },
   '/mgmt/growth': { title: 'Reports', crumb: 'New vs Repeat', icon: BarChart3 },

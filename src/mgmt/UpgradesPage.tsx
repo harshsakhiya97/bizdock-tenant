@@ -8,7 +8,7 @@ import { CeoActions, CeoBlock, CeoHead, CeoTiles, useReportView, ViewToggle, typ
 /** Upgrades: the course ladder (Bootcamp → Coach → Master → Lifetime, Happy Parenting VIP → Diamond → Master):
  *  of the people on one step, how many went on to the next, and who hasn't yet (the upsell list). */
 
-type Pair = { from: number; yes: number; no: number; revenue: number }
+type Pair = { from: number; yes: number; no: number; revenue: number; avg_days?: number | null; median_days?: number | null }
 type Data = { pairs: Record<string, Pair>; steps: Record<string, { people: number; revenue: number }> }
 
 const STEP: Record<string, string> = {
@@ -52,6 +52,7 @@ export function UpgradesPage() {
           text: (
             <>
               Of <Num v={x.from} go={() => open(k, 'from')} /> on {a}, <Num v={x.yes} go={() => open(k, 'yes')} /> ({r}%) went on to {b}; <Num v={x.no} go={() => open(k, 'no')} /> not yet.
+              {x.median_days != null ? <> Half of them took {n(x.median_days)} days or less.</> : null}
             </>
           ),
         } as Point
@@ -61,7 +62,7 @@ export function UpgradesPage() {
 
   const exportCsv = () =>
     downloadCsv(
-      [['From', 'To', 'People on the step', 'Went on', '%', 'Not yet', 'Money from the next step'], ...all.map((k) => [...name(k), p(k).from, p(k).yes, pct(p(k).yes, p(k).from), p(k).no, p(k).revenue])],
+      [['From', 'To', 'People on the step', 'Went on', '%', 'Not yet', 'Money from the next step', 'Days (middle)', 'Days (average)'], ...all.map((k) => [...name(k), p(k).from, p(k).yes, pct(p(k).yes, p(k).from), p(k).no, p(k).revenue, p(k).median_days ?? '', p(k).avg_days ?? ''])],
       'upgrades',
     )
 
@@ -71,7 +72,7 @@ export function UpgradesPage() {
 
   return (
     <>
-      <PageHead title="Upgrades" subtitle="The course ladder: how many went on to the next step, and who hasn't yet." onExport={data ? exportCsv : undefined} actions={<ViewToggle view={view} onChange={setView} />} />
+      <PageHead title="Upgrades" subtitle="The course ladder: how many went on to the next step, how many days it took, and who hasn't yet." onExport={data ? exportCsv : undefined} actions={<ViewToggle view={view} onChange={setView} />} />
       {error && <div className="alert alert-error small">{error}</div>}
       {!data ? (
         !error && <div className="card empty">Loading…</div>
@@ -92,7 +93,7 @@ export function UpgradesPage() {
           <CeoTiles
             tiles={all
               .filter((k) => p(k).from)
-              .map((k) => ({ label: `${name(k)[0].split(' (')[0]} → ${name(k)[1].split(' (')[0]}`, value: `${pct(p(k).yes, p(k).from)}%`, sub: `${n(p(k).yes)} of ${n(p(k).from)}`, onClick: () => open(k, 'yes') }))}
+              .map((k) => ({ label: `${name(k)[0].split(' (')[0]} → ${name(k)[1].split(' (')[0]}`, value: `${pct(p(k).yes, p(k).from)}%`, sub: `${n(p(k).yes)} of ${n(p(k).from)}${p(k).median_days != null ? ` · ~${n(p(k).median_days)} days` : ''}`, onClick: () => open(k, 'yes') }))}
           />
           <CeoBlock title="What to do now">
             <CeoActions
@@ -123,6 +124,7 @@ export function UpgradesPage() {
                           <b>{b}</b>
                           <span className="muted small" style={{ marginLeft: 'auto' }}>
                             {pct(x.yes, x.from)}% went on · {rs(x.revenue)} from them
+                            {x.median_days != null ? ` · usually ${n(x.median_days)} days (average ${n(x.avg_days ?? 0)})` : ''}
                           </span>
                         </div>
                         <ShareBar

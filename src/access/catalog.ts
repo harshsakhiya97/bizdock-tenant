@@ -119,7 +119,7 @@ export const MODULE_SECTIONS: { title: string; modules: ModuleDef[] }[] = [
       {
         key: 'mgmt_reports',
         label: 'Management reports',
-        open: { kind: 'action', module: 'mgmt_reports', action: 'view', hint: 'Overview → Reports: Revenue Report, Coach Bootcamp, AshtLaxmi Challenge, Upgrades, Course by course, Expired & Renewals, New vs Repeat, Leads → Students (CEO view)' },
+        open: { kind: 'action', module: 'mgmt_reports', action: 'view', hint: 'Overview → Reports: Revenue Report, Coach Bootcamp, AshtLaxmi Challenge, Upgrades, Free → Paid, Happy Parenting VIP, Diamond Membership, Customer value, Course by course, Expired & Renewals, New vs Repeat, Leads → Students (CEO view)' },
         actions: [],
       },
       { key: 'team_report', label: 'Team Report', open: { kind: 'action', module: 'team_report', action: 'view', hint: 'Reports → Team Report: each team member’s follow-ups over the dates picked' }, actions: [] },
@@ -306,7 +306,7 @@ export const scopeTone: Record<Scope, string> = {
  */
 const LOOK_SECTIONS: Record<string, { title: string; modules: [key: string, label?: string][] }[]> = {
   happy: [
-    { title: 'Overview', modules: [['dashboards', 'Dashboard'], ['my_day'], ['calendar', 'Calendar'], ['mgmt_reports', 'Reports (Revenue Report, Coach Bootcamp, AshtLaxmi Challenge, Upgrades, Course by course, Expired & Renewals, New vs Repeat, Leads → Students)']] },
+    { title: 'Overview', modules: [['dashboards', 'Dashboard'], ['my_day'], ['calendar', 'Calendar'], ['mgmt_reports', 'Reports (Revenue Report, Coach Bootcamp, AshtLaxmi Challenge, Upgrades, Free → Paid, Happy Parenting VIP, Diamond Membership, Customer value, Course by course, Expired & Renewals, New vs Repeat, Leads → Students)']] },
     { title: 'Students', modules: [['leads'], ['customers', 'Students'], ['follow_ups']] },
     { title: 'Billing', modules: [['course_invoices', 'Invoices, payments & purchases'], ['collections'], ['ledger'], ['bank_recon'], ['payments', 'Razorpay']] },
     { title: 'Podcast Studio', modules: [['bookings'], ['booking_list'], ['invoices', 'Studio invoices'], ['invoice_payments', 'Studio payments']] },
