@@ -108,7 +108,7 @@ export function ServerBoard({
     async (c: Col, offset: number, g: number) => {
       setCols((s) => ({ ...s, [c]: { ...(s[c] ?? { rows: [], total: 0 }), loading: true, error: undefined } }))
       const arg = COLS.find((x) => x.key === c)?.arg ?? {}
-      const { data, error } = await withRetry(() => db().rpc('leads_page', { ...args(offset, PAGE), ...arg }))
+      const { data, error } = await withRetry(() => db().rpc('leads_page_tagged', { ...args(offset, PAGE), ...arg }))
       if (g !== gen.current) return
       if (!error) void loadBought(((data as { rows?: BoardLead[] } | null)?.rows ?? []).map((x) => x.id))
       setCols((s) => {

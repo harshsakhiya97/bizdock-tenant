@@ -142,6 +142,9 @@ export function ServerListPage({ mode, fixed }: { mode: Mode; fixed?: FixedCours
   const [source, setSource] = useState<string[]>(many(kept.source))
   const [owner, setOwner] = useState<string[]>(many(kept.owner))
   const [temp, setTemp] = useState<string[]>(many(kept.temp))
+  // Tags filter: leads with any of the tags picked
+  const [tag, setTag] = useState<string[]>(many(kept.tag))
+  const [tagOptions, setTagOptions] = useState<{ tag: string; n: number }[]>([])
   const [course, setCourse] = useState<string[]>(fixed ? [fixed.courseId] : many(kept.course))
   const [range, setRange] = useState<Range>((kept.range as Range) ?? defaultRange())
   const [sort, setSort] = useState(String(kept.sort ?? SORTS[mode][0].value))
@@ -213,6 +216,9 @@ export function ServerListPage({ mode, fixed }: { mode: Mode; fixed?: FixedCours
   // the lists the filters pick from
   useEffect(() => {
     void listSources(tenant.id).then(setSources, () => setSources([]))
+    void db()
+      .rpc('lead_tag_options', { p_tenant: tenant.id })
+      .then(({ data: d }) => setTagOptions(((d ?? []) as { tag: string; n: number }[]).map((x) => ({ tag: x.tag, n: Number(x.n) }))))
     void listMemberOptions(tenant.id).then(setMembers, () => setMembers([]))
     void listFunnels(tenant.id).then(setFunnels, () => setFunnels([]))
     if (students)
@@ -235,14 +241,14 @@ export function ServerListPage({ mode, fixed }: { mode: Mode; fixed?: FixedCours
       return
     }
     setPage(1)
-  }, [debounced, source, owner, temp, course, range, sort, perPage, selected?.id, sub?.id])
+  }, [debounced, source, owner, temp, tag, course, range, sort, perPage, selected?.id, sub?.id])
   useEffect(() => {
     try {
-      sessionStorage.setItem(key, JSON.stringify({ q, source, owner, temp, course, range, sort, page, perPage }))
+      sessionStorage.setItem(key, JSON.stringify({ q, source, owner, temp, tag, course, range, sort, page, perPage }))
     } catch {
       /* storage unavailable */
     }
-  }, [key, q, source, owner, temp, course, range, sort, page, perPage])
+  }, [key, q, source, owner, temp, tag, course, range, sort, page, perPage])
 
   const args = useCallback(
     (offset: number, limit: number) => ({
@@ -252,6 +258,7 @@ export function ServerListPage({ mode, fixed }: { mode: Mode; fixed?: FixedCours
       p_sources: source.length ? source : null,
       p_owners: owner.length ? owner : null,
       p_temps: temp.length ? temp : null,
+      p_tags: tag.length ? tag : null,
       p_from: range.from || null,
       p_to: range.to || null,
       p_courses: course.length ? course : null,
@@ -261,7 +268,7 @@ export function ServerListPage({ mode, fixed }: { mode: Mode; fixed?: FixedCours
       p_business: selected?.id ?? null,
       p_sub: sub?.id ?? null,
     }),
-    [tenant.id, mode, debounced, source, owner, temp, range, course, sort, selected?.id, sub?.id],
+    [tenant.id, mode, debounced, source, owner, temp, tag, range, course, sort, selected?.id, sub?.id],
   )
 
   const load = useCallback(() => {
@@ -269,7 +276,7 @@ export function ServerListPage({ mode, fixed }: { mode: Mode; fixed?: FixedCours
     setLoading(true)
     setError(null)
     // a busy database (statement timeout): asked again before showing the error
-    void withRetry(() => db().rpc('leads_page', args((page - 1) * perPage, perPage))).then(({ data: d, error: e }) => {
+    void withRetry(() => db().rpc('leads_page_tagged', args((page - 1) * perPage, perPage))).then(({ data: d, error: e }) => {
       if (id !== reqId.current) return
       setLoading(false)
       if (e) setError(e.message)
@@ -283,7 +290,7 @@ export function ServerListPage({ mode, fixed }: { mode: Mode; fixed?: FixedCours
     try {
       const all: Row[] = []
       for (let off = 0; off < 100_000; off += 200) {
-        const { data: d, error: e } = await db().rpc('leads_page', args(off, 200))
+        const { data: d, error: e } = await db().rpc('leads_page_tagged', args(off, 200))
         if (e) throw new Error(e.message)
         const rows = ((d as Page).rows ?? []) as Row[]
         all.push(...rows)
@@ -332,7 +339,7 @@ export function ServerListPage({ mode, fixed }: { mode: Mode; fixed?: FixedCours
   const st = data?.stats
   const n = (x?: number) => Number(x ?? 0).toLocaleString('en-IN')
   const open = (id: string) => navigate(students ? `/customers/${id}` : `/leads/${id}`)
-  const filtered = !!(debounced || source || owner || temp || (course && !fixed) || range.from)
+  const filtered = !!(debounced || source || owner || temp || tag.length || (course && !fixed) || range.from)
 
   return (
     <>
@@ -418,6 +425,11 @@ export function ServerListPage({ mode, fixed }: { mode: Mode; fixed?: FixedCours
                 noun="categories"
                 options={[...TEMPERATURES.filter((t) => t.value !== 'closed').map((t) => ({ value: t.value, label: t.label })), { value: 'none', label: 'No category' }]}
               />
+            </div>
+          )}
+          {tagOptions.length > 0 && (
+            <div style={{ width: 200 }}>
+              <MultiSelect value={tag} onChange={setTag} ariaLabel="Tags" placeholder="All tags" noun="tags" options={tagOptions.map((t) => ({ value: t.tag, label: `${t.tag} (${t.n.toLocaleString('en-IN')})` }))} />
             </div>
           )}
           <DateRangePicker value={range} onChange={setRange} allDates />
