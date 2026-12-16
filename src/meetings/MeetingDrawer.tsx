@@ -355,7 +355,7 @@ export function MeetingDrawer({
     <Drawer
       open
       onClose={zoomWait ? () => undefined : savedMsg !== null ? () => onSaved(savedMsg) : onClose}
-      width={620}
+      width={meeting ? 760 : 620}
       title={meeting ? (imported ? (meeting.title ?? 'Meeting') : meeting.kind === 'team' ? `Team meeting · ${meeting.title ?? ''}` : meetingTitle(meeting.title, guest ? fullName(guest) : '')) : onWebinar ? 'Schedule' : 'Schedule meeting'}
       footer={
         <>
