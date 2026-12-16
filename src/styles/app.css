@@ -3510,3 +3510,15 @@ body:has(.gm-compose) .modal-backdrop { z-index: 160; }
 .hr-sal-acts { display: inline-flex; align-items: center; justify-content: flex-end; gap: 6px; }
 .hr-sal-acts .btn { margin: 0; height: 32px; }
 .hr-sal-acts .btn-icon { width: 32px; padding: 0; justify-content: center; }
+/* Bulk WhatsApp: a message's actions in one even row; its preview and variables as a card under it */
+.bulk-table td.bulk-acts { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
+.bulk-acts .btn { height: 32px; margin: 0 !important; }
+.bulk-acts .btn-icon { width: 32px; padding: 0; justify-content: center; }
+.bulk-acts .btn.is-on { background: var(--brand-soft); border-color: var(--brand); color: var(--brand); }
+.bulk-varbtn { gap: 5px; padding: 0 10px; font-variant-numeric: tabular-nums; }
+.bulk-varbtn.is-missing { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 45%, var(--line)); }
+.bulk-table tr.bulk-vars { display: block; padding: 0 12px 12px 46px; }
+.bulk-table tr.bulk-vars > td:first-child { display: none; }
+.bulk-table tr.bulk-vars > td:nth-child(2) { display: block; padding: 12px; background: var(--surface-muted, #f8f6f2); border: 1px solid var(--line); border-radius: 10px; }
+.bulk-vars .cb-params { padding: 0; background: none; }
+.bulk-vars .wa-phone { max-width: 440px; margin: 0 auto; min-height: 0; }

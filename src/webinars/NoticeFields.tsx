@@ -3,7 +3,7 @@ import { Hint, Label } from '@/components/Field'
 import { SearchSelect } from '@/components/SearchSelect'
 import { WaBubble } from '@/integrations/WaBubble'
 import { NEXT_WEBINAR_VARS, WEBINAR_VARS } from '@/workflows/steps'
-import { DateVarsContext, StepOrderContext } from '@/workflows/varGroups'
+import { DateVarsContext, StepOrderContext, previewFill } from '@/workflows/varGroups'
 import { findTemplate, pickTemplate, TemplateParams, templateOptions, templateVars, useWatiTemplates, watiVars } from '@/workflows/WhatsAppFields'
 import type { DateNotice } from './api'
 
@@ -73,8 +73,8 @@ export function NoticeFields({ value, onChange, kind }: { value: NoticeDraft; on
             <div className="wa-phone">
               <WaBubble
                 headerType={picked.header?.typeString ?? picked.header?.headerTypeString ?? 'none'}
-                headerText={picked.header?.text ?? null}
-                body={picked.bodyOriginal || picked.body || ''}
+                headerText={picked.header?.text ? previewFill(picked.header.text, value.params) : null}
+                body={previewFill(picked.bodyOriginal || picked.body || '', value.params)}
                 footer={picked.footer}
                 buttons={(picked.buttons ?? []).map((b) => ({ type: b.type, text: b.parameter?.text ?? '' }))}
               />

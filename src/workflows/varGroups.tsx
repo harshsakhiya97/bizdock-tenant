@@ -121,6 +121,64 @@ function stepExample(st: UpstreamStep, k: string): string {
   return ZOOM_EXAMPLE[k] ?? ''
 }
 
+/** dummy values for the template preview: what a filled-in {{variable}} could look like */
+const SAMPLE: Record<string, string> = {
+  first_name: 'Rahul',
+  name: 'Rahul Sharma',
+  phone: '9876543210',
+  email: 'rahul@example.com',
+  city: 'Mumbai',
+  lead_date: '29 Oct 2026',
+  lead_datetime: '29 Oct 2026, 4:00 pm',
+  funnel: 'Webinar funnel',
+  landing_page: 'https://your-site.com',
+  business: 'Manifest Anything',
+  submitted_at: '29 Oct 2026, 4:00 pm',
+  event_title: 'Manifest Anything Academy',
+  event_date: '29 Oct 2026',
+  event_time: '7:00 pm',
+  webinar_title: 'Manifest Anything Academy',
+  webinar_start: '29 Oct 2026, 7:00 pm',
+  webinar_end: '29 Oct 2026, 8:30 pm',
+  webinar_date_time: '29 Oct 2026 7pm-8:30pm',
+  next_webinar_title: 'Manifest Anything Academy',
+  next_webinar_start: '5 Nov 2026, 7:00 pm',
+  next_webinar_end: '5 Nov 2026, 8:30 pm',
+  next_webinar_date_time: '5 Nov 2026 7pm-8:30pm',
+  next_webinar_date: '2026-11-05',
+  next_webinar_time: '19:00',
+  zoom_date_time: '29 Oct 2026, 5:00 pm',
+  zoom_start: '29 Oct 2026, 5:00 pm',
+  tm_order: 'Paid',
+  tm_course: 'Manifest Anything Academy',
+  tm_amount: '4999',
+  tm_order_id: 'ORD12345',
+  tm_status: 'paid',
+  tm_progress: '40',
+  tm_webinar: 'Manifest Anything Academy',
+}
+/** a {{variable}}'s dummy value for previews; unknown ones show their name in [brackets] */
+export function sampleValue(k: string): string {
+  if (SAMPLE[k]) return SAMPLE[k]
+  if (k === 'event_link') return `${shortBase()}/K7M2QX9P`
+  if (k === 'zoom_short_link') return `${shortBase()}/UCTPZW46`
+  if (k === 'webinar_short_link') return `${shortBase()}/K7M2QX9P`
+  if (k === 'webinar_group_link') return `${shortBase()}/ai-income-wa`
+  if (k === 'webinar_common_link') return `${shortBase()}/manifest-anything-academy`
+  if (ZOOM_EXAMPLE[k]) return ZOOM_EXAMPLE[k]
+  if (k.endsWith('_code')) return 'T7P46LXK'
+  if (/link$/.test(k)) return `${shortBase()}/T7P46LXK`
+  return `[${STEP_VAR_LABEL[k] ?? pretty(k)}]`
+}
+/** a template's text with each {{n}} replaced by what it's filled with (its {{variables}} as dummy values); empty ones stay {{n}} */
+export function previewFill(text: string, params: Record<string, string>): string {
+  return text.replace(/\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/g, (m, v: string) => {
+    const p = params[v]
+    if (!p || !p.trim()) return m
+    return p.replace(/\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/g, (_x, k: string) => sampleValue(k))
+  })
+}
+
 /** the open step's earlier steps in order (Step 1 = the trigger): field lists are grouped by them */
 export const StepOrderContext = createContext<UpstreamStep[] | null>(null)
 

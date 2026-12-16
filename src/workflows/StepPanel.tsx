@@ -11,7 +11,7 @@ import { HookTrigger } from './HookTrigger'
 import { useTenant } from '@/tenant/useTenant'
 import { hx as hxCall } from '@/aicalls/api'
 import { WaBubble } from '@/integrations/WaBubble'
-import { DateVarsContext, HasEventContext, HookVarsContext, LeadLookupContext, STEP_VAR_LABEL, StepOrderContext, fieldLabel, orderedGroups, stepGroups, VarOptions, useVarGroups } from './varGroups'
+import { DateVarsContext, HasEventContext, HookVarsContext, LeadLookupContext, STEP_VAR_LABEL, StepOrderContext, fieldLabel, orderedGroups, stepGroups, VarOptions, useVarGroups, previewFill } from './varGroups'
 import { SearchSelect } from '@/components/SearchSelect'
 import { TemplateParams, WhatsAppFields, findTemplate, pickTemplate, templateOptions, templateVars, useWatiTemplates, watiVars } from './WhatsAppFields'
 import { ALL_TRIGGERS, STEP_META, startText, aiGap, aiTries, anchorText, bulkAnchor, rowDir, rowOffset, meetingHooks, TRIGGERS, TM_EVENTS, casesOf, problem, rowsOf } from './steps'
@@ -728,16 +728,21 @@ function BulkFields({
                         </>
                         )}
                       </td>
-                      <td className="nowrap" style={{ textAlign: 'right' }}>
+                      <td className="nowrap bulk-acts">
                         {vars.length > 0 && (
-                          <button type="button" className={cn('btn btn-ghost btn-sm', missing > 0 && 'danger-text')} title="Template variables" onClick={() => setOpen(open === r.id ? null : r.id)}>
-                            <Braces size={14} /> {vars.length}
+                          <button
+                            type="button"
+                            className={cn('btn btn-outline btn-sm bulk-varbtn', open === r.id && 'is-on', missing > 0 && 'is-missing')}
+                            title={missing > 0 ? `${missing} of ${vars.length} variables still empty` : 'Template variables'}
+                            onClick={() => setOpen(open === r.id ? null : r.id)}
+                          >
+                            <Braces size={14} /> {missing > 0 ? `${missing}/${vars.length}` : vars.length}
                           </button>
                         )}
                         {picked && (
                           <button
                             type="button"
-                            className={cn('btn btn-ghost btn-icon btn-sm', peek === r.id && 'is-on')}
+                            className={cn('btn btn-outline btn-icon btn-sm', peek === r.id && 'is-on')}
                             title={peek === r.id ? 'Hide preview' : 'Preview'}
                             aria-label={`Preview message ${i + 1}`}
                             onClick={() => setPeek(peek === r.id ? null : r.id)}
@@ -746,7 +751,7 @@ function BulkFields({
                           </button>
                         )}
                         {!disabled && (
-                          <button type="button" className="btn btn-ghost btn-icon btn-sm" aria-label={`Remove message ${i + 1}`} onClick={() => put(rows.filter((x) => x.id !== r.id))}>
+                          <button type="button" className="btn btn-outline btn-icon btn-sm" aria-label={`Remove message ${i + 1}`} onClick={() => put(rows.filter((x) => x.id !== r.id))}>
                             <Trash2 size={14} />
                           </button>
                         )}
@@ -759,8 +764,8 @@ function BulkFields({
                           <div className="wa-phone">
                             <WaBubble
                               headerType={picked.header?.typeString ?? picked.header?.headerTypeString ?? 'none'}
-                              headerText={picked.header?.text ?? null}
-                              body={picked.bodyOriginal || picked.body || r.template_body || ''}
+                              headerText={picked.header?.text ? previewFill(picked.header.text, r.params ?? {}) : null}
+                              body={previewFill(picked.bodyOriginal || picked.body || r.template_body || '', r.params ?? {})}
                               footer={picked.footer}
                               buttons={(picked.buttons ?? []).map((b) => ({ type: b.type, text: b.parameter?.text ?? '' }))}
                             />

@@ -1,4 +1,4 @@
-import { VarOptions, useVarGroups } from './varGroups'
+import { VarOptions, previewFill, useVarGroups } from './varGroups'
 import { useEffect, useState } from 'react'
 import { RefreshCw } from 'lucide-react'
 import { Hint, Label, TextInput, Select } from '@/components/Field'
@@ -183,8 +183,8 @@ export function WhatsAppFields({
             <div className="wa-phone">
               <WaBubble
                 headerType={picked.header?.typeString ?? picked.header?.headerTypeString ?? 'none'}
-                headerText={picked.header?.text ?? null}
-                body={body}
+                headerText={picked.header?.text ? previewFill(picked.header.text, params) : null}
+                body={previewFill(body, params)}
                 footer={picked.footer}
                 buttons={(picked.buttons ?? []).map((b) => ({ type: b.type, text: b.parameter?.text ?? '' }))}
               />
