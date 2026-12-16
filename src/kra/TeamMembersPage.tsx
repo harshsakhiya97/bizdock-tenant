@@ -5,6 +5,7 @@ import { Download, KeyRound, ShieldCheck, ListTree, Pencil, Plus, Rows3, Setting
 import { Avatar } from '@/components/Avatar'
 import { Button } from '@/components/Button'
 import { Drawer } from '@/components/Drawer'
+import { Modal } from '@/components/Modal'
 import { Checkbox, FormSection, Label, TextInput } from '@/components/Field'
 import { Flash } from '@/components/Flash'
 import { SearchSelect } from '@/components/SearchSelect'
@@ -41,6 +42,9 @@ export function TeamMembersPage() {
   const [kraRole, setKraRole] = useState<string | null>(null)
   const [roleForm, setRoleForm] = useState<{ role: WorkRole | null; parent?: string } | null>(null)
   const [confirm, setConfirm] = useState<{ kind: 'disable' | 'enable' | 'reset'; m: MemberRow } | null>(null)
+  // a person chip dropped on another team: move there, or add there too
+  const [personMove, setPersonMove] = useState<{ m: MemberRow; from: string; to: string } | null>(null)
+  const [moving, setMoving] = useState(false)
   const [notice, setNotice] = useState<string>()
   const [error, setError] = useState<string | null>(null)
   const [password, setPassword] = useState('')
@@ -55,6 +59,42 @@ export function TeamMembersPage() {
     return people.filter((m) => !t || [m.name, m.email, m.phone, w.roleOf(m.id)?.name, ...w.teamsOf(m.id).map((x) => w.teamName.get(x))].some((v) => v?.toLowerCase().includes(t)))
   }, [people, q, w])
   const leads = people.filter((m) => w.isLeadPerson(m.id)).length
+
+  async function dropPerson(mode: 'move' | 'add') {
+    if (!personMove) return
+    const { m, from, to } = personMove
+    const fromT = w.teams.find((t) => t.id === from)
+    const toT = w.teams.find((t) => t.id === to)
+    if (!toT) return
+    setMoving(true)
+    setError(null)
+    try {
+      const now = new Date().toISOString()
+      // in the new team as a member (tick Lead in their panel if needed)
+      const { error: u } = await db()
+        .from('work_team_members')
+        .upsert({ tenant_id: tenant.id, team_id: to, member_id: m.id, is_lead: false, retired_at: null }, { onConflict: 'team_id,member_id' })
+      if (u) throw u
+      if (mode === 'move') {
+        // out of the old team: kept as retired, like taking a team off in their panel
+        const { error: r } = await db().from('work_team_members').update({ retired_at: now }).eq('member_id', m.id).eq('team_id', from).is('retired_at', null)
+        if (r) throw r
+        // it was their main team: the new team becomes their main team
+        if (fromT?.role_id && fromT.role_id === m.role_id && toT.role_id) {
+          const { error: t } = await db().from('tenant_members').update({ role_id: toT.role_id, designation: toT.name, is_team_lead: false }).eq('id', m.id)
+          if (t) throw t
+        }
+      }
+      await db().rpc('sync_team_access', { p_tenant: tenant.id })
+      setNotice(mode === 'move' ? `${m.name} moved from ${fromT?.name ?? 'their team'} to ${toT.name}.` : `${m.name} added to ${toT.name} too.`)
+      setPersonMove(null)
+      w.reload()
+    } catch (e) {
+      setError((e as Error).message)
+    } finally {
+      setMoving(false)
+    }
+  }
 
   async function act() {
     if (!confirm) return
@@ -193,6 +233,7 @@ export function TeamMembersPage() {
               setNotice(`${w.roles.find((x) => x.id === roleId)?.name} now sits under ${w.roles.find((x) => x.id === parentId)?.name}.`)
               w.reload()
             }}
+            onPersonDrop={w.roleTeams ? (m, from, to) => setPersonMove({ m, from, to }) : undefined}
           />
         ) : (
           <div className="table-wrap">
@@ -323,6 +364,29 @@ export function TeamMembersPage() {
           onConfirm={() => void act()}
           onCancel={() => setConfirm(null)}
         />
+      )}
+      {personMove && (
+        <Modal open onClose={() => !moving && setPersonMove(null)}>
+          <div className="modal-icon">
+            <Users size={22} />
+          </div>
+          <h3>{personMove.m.name} → {w.teamName.get(personMove.to)}</h3>
+          <p>
+            Move them out of {w.teamName.get(personMove.from)} into {w.teamName.get(personMove.to)}, or keep them in {w.teamName.get(personMove.from)} and add them to{' '}
+            {w.teamName.get(personMove.to)} as well. They join as a member; tick Lead in their panel if they should lead it.
+          </p>
+          <div className="modal-actions">
+            <button type="button" className="btn btn-primary" disabled={moving} onClick={() => void dropPerson('move')}>
+              Move to this team
+            </button>
+            <button type="button" className="btn btn-primary" disabled={moving} onClick={() => void dropPerson('add')}>
+              Add in this team also
+            </button>
+            <button type="button" className="btn btn-outline" style={{ gridColumn: 2 }} disabled={moving} onClick={() => setPersonMove(null)}>
+              Cancel
+            </button>
+          </div>
+        </Modal>
       )}
     </>
   )
@@ -617,11 +681,15 @@ function MemberDrawer({
                     <input type="checkbox" aria-label="Lead" checked={x.lead} onChange={(e) => setRows(rows.map((y, j) => (j === i ? { ...y, lead: e.target.checked } : y)))} />
                   </td>
                   <td className="right">
-                    {rows.length > 1 && (
-                      <Button variant="ghost" size="sm" title="Take off this team" onClick={() => setRows(rows.filter((_, j) => j !== i))}>
-                        <Trash2 size={15} />
-                      </Button>
-                    )}
+                    {/* always shown: the last row is emptied instead of removed (a team is still needed to save) */}
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      title="Take off this team"
+                      onClick={() => setRows(rows.length > 1 ? rows.filter((_, j) => j !== i) : [{ team: null, lead: false }])}
+                    >
+                      <Trash2 size={15} />
+                    </Button>
                   </td>
                 </tr>
               ))}
@@ -695,6 +763,7 @@ function RoleChart({
   onRole,
   onSubRole,
   onMove,
+  onPersonDrop,
 }: {
   w: ReturnType<typeof useWork>
   people: MemberRow[]
@@ -705,6 +774,8 @@ function RoleChart({
   onRole: (r: WorkRole) => void
   onSubRole: (parentRoleId: string) => void
   onMove: (roleId: string, parentRoleId: string) => void
+  /** a person chip dropped on another team's card (teams setup only) */
+  onPersonDrop?: (m: MemberRow, fromTeam: string, toTeam: string) => void
 }) {
   const roles = w.roles.filter((r) => r.level >= 1)
   // role = team: a team's people are everyone in it (some are in several teams)
@@ -774,6 +845,13 @@ function RoleChart({
     }
     return false
   }
+  // drag a person chip onto another team's card: move them there, or add them there too (asked on drop)
+  const pdrag = useRef<{ m: MemberRow; from: string } | null>(null)
+  const canPersonDrop = (target: WorkRole) => {
+    const p = pdrag.current
+    const to = teamOf(target)
+    return !!p && !!to && to !== p.from && !w.links.some((l) => l.member_id === p.m.id && l.team_id === to)
+  }
   const canDrop = (target: WorkRole) => {
     const id = drag.current
     return !!id && id !== target.id && !below(id, target.id) && parentOf.get(id) !== target.id
@@ -798,6 +876,13 @@ function RoleChart({
           document.querySelectorAll('.oc-card.is-drop').forEach((x) => x.classList.remove('is-drop'))
         }}
         onDragOver={(e) => {
+          if (pdrag.current) {
+            if (!canPersonDrop(r)) return
+            e.preventDefault()
+            e.dataTransfer.dropEffect = 'move'
+            e.currentTarget.classList.add('is-drop')
+            return
+          }
           if (!canDrop(r)) return
           e.preventDefault()
           e.dataTransfer.dropEffect = 'move'
@@ -809,6 +894,14 @@ function RoleChart({
         onDrop={(e) => {
           e.preventDefault()
           e.currentTarget.classList.remove('is-drop')
+          const pd = pdrag.current
+          if (pd) {
+            const to = teamOf(r)
+            const okP = canPersonDrop(r)
+            pdrag.current = null
+            if (okP && to) onPersonDrop?.(pd.m, pd.from, to)
+            return
+          }
           const id = drag.current
           const ok = canDrop(r)
           drag.current = null
@@ -833,7 +926,31 @@ function RoleChart({
             [...list]
               .sort((a, b) => Number(leadHere(b, r)) - Number(leadHere(a, r)))
               .map((m) => (
-                <button key={m.id} type="button" className={`oc-person${m.status === 'disabled' ? ' is-off' : ''}`} onClick={() => onPerson(m)} title={[m.phone, m.email].filter(Boolean).join(' · ')}>
+                <button
+                  key={m.id}
+                  type="button"
+                  className={`oc-person${m.status === 'disabled' ? ' is-off' : ''}`}
+                  onClick={() => onPerson(m)}
+                  title={[m.phone, m.email].filter(Boolean).join(' · ') + (canManage && onPersonDrop && teamOf(r) ? ' · drag onto another team to move or add them there' : '')}
+                  draggable={canManage && !!onPersonDrop && !!teamOf(r)}
+                  onDragStart={(e) => {
+                    // the person, not the team card around it
+                    e.stopPropagation()
+                    const from = teamOf(r)
+                    if (!from) return e.preventDefault()
+                    e.dataTransfer.effectAllowed = 'move'
+                    e.dataTransfer.setData('text/plain', m.id)
+                    pdrag.current = { m, from }
+                    const el = e.currentTarget
+                    window.setTimeout(() => el.classList.add('is-dragging'), 0)
+                  }}
+                  onDragEnd={(e) => {
+                    e.stopPropagation()
+                    pdrag.current = null
+                    e.currentTarget.classList.remove('is-dragging')
+                    document.querySelectorAll('.oc-card.is-drop').forEach((x) => x.classList.remove('is-drop'))
+                  }}
+                >
                   <Avatar name={m.name} size={22} />
                   <span>{m.name}</span>
                   {leadHere(m, r) && <span className="badge badge-brand oc-lead">Lead</span>}

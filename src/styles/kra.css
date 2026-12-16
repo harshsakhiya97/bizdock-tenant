@@ -152,7 +152,7 @@ html[data-theme='manifest'] .sidebar .count-pill.is-alert { background: #e8574a;
 .oc-wrap.is-panning { cursor: grabbing; user-select: none; }
 .oc-wrap .oc-card { cursor: default; }
 .oc-wrap .oc-card[draggable='true'] { cursor: grab; }
-.oc-card.is-dragging { opacity: .45; }
+.oc-card.is-dragging, .oc-person.is-dragging { opacity: .45; }
 .oc-card.is-drop { outline: 2px dashed var(--brand); outline-offset: 3px; }
 
 /* KRAs panel: Member / Lead tabs between the heading and the table */
