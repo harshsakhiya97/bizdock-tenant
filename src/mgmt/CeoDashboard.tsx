@@ -25,7 +25,8 @@ type Rev = {
   by: Partial<Record<Dim, Row[]>>
 }
 type Pair = { from: number; yes: number; no: number; revenue: number; median_days?: number | null }
-type Ups = { pairs: Record<string, Pair> }
+type Ups = { pairs: Record<string, Pair>; steps?: Record<string, { people: number; revenue: number }> }
+type Top = Record<'coach' | 'osp', { people: number; yes: number }>
 type Mem = { all: number; active: number; soon: number; expired: number; renewed: number }
 
 const STEP: Record<string, string> = {
@@ -38,10 +39,42 @@ const STEP: Record<string, string> = {
   diamond: 'Diamond Membership',
 }
 /** the ladders as a chain of steps (the last pair branches off the chain) */
-const FUNNELS: { title: string; chain: string[]; extra?: string[]; color: string }[] = [
-  { title: 'Coach funnel', chain: ['bootcamp', 'coach', 'master', 'mcc_life'], extra: ['coach>pcc_life'], color: '#7c3aed' },
-  { title: 'Parenting funnel', chain: ['vip', 'diamond', 'master'], color: '#0891b2' },
+const FUNNELS: { title: string; top: 'coach' | 'osp'; topLabel: string; chain: string[]; extra?: string[]; color: string }[] = [
+  { title: 'Coach funnel', top: 'coach', topLabel: 'Coach webinar', chain: ['bootcamp', 'coach', 'master', 'mcc_life'], extra: ['coach>pcc_life'], color: '#7c3aed' },
+  { title: 'Parenting funnel', top: 'osp', topLabel: 'Parenting webinar (OSP)', chain: ['vip', 'diamond', 'master'], color: '#0891b2' },
 ]
+/** the price of each step, as said in the requirements meeting */
+const PRICE: Record<string, string> = {
+  bootcamp: '₹3,000 + GST',
+  coach: '₹50,000 + GST',
+  master: '₹2,00,000 + GST',
+  mcc_life: '₹50,000',
+  pcc_life: '₹30,000',
+  vip: '₹4,000 + GST',
+  diamond: '₹30,000',
+}
+
+/** the arrow between two funnel steps: how many went on, in %, how long it took, and who hasn't yet */
+function FunnelLink({ pctV, text, days, notYet, onNotYet, onYes }: { pctV: number; text: ReactNode; days?: number | null; notYet?: number; onNotYet?: () => void; onYes?: () => void }) {
+  const tone = pctV >= 20 ? 'good' : pctV >= 5 ? 'warn' : 'bad'
+  return (
+    <div className="cf-link">
+      <span className="cf-line" aria-hidden />
+      <button type="button" className={`cf-pct is-${tone}`} onClick={onYes} disabled={!onYes}>
+        <ArrowDownRight size={13} style={{ transform: 'rotate(45deg)' }} /> {pctV}%
+      </button>
+      <span className="cf-link-text">
+        {text}
+        {days != null && days > 0 && <em> · usually {n(days)} days</em>}
+      </span>
+      {notYet != null && notYet > 0 && (
+        <button type="button" className="cf-notyet" onClick={onNotYet}>
+          {n(notYet)} not yet <ChevronRight size={13} />
+        </button>
+      )}
+    </div>
+  )
+}
 const MEMBERSHIPS: { key: string; label: string; color: string }[] = [
   { key: 'diamond', label: 'Diamond Membership', color: '#0891b2' },
   { key: 'vip', label: 'Happy Parenting VIP', color: '#db2777' },
@@ -232,6 +265,7 @@ export function CeoDashboard({ toggle }: { toggle?: ReactNode }) {
   const rev = useRpc<Rev>('rev_report', { p_from: range.from, p_to: range.to }, [range.from, range.to])
   const ups = useRpc<Ups>('pk_upgrades', {}, [])
   const mem = useRpc<Record<string, Mem>>('pk_expiry', {}, [])
+  const top_ = useRpc<Top>('pk_funnel_top', {}, []).data
   const people = usePeople()
 
   const r = rev.data
@@ -498,43 +532,72 @@ export function CeoDashboard({ toggle }: { toggle?: ReactNode }) {
             </Card>
           </div>
 
-          {/* funnels */}
-          <Card i={5} title="Course funnels" hint="How many moved to the next step. Click a step or a % for the people." action={<button type="button" className="link-btn small" onClick={() => navigate('/mgmt/upgrades')}>Upgrades report <ChevronRight size={13} /></button>}>
+          {/* funnels: the two ladders the business runs on, top to bottom */}
+          <Card
+            i={5}
+            title="Course funnels"
+            hint="Each box: everyone who bought that step. Between boxes: of the box above, how many bought the next step."
+            action={<button type="button" className="link-btn small" onClick={() => navigate('/mgmt/upgrades')}>Upgrades report <ChevronRight size={13} /></button>}
+          >
             {!ups.data ? (
               <div className="muted small">{ups.error ?? 'Loading…'}</div>
             ) : (
-              <div className="cd-funnels">
-                {FUNNELS.map((f) => (
-                  <div key={f.title} className="cd-funnel" style={{ ['--c' as string]: f.color }}>
-                    <div className="cd-funnel-title">{f.title}</div>
-                    <div className="cd-chain">
+              <div className="cf-wrap">
+                {FUNNELS.map((f) => {
+                  const total = f.chain.reduce((t, s) => t + Number(ups.data?.steps?.[s]?.revenue ?? 0), 0)
+                  const w = top_?.[f.top]
+                  return (
+                    <div key={f.title} className="cf" style={{ ['--c' as string]: f.color }}>
+                      <div className="cf-head">
+                        <span className="cf-title">{f.title}</span>
+                        <span className="cf-total">{rs(total)} earned</span>
+                      </div>
+                      {/* the free webinar on top */}
+                      <div className="cf-stage cf-free" style={{ ['--w' as string]: '100%' }}>
+                        <div className="cf-stage-body">
+                          <span className="cf-name">{f.topLabel}</span>
+                          <span className="cf-price">Free</span>
+                        </div>
+                        <b className="cf-num">{w ? n(w.people) : '…'}</b>
+                        <span className="cf-sub">registered</span>
+                      </div>
+                      {w && <FunnelLink pctV={pct(w.yes, w.people)} text={<>{n(w.yes)} of them bought {STEP[f.chain[0]]}</>} />}
                       {f.chain.map((s, i) => {
-                        const k = i ? `${f.chain[i - 1]}>${s}` : `${s}>${f.chain[1]}`
-                        const count = i ? up(k).yes : up(k).from
+                        const st = ups.data?.steps?.[s] ?? { people: 0, revenue: 0 }
+                        const next = f.chain[i + 1]
+                        const k = next ? `${s}>${next}` : null
+                        const x = k ? up(k) : null
                         return (
-                          <div key={s} className="cd-chain-part">
-                            {i > 0 && (
-                              <button type="button" className="cd-arrow" onClick={() => openUp(k, 'no')} title={`${n(up(k).no)} not yet: click for them`}>
-                                <span>{pct(up(k).yes, up(k).from)}%</span>
-                                <ArrowRight size={16} />
-                                {up(k).median_days != null && <em>~{n(up(k).median_days)} days</em>}
-                              </button>
-                            )}
-                            <button type="button" className="cd-step" onClick={() => openUp(k, i ? 'yes' : 'from')} style={{ ['--w' as string]: `${Math.max(100 - i * 14, 52)}%` }}>
-                              <b>{n(count)}</b>
-                              <span>{STEP[s]}</span>
+                          <div key={s} className="cf-block">
+                            <button type="button" className="cf-stage" style={{ ['--w' as string]: `${92 - i * 11}%`, animationDelay: `${(i + 1) * 120}ms` }} onClick={() => k ? openUp(k, 'from') : openUp(`${f.chain[i - 1]}>${s}`, 'yes')}>
+                              <div className="cf-stage-body">
+                                <span className="cf-name">{STEP[s]}</span>
+                                <span className="cf-price">{PRICE[s]}</span>
+                              </div>
+                              <b className="cf-num">{n(st.people)}</b>
+                              <span className="cf-sub">{rs(st.revenue)}</span>
                             </button>
+                            {k && x && (
+                              <FunnelLink
+                                pctV={pct(x.yes, x.from)}
+                                text={<>{n(x.yes)} of {n(x.from)} went on to {STEP[next!]}</>}
+                                days={x.median_days}
+                                notYet={x.no}
+                                onNotYet={() => openUp(k, 'no')}
+                                onYes={() => openUp(k, 'yes')}
+                              />
+                            )}
                           </div>
                         )
                       })}
+                      {f.extra?.map((k) => (
+                        <div key={k} className="cf-branch">
+                          Side step: {upName(k)[0]} <ArrowRight size={13} /> {upName(k)[1]} ({PRICE[k.split('>')[1]]}): <b className="mg-num" onClick={() => openUp(k, 'yes')}>{n(up(k).yes)}</b> of {n(up(k).from)} ({pct(up(k).yes, up(k).from)}%)
+                        </div>
+                      ))}
                     </div>
-                    {f.extra?.map((k) => (
-                      <div key={k} className="cd-branch">
-                        {upName(k)[0]} <ArrowRight size={13} /> {upName(k)[1]}: <b className="mg-num" onClick={() => openUp(k, 'yes')}>{n(up(k).yes)}</b> of {n(up(k).from)} ({pct(up(k).yes, up(k).from)}%)
-                      </div>
-                    ))}
-                  </div>
-                ))}
+                  )
+                })}
               </div>
             )}
           </Card>
