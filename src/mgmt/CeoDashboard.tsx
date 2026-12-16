@@ -1,10 +1,10 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router'
-import { ArrowRight, ChevronRight } from 'lucide-react'
+import { ArrowDownRight, ArrowRight, ArrowUpRight, BadgeIndianRupee, CalendarDays, ChevronRight, Crown, Hourglass, Landmark, Receipt, Sparkles, TrendingUp, Users, type LucideIcon } from 'lucide-react'
 import { PageHead } from '@/components/ui'
 import { DateRangePicker, isoDay, presetRange, type Range } from '@/components/DateRange'
-import { Bars, C, change, longDay, monthName, n, PALETTE, pct, pk, rs, ShareBar, Story, usePeople, useRpc, type Point } from './parts'
-import { CeoActions, CeoBlock, CeoHead, CeoTiles, vsWords, type Action, type Health } from './ceo'
+import { Bars, change, longDay, monthName, n, pct, pk, rs, rsShort, usePeople, useRpc } from './parts'
+import { vsWords, type Health } from './ceo'
 
 /** Dashboard → New (CEO view): the whole business on one screen, from the requirements meeting:
  *  sales for the dates picked (Yesterday / This week / This month / This year / any dates), where the money came from
@@ -29,7 +29,6 @@ type Ups = { pairs: Record<string, Pair> }
 type Mem = { all: number; active: number; soon: number; expired: number; renewed: number }
 
 const STEP: Record<string, string> = {
-  webinar: 'Free webinar',
   bootcamp: '3 Days Bootcamp',
   coach: 'Coach Certification',
   master: 'Master Coach',
@@ -38,22 +37,24 @@ const STEP: Record<string, string> = {
   vip: 'Happy Parenting VIP',
   diamond: 'Diamond Membership',
 }
-const FUNNELS: { title: string; pairs: string[] }[] = [
-  { title: 'Coach funnel', pairs: ['bootcamp>coach', 'coach>master', 'master>mcc_life', 'coach>pcc_life'] },
-  { title: 'Parenting funnel', pairs: ['vip>diamond', 'diamond>master'] },
+/** the ladders as a chain of steps (the last pair branches off the chain) */
+const FUNNELS: { title: string; chain: string[]; extra?: string[]; color: string }[] = [
+  { title: 'Coach funnel', chain: ['bootcamp', 'coach', 'master', 'mcc_life'], extra: ['coach>pcc_life'], color: '#7c3aed' },
+  { title: 'Parenting funnel', chain: ['vip', 'diamond', 'master'], color: '#0891b2' },
 ]
-const MEMBERSHIPS: { key: string; label: string }[] = [
-  { key: 'diamond', label: 'Diamond Membership' },
-  { key: 'vip', label: 'Happy Parenting VIP' },
-  { key: 'coach', label: 'Coach Certification' },
-  { key: 'master', label: 'Master Coach' },
-  { key: 'ashtlaxmi', label: 'AshtLaxmi (monthly)' },
+const MEMBERSHIPS: { key: string; label: string; color: string }[] = [
+  { key: 'diamond', label: 'Diamond Membership', color: '#0891b2' },
+  { key: 'vip', label: 'Happy Parenting VIP', color: '#db2777' },
+  { key: 'coach', label: 'Coach Certification', color: '#7c3aed' },
+  { key: 'master', label: 'Master Coach', color: '#f59e0b' },
+  { key: 'ashtlaxmi', label: 'AshtLaxmi (monthly)', color: '#16a34a' },
 ]
 const BREAKUPS: { key: Dim; title: string; empty: string }[] = [
-  { key: 'source', title: 'By source', empty: 'Not set' },
-  { key: 'team', title: 'By team member', empty: 'Not assigned' },
-  { key: 'city', title: 'By city', empty: 'Not set' },
-  { key: 'state', title: 'By state', empty: 'Not set' },
+  { key: 'product', title: 'Course', empty: '' },
+  { key: 'source', title: 'Source', empty: 'Not set' },
+  { key: 'team', title: 'Team member', empty: 'Not assigned' },
+  { key: 'city', title: 'City', empty: 'Not set' },
+  { key: 'state', title: 'State', empty: 'Not set' },
 ]
 const REPORTS: { to: string; label: string }[] = [
   { to: '/mgmt/revenue', label: 'Revenue Report' },
@@ -69,6 +70,7 @@ const REPORTS: { to: string; label: string }[] = [
   { to: '/mgmt/growth', label: 'New vs Repeat' },
   { to: '/mgmt/leads', label: 'Leads to Students' },
 ]
+const COLORS = ['#7c3aed', '#0891b2', '#16a34a', '#f59e0b', '#db2777', '#2563eb', '#94a3b8']
 
 /** the quick picks of the meeting: Yesterday, This week, This month, Last month, This year (financial year) */
 type Pick = 'yesterday' | 'week' | 'month' | 'last_month' | 'fy'
@@ -93,10 +95,140 @@ function pickRange(key: Pick): Range {
 }
 const span = (a: string, b: string) => (a === b ? longDay(a) : `${longDay(a)} to ${longDay(b)}`)
 
+/** a number that counts up from 0 when it appears */
+function Count({ v, money, short }: { v: number; money?: boolean; short?: boolean }) {
+  const [x, setX] = useState(0)
+  useEffect(() => {
+    let raf = 0
+    const t0 = performance.now()
+    const tick = (t: number) => {
+      const k = Math.min((t - t0) / 1000, 1)
+      setX(v * (1 - Math.pow(1 - k, 3)))
+      if (k < 1) raf = requestAnimationFrame(tick)
+    }
+    raf = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(raf)
+  }, [v])
+  const r = Math.round(x)
+  return <>{money ? (short ? rs(r) : `₹${r.toLocaleString('en-IN')}`) : n(r)}</>
+}
+
+/** the change in %, as a pill */
+function Delta({ d, light }: { d: number | null | undefined; light?: boolean }) {
+  if (d == null) return null
+  const Icon = d > 0 ? ArrowUpRight : d < 0 ? ArrowDownRight : ArrowRight
+  return (
+    <span className={`cd-delta ${d > 0 ? 'is-up' : d < 0 ? 'is-down' : ''}${light ? ' is-light' : ''}`}>
+      <Icon size={13} /> {d > 0 ? '+' : ''}
+      {d}%
+    </span>
+  )
+}
+
+/** the last 12 months as a soft area line (for the hero) */
+function Spark({ values }: { values: number[] }) {
+  if (values.length < 2) return null
+  const w = 300
+  const h = 90
+  const max = Math.max(1, ...values)
+  const pts = values.map((v, i) => [(i / (values.length - 1)) * w, h - 6 - (v / max) * (h - 16)] as const)
+  const line = pts.map((p, i) => `${i ? 'L' : 'M'}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(' ')
+  const last = pts[pts.length - 1]
+  return (
+    <svg className="cd-spark" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" aria-hidden>
+      <defs>
+        <linearGradient id="cd-spark-fill" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#fff" stopOpacity=".45" />
+          <stop offset="100%" stopColor="#fff" stopOpacity="0" />
+        </linearGradient>
+      </defs>
+      <path d={`${line} L${w},${h} L0,${h} Z`} fill="url(#cd-spark-fill)" />
+      <path d={line} fill="none" stroke="#fff" strokeWidth="2.2" strokeLinejoin="round" strokeLinecap="round" className="cd-spark-line" />
+      <circle cx={last[0]} cy={last[1]} r="4.5" fill="#fff" className="cd-spark-dot" />
+    </svg>
+  )
+}
+
+/** a donut with the total in the middle; slices click through */
+function Donut({ parts, total, label }: { parts: { name: string; value: number; color: string; onClick?: () => void }[]; total: number; label: string }) {
+  const r = 70
+  const c = 2 * Math.PI * r
+  let off = 0
+  return (
+    <div className="cd-donut">
+      <svg viewBox="0 0 180 180">
+        <circle cx="90" cy="90" r={r} fill="none" stroke="var(--line)" strokeWidth="22" />
+        {parts.map((p, i) => {
+          const len = total ? (p.value / total) * c : 0
+          const el = (
+            <circle
+              key={p.name}
+              cx="90"
+              cy="90"
+              r={r}
+              fill="none"
+              stroke={p.color}
+              strokeWidth="22"
+              strokeDasharray={`${Math.max(len - 2, 0)} ${c}`}
+              strokeDashoffset={-off}
+              transform="rotate(-90 90 90)"
+              className={p.onClick ? 'is-clickable' : undefined}
+              onClick={p.onClick}
+              style={{ animationDelay: `${i * 90}ms` }}
+            >
+              <title>{`${p.name}: ${rs(p.value)} (${pct(p.value, total)}%)`}</title>
+            </circle>
+          )
+          off += len
+          return el
+        })}
+      </svg>
+      <div className="cd-donut-mid">
+        <b>{rs(total)}</b>
+        <span>{label}</span>
+      </div>
+    </div>
+  )
+}
+
+/** a white card with a coloured icon */
+function Tile({ icon: Icon, color, label, value, delta, sub, onClick, i }: { icon: LucideIcon; color: string; label: string; value: ReactNode; delta?: number | null; sub?: ReactNode; onClick?: () => void; i: number }) {
+  return (
+    <div className={`cd-tile${onClick ? ' is-clickable' : ''}`} style={{ ['--c' as string]: color, animationDelay: `${i * 60}ms` }} onClick={onClick} role={onClick ? 'button' : undefined}>
+      <div className="cd-tile-top">
+        <span className="cd-tile-icon">
+          <Icon size={18} />
+        </span>
+        <Delta d={delta} />
+      </div>
+      <div className="cd-tile-value">{value}</div>
+      <div className="cd-tile-label">{label}</div>
+      {sub && <div className="cd-tile-sub">{sub}</div>}
+    </div>
+  )
+}
+
+/** a card section with a title */
+function Card({ title, hint, children, action, i = 0, className }: { title: ReactNode; hint?: ReactNode; children: ReactNode; action?: ReactNode; i?: number; className?: string }) {
+  return (
+    <section className={`cd-card${className ? ` ${className}` : ''}`} style={{ animationDelay: `${i * 70}ms` }}>
+      <div className="cd-card-head">
+        <div>
+          <h3>{title}</h3>
+          {hint && <div className="cd-card-hint">{hint}</div>}
+        </div>
+        {action}
+      </div>
+      {children}
+    </section>
+  )
+}
+
 export function CeoDashboard({ toggle }: { toggle?: ReactNode }) {
   const navigate = useNavigate()
   const [range, setRange] = useState<Range>(() => presetRange('thisMonth'))
   const [pick, setPick] = useState<Pick | null>('month')
+  const [dim, setDim] = useState<Dim>('product')
   const rev = useRpc<Rev>('rev_report', { p_from: range.from, p_to: range.to }, [range.from, range.to])
   const ups = useRpc<Ups>('pk_upgrades', {}, [])
   const mem = useRpc<Record<string, Mem>>('pk_expiry', {}, [])
@@ -109,8 +241,8 @@ export function CeoDashboard({ toggle }: { toggle?: ReactNode }) {
   const before = r ? `the ${r.days === 1 ? 'day' : `${n(r.days)} days`} before (${rs(prev?.amount ?? 0)})` : ''
 
   /** the payments behind a number */
-  const pay = (title: string, dim: string, key: string | null = null, from = range.from, to = range.to) =>
-    people.open({ title, fn: 'rev_report_people_fast', args: { p_from: from, p_to: to, p_dim: dim, p_key: key }, dateLabel: 'Paid on' })
+  const pay = (title: string, dm: string, key: string | null = null, from = range.from, to = range.to) =>
+    people.open({ title, fn: 'rev_report_people_fast', args: { p_from: from, p_to: to, p_dim: dm, p_key: key }, dateLabel: 'Paid on' })
   const up = (k: string): Pair => ups.data?.pairs[k] ?? { from: 0, yes: 0, no: 0, revenue: 0 }
   const upName = (k: string) => k.split('>').map((s) => STEP[s] ?? s)
   const openUp = (k: string, seg: 'from' | 'yes' | 'no') => {
@@ -130,17 +262,17 @@ export function CeoDashboard({ toggle }: { toggle?: ReactNode }) {
   const top = products[0]
 
   /** AI insights: what the numbers say, in plain sentences */
-  const points = useMemo<Point[]>(() => {
+  const points = useMemo<{ tone: 'good' | 'bad' | 'info' | 'warn'; text: ReactNode }[]>(() => {
     if (!r || !cur || !prev) return []
-    const out: Point[] = []
+    const out: { tone: 'good' | 'bad' | 'info' | 'warn'; text: ReactNode }[] = []
     const q = r.quick
     if (q.month || q.last_month) {
       const dm = change(q.month, q.last_month)
       out.push({ tone: dm >= 0 ? 'good' : 'bad', text: <>This month so far: <b>{rs(q.month)}</b>, {vsWords(dm, `the whole of last month (${rs(q.last_month)})`)}.</> })
     }
-    out.push({ tone: 'info', text: <>This week: <b>{rs(q.week)}</b>. Yesterday: <b>{rs(q.yesterday)}</b>. Today so far: <b>{rs(q.today)}</b>.</> })
+    out.push({ tone: 'info', text: <>This week <b>{rs(q.week)}</b>, yesterday <b>{rs(q.yesterday)}</b>, today so far <b>{rs(q.today)}</b>.</> })
     if (cur.new_buyers)
-      out.push({ tone: 'info', text: <><b className="mg-num" onClick={() => pay('New buyers: their first payment ever', 'new')}>{n(cur.new_buyers)}</b> people paid for the first time ({pct(cur.new_buyers, cur.buyers)}% of buyers), bringing {rs(cur.new_amount ?? 0)}.</> })
+      out.push({ tone: 'good', text: <><b className="mg-num" onClick={() => pay('New buyers: their first payment ever', 'new')}>{n(cur.new_buyers)}</b> people paid for the first time ({pct(cur.new_buyers, cur.buyers)}% of buyers), bringing {rs(cur.new_amount ?? 0)}.</> })
     if (top) out.push({ tone: 'info', text: <><b className="mg-num" onClick={() => pay(top.name, 'product', top.name)}>{top.name}</b> brought the most: {rs(top.amount)} ({pct(top.amount, cur.amount)}%).</> })
     const soon = MEMBERSHIPS.reduce((t, x) => t + m(x.key).soon, 0)
     if (soon) out.push({ tone: 'warn', text: <>{n(soon)} memberships end soon. Remind them before they lapse.</> })
@@ -149,26 +281,26 @@ export function CeoDashboard({ toggle }: { toggle?: ReactNode }) {
   }, [r, mem.data])
 
   /** what to do now: the people to call, from the funnels and the memberships */
-  const actions: Action[] = [
-    ...MEMBERSHIPS.map((x) => ({ text: <>{x.label} {m(x.key).soon === 1 ? 'membership ends' : 'memberships end'} soon. Remind them to renew.</>, count: m(x.key).soon, go: () => openMem(x.key, 'soon'), tone: 'warn' as Health })),
-    ...MEMBERSHIPS.map((x) => ({ text: <>{x.label}: ended and did not renew. Call them back.</>, count: m(x.key).expired, go: () => openMem(x.key, 'expired'), tone: 'bad' as Health })),
-    ...['bootcamp>coach', 'vip>diamond'].map((k) => ({ text: <>did {upName(k)[0]} but not {upName(k)[1]} yet. Offer it.</>, count: up(k).no, go: () => openUp(k, 'no'), tone: 'warn' as Health })),
+  const actions = [
+    ...MEMBERSHIPS.map((x) => ({ text: `${x.label}: ending soon. Remind them to renew.`, count: m(x.key).soon, go: () => openMem(x.key, 'soon'), tone: 'warn' })),
+    ...MEMBERSHIPS.map((x) => ({ text: `${x.label}: ended, did not renew. Call them back.`, count: m(x.key).expired, go: () => openMem(x.key, 'expired'), tone: 'bad' })),
+    ...['bootcamp>coach', 'vip>diamond'].map((k) => ({ text: `Did ${upName(k)[0]}, not ${upName(k)[1]} yet. Offer it.`, count: up(k).no, go: () => openUp(k, 'no'), tone: 'info' })),
   ]
     .filter((a) => a.count > 0)
     .sort((a, b) => b.count - a.count)
     .slice(0, 6)
 
-  const shareOf = (rows: Row[], dim: Dim) => {
-    const sorted = [...rows].filter((x) => x.amount > 0).sort((a, b) => b.amount - a.amount)
-    const main = sorted.slice(0, 6).map((x, i) => ({ name: x.name, value: Number(x.amount), color: PALETTE[i % PALETTE.length], onClick: () => pay(x.name, dim, x.name) }))
-    const rest = sorted.slice(6).reduce((t, x) => t + Number(x.amount), 0)
-    return rest ? [...main, { name: 'Others', value: rest, color: '#94a3b8' }] : main
-  }
-  const filledBreakups = r ? BREAKUPS.filter((b) => (r.by[b.key] ?? []).some((x) => x.name !== b.empty && x.amount > 0)) : []
-  const emptyBreakups = r ? BREAKUPS.filter((b) => !filledBreakups.includes(b)) : []
+  const filled = r ? BREAKUPS.filter((b) => (r.by[b.key] ?? []).some((x) => x.name !== b.empty && x.amount > 0)) : []
+  const shown = filled.some((b) => b.key === dim) ? dim : 'product'
+  const rows = [...(r?.by[shown] ?? [])].filter((x) => x.amount > 0).sort((a, b) => b.amount - a.amount)
+  const slices = [
+    ...rows.slice(0, 6).map((x, i) => ({ name: x.name, value: Number(x.amount), color: COLORS[i], onClick: () => pay(x.name, shown, x.name), prev: Number(x.prev) })),
+    ...(rows.length > 6 ? [{ name: 'Others', value: rows.slice(6).reduce((t, x) => t + Number(x.amount), 0), color: COLORS[6], onClick: undefined, prev: 0 }] : []),
+  ]
+  const sliceTotal = slices.reduce((t, x) => t + x.value, 0)
 
   return (
-    <>
+    <div className="cd">
       <PageHead
         title="Dashboard"
         subtitle="CEO view: the business on one screen. Click any number for the people behind it."
@@ -185,12 +317,12 @@ export function CeoDashboard({ toggle }: { toggle?: ReactNode }) {
           </>
         }
       />
-      <div className="mg-chips" style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 14 }}>
+      <div className="cd-picks">
         {PICKS.map((p) => (
           <button
             key={p.key}
             type="button"
-            className={pick === p.key ? 'btn btn-primary btn-sm' : 'btn btn-outline btn-sm'}
+            className={pick === p.key ? 'is-on' : undefined}
             onClick={() => {
               setPick(p.key)
               setRange(pickRange(p.key))
@@ -202,168 +334,244 @@ export function CeoDashboard({ toggle }: { toggle?: ReactNode }) {
       </div>
       {rev.error && <div className="alert alert-error small">{rev.error}</div>}
       {!r || !cur ? (
-        !rev.error && <div className="card empty">Loading…</div>
+        !rev.error && (
+          <div className="cd-hero cd-skeleton">
+            <div className="cd-hero-eyebrow">Loading the numbers…</div>
+          </div>
+        )
       ) : (
         <>
-          <CeoHead
-            eyebrow={`Sales · ${span(r.from, r.to)}`}
-            sentence={
-              <>
-                <b>{rs(cur.amount)}</b> came in from {n(cur.buyers)} buyers, {vsWords(d, before)}.
-              </>
-            }
-            health={health}
-            why={cur.gst ? `${rs(cur.gst)} of it is GST, so ${rs(cur.amount - cur.gst)} before GST.` : `${n(cur.payments)} payments.`}
-          />
-
-          <CeoTiles
-            tiles={[
-              { label: 'Revenue', value: rs(cur.amount), delta: d, sub: `vs ${rs(prev?.amount ?? 0)} before`, onClick: () => navigate('/mgmt/revenue') },
-              { label: 'Buyers', value: n(cur.buyers), delta: prev ? change(cur.buyers, prev.buyers) : null, sub: `${n(cur.new_buyers)} new`, onClick: () => pay('All payments received', 'all') },
-              { label: 'Average sale', value: rs(cur.payments ? Math.round(cur.amount / cur.payments) : 0), sub: `${n(cur.payments)} payments` },
-              { label: 'Today', value: rs(r.quick.today), sub: `Yesterday ${rs(r.quick.yesterday)}` },
-              { label: 'This month', value: rs(r.quick.month), delta: change(r.quick.month, r.quick.last_month), sub: `Last month ${rs(r.quick.last_month)}` },
-              { label: 'This financial year', value: rs(r.quick.fy), sub: `since ${longDay(r.quick.fy_from)}` },
-            ]}
-          />
-
-          {points.length > 0 && (
-            <div style={{ marginTop: 16 }}>
-              <Story title="What stands out" points={points} />
+          {/* hero: the answer in one look */}
+          <section className={`cd-hero cd-${health}`} key={`${r.from}-${r.to}`}>
+            <div className="cd-hero-glow" aria-hidden />
+            <div className="cd-hero-main">
+              <div className="cd-hero-eyebrow">
+                <Sparkles size={14} /> Sales · {span(r.from, r.to)}
+              </div>
+              <div className="cd-hero-number" onClick={() => pay('All payments received', 'all')} role="button" title="See the payments">
+                <Count v={Number(cur.amount)} money />
+              </div>
+              <div className="cd-hero-line">
+                <Delta d={d} light /> from <b>{n(cur.buyers)}</b> buyers, {vsWords(d, before)}.
+              </div>
+              <div className="cd-hero-chips">
+                <span>
+                  <i className={`cd-dot cd-dot-${health}`} /> {health === 'good' ? 'Going well' : health === 'warn' ? 'Needs attention' : 'Needs action now'}
+                </span>
+                {cur.gst > 0 && <span>GST {rs(cur.gst)} · {rs(cur.amount - cur.gst)} before GST</span>}
+                <span>{n(cur.payments)} payments</span>
+              </div>
             </div>
-          )}
+            <div className="cd-hero-side">
+              <div className="cd-hero-side-label">Last 12 months</div>
+              <Spark values={r.months.map((x) => Number(x.amount))} />
+              <div className="cd-hero-side-foot">
+                <span>{r.months[0] ? monthName(r.months[0].m) : ''}</span>
+                <b>{rs(r.quick.fy)} this financial year</b>
+                <span>{r.months.length ? monthName(r.months[r.months.length - 1].m) : ''}</span>
+              </div>
+            </div>
+          </section>
 
-          <CeoBlock title="What to do now">
-            <CeoActions actions={actions} />
-          </CeoBlock>
+          {/* the big numbers */}
+          <div className="cd-tiles">
+            <Tile i={0} icon={BadgeIndianRupee} color="#7c3aed" label="Revenue" value={<Count v={Number(cur.amount)} money short />} delta={d} sub={`vs ${rs(prev?.amount ?? 0)} before`} onClick={() => navigate('/mgmt/revenue')} />
+            <Tile i={1} icon={Users} color="#0891b2" label="Buyers" value={<Count v={Number(cur.buyers)} />} delta={prev ? change(cur.buyers, prev.buyers) : null} sub={`${n(cur.new_buyers)} paid for the first time`} onClick={() => pay('All payments received', 'all')} />
+            <Tile i={2} icon={Receipt} color="#16a34a" label="Average sale" value={<Count v={cur.payments ? Math.round(cur.amount / cur.payments) : 0} money />} sub={`${n(cur.payments)} payments`} />
+            <Tile i={3} icon={CalendarDays} color="#f59e0b" label="Today" value={<Count v={Number(r.quick.today)} money short />} sub={`Yesterday ${rs(r.quick.yesterday)}`} />
+            <Tile i={4} icon={TrendingUp} color="#db2777" label="This month" value={<Count v={Number(r.quick.month)} money short />} delta={change(r.quick.month, r.quick.last_month)} sub={`Last month ${rs(r.quick.last_month)}`} />
+            <Tile i={5} icon={Landmark} color="#2563eb" label="This financial year" value={<Count v={Number(r.quick.fy)} money short />} sub={`since ${longDay(r.quick.fy_from)}`} />
+          </div>
 
-          <CeoBlock title="Where the money came from">
-            {products.length ? <ShareBar money parts={shareOf(products, 'product')} /> : <div className="muted small">No sales in these dates.</div>}
-            {filledBreakups.map((b) => (
-              <div key={b.key} style={{ marginTop: 16 }}>
-                <div className="muted small" style={{ marginBottom: 6 }}>
-                  {b.title}
+          <div className="cd-grid cd-grid-2">
+            {/* AI insights */}
+            <Card i={1} title={<><Sparkles size={16} className="cd-ai-icon" /> What stands out</>} hint="AI insights from these numbers" className="cd-ai">
+              <ul className="cd-points">
+                {points.map((p, i) => (
+                  <li key={i} className={`is-${p.tone}`} style={{ animationDelay: `${200 + i * 90}ms` }}>
+                    <i />
+                    <span>{p.text}</span>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+
+            {/* what to do */}
+            <Card i={2} title="What to do now" hint="The people to call today. Click for the list.">
+              {actions.length ? (
+                <div className="cd-actions">
+                  {actions.map((a, i) => (
+                    <button key={i} type="button" className={`cd-action is-${a.tone}`} onClick={a.go} style={{ animationDelay: `${250 + i * 70}ms` }}>
+                      <b>{n(a.count)}</b>
+                      <span>{a.text}</span>
+                      <ChevronRight size={16} />
+                    </button>
+                  ))}
                 </div>
-                <ShareBar money parts={shareOf(r.by[b.key] ?? [], b.key)} />
-              </div>
-            ))}
-            {emptyBreakups.length > 0 && cur.amount > 0 && (
-              <div className="muted small" style={{ marginTop: 12 }}>
-                {emptyBreakups.map((b) => b.title.replace('By ', '')).join(', ')}: not filled on these buyers&apos; leads yet, so no breakup.
-              </div>
-            )}
-          </CeoBlock>
+              ) : (
+                <div className="muted small">Nothing urgent right now.</div>
+              )}
+            </Card>
+          </div>
 
-          <CeoBlock title="Revenue, last 12 months">
-            <Bars
-              money
-              bars={r.months.map((x) => {
-                const end = new Date(Number(x.m.slice(0, 4)), Number(x.m.slice(5, 7)), 0)
-                return { label: monthName(x.m), parts: [{ name: 'Revenue', value: Number(x.amount), color: C.violet }], onClick: () => pay(`Payments in ${monthName(x.m)}`, 'all', null, `${x.m}-01`, isoDay(end)) }
-              })}
-            />
-          </CeoBlock>
+          <div className="cd-grid cd-grid-2">
+            {/* where the money came from */}
+            <Card
+              i={3}
+              title="Where the money came from"
+              hint={filled.length < BREAKUPS.length ? `${BREAKUPS.filter((b) => !filled.includes(b)).map((b) => b.title).join(', ')}: not filled on the leads yet` : undefined}
+              action={
+                filled.length > 1 ? (
+                  <div className="cd-seg">
+                    {filled.map((b) => (
+                      <button key={b.key} type="button" className={shown === b.key ? 'is-on' : undefined} onClick={() => setDim(b.key)}>
+                        {b.title}
+                      </button>
+                    ))}
+                  </div>
+                ) : undefined
+              }
+            >
+              {slices.length ? (
+                <div className="cd-split">
+                  <Donut parts={slices} total={sliceTotal} label={span(r.from, r.to)} />
+                  <div className="cd-legend">
+                    {slices.map((s) => (
+                      <div key={s.name} className={`cd-legend-row${s.onClick ? ' is-clickable' : ''}`} onClick={s.onClick}>
+                        <div className="cd-legend-line">
+                          <i style={{ background: s.color }} />
+                          <span title={s.name}>{s.name}</span>
+                          <b>{rs(s.value)}</b>
+                          <em>{pct(s.value, sliceTotal)}%</em>
+                        </div>
+                        <div className="cd-legend-bar">
+                          <i style={{ width: `${Math.max(pct(s.value, slices[0].value), 2)}%`, background: s.color }} />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                <div className="muted small">No sales in these dates.</div>
+              )}
+            </Card>
 
-          <CeoBlock title="Course funnels">
+            {/* memberships */}
+            <Card i={4} title="Memberships right now" hint="Click a number for the people." action={<button type="button" className="link-btn small" onClick={() => navigate('/mgmt/expired')}>Expired & Renewals <ChevronRight size={13} /></button>}>
+              {!mem.data ? (
+                <div className="muted small">{mem.error ?? 'Loading…'}</div>
+              ) : (
+                <div className="cd-mems">
+                  {MEMBERSHIPS.filter((x) => m(x.key).all).map((x) => {
+                    const v = m(x.key)
+                    const live = pct(v.active, v.all)
+                    return (
+                      <div key={x.key} className="cd-mem" style={{ ['--c' as string]: x.color }}>
+                        <div className="cd-ring" style={{ ['--p' as string]: live }} onClick={() => openMem(x.key, 'active')} role="button" title="Active members">
+                          <b>{n(v.active)}</b>
+                        </div>
+                        <div className="cd-mem-body">
+                          <div className="cd-mem-name">{x.label}</div>
+                          <div className="cd-mem-chips">
+                            {v.soon > 0 && (
+                              <button type="button" className="is-warn" onClick={() => openMem(x.key, 'soon')}>
+                                <Hourglass size={12} /> {n(v.soon)} ending soon
+                              </button>
+                            )}
+                            {v.expired > 0 && (
+                              <button type="button" className="is-bad" onClick={() => openMem(x.key, 'expired')}>
+                                {n(v.expired)} not renewed
+                              </button>
+                            )}
+                            {v.renewed > 0 && (
+                              <button type="button" className="is-good" onClick={() => openMem(x.key, 'renewed')}>
+                                {n(v.renewed)} renewed
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              )}
+            </Card>
+          </div>
+
+          {/* funnels */}
+          <Card i={5} title="Course funnels" hint="How many moved to the next step. Click a step or a % for the people." action={<button type="button" className="link-btn small" onClick={() => navigate('/mgmt/upgrades')}>Upgrades report <ChevronRight size={13} /></button>}>
             {!ups.data ? (
               <div className="muted small">{ups.error ?? 'Loading…'}</div>
             ) : (
-              <div style={{ display: 'grid', gap: 18 }}>
+              <div className="cd-funnels">
                 {FUNNELS.map((f) => (
-                  <div key={f.title}>
-                    <div style={{ fontWeight: 700, marginBottom: 8 }}>{f.title}</div>
-                    <div style={{ display: 'grid', gap: 10 }}>
-                      {f.pairs.map((k) => {
-                        const [a, b] = upName(k)
-                        const x = up(k)
-                        if (!x.from) return null
+                  <div key={f.title} className="cd-funnel" style={{ ['--c' as string]: f.color }}>
+                    <div className="cd-funnel-title">{f.title}</div>
+                    <div className="cd-chain">
+                      {f.chain.map((s, i) => {
+                        const k = i ? `${f.chain[i - 1]}>${s}` : `${s}>${f.chain[1]}`
+                        const count = i ? up(k).yes : up(k).from
                         return (
-                          <div key={k}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 6 }} className="small">
-                              <b className="mg-num" onClick={() => openUp(k, 'from')}>
-                                {a} ({n(x.from)})
-                              </b>
-                              <ArrowRight size={14} className="muted" />
-                              <b>{b}</b>
-                              <span className="muted" style={{ marginLeft: 'auto' }}>
-                                {pct(x.yes, x.from)}% went on{x.median_days != null ? ` · usually ${n(x.median_days)} days` : ''}
-                              </span>
-                            </div>
-                            <ShareBar
-                              parts={[
-                                { name: 'Went on', value: x.yes, color: C.good, onClick: x.yes ? () => openUp(k, 'yes') : undefined },
-                                { name: 'Not yet', value: x.no, color: C.amber, onClick: x.no ? () => openUp(k, 'no') : undefined },
-                              ]}
-                            />
+                          <div key={s} className="cd-chain-part">
+                            {i > 0 && (
+                              <button type="button" className="cd-arrow" onClick={() => openUp(k, 'no')} title={`${n(up(k).no)} not yet: click for them`}>
+                                <span>{pct(up(k).yes, up(k).from)}%</span>
+                                <ArrowRight size={16} />
+                                {up(k).median_days != null && <em>~{n(up(k).median_days)} days</em>}
+                              </button>
+                            )}
+                            <button type="button" className="cd-step" onClick={() => openUp(k, i ? 'yes' : 'from')} style={{ ['--w' as string]: `${Math.max(100 - i * 14, 52)}%` }}>
+                              <b>{n(count)}</b>
+                              <span>{STEP[s]}</span>
+                            </button>
                           </div>
                         )
                       })}
                     </div>
+                    {f.extra?.map((k) => (
+                      <div key={k} className="cd-branch">
+                        {upName(k)[0]} <ArrowRight size={13} /> {upName(k)[1]}: <b className="mg-num" onClick={() => openUp(k, 'yes')}>{n(up(k).yes)}</b> of {n(up(k).from)} ({pct(up(k).yes, up(k).from)}%)
+                      </div>
+                    ))}
                   </div>
                 ))}
               </div>
             )}
-          </CeoBlock>
+          </Card>
 
-          <CeoBlock title="Memberships right now">
-            {!mem.data ? (
-              <div className="muted small">{mem.error ?? 'Loading…'}</div>
-            ) : (
-              <div className="table-wrap">
-                <table className="table">
-                  <thead>
-                    <tr>
-                      <th>Membership</th>
-                      <th style={{ textAlign: 'right' }}>Active</th>
-                      <th style={{ textAlign: 'right' }}>Ending soon</th>
-                      <th style={{ textAlign: 'right' }}>Ended, not renewed</th>
-                      <th style={{ textAlign: 'right' }}>Renewed</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {MEMBERSHIPS.filter((x) => m(x.key).all).map((x) => (
-                      <tr key={x.key}>
-                        <td>{x.label}</td>
-                        {(['active', 'soon', 'expired', 'renewed'] as const).map((seg) => (
-                          <td key={seg} style={{ textAlign: 'right' }}>
-                            {m(x.key)[seg] ? (
-                              <b className="mg-num" onClick={() => openMem(x.key, seg)}>
-                                {n(m(x.key)[seg])}
-                              </b>
-                            ) : (
-                              <span className="muted">0</span>
-                            )}
-                          </td>
-                        ))}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+          {/* 12 months */}
+          <Card i={6} title="Revenue, month by month" hint="Click a month for its payments.">
+            <Bars
+              money
+              bars={r.months.map((x) => {
+                const end = new Date(Number(x.m.slice(0, 4)), Number(x.m.slice(5, 7)), 0)
+                return { label: monthName(x.m), tip: `${monthName(x.m)}\n${rsShort(x.amount)}`, parts: [{ name: 'Revenue', value: Number(x.amount), color: '#7c3aed' }], onClick: () => pay(`Payments in ${monthName(x.m)}`, 'all', null, `${x.m}-01`, isoDay(end)) }
+              })}
+            />
+          </Card>
+
+          <div className="cd-grid cd-grid-2">
+            <Card i={7} title="Waiting for data" hint="Shown here as soon as the data comes in.">
+              <div className="cd-wait">
+                <div><Users size={15} /> Team performance and targets: no lead owners or monthly targets yet.</div>
+                <div><Receipt size={15} /> Expenses, balance, GST / TDS (P&amp;L): no expenses recorded yet.</div>
+                <div><Crown size={15} /> Webinar numbers (attended, pitch heard, hot / warm / cold): no attendance data yet.</div>
+                <div><TrendingUp size={15} /> Ads: no ad account connected yet.</div>
               </div>
-            )}
-          </CeoBlock>
-
-          <CeoBlock title="Waiting for data">
-            <div className="muted small" style={{ display: 'grid', gap: 4 }}>
-              <div>Team performance and targets: leads have no owner and members have no monthly target yet.</div>
-              <div>Expenses, balance, GST / TDS (P&amp;L): no expenses are recorded yet.</div>
-              <div>Webinar numbers (attended, pitch heard, hot / warm / cold): no attendance data yet.</div>
-              <div>Ads: no ad account connected yet.</div>
-            </div>
-          </CeoBlock>
-
-          <CeoBlock title="All reports">
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-              {REPORTS.map((x) => (
-                <button key={x.to} type="button" className="btn btn-outline btn-sm" onClick={() => navigate(x.to)}>
-                  {x.label} <ChevronRight size={13} />
-                </button>
-              ))}
-            </div>
-          </CeoBlock>
+            </Card>
+            <Card i={8} title="All reports">
+              <div className="cd-reports">
+                {REPORTS.map((x) => (
+                  <button key={x.to} type="button" onClick={() => navigate(x.to)}>
+                    {x.label} <ChevronRight size={14} />
+                  </button>
+                ))}
+              </div>
+            </Card>
+          </div>
         </>
       )}
       {people.modal}
-    </>
+    </div>
   )
 }
