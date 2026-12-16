@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router'
-import { Check, Copy, RefreshCw } from 'lucide-react'
+import { Check, Copy, Download, RefreshCw } from 'lucide-react'
+import { useAuth } from '@/auth/useAuth'
+import { csvTime, downloadCsv } from '@/lib/csv'
 import { Button } from '@/components/Button'
 import { Paged } from '@/components/ui'
 import { db } from '@/lib/supabase'
@@ -46,7 +48,8 @@ export async function countRegistrations(meetingId: string) {
  * A meeting with Zoom registration ("Needs registration"): who registered on Zoom's form, with their answers
  * (read from Zoom every 5 minutes by the zoom-registrants function). Refresh reads Zoom now.
  */
-export function MeetingRegistrations({ meetingId, onCount }: { meetingId: string; onCount?: (n: number) => void }) {
+export function MeetingRegistrations({ meetingId, onCount, fileName }: { meetingId: string; onCount?: (n: number) => void; fileName?: string }) {
+  const { can } = useAuth()
   const [rows, setRows] = useState<Reg[] | null>(null)
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState<{ ok?: string; error?: string }>({})
@@ -75,6 +78,22 @@ export function MeetingRegistrations({ meetingId, onCount }: { meetingId: string
     return seen
   }, [rows])
 
+  function exportCsv() {
+    if (!rows) return
+    downloadCsv(`${fileName ?? 'meeting'} - registrations.csv`, [
+      ['Registered', 'First name', 'Last name', 'Email', 'Phone', ...questions, 'Joining link'],
+      ...rows.map((r) => [
+        csvTime(r.registered_at),
+        r.first_name,
+        r.last_name,
+        r.email,
+        r.phone,
+        ...questions.map((q) => String((r.answers ?? []).find((a) => (a.title ?? '').trim() === q)?.value ?? '').trim()),
+        r.short_link ?? r.join_url,
+      ]),
+    ])
+  }
+
   async function refresh() {
     setBusy(true)
     setMsg({})
@@ -90,9 +109,16 @@ export function MeetingRegistrations({ meetingId, onCount }: { meetingId: string
     <div className="stack" style={{ gap: 8 }}>
       <div className="row-between">
         <span className="small muted">{rows ? `${rows.length} registered on Zoom’s form · new ones come in every 5 minutes` : 'Loading…'}</span>
-        <Button size="sm" variant="outline" onClick={() => void refresh()} disabled={busy}>
-          <RefreshCw size={14} /> {busy ? 'Reading Zoom…' : 'Refresh'}
-        </Button>
+        <div className="row" style={{ gap: 8 }}>
+          {can('leads', 'export') && (
+            <Button size="sm" variant="outline" onClick={exportCsv} disabled={!rows?.length}>
+              <Download size={14} /> Export CSV
+            </Button>
+          )}
+          <Button size="sm" variant="outline" onClick={() => void refresh()} disabled={busy}>
+            <RefreshCw size={14} /> {busy ? 'Reading Zoom…' : 'Refresh'}
+          </Button>
+        </div>
       </div>
       {msg.ok && <p className="small tone-success">{msg.ok}</p>}
       {msg.error && <p className="err-text">{msg.error}</p>}

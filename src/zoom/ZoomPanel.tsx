@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Check, CircleAlert, ClipboardList, Copy, MessageCircleQuestion, Plus, MessageSquare, RefreshCw, Users, Video } from 'lucide-react'
+import { Check, CircleAlert, ClipboardList, Copy, Download, MessageCircleQuestion, Plus, MessageSquare, RefreshCw, Users, Video } from 'lucide-react'
+import { useAuth } from '@/auth/useAuth'
+import { csvTime, downloadCsv } from '@/lib/csv'
 import { Link } from 'react-router'
 import { Paged } from '@/components/ui'
 import { cn } from '@/lib/cn'
@@ -43,6 +45,8 @@ export function ZoomPanel(props: {
   shortLink?: string | null
   /** a meeting with Zoom registration ("Needs registration"): a Registrations tab first */
   registrations?: boolean
+  /** the start of exported file names (e.g. the meeting's title and date) */
+  fileName?: string
   onChanged?: () => void
 }) {
   // just saved: the Zoom meeting is made on the server in a few seconds; look for it every 3 seconds (up to a minute)
@@ -98,6 +102,7 @@ function ZoomPanelInner({
   watchKey,
   shortLink,
   registrations,
+  fileName,
   onChanged,
 }: {
   target: ZoomTarget
@@ -120,6 +125,8 @@ function ZoomPanelInner({
   shortLink?: string | null
   /** a meeting with Zoom registration ("Needs registration"): a Registrations tab first */
   registrations?: boolean
+  /** the start of exported file names (e.g. the meeting's title and date) */
+  fileName?: string
   onChanged?: () => void
 }) {
   // the short link: <app>/join/<meeting-id> opens the meeting (for a recurring one, the session that's on or the next),
@@ -137,7 +144,27 @@ function ZoomPanelInner({
   useEffect(() => {
     if (regsOn) void registrationsByEmail(target.id).then(setRegInfo)
   }, [regsOn, target.id, regCount])
-  const regsTab = regsOn ? { count: regCount, render: () => <MeetingRegistrations meetingId={target.id} onCount={setRegCount} /> } : undefined
+  const regsTab = regsOn ? { count: regCount, render: () => <MeetingRegistrations meetingId={target.id} onCount={setRegCount} fileName={fileName} /> } : undefined
+  const { can } = useAuth()
+  const exportAttendees = (list: ZoomAttendee[]) => {
+    const qs = regInfo?.questions ?? []
+    downloadCsv(`${fileName ?? `zoom ${zoomId ?? ''}`.trim()} - attendees.csv`, [
+      ['Name', 'Email', 'Phone', ...qs, 'Joined', 'Left', 'Minutes', 'Joins'],
+      ...list.map((a) => {
+        const reg = a.email ? regInfo?.byEmail.get(a.email.trim().toLowerCase()) : undefined
+        return [
+          a.name,
+          a.email,
+          reg?.phone,
+          ...qs.map((q) => String(reg?.answers.find((x) => (x.title ?? '').trim() === q)?.value ?? '').trim()),
+          csvTime(a.join_time),
+          csvTime(a.leave_time),
+          a.minutes,
+          a.sessions,
+        ]
+      }),
+    ])
+  }
   const [busy, setBusy] = useState<'pull' | 'retry' | 'join' | null>(null)
   const [hostKey, setHostKey] = useState<string | null>(null)
   // Add recording (top row): opens the Recording tab's add form
@@ -165,6 +192,15 @@ function ZoomPanelInner({
       <div className="muted small">Loading…</div>
     ) : t === 'Attendees' ? (
       d.attendees.length ? (
+        <>
+        {can('leads', 'export') && (
+          <div className="row-between">
+            <span className="muted small">{d.attendees.length} attended</span>
+            <button type="button" className="btn btn-outline btn-sm" onClick={() => exportAttendees(d.attendees)}>
+              <Download size={14} /> Export CSV
+            </button>
+          </div>
+        )}
         <Paged rows={d.attendees}>
           {(paged) => (
             <table className="table table-compact zp-table">
@@ -207,6 +243,7 @@ function ZoomPanelInner({
             </table>
           )}
         </Paged>
+        </>
       ) : (
         <div className="muted small">No attendance yet.</div>
       )

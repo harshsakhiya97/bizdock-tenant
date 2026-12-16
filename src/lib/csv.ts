@@ -24,3 +24,18 @@ export function parseCsv(text: string): string[][] {
   if (cell || row.length) (row.push(cell), rows.push(row))
   return rows.filter((r) => r.some((x) => x.trim()))
 }
+/** download rows as a CSV file (opens in Excel / Google Sheets; UTF-8 with BOM so ₹ and Hindi names show right) */
+export function downloadCsv(filename: string, rows: (string | number | null | undefined)[][]) {
+  const csv = rows.map((r) => r.map((c) => `"${String(c ?? '').replace(/"/g, '""')}"`).join(',')).join('\r\n')
+  const a = document.createElement('a')
+  a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' }))
+  a.download = filename.replace(/[\\/:*?"<>|]+/g, '-')
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  window.setTimeout(() => URL.revokeObjectURL(a.href), 1000)
+}
+
+/** a date and time for a CSV cell: 15 Dec 2026, 8:46 pm */
+export const csvTime = (iso: string | null | undefined) =>
+  iso ? new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : ''

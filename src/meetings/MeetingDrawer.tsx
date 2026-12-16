@@ -894,6 +894,7 @@ export function MeetingDrawer({
               watchKey={importedKey}
               shortLink={meeting.short_slug ? `${shortBase()}/${meeting.short_slug}` : null}
               registrations={!!meeting.needs_registration && !imported}
+              fileName={`${(meeting.title ?? 'Meeting').trim()} ${meeting.meeting_date}`}
               joinUrl={meeting.link}
               startUrl={meeting.zoom_start_url}
               password={meeting.zoom_password}
