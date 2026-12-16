@@ -18,6 +18,21 @@ type Reg = {
 
 const at = (iso: string | null) => (iso ? new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '—')
 
+/** the registrations by email (the Attendees tab adds their phone and answers), and the questions in order */
+export async function registrationsByEmail(meetingId: string) {
+  const { data } = await db().from('meeting_registrations').select('email, phone, answers, registered_at').eq('meeting_id', meetingId).order('registered_at')
+  const byEmail = new Map<string, { phone: string | null; answers: { title?: string; value?: string }[] }>()
+  const questions: string[] = []
+  for (const r of (data ?? []) as { email: string | null; phone: string | null; answers: { title?: string; value?: string }[] | null }[]) {
+    for (const a of r.answers ?? []) {
+      const t = (a.title ?? '').trim()
+      if (t && !questions.includes(t)) questions.push(t)
+    }
+    if (r.email) byEmail.set(r.email.trim().toLowerCase(), { phone: r.phone, answers: r.answers ?? [] })
+  }
+  return { byEmail, questions }
+}
+
 /** how many registered (the tab's count) */
 export async function countRegistrations(meetingId: string) {
   const { count } = await db().from('meeting_registrations').select('id', { count: 'exact', head: true }).eq('meeting_id', meetingId)
