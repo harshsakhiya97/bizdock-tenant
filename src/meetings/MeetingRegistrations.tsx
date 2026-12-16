@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router'
-import { RefreshCw } from 'lucide-react'
+import { Check, Copy, RefreshCw } from 'lucide-react'
 import { Button } from '@/components/Button'
 import { Paged } from '@/components/ui'
 import { db } from '@/lib/supabase'
@@ -14,6 +14,9 @@ type Reg = {
   phone: string | null
   answers: { title?: string; value?: string }[] | null
   registered_at: string | null
+  join_url: string | null
+  /** their own Zoom joining link as our short link: <app>/<code> */
+  short_link: string | null
 }
 
 const at = (iso: string | null) => (iso ? new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '—')
@@ -47,10 +50,11 @@ export function MeetingRegistrations({ meetingId, onCount }: { meetingId: string
   const [rows, setRows] = useState<Reg[] | null>(null)
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState<{ ok?: string; error?: string }>({})
+  const [copied, setCopied] = useState<string | null>(null)
   const load = useCallback(() => {
     void db()
       .from('meeting_registrations')
-      .select('id, lead_id, first_name, last_name, email, phone, answers, registered_at')
+      .select('id, lead_id, first_name, last_name, email, phone, answers, registered_at, join_url, short_link')
       .eq('meeting_id', meetingId)
       .order('registered_at', { ascending: false })
       .then(({ data }) => {
@@ -105,6 +109,7 @@ export function MeetingRegistrations({ meetingId, onCount }: { meetingId: string
                     {questions.map((q) => (
                       <th key={q}>{q}</th>
                     ))}
+                    <th>Link</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -123,6 +128,25 @@ export function MeetingRegistrations({ meetingId, onCount }: { meetingId: string
                             {String((r.answers ?? []).find((a) => (a.title ?? '').trim() === q)?.value ?? '').trim() || '—'}
                           </td>
                         ))}
+                        <td className="nowrap">
+                          {r.short_link || r.join_url ? (
+                            <button
+                              type="button"
+                              className="link-btn small"
+                              title={`Their own Zoom joining link: ${r.short_link ?? r.join_url}`}
+                              onClick={() =>
+                                void navigator.clipboard.writeText(r.short_link ?? r.join_url ?? '').then(() => {
+                                  setCopied(r.id)
+                                  window.setTimeout(() => setCopied((c) => (c === r.id ? null : c)), 1500)
+                                })
+                              }
+                            >
+                              {copied === r.id ? <Check size={13} /> : <Copy size={13} />} {copied === r.id ? 'Copied' : 'Copy'}
+                            </button>
+                          ) : (
+                            '—'
+                          )}
+                        </td>
                       </tr>
                     )
                   })}
