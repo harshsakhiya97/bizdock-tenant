@@ -217,7 +217,7 @@ export function ServerListPage({ mode, fixed }: { mode: Mode; fixed?: FixedCours
   useEffect(() => {
     void listSources(tenant.id).then(setSources, () => setSources([]))
     void db()
-      .rpc('lead_tag_options', { p_tenant: tenant.id })
+      .rpc('lead_tag_counts', { p_tenant: tenant.id, p_mode: mode })
       .then(({ data: d }) => setTagOptions(((d ?? []) as { tag: string; n: number }[]).map((x) => ({ tag: x.tag, n: Number(x.n) }))))
     void listMemberOptions(tenant.id).then(setMembers, () => setMembers([]))
     void listFunnels(tenant.id).then(setFunnels, () => setFunnels([]))
@@ -226,7 +226,7 @@ export function ServerListPage({ mode, fixed }: { mode: Mode; fixed?: FixedCours
         (p) => setCourses(p.filter((x) => x.kind === 'product').map((x) => ({ id: x.id, name: x.name }))),
         () => setCourses([]),
       )
-  }, [tenant.id, students])
+  }, [tenant.id, students, mode])
 
   // search waits until typing stops
   useEffect(() => {
