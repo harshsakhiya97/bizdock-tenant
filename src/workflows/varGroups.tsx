@@ -317,7 +317,7 @@ export function fieldLabel(label: string): string {
   return label
     .replace(/_/g, ' ')
     .split(/(\([^)]*\))/)
-    .map((part) => (part.startsWith('(') && (/\d/.test(part) || part.includes('://')) ? part : part.replace(/\b([a-z])([a-z]*)/gi, (_, a: string, b: string) => a.toUpperCase() + b)))
+    .map((part) => (part.startsWith('(') && (/\d/.test(part) || part.includes('://')) ? part : part.replace(/(^|[^a-z’'])([a-z])([a-z]*)/gi, (_, p: string, a: string, b: string) => p + a.toUpperCase() + b)))
     .join('')
 }
 
