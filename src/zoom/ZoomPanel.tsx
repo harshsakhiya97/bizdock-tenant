@@ -194,7 +194,7 @@ function ZoomPanelInner({
       d.attendees.length ? (
         <>
         {can('leads', 'export') && (
-          <div className="row-between">
+          <div className="row-between" style={{ marginBottom: 8 }}>
             <span className="muted small">{d.attendees.length} attended</span>
             <button type="button" className="btn btn-outline btn-sm" onClick={() => exportAttendees(d.attendees)}>
               <Download size={14} /> Export CSV
