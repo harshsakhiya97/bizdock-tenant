@@ -27,7 +27,7 @@ export function NoticeFields({ value, onChange, kind }: { value: NoticeDraft; on
   const picked = findTemplate(list, value)
   const vars = value.template ? templateVars(value, picked) : []
   // the cancelled date's joining links aren't of use any more
-  const webinarKeys = kind === 'cancel' ? WEBINAR_VARS.filter((k) => !/join_link|short_link/.test(k)) : WEBINAR_VARS
+  const webinarKeys = kind === 'cancel' ? WEBINAR_VARS.filter((k) => !/join_link|short_link|common_link/.test(k)) : WEBINAR_VARS
   const order = [{ n: 1, id: 'trigger', type: 'trigger' as const, label: 'Trigger', keys: ['webinar_title', ...webinarKeys, ...NEXT_WEBINAR_VARS] }]
 
   return (

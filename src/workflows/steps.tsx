@@ -91,7 +91,7 @@ export const WEBINAR_STEPS: StepKind[] = ['register_webinar', 'wait_zoom', 'webi
 /** only in a workflow with a TagMango trigger */
 export const TM_STEPS: StepKind[] = ['wait_tm_payment']
 /** what Register for webinar / a Before / After webinar trigger give later steps */
-export const WEBINAR_VARS = ['webinar_start', 'webinar_end', 'webinar_date_time', 'webinar_title', 'webinar_date', 'webinar_time', 'webinar_short_link', 'webinar_short_link_code', 'webinar_join_link', 'webinar_group_link']
+export const WEBINAR_VARS = ['webinar_start', 'webinar_end', 'webinar_date_time', 'webinar_title', 'webinar_date', 'webinar_time', 'webinar_short_link', 'webinar_short_link_code', 'webinar_join_link', 'webinar_common_link', 'webinar_group_link']
 /** a Before / After webinar workflow: the webinar's next date after this one ("Next webinar") */
 export const NEXT_WEBINAR_VARS = ['next_webinar_start', 'next_webinar_end', 'next_webinar_date_time', 'next_webinar_title', 'next_webinar_date', 'next_webinar_time']
 /** what Get webinar analytics gives */

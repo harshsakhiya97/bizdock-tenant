@@ -28,9 +28,10 @@ export const STEP_VAR_LABEL: Record<string, string> = {
   webinar_date_time: 'Webinar date & time (29 Oct 2026 7pm-8:30pm)',
   webinar_date: 'Webinar date',
   webinar_time: 'Webinar time',
-  webinar_short_link: 'Webinar joining short link',
-  webinar_short_link_code: 'Webinar joining short link code',
+  webinar_short_link: 'Webinar joining link – participant’s own (short)',
+  webinar_short_link_code: 'Webinar joining link code – participant’s own',
   webinar_join_link: 'Webinar joining link (Zoom)',
+  webinar_common_link: 'Webinar common link (same for everyone)',
   webinar_group_link: 'WhatsApp group joining link',
   // the webinar's next date (Before / After webinar workflows)
   next_webinar_title: 'Next webinar title',
@@ -116,6 +117,7 @@ function stepExample(st: UpstreamStep, k: string): string {
   if (k === 'zoom_short_link') return `${shortBase()}/UCTPZW46`
   if (k === 'webinar_short_link') return `${shortBase()}/K7M2QX9P`
   if (k === 'webinar_group_link') return `${shortBase()}/ai-income-wa`
+  if (k === 'webinar_common_link') return `${shortBase()}/manifest-anything-academy`
   return ZOOM_EXAMPLE[k] ?? ''
 }
 
