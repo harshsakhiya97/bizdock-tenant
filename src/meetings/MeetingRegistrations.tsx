@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { RefreshCw } from 'lucide-react'
 import { Button } from '@/components/Button'
@@ -46,6 +46,16 @@ export function MeetingRegistrations({ meetingId, onCount }: { meetingId: string
   }, [meetingId, onCount])
   useEffect(load, [load])
 
+  // one column per question on Zoom's form, in the order they first appear
+  const questions = useMemo(() => {
+    const seen: string[] = []
+    for (const r of rows ?? []) for (const a of r.answers ?? []) {
+      const t = (a.title ?? '').trim()
+      if (t && !seen.includes(t)) seen.push(t)
+    }
+    return seen
+  }, [rows])
+
   async function refresh() {
     setBusy(true)
     setMsg({})
@@ -75,26 +85,29 @@ export function MeetingRegistrations({ meetingId, onCount }: { meetingId: string
               <table className="table table-compact">
                 <thead>
                   <tr>
-                    <th>Name</th>
-                    <th>Phone / email</th>
-                    <th>Answers</th>
                     <th>Registered</th>
+                    <th>Name</th>
+                    {questions.map((q) => (
+                      <th key={q}>{q}</th>
+                    ))}
                   </tr>
                 </thead>
                 <tbody>
                   {page.map((r) => {
                     const name = [r.first_name, r.last_name].filter(Boolean).join(' ') || '—'
+                    const contact = [r.email, r.phone].filter(Boolean).join(' · ')
                     return (
                       <tr key={r.id}>
-                        <td>{r.lead_id ? <Link to={`/leads/${r.lead_id}`}>{name}</Link> : name}</td>
-                        <td className="small">{[r.phone, r.email].filter(Boolean).join(' · ') || '—'}</td>
-                        <td className="small">
-                          {(r.answers ?? [])
-                            .filter((a) => String(a.value ?? '').trim())
-                            .map((a) => `${a.title}: ${a.value}`)
-                            .join(' · ') || '—'}
-                        </td>
                         <td className="small nowrap">{at(r.registered_at)}</td>
+                        <td>
+                          <div>{r.lead_id ? <Link to={`/leads/${r.lead_id}`}>{name}</Link> : name}</div>
+                          {contact && <div className="small muted">{contact}</div>}
+                        </td>
+                        {questions.map((q) => (
+                          <td key={q} className="small">
+                            {String((r.answers ?? []).find((a) => (a.title ?? '').trim() === q)?.value ?? '').trim() || '—'}
+                          </td>
+                        ))}
                       </tr>
                     )
                   })}
