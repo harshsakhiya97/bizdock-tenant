@@ -10,9 +10,10 @@ export const ZOOM_KEYS_SCOPES: { label: string; items: string[] }[] = [
     items: ['webinar:read:webinar:admin', 'webinar:write:webinar:admin', 'webinar:update:webinar:admin', 'webinar:delete:webinar:admin', 'webinar:write:registrant:admin', 'webinar:read:past_qa:admin'],
   },
   { label: 'Attendance', items: ['report:read:list_meeting_participants:admin', 'report:read:list_webinar_participants:admin'] },
-  { label: 'Q&A and polls', items: ['report:read:meeting_qa:admin', 'meeting:read:list_past_poll_results:admin', 'webinar:read:list_past_poll_results:admin'] },
+  { label: 'Q&A and polls', items: ['meeting:read:past_qa:admin', 'meeting:read:list_poll_results:admin', 'webinar:read:list_past_polls:admin'] },
   { label: 'Chat (cloud recording)', items: ['cloud_recording:read:list_recording_files:admin'] },
   { label: 'Past sessions and their recordings', items: ['meeting:read:list_past_instances:admin', 'cloud_recording:read:list_user_recordings:admin'] },
+  { label: 'Delete from Zoom after it’s in Drive (optional)', items: ['cloud_recording:delete:meeting_recording:admin'] },
 ]
 
 /** a prompt for Claude in Chrome that makes the Zoom Server-to-Server app (the person is logged in to Zoom as the owner / admin) */
