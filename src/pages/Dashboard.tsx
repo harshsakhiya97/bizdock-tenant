@@ -11,6 +11,8 @@ import { PodcastDashboard } from './PodcastDashboard'
 import { CourseDashboard } from './CourseDashboard'
 import { OwnerDashboard } from './OwnerDashboard'
 import { CourseOwnerDashboard } from './CourseOwnerDashboard'
+import { CeoDashboard } from '@/mgmt/CeoDashboard'
+import { useReportView, ViewToggle } from '@/mgmt/ceo'
 import { listInvoices, withInvoicePayments } from '@/invoices/api'
 import { BusinessCards } from './BusinessCards'
 import { listBookings } from '@/bookings/api'
@@ -46,8 +48,15 @@ export function DashboardPage() {
   const { level } = useAuth()
   const tenant = useTenant()
   // course workspaces (Manifest Anything style): the course owner dashboard
-  if (tenant.extra_pages?.includes('course-dashboard')) return <CourseOwnerDashboard />
+  if (tenant.extra_pages?.includes('course-dashboard')) return <CourseDashboards />
   return !OWNER_DASHBOARD_FOR_ALL && level > 1 ? <BusinessDashboard /> : <OwnerDashboard />
+}
+
+/** course workspaces: Classic (the dashboard so far) or New (the CEO view), switched at the top, kept per browser */
+function CourseDashboards() {
+  const [view, setView] = useReportView('dashboard-view')
+  const toggle = <ViewToggle view={view} onChange={setView} newLabel="New CEO" />
+  return view === 'beta' ? <CeoDashboard toggle={toggle} /> : <CourseOwnerDashboard toggle={toggle} />
 }
 
 function BusinessDashboard() {

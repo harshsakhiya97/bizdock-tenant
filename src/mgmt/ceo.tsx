@@ -5,10 +5,10 @@ import { n, rs } from './parts'
 /** Reports: Classic (all the boxes) or New (beta), the CEO view a founder gets in 30 seconds. Kept per browser. */
 export type View = 'classic' | 'beta'
 const KEY = 'mgmt-report-view'
-export function useReportView(): [View, (v: View) => void] {
+export function useReportView(key: string = KEY): [View, (v: View) => void] {
   const [view, setView] = useState<View>(() => {
     try {
-      return window.localStorage.getItem(KEY) === 'beta' ? 'beta' : 'classic'
+      return window.localStorage.getItem(key) === 'beta' ? 'beta' : 'classic'
     } catch {
       return 'classic'
     }
@@ -16,7 +16,7 @@ export function useReportView(): [View, (v: View) => void] {
   const set = (v: View) => {
     setView(v)
     try {
-      window.localStorage.setItem(KEY, v)
+      window.localStorage.setItem(key, v)
     } catch {
       // storage off: the choice holds for this visit only
     }
@@ -25,14 +25,14 @@ export function useReportView(): [View, (v: View) => void] {
 }
 
 /** the switch next to Export CSV */
-export function ViewToggle({ view, onChange }: { view: View; onChange: (v: View) => void }) {
+export function ViewToggle({ view, onChange, newLabel = 'New' }: { view: View; onChange: (v: View) => void; newLabel?: string }) {
   return (
     <div className="ceo-toggle" role="group" aria-label="Report view">
       <button type="button" className={view === 'classic' ? 'is-on' : undefined} onClick={() => onChange('classic')}>
         Classic
       </button>
       <button type="button" className={view === 'beta' ? 'is-on' : undefined} onClick={() => onChange('beta')}>
-        New <span className="ceo-beta">beta</span>
+        {newLabel} <span className="ceo-beta">beta</span>
       </button>
     </div>
   )
