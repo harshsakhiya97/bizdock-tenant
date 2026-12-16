@@ -6,6 +6,8 @@
 # deploy.password.local in this folder), or typed when asked.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+# Git Bash on Windows turns "/pride/" into "C:/Program Files/Git/pride/" when it starts node: keep paths as typed
+export MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*' MSYS2_ENV_CONV_EXCL='VITE_BASE_PATH;VITE_TENANT_KEY'
 
 # another config for the same code (e.g. the BizDock Demo workspace):  DEPLOY_CONFIG=deploy.demo.config
 CONFIG="${DEPLOY_CONFIG:-deploy.config}"
@@ -33,6 +35,13 @@ SUPABASE_URL="$(grep '^VITE_SUPABASE_URL=' .env.local | cut -d= -f2-)"
 echo "▸ Building for ${BASE_PATH} …"
 rm -rf dist
 VITE_TENANT_KEY="${TENANT_KEY:-}" VITE_BASE_PATH="$BASE_PATH" npx vite build --logLevel warn
+# never upload a build whose page points at the wrong folder (the site would go blank)
+if ! grep -q "src=\"${BASE_PATH}assets/" dist/index.html; then
+  echo "✗ The build points at the wrong folder (expected ${BASE_PATH}assets/):"
+  grep -o 'src="[^"]*"' dist/index.html | head -2
+  echo "  Nothing was uploaded."
+  exit 1
+fi
 for f in dist/api/*.php; do
   [ -f "$f" ] && sed -i.bak "s#__SUPABASE_URL__#${SUPABASE_URL}#" "$f" && rm -f "$f.bak"
 done
