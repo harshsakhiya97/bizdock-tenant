@@ -36,7 +36,8 @@ export function useWork() {
       listMembers(tenant.id),
       loadTeams(tenant.id),
       loadKraSets(tenant.id),
-      db().from('roles').select('id, name, level, is_lead, is_admin, parent_role_id, merged_into').eq('tenant_id', tenant.id).order('level').order('name'),
+      // a deleted team is only hidden (archived_at)
+      db().from('roles').select('id, name, level, is_lead, is_admin, parent_role_id, merged_into').eq('tenant_id', tenant.id).is('archived_at', null).order('level').order('name'),
       // everyone's name / role / lead flag (a team lead without Team access reads only their own member row)
       db().rpc('work_directory', { p_tenant: tenant.id }),
     ])

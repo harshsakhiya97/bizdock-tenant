@@ -87,6 +87,7 @@ import { LeavesPage } from '@/hr/LeavesPage'
 import { SummaryPage } from '@/hr/SummaryPage'
 import { SalaryPage } from '@/hr/SalaryPage'
 import { SalarySlipPage } from '@/hr/SalarySlipPage'
+import { LetterPage } from '@/hr/LetterPage'
 import { ZoomWatchPage } from '@/pages/ZoomWatch'
 import { ServerListSwitch, InnerCirclePage } from '@/leads/ServerListPage'
 import { TagMangoLogsPage } from './integrations/TagMangoLogsPage'
@@ -141,6 +142,7 @@ export default function App() {
               />
               <Route path="/tm-invoice/:id" element={<TmInvoicePage />} />
               <Route path="/hr/salary/:id/slip" element={<RequirePermission module="hr" action="salary"><SalarySlipPage /></RequirePermission>} />
+              <Route path="/hr/letter/:memberId/:kind" element={<RequirePermission module="hr" action="staff"><LetterPage /></RequirePermission>} />
               <Route
                 path="/bookings/:id/invoice"
                 element={

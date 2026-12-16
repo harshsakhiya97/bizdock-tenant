@@ -414,7 +414,8 @@ function MemberDrawer({
   const [roleId, setRoleId] = useState(member?.role_id ?? presetRole ?? '')
   const [teams, setTeams] = useState<string[]>(member ? w.teamsOf(member.id) : [])
   const [reportsTo, setReportsTo] = useState<string | null>(member?.reports_to ?? null)
-  const [joined, setJoined] = useState(member?.joined_on ?? '')
+  // joining date is set in HR → Staff details; kept as it is when this panel saves
+  const [joined] = useState(member?.joined_on ?? '')
   const [isLead, setIsLead] = useState(!!member?.is_team_lead)
   // the businesses they work in (top-bar switcher): all, or the ones picked; a new person starts with the first one
   const { businesses: allBiz, can: canDo } = useAuth()
@@ -600,21 +601,24 @@ function MemberDrawer({
             <TextInput id="tm-name" value={name} onChange={(e) => setName(e.target.value)} />
           </div>
           <div>
-            <Label htmlFor="tm-phone" required>
-              Mobile
-            </Label>
-            <TextInput id="tm-phone" value={phone} placeholder="98765 43210" onChange={(e) => setPhone(e.target.value)} />
-          </div>
-          <div>
             <Label htmlFor="tm-email" required>
               Email
             </Label>
             <TextInput id="tm-email" value={email} placeholder="name@company.com" onChange={(e) => setEmail(e.target.value)} />
           </div>
-          <div>
-            <Label htmlFor="tm-joined">Joined on</Label>
-            <TextInput id="tm-joined" type="date" value={joined} onChange={(e) => setJoined(e.target.value)} />
+          {/* no Employee ID box (no Staff details right): mobile takes the row */}
+          <div className={canEmp ? undefined : 'span-2'}>
+            <Label htmlFor="tm-phone" required>
+              Mobile
+            </Label>
+            <TextInput id="tm-phone" value={phone} placeholder="98765 43210" onChange={(e) => setPhone(e.target.value)} />
           </div>
+          {canEmp && (
+            <div>
+              <Label htmlFor="tm-emp">Employee ID</Label>
+              <TextInput id="tm-emp" value={empCode} placeholder="e.g. EMP-204" onChange={(e) => setEmpCode(e.target.value)} />
+            </div>
+          )}
           {allBiz.length > 1 && (
             <div>
               <Label htmlFor="tm-biz" required>
@@ -641,12 +645,6 @@ function MemberDrawer({
               options={others.map((m) => ({ value: m.id, label: `${m.name}${w.roleOf(m.id) ? ` · ${w.roleOf(m.id)!.name}` : ''}` }))}
             />
           </div>
-          {canEmp && (
-            <div>
-              <Label htmlFor="tm-emp">Employee ID</Label>
-              <TextInput id="tm-emp" value={empCode} placeholder="e.g. EMP-204" onChange={(e) => setEmpCode(e.target.value)} />
-            </div>
-          )}
         </div>
         {member && email.trim().toLowerCase() !== (member.email ?? '').toLowerCase() && <p className="muted small">They'll log in with the new email from now on; their password stays the same.</p>}
         {!member && <p className="muted small">They log in with this email and the workspace's default password{password ? ` (${password})` : ''}, then set their own.</p>}

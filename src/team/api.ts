@@ -6,6 +6,8 @@ export async function listRoles(tenantId: string): Promise<RoleRow[]> {
     .from('roles')
     .select('id, name, description, level, is_system, permissions')
     .eq('tenant_id', tenantId)
+    // a team deleted in Team Members is only hidden
+    .is('archived_at', null)
     .order('level')
     .order('name')
   if (error) throw error

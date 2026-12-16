@@ -6,7 +6,7 @@ import { Drawer } from '@/components/Drawer'
 import { Checkbox, FormSection, Label, TextArea, TextInput } from '@/components/Field'
 import { Flash } from '@/components/Flash'
 import { SearchSelect } from '@/components/SearchSelect'
-import { Empty, PageHead, StatCard } from '@/components/ui'
+import { ConfirmModal, Empty, PageHead, StatCard } from '@/components/ui'
 import { db } from '@/lib/supabase'
 import { useTenant } from '@/tenant/useTenant'
 import { fmtDay, fmtMonth, nextMonthStart, RATED_BY, saveKraVersion, setFor, today, type Kra, type KraSet, type RatedBy } from './api'
@@ -484,6 +484,47 @@ export function RoleDrawer({
   const [parent, setParent] = useState<string | null>(role ? (role.parent_role_id ?? null) : (presetParent ?? null))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // Delete team: only when nobody active is in it; the team is hidden (archived), its KRAs, tasks and history stay
+  const canDeleteTeam = !!role && role.level >= 2 && !role.is_admin
+  const [deleting, setDeleting] = useState(false)
+  async function askDelete() {
+    if (!role) return
+    setError(null)
+    const team = await db().from('work_teams').select('id').eq('tenant_id', tenant.id).eq('role_id', role.id).maybeSingle()
+    const [main, links] = await Promise.all([
+      db().from('tenant_members').select('id', { count: 'exact', head: true }).eq('tenant_id', tenant.id).eq('role_id', role.id).eq('status', 'active').eq('is_support', false),
+      team.data
+        ? db().from('work_team_members').select('member_id, tenant_members!inner(status)').eq('team_id', team.data.id).is('retired_at', null).eq('tenant_members.status', 'active')
+        : Promise.resolve({ data: [] as unknown[] }),
+    ])
+    const n = new Set([...((links.data ?? []) as { member_id: string }[]).map((x) => x.member_id)]).size
+    if ((main.count ?? 0) || n) return setError(`${role.name} still has people. Move them to another team first (drag them in the chart).`)
+    setDeleting(true)
+  }
+  async function deleteTeam() {
+    if (!role) return
+    setBusy(true)
+    setError(null)
+    try {
+      const now = new Date()
+      // the name is freed for a new team: the hidden one is renamed
+      const gone = `${role.name} (deleted ${now.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })})`
+      // teams under it move up to where it sat
+      const { error: k } = await db().from('roles').update({ parent_role_id: role.parent_role_id }).eq('tenant_id', tenant.id).eq('parent_role_id', role.id)
+      if (k) throw k
+      const { error: e } = await db().from('roles').update({ archived_at: now.toISOString(), name: gone, parent_role_id: null }).eq('id', role.id)
+      if (e) throw e
+      const { error: t } = await db().from('work_teams').update({ name: gone }).eq('tenant_id', tenant.id).eq('role_id', role.id)
+      if (t) throw t
+      setDeleting(false)
+      onSaved(gone, `${role.name} deleted. Its KRAs, tasks and history are kept.`)
+    } catch (e) {
+      setDeleting(false)
+      setError((e as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
   async function save() {
     const d = name.trim()
     if (!d) return setError('Enter the team name.')
@@ -532,15 +573,23 @@ export function RoleDrawer({
     }
   }
   return (
+    <>
     <Drawer
       open
       onClose={onClose}
       title={role ? `${role.name} · settings` : 'New team'}
       footer={
         <>
-          <Button variant="outline" onClick={onClose}>
-            Cancel
-          </Button>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <Button variant="outline" onClick={onClose}>
+              Cancel
+            </Button>
+            {canDeleteTeam && (
+              <Button variant="ghost" className="danger-text" disabled={busy} onClick={() => void askDelete()}>
+                <Trash2 size={14} /> Delete team
+              </Button>
+            )}
+          </div>
           <div className="foot-end">
             {error && <p className="err-text">{error}</p>}
             <Button disabled={busy} onClick={() => void save()}>
@@ -604,5 +653,17 @@ export function RoleDrawer({
         )}
       </FormSection>
     </Drawer>
+    <ConfirmModal
+      open={deleting}
+      icon={Trash2}
+      danger
+      busy={busy}
+      title={`Delete ${role?.name ?? ''}?`}
+      message="Nobody is in this team now. It goes off the chart and the team lists; its KRAs, tasks and the history of who was in it are kept. Teams under it move up a level."
+      confirmLabel="Delete team"
+      onCancel={() => setDeleting(false)}
+      onConfirm={() => void deleteTeam()}
+    />
+    </>
   )
 }
