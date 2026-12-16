@@ -893,6 +893,7 @@ export function MeetingDrawer({
               zoomId={imported ? importedZoomId : meeting.zoom_meeting_id}
               watchKey={importedKey}
               shortLink={meeting.short_slug ? `${shortBase()}/${meeting.short_slug}` : null}
+              registrations={!!meeting.needs_registration && !imported}
               joinUrl={meeting.link}
               startUrl={meeting.zoom_start_url}
               password={meeting.zoom_password}

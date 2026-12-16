@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Check, CircleAlert, Copy, MessageCircleQuestion, Plus, MessageSquare, RefreshCw, Users, Video } from 'lucide-react'
+import { Check, CircleAlert, ClipboardList, Copy, MessageCircleQuestion, Plus, MessageSquare, RefreshCw, Users, Video } from 'lucide-react'
 import { Link } from 'react-router'
 import { Paged } from '@/components/ui'
 import { cn } from '@/lib/cn'
@@ -7,6 +7,7 @@ import type { Recording } from './recordings'
 import { db } from '@/lib/supabase'
 import { listZoomData, pullZoom, retryZoom, startZoom, type ZoomAttendee, type ZoomComment, type ZoomTarget } from './api'
 import { RecordingPanel } from './RecordingPanel'
+import { countRegistrations, MeetingRegistrations } from '@/meetings/MeetingRegistrations'
 
 const time = (s: string | null) => (s ? new Date(s).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' }) : '—')
 const when = (s: string | null) => (s ? new Date(s).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '')
@@ -40,6 +41,8 @@ export function ZoomPanel(props: {
   watchKey?: string
   /** the meeting's own short link (Create short link): used instead of <app>/join/<id> */
   shortLink?: string | null
+  /** a meeting with Zoom registration ("Needs registration"): a Registrations tab first */
+  registrations?: boolean
   onChanged?: () => void
 }) {
   // just saved: the Zoom meeting is made on the server in a few seconds; look for it every 3 seconds (up to a minute)
@@ -94,6 +97,7 @@ function ZoomPanelInner({
   ended,
   watchKey,
   shortLink,
+  registrations,
   onChanged,
 }: {
   target: ZoomTarget
@@ -114,13 +118,21 @@ function ZoomPanelInner({
   watchKey?: string
   /** the meeting's own short link (Create short link): used instead of <app>/join/<id> */
   shortLink?: string | null
+  /** a meeting with Zoom registration ("Needs registration"): a Registrations tab first */
+  registrations?: boolean
   onChanged?: () => void
 }) {
   // the short link: <app>/join/<meeting-id> opens the meeting (for a recurring one, the session that's on or the next),
   // or Zoom's registration form; not for a meeting imported from a recording (no Zoom meeting of its own here)
   const commonUrl = shortLink || (zoomId && target.kind === 'meeting' && !watchKey ? zoomJoinLink(zoomId) : null)
   const [data, setData] = useState<{ attendees: ZoomAttendee[]; comments: ZoomComment[] } | null>(null)
-  const [tab, setTab] = useState('Attendees')
+  const regsOn = !!registrations && target.kind === 'meeting'
+  const [tab, setTab] = useState(regsOn && !ended ? 'Registrations' : 'Attendees')
+  const [regCount, setRegCount] = useState<number | undefined>(undefined)
+  useEffect(() => {
+    if (regsOn) void countRegistrations(target.id).then(setRegCount)
+  }, [regsOn, target.id])
+  const regsTab = regsOn ? { count: regCount, render: () => <MeetingRegistrations meetingId={target.id} onCount={setRegCount} /> } : undefined
   const [busy, setBusy] = useState<'pull' | 'retry' | 'join' | null>(null)
   const [hostKey, setHostKey] = useState<string | null>(null)
   // Add recording (top row): opens the Recording tab's add form
@@ -326,7 +338,7 @@ function ZoomPanelInner({
             onRows={setRecRows}
             addSignal={addRec}
             toolbar={false}
-            meetingTabs={{ first: watchKey ? 'AI Summary' : 'Attendees', counts: (r) => {
+            meetingTabs={{ first: watchKey ? 'AI Summary' : regsOn && !ended ? 'Registrations' : 'Attendees', registrations: regsTab, counts: (r) => {
                 const d = sessionData(r)
                 return { Attendees: d?.attendees.length, 'Q&A': d?.qa.length, Chat: d?.chat.length }
               }, render: meetingTab }}
@@ -338,6 +350,7 @@ function ZoomPanelInner({
               <div className="tabs zp-tabs" role="tablist">
                 {(
                   [
+                    ...(regsOn ? ([['Registrations', ClipboardList, regCount]] as const) : []),
                     ['Attendees', Users, data?.attendees.length],
                     ['Q&A', MessageCircleQuestion, data ? qa.length : undefined],
                     ['Chat', MessageSquare, data ? chat.length : undefined],
@@ -350,7 +363,7 @@ function ZoomPanelInner({
                   </button>
                 ))}
               </div>
-              {meetingTab(tab === 'Q&A' || tab === 'Chat' ? tab : 'Attendees')}
+              {tab === 'Registrations' && regsTab ? regsTab.render() : meetingTab(tab === 'Q&A' || tab === 'Chat' ? tab : 'Attendees')}
             </>
           )}
         </>
