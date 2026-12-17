@@ -58,6 +58,7 @@ import { OrdersPage } from '@/orders/OrdersPage'
 import { EnrolledCoursesPage } from '@/enrolled/EnrolledCoursesPage'
 import { UpsellPage } from '@/enrolled/UpsellPage'
 import { ExpensesPage } from '@/expenses/ExpensesPage'
+import { GstPage } from '@/gst/GstPage'
 import { MeetingsPage } from '@/meetings/MeetingsPage'
 import { AiCallPage } from '@/aicalls/CallPage'
 import { AiHistoryPage } from '@/aicalls/HistoryPage'
@@ -217,6 +218,7 @@ export default function App() {
                 <Route path="/webinars" element={<MeetingsPage webinars />} />
                 <Route path="/consultations" element={<RequirePermission module="calendar"><MeetingsPage key="consultations" consultations /></RequirePermission>} />
                 <Route path="/expenses" element={<RequirePermission module="expenses"><ExpensesPage /></RequirePermission>} />
+                <Route path="/gst-reconciliation" element={<RequirePermission module="gst_reconciliation"><GstPage /></RequirePermission>} />
                 <Route path="/follow-ups" element={<RequirePermission area="leads"><FollowUpsPage /></RequirePermission>} />
                 <Route
                   path="/bookings"

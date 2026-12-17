@@ -68,6 +68,7 @@ export const navSections: { title: string; /** no heading shown in the side menu
         ],
       },
       { to: '/expenses', label: 'Expenses', icon: Wallet, module: 'expenses', optIn: true },
+      { to: '/gst-reconciliation', label: 'GST Reconciliation', icon: FileCheck2, module: 'gst_reconciliation', optIn: true },
       {
         to: '/automation',
         label: 'Automation',
@@ -214,7 +215,7 @@ export const menuLayouts: Record<string, { title: string; items: LayoutItem[] }[
   manifest: [
     { title: 'Overview', items: ['/dashboard', '/my-day', { to: '/meetings', label: 'Calendar' }, '/mgmt', '/social'] },
     { title: 'Students', items: ['/leads', '/customers', '/inner-circle', '/subscriptions', '/access-review', '/course-reports', '/webinars', '/consultations', '/follow-ups'] },
-    { title: 'Billing', items: [{ to: '/tm-payments', label: 'Invoices', icon: FileText }, '/tm-payment-rows', '/all-purchases', '/affiliate-links', { to: '/payments/logs', label: 'Razorpay' }] },
+    { title: 'Billing', items: [{ to: '/tm-payments', label: 'Invoices', icon: FileText }, '/tm-payment-rows', '/all-purchases', '/affiliate-links', { to: '/payments/logs', label: 'Razorpay' }, { to: '/expenses', label: 'Expense Tracker' }, '/gst-reconciliation'] },
     { title: 'Utility', items: ['/drive', '/email'] },
     { title: 'Team', items: [{ to: '/performance', label: 'Performance' }, '/team-members', '/tasks', '/requests', '/attendance', '/hr'] },
     // Automation as in Pride: Funnels and Workflows under it
@@ -226,7 +227,7 @@ export const menuLayouts: Record<string, { title: string; items: LayoutItem[] }[
   'manifest:all': [
     { title: 'Overview', items: ['/dashboard', '/my-day', { to: '/meetings', label: 'Calendar' }, '/mgmt', '/social'] },
     { title: 'Students', items: ['/leads', '/customers', '/inner-circle', '/subscriptions', '/access-review', '/course-reports', '/webinars', '/consultations', '/follow-ups'] },
-    { title: 'Billing', items: [{ to: '/tm-payments', label: 'Invoices', icon: FileText }, '/tm-payment-rows', '/all-purchases', '/affiliate-links', { to: '/payments/logs', label: 'Razorpay' }] },
+    { title: 'Billing', items: [{ to: '/tm-payments', label: 'Invoices', icon: FileText }, '/tm-payment-rows', '/all-purchases', '/affiliate-links', { to: '/payments/logs', label: 'Razorpay' }, { to: '/expenses', label: 'Expense Tracker' }, '/gst-reconciliation'] },
     { title: 'Utility', items: ['/drive', '/email'] },
     { title: 'Personal Branding', items: [{ to: '/booking-list', label: 'Podcasts' }, { to: '/invoices', label: 'Podcast invoices' }, { to: '/invoice-payments', label: 'Podcast payments' }] },
     { title: 'Team', items: [{ to: '/performance', label: 'Performance' }, '/team-members', '/tasks', '/requests', '/attendance', '/hr'] },
@@ -237,7 +238,7 @@ export const menuLayouts: Record<string, { title: string; items: LayoutItem[] }[
   'manifest:PAID-PODCAST': [
     { title: 'Overview', items: ['/dashboard', '/my-day', { to: '/meetings', label: 'Calendar' }] },
     { title: 'Leads', items: ['/leads', '/customers', '/follow-ups'] },
-    { title: 'Billing', items: [{ to: '/booking-list', label: 'Podcasts' }, '/invoices', '/invoice-payments'] },
+    { title: 'Billing', items: [{ to: '/booking-list', label: 'Podcasts' }, '/invoices', '/invoice-payments', { to: '/expenses', label: 'Expense Tracker' }, '/gst-reconciliation'] },
     { title: 'Utility', items: ['/drive', '/email'] },
     { title: 'Team', items: [{ to: '/performance', label: 'Performance' }, '/team-members', '/tasks', '/requests', '/attendance', '/hr'] },
     { title: 'Growth', items: ['/automation', '/whatsapp', '/ai-calling'] },
@@ -338,7 +339,8 @@ export const pageMeta: Record<string, { title: string; crumb: string; icon: Luci
   '/reports/team': { title: 'Reports', crumb: 'Team Report', icon: BarChart3 },
   '/reports/funnel': { title: 'Reports', crumb: 'Funnel Report', icon: BarChart3 },
   '/invoice-payments': { title: 'Payments', crumb: 'Payments', icon: BadgeIndianRupee },
-  '/expenses': { title: 'Expenses', crumb: 'Spending & net profit', icon: Wallet },
+  '/expenses': { title: 'Expense Tracker', crumb: 'Spending, P&L & invoices', icon: Wallet },
+  '/gst-reconciliation': { title: 'GST Reconciliation', crumb: 'GSTR-2B vs expenses & invoices', icon: FileCheck2 },
   '/booking-list': { title: 'Bookings', crumb: 'Bookings, invoices & payments', icon: PackageCheck },
   '/funnels': { title: 'Funnels', crumb: 'Funnels & stages', icon: Workflow },
   '/workflows': { title: 'Workflows', crumb: 'Automatic messages & calls', icon: Network },

@@ -1,0 +1,31 @@
+/* Expense Tracker and GST Reconciliation */
+.exp-monthbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+.exp-sections { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 4px 0 14px; }
+.exp-chip { border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 4px 12px; font: inherit; font-size: 12.5px; color: var(--text-muted); cursor: pointer; }
+.exp-chip.is-on { border-color: var(--brand); color: var(--brand); background: var(--brand-soft, rgba(65, 12, 32, 0.06)); }
+.exp-total td, .exp-total { border-top: 2px solid var(--line); background: var(--surface-muted); }
+.exp-subtotal td { background: var(--surface-muted); font-size: 12.5px; }
+.exp-cats { display: grid; grid-template-columns: 200px 1fr; gap: 24px; align-items: center; padding: 8px 16px 16px; }
+@media (max-width: 760px) { .exp-cats { grid-template-columns: 1fr; } }
+.exp-donut { width: 180px; height: 180px; border-radius: 50%; display: grid; place-items: center; margin: 0 auto; }
+.exp-donut > div { width: 112px; height: 112px; border-radius: 50%; background: var(--surface); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+.exp-donut b { font-size: 15px; }
+.exp-donut small { color: var(--text-muted); font-size: 11.5px; }
+.exp-cat-list { display: flex; flex-direction: column; gap: 8px; }
+.exp-cat-row { display: grid; grid-template-columns: minmax(120px, 200px) 1fr 100px 52px; align-items: center; gap: 12px; font-size: 13.5px; padding: 2px 0; }
+.exp-cat-row i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: middle; }
+.exp-cat-row > b { text-align: right; }
+.exp-ai { border: 1px dashed var(--brand); border-radius: 10px; padding: 10px 12px; margin-bottom: 12px; background: var(--surface-muted); }
+.exp-chart { display: grid; grid-template-columns: repeat(12, 1fr); gap: 6px; padding: 8px 16px 4px; height: 190px; }
+.exp-chart-col { display: flex; flex-direction: column; align-items: center; gap: 3px; background: none; border: 0; border-radius: 8px; padding: 4px 2px; cursor: pointer; font: inherit; color: inherit; }
+.exp-chart-col:hover, .exp-chart-col.is-on { background: var(--surface-muted); }
+.exp-chart-bars { flex: 1; width: 100%; display: flex; align-items: flex-end; justify-content: center; gap: 3px; }
+.exp-chart-bars i { width: 38%; min-height: 2px; border-radius: 4px 4px 0 0; }
+.exp-chart-bars .is-rev { background: #16a34a; }
+.exp-chart-bars .is-cost { background: #f59e0b; }
+.exp-chart-col small { font-size: 11px; color: var(--text-muted); }
+.exp-chart-col > span { font-weight: 700; font-size: 12px; line-height: 1; }
+.success-text { color: var(--success, #16a34a); }
+tr.is-active td { background: var(--surface-muted); }
+.gst-table td, .gst-table th { white-space: nowrap; }
+.gst-table td.small:not(.nowrap) { white-space: normal; min-width: 120px; }

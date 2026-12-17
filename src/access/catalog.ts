@@ -199,6 +199,12 @@ export const MODULE_SECTIONS: { title: string; modules: ModuleDef[] }[] = [
         open: { kind: 'action', module: 'expenses', action: 'view', hint: 'Expenses: what the business spends, and net profit' },
         actions: [{ module: 'expenses', action: 'edit', label: 'Add / edit / delete expenses' }],
       },
+      {
+        key: 'gst_reconciliation',
+        label: 'GST Reconciliation',
+        open: { kind: 'action', module: 'gst_reconciliation', action: 'view', hint: 'GSTR-2B against the expenses and their invoice PDFs' },
+        actions: [{ module: 'gst_reconciliation', action: 'edit', label: 'Upload GSTR-2B, link / unlink invoices, set ITC status' }],
+      },
     ],
   },
   {
@@ -367,7 +373,7 @@ const LOOK_SECTIONS: Record<string, { title: string; modules: [key: string, labe
     { title: 'Overview', modules: [['dashboards', 'Dashboard'], ['my_day'], ['calendar', 'Calendar'], ['mgmt_reports', 'Reports (Sampann Sadhana (with 21 Days, Batches 1 to 19), Method, Academy, Inner Circle, Advanced courses, Other courses (with Vision Board, Magic of Gratitude, Dark Meditation, Aadhyaa Shakti and a report for any course), Expired & Renewals, New vs Repeat, Leads → Customers)']] },
     { title: 'Social Media Tracker', modules: [['social_media']] },
     { title: 'Students', modules: [['leads', 'Leads'], ['customers', 'Students & Subscriptions, and Growth → Courses (Services & Courses)'], ['follow_ups']] },
-    { title: 'Billing', modules: [['invoices', 'Invoices & Purchases'], ['invoice_payments', 'Payments'], ['affiliates', 'Affiliate links'], ['payments', 'Razorpay']] },
+    { title: 'Billing', modules: [['invoices', 'Invoices & Purchases'], ['invoice_payments', 'Payments'], ['affiliates', 'Affiliate links'], ['payments', 'Razorpay'], ['expenses', 'Expense Tracker'], ['gst_reconciliation']] },
     { title: 'Utility', modules: [['drive'], ['email']] },
     { title: 'Team', modules: [['access', 'Team Members (people, teams & access)'], ['team_report', 'Performance → Follow-ups'], ['attendance']] },
     // Personal Branding (only Owner, Admin / HR and PR / Collaboration open it): podcasts, their invoices and payments
