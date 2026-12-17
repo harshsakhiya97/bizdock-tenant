@@ -133,7 +133,7 @@ export function ExpenseDrawer({
     if (!file) return
     const up = await uploadInvoice(tenant.id, id, file)
     if (row) {
-      const { error: e } = await db().from('expenses').update({ invoice_path: up.path, invoice_file_name: up.name }).eq('id', id)
+      const { error: e } = await db().from('expenses').update({ invoice_path: up.path, invoice_file_name: up.name, invoice_bucket: 'expense-invoices' }).eq('id', id)
       if (e) throw new Error(e.message)
     } else {
       // a draft, so the reader has a row to read: it is approved by Save
@@ -183,7 +183,9 @@ export function ExpenseDrawer({
     try {
       let path = row?.invoice_path ?? null
       let fileName = row?.invoice_file_name ?? null
+      let bucket = row?.invoice_bucket ?? 'expense-invoices'
       if (file) {
+        bucket = 'expense-invoices'
         const up = await uploadInvoice(tenant.id, id, file)
         path = up.path
         fileName = up.name
@@ -212,6 +214,7 @@ export function ExpenseDrawer({
         invoice_total: num(f.invoice_total),
         invoice_path: path,
         invoice_file_name: fileName,
+        invoice_bucket: bucket,
         is_draft: false,
         ai_status: ai ? 'verified' : (row?.ai_status ?? null),
         updated_by: memberId ?? null,
@@ -376,7 +379,7 @@ export function ExpenseDrawer({
             </span>
           )}
           {!file && row?.invoice_path && (
-            <button type="button" className="link-btn small" onClick={() => void openInvoice(row.invoice_path!).catch((e: Error) => setError(e.message))}>
+            <button type="button" className="link-btn small" onClick={() => void openInvoice(row.invoice_path!, row.invoice_bucket).catch((e: Error) => setError(e.message))}>
               <Eye size={12} /> {row.invoice_file_name || 'View invoice'}
             </button>
           )}

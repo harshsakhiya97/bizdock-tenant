@@ -29,3 +29,7 @@
 tr.is-active td { background: var(--surface-muted); }
 .gst-table td, .gst-table th { white-space: nowrap; }
 .gst-table td.small:not(.nowrap) { white-space: normal; min-width: 120px; }
+
+/* Email invoices */
+.exp-h4 { margin: 4px 0 8px; font-size: 13px; font-weight: 700; }
+.success-text { color: var(--success, #16a34a); }

@@ -1,5 +1,5 @@
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
-import { ArchiveRestore, ChevronLeft, ChevronRight, Download, Eye, FileUp, Pencil, Plus, RefreshCw, RotateCcw, Sparkles, Tags, Trash2, Wallet } from 'lucide-react'
+import { ArchiveRestore, ChevronLeft, ChevronRight, Download, Eye, FileUp, Mail, Pencil, Plus, RefreshCw, RotateCcw, Sparkles, Tags, Trash2, Wallet } from 'lucide-react'
 import { useAuth } from '@/auth/useAuth'
 import { useBusiness } from '@/business/useBusiness'
 import { Button } from '@/components/Button'
@@ -39,9 +39,11 @@ import {
   type PnlRow,
 } from './api'
 import { ExpenseDrawer } from './ExpenseDrawer'
+import { EmailInvoicesSection, MailSetupDrawer, loadMailSettings, type MailSettings } from './EmailInvoices'
 import '@/styles/expenses.css'
 
 const SECTIONS = [
+  { id: 'email', label: 'Email invoices' },
   { id: 'cats', label: 'Category breakdown' },
   { id: 'biz', label: 'Business expenses' },
   { id: 'out', label: 'Outside this business' },
@@ -77,7 +79,8 @@ export function ExpensesPage() {
   const [open, setOpen] = useState<{ row: Expense | null } | null>(null)
   const [removing, setRemoving] = useState<Expense | null>(null)
   const [busy, setBusy] = useState(false)
-  const [panel, setPanel] = useState<'cats' | 'bin' | 'export' | null>(null)
+  const [panel, setPanel] = useState<'cats' | 'bin' | 'export' | 'mail' | null>(null)
+  const [mailSet, setMailSet] = useState<MailSettings | null>(null)
   const [hidden, setHidden] = useState<SectionId[]>(() => {
     try {
       return JSON.parse(window.localStorage.getItem(PREF) ?? '[]') as SectionId[]
@@ -109,6 +112,9 @@ export function ExpensesPage() {
         setError(e.message)
         setRows([])
       })
+    loadMailSettings(tenant.id)
+      .then(setMailSet)
+      .catch(() => setMailSet(null))
   }, [tenant.id])
   useEffect(load, [load])
   // revenue and ad spend: the last 12 months (to this month, or the picked month if later) and the picked month
@@ -125,7 +131,8 @@ export function ExpensesPage() {
   }, [tenant.id, pnlFrom, pnlTo])
 
   const live = useMemo(() => (rows ?? []).filter((r) => !r.deleted_at), [rows])
-  const drafts = live.filter((r) => r.is_draft)
+  const drafts = live.filter((r) => r.is_draft && r.source !== 'email')
+  const mailDrafts = live.filter((r) => r.is_draft && r.source === 'email').sort((a, b) => b.spent_on.localeCompare(a.spent_on))
   const bin = (rows ?? []).filter((r) => r.deleted_at)
   /** this month's cost of an expense for the picked business */
   const cost = useCallback((e: Expense, m: string) => monthCost(e, m) * shareOf(e, biz), [biz])
@@ -249,7 +256,7 @@ export function ExpensesPage() {
         </td>
         <td>
           {e.invoice_path ? (
-            <button type="button" className="btn btn-ghost btn-icon btn-sm" title={e.invoice_file_name ?? 'View invoice'} aria-label="View invoice" onClick={() => void openInvoice(e.invoice_path!).catch((x: Error) => setError(x.message))}>
+            <button type="button" className="btn btn-ghost btn-icon btn-sm" title={e.invoice_file_name ?? 'View invoice'} aria-label="View invoice" onClick={() => void openInvoice(e.invoice_path!, e.invoice_bucket).catch((x: Error) => setError(x.message))}>
               <Eye size={14} />
             </button>
           ) : (
@@ -339,6 +346,9 @@ export function ExpensesPage() {
                 <Button variant="outline" onClick={() => setPanel('cats')}>
                   <Tags size={16} /> Categories
                 </Button>
+                <Button variant="outline" onClick={() => setPanel('mail')}>
+                  <Mail size={16} /> {mailSet ? 'Email invoices' : 'Connect email'}
+                </Button>
                 <Button variant="outline" onClick={() => setPanel('bin')}>
                   <ArchiveRestore size={16} /> Recycle bin{bin.length ? ` (${bin.length})` : ''}
                 </Button>
@@ -411,6 +421,18 @@ export function ExpensesPage() {
           </div>
           {pnlError && <div className="alert alert-error">Revenue / ad spend: {pnlError}</div>}
 
+          {shows('email') && (
+            <EmailInvoicesSection
+              rows={mailDrafts}
+              settings={mailSet}
+              canEdit={canEdit}
+              onReview={(d) => setOpen({ row: d })}
+              onRemove={setRemoving}
+              onSetup={() => setPanel('mail')}
+              onError={setError}
+            />
+          )}
+
           {!!drafts.length && (
             <section className="panel">
               <div className="panel-head">
@@ -435,7 +457,7 @@ export function ExpensesPage() {
                     {drafts.map((d) => (
                       <tr key={d.id}>
                         <td className="small">
-                          <button type="button" className="link-btn" onClick={() => void openInvoice(d.invoice_path!).catch((x: Error) => setError(x.message))}>
+                          <button type="button" className="link-btn" onClick={() => void openInvoice(d.invoice_path!, d.invoice_bucket).catch((x: Error) => setError(x.message))}>
                             {d.invoice_file_name || 'Invoice'}
                           </button>
                         </td>
@@ -741,6 +763,18 @@ export function ExpensesPage() {
           onSaved={(m) => {
             setOpen(null)
             setNotice(m)
+            load()
+          }}
+        />
+      )}
+      {panel === 'mail' && (
+        <MailSetupDrawer
+          onClose={() => setPanel(null)}
+          onChanged={(msg) => {
+            if (msg) {
+              setNotice(msg)
+              setPanel(null)
+            }
             load()
           }}
         />

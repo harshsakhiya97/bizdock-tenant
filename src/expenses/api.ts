@@ -30,6 +30,12 @@ export type Expense = {
   invoice_total: number | null
   invoice_path: string | null
   invoice_file_name: string | null
+  /** where the file is: expense-invoices (uploaded) or admin-mail (the mail's own attachment) */
+  invoice_bucket: string
+  /** manual · email (made from a mail, Email invoices) */
+  source: string
+  mail_message_id: string | null
+  mail_thread_id: string | null
   ai_status: string | null
   ai_data: AiRead | null
   ai_error: string | null
@@ -158,13 +164,13 @@ export async function uploadInvoice(tenantId: string, expenseId: string, f: File
   if (error) throw new Error(error.message)
   return { path, name: f.name }
 }
-export async function invoiceUrl(path: string, download?: string) {
-  const { data, error } = await db().storage.from(BUCKET).createSignedUrl(path, 3600, download ? { download } : undefined)
+export async function invoiceUrl(path: string, download?: string, bucket: string = BUCKET) {
+  const { data, error } = await db().storage.from(bucket || BUCKET).createSignedUrl(path, 3600, download ? { download } : undefined)
   if (error) throw new Error(error.message)
   return data.signedUrl
 }
-export async function openInvoice(path: string) {
-  window.open(await invoiceUrl(path), '_blank', 'noopener')
+export async function openInvoice(path: string, bucket?: string) {
+  window.open(await invoiceUrl(path, undefined, bucket), '_blank', 'noopener')
 }
 
 /** AI invoice reader: reads the file and keeps its suggestions on the expense (ai_data); nothing else changes */

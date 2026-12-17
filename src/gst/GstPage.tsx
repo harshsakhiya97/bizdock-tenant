@@ -175,7 +175,7 @@ export function GstPage() {
     setBusy(r.id)
     try {
       const up = await uploadInvoice(tenant.id, e.id, f)
-      const { error: err } = await db().from('expenses').update({ invoice_path: up.path, invoice_file_name: up.name, updated_by: membership?.id ?? null }).eq('id', e.id)
+      const { error: err } = await db().from('expenses').update({ invoice_path: up.path, invoice_file_name: up.name, invoice_bucket: 'expense-invoices', updated_by: membership?.id ?? null }).eq('id', e.id)
       if (err) throw new Error(err.message)
       setNotice(`PDF added to ${r.invoice_no}.`)
       load()
@@ -228,7 +228,7 @@ export function GstPage() {
       const seen = new Set<string>()
       for (const r of list) {
         const e = exp(r)!
-        const res = await fetch(await invoiceUrl(e.invoice_path!))
+        const res = await fetch(await invoiceUrl(e.invoice_path!, undefined, e.invoice_bucket))
         if (!res.ok) continue
         const ext = (e.invoice_file_name ?? e.invoice_path!).split('.').pop() || 'pdf'
         let name = `${r.fy}/${(r.supplier_name ?? r.supplier_gstin).replace(/[^A-Za-z0-9 ._-]+/g, '').slice(0, 40)} - ${r.invoice_no.replace(/[^A-Za-z0-9._-]+/g, '-')}.${ext}`
@@ -410,7 +410,7 @@ export function GstPage() {
                           <td className="nowrap">
                             {e?.invoice_path ? (
                               <>
-                                <button type="button" className="btn btn-ghost btn-icon btn-sm" title="View PDF" aria-label="View PDF" onClick={() => void openInvoice(e.invoice_path!).catch((x: Error) => setError(x.message))}>
+                                <button type="button" className="btn btn-ghost btn-icon btn-sm" title="View PDF" aria-label="View PDF" onClick={() => void openInvoice(e.invoice_path!, e.invoice_bucket).catch((x: Error) => setError(x.message))}>
                                   <Eye size={14} />
                                 </button>
                                 <button
@@ -418,7 +418,7 @@ export function GstPage() {
                                   className="btn btn-ghost btn-icon btn-sm"
                                   title="Download PDF"
                                   aria-label="Download PDF"
-                                  onClick={() => void invoiceUrl(e.invoice_path!, e.invoice_file_name ?? `${r.invoice_no}.pdf`).then((u) => window.open(u, '_blank', 'noopener')).catch((x: Error) => setError(x.message))}
+                                  onClick={() => void invoiceUrl(e.invoice_path!, e.invoice_file_name ?? `${r.invoice_no}.pdf`, e.invoice_bucket).then((u) => window.open(u, '_blank', 'noopener')).catch((x: Error) => setError(x.message))}
                                 >
                                   <Download size={14} />
                                 </button>
@@ -561,6 +561,10 @@ export function GstPage() {
             cess: creating.cess,
             invoice_total: creating.invoice_value,
             invoice_path: null,
+            invoice_bucket: 'expense-invoices',
+            source: 'manual',
+            mail_message_id: null,
+            mail_thread_id: null,
             invoice_file_name: null,
             ai_status: null,
             ai_data: null,
