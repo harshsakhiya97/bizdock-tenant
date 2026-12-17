@@ -69,6 +69,11 @@ const iconOf = (f: DFile) =>
             : /document|pdf|text|word|presentation/.test(f.mimeType)
               ? FileText
               : File
+/** when a folder's size was counted: "just now", "5 min ago", "2 h ago", "3 d ago" */
+const sizeAgo = (iso: string) => {
+  const m = Math.round((Date.now() - Date.parse(iso)) / 60_000)
+  return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 48 * 60 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`
+}
 const size = (b?: string | number | null) => {
   const n = Number(b ?? 0)
   if (!n) return '—'
@@ -163,8 +168,10 @@ export function DrivePage() {
   const [sel, setSel] = useState<Set<string>>(new Set())
   const [moving, setMoving] = useState<string[] | null>(null)
   const [over, setOver] = useState<string | null>(null)
-  // folder sizes (Drive doesn't keep them: counted on the server, a few folders at a time)
+  // folder sizes (Drive doesn't keep them: BizDock counts and keeps them, shown at once; new ones counted a few at a time)
   const [fsizes, setFsizes] = useState<Record<string, FSize | 'loading'>>({})
+  // folders the page just uploaded into: counted again on the next look
+  const changedRef = useRef<string[]>([])
   // sorting (every column, across all pages; folders stay first, like Google Drive), remembered in this browser
   type SortKey = 'name' | 'owner' | 'date' | 'size'
   const [sort, setSort] = useState<{ key: SortKey; dir: 'asc' | 'desc' } | null>(() => {
@@ -249,10 +256,20 @@ export function DrivePage() {
     let stop = false
     setFsizes(Object.fromEntries(ids.map((i) => [i, 'loading' as const])))
     void (async () => {
+      let busy: string[] = []
       for (let i = 0; i < ids.length && !stop; i += 10) {
         const part = ids.slice(i, i + 10)
         const got = await folderSizes(tenant.id, driveId, part).catch(() => ({}) as Record<string, FSize>)
         if (!stop) setFsizes((s) => ({ ...s, ...Object.fromEntries(part.map((p) => [p, got[p] ?? { bytes: 0, files: 0, folders: 0, partial: true }])) }))
+        busy = busy.concat(part.filter((p) => got[p]?.partial || got[p]?.counting))
+      }
+      // still being counted (in the background): looked at again every 30 s for a while
+      for (let round = 0; round < 20 && busy.length && !stop; round++) {
+        await new Promise((r) => window.setTimeout(r, 30_000))
+        if (stop) break
+        const got = await folderSizes(tenant.id, driveId, busy.slice(0, 50)).catch(() => ({}) as Record<string, FSize>)
+        if (!stop) setFsizes((s) => ({ ...s, ...Object.fromEntries(Object.entries(got)) }))
+        busy = busy.filter((p) => got[p]?.partial || got[p]?.counting)
       }
     })()
     return () => {
@@ -266,10 +283,20 @@ export function DrivePage() {
     if (!folder || search || view === 'trash' || !accounts?.length) return
     let stop = false
     setHere('loading')
-    folderSizes(tenant.id, driveId, [folder]).then(
-      (s) => !stop && setHere(s[folder] ?? null),
-      () => !stop && setHere(null),
-    )
+    const changed = changedRef.current
+    changedRef.current = []
+    void (async () => {
+      let got = await folderSizes(tenant.id, driveId, [folder], changed).catch(() => null)
+      if (stop) return
+      setHere(got?.[folder] ?? null)
+      // still being counted: looked at again every 30 s for a while
+      for (let round = 0; round < 20 && got?.[folder] && (got[folder].partial || got[folder].counting); round++) {
+        await new Promise((r) => window.setTimeout(r, 30_000))
+        if (stop) return
+        got = await folderSizes(tenant.id, driveId, [folder]).catch(() => got)
+        if (!stop && got?.[folder]) setHere(got[folder])
+      }
+    })()
     return () => {
       stop = true
     }
@@ -503,6 +530,8 @@ export function DrivePage() {
       }
     }
     const dirs = made.size - 1
+    // the folder it went into is counted again (with the folders above it)
+    if (ok && parent) changedRef.current = [parent]
     if (ok) setNotice({ ok: `${ok} file${ok === 1 ? '' : 's'}${dirs ? ` in ${dirs} folder${dirs === 1 ? '' : 's'}` : ''} uploaded${parent ? '' : ' to My Drive'}.` })
     window.setTimeout(() => setUploads((u) => u.filter((x) => x.error)), 2500)
     load()
@@ -753,7 +782,13 @@ export function DrivePage() {
               ))}
             {here && (
               <span className="drive-here-size" title={here === 'loading' ? undefined : 'Folders and files straight inside this folder; the size counts its subfolders too'}>
-                {here === 'loading' ? 'Counting size…' : here.files || here.folders ? `${here.partial ? 'Over ' : ''}${size(here.bytes)} · ${counts(here)}` : 'Empty folder'}
+                {here === 'loading'
+                  ? 'Counting size…'
+                  : here.files || here.folders
+                    ? `${here.partial ? 'Over ' : ''}${size(here.bytes)} · ${counts(here)}${here.partial ? ' · still counting' : here.counted_at ? ` · counted ${sizeAgo(here.counted_at)}` : ''}`
+                    : here.partial
+                      ? 'Counting size…'
+                      : 'Empty folder'}
               </span>
             )}
           </div>
@@ -929,7 +964,14 @@ export function DrivePage() {
                             </td>
                             <td className="muted">{f.ownedByMe ? 'me' : (f.owners?.[0]?.displayName ?? '—')}</td>
                             <td className="nowrap muted">{when(dateOf(f))}</td>
-                            <td className="num muted nowrap" title={isFolder(f) && typeof fsizes[f.id] === 'object' ? counts(fsizes[f.id] as FSize) : undefined}>
+                            <td
+                              className="num muted nowrap"
+                              title={
+                                isFolder(f) && typeof fsizes[f.id] === 'object'
+                                  ? `${counts(fsizes[f.id] as FSize)}${(fsizes[f.id] as FSize).partial ? ' · still counting' : (fsizes[f.id] as FSize).counted_at ? ` · counted ${sizeAgo((fsizes[f.id] as FSize).counted_at!)}` : ''}`
+                                  : undefined
+                              }
+                            >
                               {isFolder(f) ? folderSize(f) : size(f.size)}
                               {isFolder(f) && countsOf(f) && <div className="drive-counts">{countsOf(f)}</div>}
                             </td>

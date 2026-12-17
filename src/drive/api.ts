@@ -42,9 +42,12 @@ export const listDriveAccounts = (tenantId: string) => call<{ accounts: DAccount
 export const listDrive = (tenantId: string, driveId: string | null, view: DView, folderId: string | null, q: string, foldersOnly = false) =>
   call<{ files: DFile[]; path: { id: string; name: string }[]; email: string; incoming?: Incoming }>({ action: 'list', tenant_id: tenantId, drive_id: driveId, view, folder_id: folderId, q, folders_only: foldersOnly })
 /** each folder's size: every file inside it, any depth (partial: a very big folder, counted for ~15 s only) */
-export type FSize = { bytes: number; files: number; folders: number; partial: boolean }
-export const folderSizes = (tenantId: string, driveId: string | null, ids: string[]) =>
-  call<{ sizes: Record<string, FSize> }>({ action: 'sizes', tenant_id: tenantId, drive_id: driveId, ids }).then((d) => d.sizes)
+/** a folder's size, kept by BizDock (Drive has none): partial = still being counted the first time (so far); counting =
+ *  being counted (again) in the background; counted_at = when the shown size was counted */
+export type FSize = { bytes: number; files: number; folders: number; partial: boolean; counted_at?: string | null; counting?: boolean }
+/** changed: folders the page just uploaded into (counted again) */
+export const folderSizes = (tenantId: string, driveId: string | null, ids: string[], changed?: string[]) =>
+  call<{ sizes: Record<string, FSize> }>({ action: 'sizes', tenant_id: tenantId, drive_id: driveId, ids, ...(changed?.length ? { changed } : {}) }).then((d) => d.sizes)
 export const driveAbout = (tenantId: string, driveId: string | null) => call<{ email: string; used: number; limit: number | null }>({ action: 'about', tenant_id: tenantId, drive_id: driveId })
 export const newFolder = (tenantId: string, driveId: string | null, parentId: string | null, name: string) =>
   call<{ id: string }>({ action: 'folder', tenant_id: tenantId, drive_id: driveId, parent_id: parentId, name })
