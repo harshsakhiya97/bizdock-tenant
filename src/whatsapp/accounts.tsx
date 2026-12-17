@@ -105,7 +105,8 @@ export function WaAccountSelect({
         ...(all ? [{ value: '', label: 'All accounts' }] : []),
         ...list.map((a) => ({
           value: a.id,
-          label: `${waAccountName(a)} · ${WA_VENDOR_LABEL[a.vendor] ?? a.vendor}${a.is_default ? ' · default' : ''}${a.is_enabled ? '' : ' · paused'}`,
+          // the saved name only (default) — like Zoom's account dropdown
+          label: `${a.label || WA_VENDOR_LABEL[a.vendor] || 'WhatsApp'}${a.is_default ? ' (default)' : ''}${a.is_enabled ? '' : ' (paused)'}`,
         })),
       ]}
     />
