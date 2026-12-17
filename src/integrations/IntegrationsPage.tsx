@@ -351,13 +351,21 @@ export function IntegrationsPage() {
                 <button type="button" className="int-summary" onClick={() => setListFor(p.id)}>
                   <span>
                     <b>
-                      {adAccounts.length} ad account{adAccounts.length === 1 ? '' : 's'}
+                      {adAccounts.length} ad account{adAccounts.length === 1 ? '' : 's'} connected
                     </b>{' '}
                     · {adAccounts.filter((x) => x.is_enabled).length} bringing in numbers
                     {adAccounts.some((x) => x.last_error) && <span className="int-summary-err"> · {adAccounts.filter((x) => x.last_error).length} with an error</span>}
                     {adAccounts.some((x) => x.is_enabled && rechargeStatus(x)?.key === 'low') && (
                       <span className="int-summary-err"> · {adAccounts.filter((x) => x.is_enabled && rechargeStatus(x)?.key === 'low').length} need{adAccounts.filter((x) => x.is_enabled && rechargeStatus(x)?.key === 'low').length === 1 ? 's' : ''} recharge</span>
                     )}
+                    <SumLines
+                      items={adAccounts.map((x) => ({
+                        id: x.id,
+                        text: `${x.name || x.act_id} · ${x.act_id.replace(/^act_/, '')}`,
+                        tag: x.is_enabled && rechargeStatus(x)?.key === 'low' ? 'recharge needed' : !x.is_enabled ? 'off' : null,
+                        bad: x.is_enabled && rechargeStatus(x)?.key === 'low',
+                      }))}
+                    />
                   </span>
                   <span className="int-summary-link">View accounts</span>
                 </button>
@@ -542,10 +550,11 @@ export function IntegrationsPage() {
                   <button type="button" className="int-summary" onClick={() => setListFor(p.id)}>
                     <span>
                       <b>
-                        {ga.length} ad account{ga.length === 1 ? '' : 's'}
+                        {ga.length} ad account{ga.length === 1 ? '' : 's'} connected
                       </b>{' '}
                       · {ga.filter((x) => x.is_enabled).length} bringing in numbers
                       {ga.some((x) => x.last_error) && <span className="int-summary-err"> · {ga.filter((x) => x.last_error).length} with an error</span>}
+                      <SumLines items={ga.map((x) => ({ id: x.id, text: `${x.name || cidText(x.customer_id)} · ${cidText(x.customer_id)}`, tag: !x.is_enabled ? 'off' : null }))} />
                     </span>
                     <span className="int-summary-link">View accounts</span>
                   </button>
@@ -629,9 +638,17 @@ export function IntegrationsPage() {
                     <b>
                       {accounts.length} account{accounts.length === 1 ? '' : 's'} connected
                     </b>
-                    {accounts.find((a) => a.config.is_default === 'Yes') && <> · default: {accounts.find((a) => a.config.is_default === 'Yes')?.label}</>}
                     {accounts.some((a) => !a.is_enabled) && <span className="int-summary-err"> · {accounts.filter((a) => !a.is_enabled).length} paused</span>}
                     {accounts.some((a) => a.status === 'error') && <span className="int-summary-err"> · {accounts.filter((a) => a.status === 'error').length} need attention</span>}
+                    <SumLines
+                      items={accounts.map((a) => ({
+                        id: a.id,
+                        text: [a.label || WHATSAPP_VENDORS[a.config.vendor as WhatsAppVendor]?.label || 'WhatsApp', a.config.business_number && !(a.label ?? '').includes(a.config.business_number) ? a.config.business_number : null]
+                          .filter(Boolean)
+                          .join(' · '),
+                        tag: a.config.is_default === 'Yes' ? 'default' : null,
+                      }))}
+                    />
                   </span>
                   <span className="int-summary-link">View accounts</span>
                 </button>
@@ -702,10 +719,22 @@ export function IntegrationsPage() {
                 <button type="button" className="int-summary" onClick={() => setListFor(p.id)}>
                   <span>
                     <b>
-                      {accounts.length} {p.id === 'zoom' ? 'Zoom' : p.id === 'razorpay' ? 'Razorpay' : p.id === 'google_drive' ? 'Google Drive' : ''} account{accounts.length === 1 ? '' : 's'}
+                      {accounts.length} {p.id === 'zoom' ? 'Zoom' : p.id === 'razorpay' ? 'Razorpay' : p.id === 'google_drive' ? 'Google Drive' : ''} account{accounts.length === 1 ? '' : 's'} connected
                     </b>
-                    {p.id === 'zoom' && accounts.find((a) => a.config.is_default === 'Yes') && <> · default: {accounts.find((a) => a.config.is_default === 'Yes')?.label}</>}
                     {accounts.some((a) => a.status === 'error') && <span className="int-summary-err"> · {accounts.filter((a) => a.status === 'error').length} need attention</span>}
+                    <SumLines
+                      items={accounts.map((a) => ({
+                        id: a.id,
+                        text: [
+                          a.label || (p.id === 'google_drive' ? a.config.google_email : null) || 'Account',
+                          p.id === 'zoom' ? a.config.zoom_email || a.config.host_email || null : p.id === 'google_drive' && a.label !== a.config.google_email ? a.config.google_email || null : null,
+                        ]
+                          .filter(Boolean)
+                          .join(' · '),
+                        tag: p.id === 'zoom' && a.config.is_default === 'Yes' ? 'default' : null,
+                        bad: a.status === 'error',
+                      }))}
+                    />
                   </span>
                   <span className="int-summary-link">View accounts</span>
                 </button>
@@ -1628,3 +1657,19 @@ function HxField({
   return <TextInput id={`int-${f}`} value={value} onChange={(e) => onChange(e.target.value)} />
 }
 
+
+/** a card's accounts, one per line under the count (the first few; the rest in View accounts) */
+function SumLines({ items, max = 4 }: { items: { id: string; text: string; tag?: string | null; bad?: boolean }[]; max?: number }) {
+  if (!items.length) return null
+  return (
+    <span className="int-sum-lines">
+      {items.slice(0, max).map((x) => (
+        <span key={x.id} className={cn('int-sum-line', x.bad && 'int-summary-err')}>
+          {x.text}
+          {x.tag && <span className={cn('int-sum-tag', x.bad && 'is-bad')}>{x.tag}</span>}
+        </span>
+      ))}
+      {items.length > max && <span className="int-sum-line muted">+{items.length - max} more</span>}
+    </span>
+  )
+}
