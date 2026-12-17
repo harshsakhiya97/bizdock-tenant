@@ -1306,10 +1306,15 @@ function ConnectDrawer({
         return
       }
       // WATI / HelloRix: the account's number, read from the provider when none is saved
-      if (provider.id === 'whatsapp' && id && (vendor === 'wati' || vendor === 'hellorix') && !(config.business_number ?? '').trim()) {
-        const { data } = await db().functions.invoke('whatsapp-templates', { body: { action: 'number', tenant_id: tenant.id, account_id: id } })
+      // (also after a new key, unless the number was typed by hand)
+      const newKey = provider.fields.some((f) => f.secret && (values[f.key] ?? '').trim())
+      if (provider.id === 'whatsapp' && id && (vendor === 'wati' || vendor === 'hellorix') && (!(config.business_number ?? '').trim() || (newKey && config.number_from === 'provider'))) {
+        const { data, error: e } = await db().functions.invoke('whatsapp-templates', { body: { action: 'number', tenant_id: tenant.id, account_id: id } })
         const num = (data as { number?: string | null } | null)?.number
-        onSaved(`${label.trim()} ${existing ? 'saved' : 'connected'}${num ? ` · number ${num}` : ' · its number couldn’t be read: add it in Change key if you like'}.`)
+        const why = (data as { error?: string } | null)?.error ?? (e ? await errText(e) : null)
+        onSaved(
+          `${label.trim()} ${existing ? 'saved' : 'connected'}${num ? ` · number ${num}` : ` · its number couldn’t be read${why ? ` (${why})` : ''}: check the key, or type the number in Change key`}.`,
+        )
         return
       }
       onSaved(provider.multiple ? (existing ? `${label.trim()} saved.` : `${label.trim()} connected.`) : existing ? `${provider.name} settings saved.` : `${provider.name} connected.`)
