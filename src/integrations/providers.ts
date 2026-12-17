@@ -375,7 +375,7 @@ export const WHATSAPP_VENDORS: Record<WhatsAppVendor, { label: string; fields: P
     fields: [
       { key: 'api_endpoint', label: 'API endpoint', required: true, placeholder: 'https://live-mt-server.wati.io/123456', hint: 'WATI → API Docs → API Endpoint' },
       { key: 'access_token', label: 'Access token', secret: true, required: true, hint: 'WATI → API Docs → Access Token (without “Bearer”)' },
-      { key: 'business_number', label: 'WhatsApp business number', required: true, placeholder: '+91 98765 43210' },
+      { key: 'business_number', label: 'WhatsApp business number', placeholder: '+91 98765 43210', hint: 'Read from WATI when connected; change it here if needed.' },
       { key: 'is_default', label: 'Default account', options: ['No', 'Yes'], hint: 'Picked first in templates, chats, campaigns and workflow steps.' },
     ],
   },
@@ -383,7 +383,7 @@ export const WHATSAPP_VENDORS: Record<WhatsAppVendor, { label: string; fields: P
     label: 'Interakt',
     fields: [
       { key: 'api_key', label: 'Secret key', secret: true, required: true, hint: 'Interakt → Settings → Developer Setting → Secret Key (copy it as shown).' },
-      { key: 'business_number', label: 'WhatsApp business number', required: true, placeholder: '+91 98765 43210' },
+      { key: 'business_number', label: 'WhatsApp business number', placeholder: '+91 98765 43210', hint: 'Optional: shown in BizDock to tell your WhatsApp accounts apart.' },
       { key: 'is_default', label: 'Default account', options: ['No', 'Yes'], hint: 'Picked first in templates, chats, campaigns and workflow steps.' },
     ],
   },
@@ -391,7 +391,7 @@ export const WHATSAPP_VENDORS: Record<WhatsAppVendor, { label: string; fields: P
     label: 'HelloRix',
     fields: [
       { key: 'api_key', label: 'API key', secret: true, required: true, placeholder: 'hlx_live_…', hint: 'HelloRix → Settings → API keys. The key needs broadcasts.send and broadcasts.view.' },
-      { key: 'business_number', label: 'WhatsApp business number', required: true, placeholder: '+91 98765 43210', hint: 'The Business API number in HelloRix to send from.' },
+      { key: 'business_number', label: 'WhatsApp business number', placeholder: '+91 98765 43210', hint: 'Read from HelloRix when connected. Type a number only to send from that one (when HelloRix has several).' },
       { key: 'is_default', label: 'Default account', options: ['No', 'Yes'], hint: 'Picked first in templates, chats, campaigns and workflow steps.' },
     ],
   },

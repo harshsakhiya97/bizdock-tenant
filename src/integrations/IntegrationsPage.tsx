@@ -85,7 +85,12 @@ export function IntegrationsPage() {
   }, [tenant.id])
   const waAllowed = !!allow?.whatsapp?.allowed
   /** WhatsApp: the keys of one provider (WATI / Interakt), picked when an account is added */
-  const waProvider = (p: Provider, vendor: WhatsAppVendor): Provider => ({ ...p, name: `WhatsApp · ${WHATSAPP_VENDORS[vendor]?.label ?? vendor}`, fields: WHATSAPP_VENDORS[vendor]?.fields ?? [] })
+  // adding a WATI / HelloRix account: no number field (read from the provider after connecting; editable in Change key)
+  const waProvider = (p: Provider, vendor: WhatsAppVendor, adding = false): Provider => ({
+    ...p,
+    name: `WhatsApp · ${WHATSAPP_VENDORS[vendor]?.label ?? vendor}`,
+    fields: (WHATSAPP_VENDORS[vendor]?.fields ?? []).filter((f) => !(adding && vendor !== 'interakt' && f.key === 'business_number')),
+  })
   const effective = (p: Provider): Provider => p
   const blocked = (p: Provider) => !allow?.[p.id]?.allowed || (p.id === 'whatsapp' && !waAllowed)
   // WhatsApp → Connect: pick the provider first (WATI, Interakt, HelloRix soon)
@@ -984,7 +989,7 @@ export function IntegrationsPage() {
           onPick={(v) => {
             setWaPick(false)
             const p = PROVIDERS.find((x) => x.id === 'whatsapp')!
-            setOpen({ p: waProvider(p, v), row: null, vendor: v })
+            setOpen({ p: waProvider(p, v, true), row: null, vendor: v })
           }}
         />
       )}
@@ -1188,6 +1193,8 @@ function ConnectDrawer({
     if (provider.id === 'hellorix' && !values.hours_days) return setError('Tick at least one calling day.')
     const config: Record<string, string> = existing ? { ...existing.config } : {}
     if (vendor) config.vendor = vendor
+    // WhatsApp: a number typed by hand (HelloRix then sends from it) instead of the one read from the provider
+    if (provider.id === 'whatsapp' && existing && (values.business_number ?? '').trim() !== (existing.config.business_number ?? '').trim()) config.number_from = ''
     for (const f of provider.fields) {
       const v = values[f.key]?.trim() ?? ''
       if (f.secret && !v && existing?.config[f.key]) continue
@@ -1260,6 +1267,13 @@ function ConnectDrawer({
         } catch (e) {
           onSaved(`${label.trim()} saved, but Zoom refused the keys: ${(e as Error).message} Fix them with Settings on the account.`)
         }
+        return
+      }
+      // WATI / HelloRix: the account's number, read from the provider when none is saved
+      if (provider.id === 'whatsapp' && id && (vendor === 'wati' || vendor === 'hellorix') && !(config.business_number ?? '').trim()) {
+        const { data } = await db().functions.invoke('whatsapp-templates', { body: { action: 'number', tenant_id: tenant.id, account_id: id } })
+        const num = (data as { number?: string | null } | null)?.number
+        onSaved(`${label.trim()} ${existing ? 'saved' : 'connected'}${num ? ` · number ${num}` : ' · its number couldn’t be read: add it in Change key if you like'}.`)
         return
       }
       onSaved(provider.multiple ? (existing ? `${label.trim()} saved.` : `${label.trim()} connected.`) : existing ? `${provider.name} settings saved.` : `${provider.name} connected.`)
