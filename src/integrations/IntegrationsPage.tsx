@@ -346,33 +346,71 @@ export function IntegrationsPage() {
                 </button>
               )}
               {p.id === 'facebook_ads' && adAccounts.length > 0 && listFor === p.id && (
-                <Modal open onClose={() => setListFor(null)} width={640} title={`${p.name} · ${adAccounts.length} ad account${adAccounts.length === 1 ? '' : 's'}`}>
-                <div className="int-accounts">
-                  {adAccounts.map((x) => (
-                    <div key={x.id} className="int-account">
-                      <label className="switch" title={x.is_enabled ? 'Stop bringing in this account’s numbers' : 'Bring in this account’s numbers'}>
-                        <input type="checkbox" checked={x.is_enabled} disabled={off} onChange={() => void toggleAdAccount(x)} />
-                      </label>
-                      <div className="int-account-main">
-                        <b>
-                          {accounts.find((c) => c.id === x.integration_id)?.label ? `${accounts.find((c) => c.id === x.integration_id)?.label} - ` : ''}
-                          {x.name || x.act_id}
-                        </b>
-                        <span className="muted small">
-                          {x.act_id.replace(/^act_/, '')}
-                          {x.last_error
-                            ? ` · ${x.last_error}`
-                            : x.last_sync_at
-                              ? ''
-                              : x.synced_until
-                                ? ` · bringing in history (up to ${x.synced_until})`
-                                : ' · first pull in a minute'}
-                        </span>
-                        <FundsLine a={x} />
+                <Modal open onClose={() => setListFor(null)} width={680} title={`${p.name} · ${adAccounts.length} ad account${adAccounts.length === 1 ? '' : 's'}`}>
+                  {(() => {
+                    // same layout as Google Ads: one group per Facebook login, then ad accounts no login reads any more
+                    const logins = allOf('facebook_ads')
+                    const groups = [
+                      ...logins.map((l) => ({ login: l as IntegrationRow | null, list: adAccounts.filter((x) => x.integration_id === l.id) })),
+                      { login: null, list: adAccounts.filter((x) => !logins.some((l) => l.id === x.integration_id)) },
+                    ].filter((g) => g.login || g.list.length)
+                    return groups.map((g) => (
+                      <div key={g.login?.id ?? 'none'} className="int-login-group">
+                        <div className="int-login-head">
+                          <span>
+                            <b>{g.login ? g.login.label || g.login.config.business_name || g.login.config.fb_name || 'Facebook login' : 'Not connected any more (numbers kept)'}</b>
+                            {g.login && (
+                              <span className="muted small">
+                                {' '}
+                                · {g.list.length} ad account{g.list.length === 1 ? '' : 's'}
+                                {g.login.config.auth === 'token' ? ' · connected with keys' : ''}
+                                {g.login.status === 'error' && g.login.last_error ? ` · ${g.login.last_error}` : ''}
+                              </span>
+                            )}
+                          </span>
+                          {g.login && !off && (
+                            <span className="row" style={{ gap: 6 }}>
+                              <button
+                                type="button"
+                                className="btn btn-outline btn-sm"
+                                disabled={!!metaWait}
+                                onClick={() => (g.login!.config.auth === 'token' ? setMetaToken({ row: g.login }) : connectFb(g.login!.id))}
+                              >
+                                {g.login.config.auth === 'token' ? 'Change key' : g.login.status === 'connected' ? 'Change accounts' : 'Reconnect'}
+                              </button>
+                              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setRemoving(g.login)}>
+                                Disconnect
+                              </button>
+                            </span>
+                          )}
+                        </div>
+                        <div className="int-accounts">
+                          {g.list.map((x) => (
+                            <div key={x.id} className="int-account">
+                              <label className="switch" title={x.is_enabled ? 'Stop bringing in this account’s numbers' : 'Bring in this account’s numbers'}>
+                                <input type="checkbox" checked={x.is_enabled} disabled={off} onChange={() => void toggleAdAccount(x)} />
+                              </label>
+                              <div className="int-account-main">
+                                <b>{x.name || x.act_id}</b>
+                                <span className="muted small int-account-sub">
+                                  {x.act_id.replace(/^act_/, '')}
+                                  <FundsLine a={x} inline />
+                                  {x.last_error
+                                    ? ` · ${x.last_error}`
+                                    : x.last_sync_at
+                                      ? ` · numbers ${ago(x.last_sync_at)}`
+                                      : x.synced_until
+                                        ? ` · bringing in history (up to ${x.synced_until})`
+                                        : ' · first pull in a minute'}
+                                </span>
+                              </div>
+                            </div>
+                          ))}
+                          {!g.list.length && <div className="int-account muted small">No ad accounts from this login.</div>}
+                        </div>
                       </div>
-                    </div>
-                  ))}
-                </div>
+                    ))
+                  })()}
                 </Modal>
               )}
               {p.id === 'claude' && r && !off && (() => {

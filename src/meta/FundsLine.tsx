@@ -4,7 +4,7 @@ import { fundsLeft, type AdAccount } from './api'
 const money = (n: number, cur: string | null) => `${cur === 'INR' || !cur ? '₹' : `${cur} `}${n.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`
 
 /** an ad account's money on Facebook: amount left (prepaid funds, or what's left of its spending limit) and what's due */
-export function FundsLine({ a }: { a: AdAccount }) {
+export function FundsLine({ a, inline }: { a: AdAccount; inline?: boolean }) {
   if (!a.funds) return null
   const { left, kind, due } = fundsLeft(a)
   const cur = a.funds.currency ?? a.currency
@@ -34,6 +34,14 @@ export function FundsLine({ a }: { a: AdAccount }) {
   }
   // the account's type, on its own line after the account number
   const type = a.funds.prepaid ? 'Prepaid' : kind === 'limit' || card ? 'Postpaid' : 'Wallet'
+  // inline: one line, for an account row (System Connections → Facebook Ads → View accounts)
+  if (inline)
+    return (
+      <span className={cn(low && 'tone-danger')} title={title} style={{ fontWeight: low ? 600 : undefined }}>
+        {' · '}
+        {[type, ...parts].join(' · ')}
+      </span>
+    )
   return (
     <>
       <span className="muted small" style={{ display: 'block' }}>
