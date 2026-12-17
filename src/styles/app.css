@@ -2663,3 +2663,8 @@ th.num .drive-sort { margin-left: auto; }
 @media (hover: none) { .drive-mark-act { opacity: 1; } }
 .page-loading { padding: 40px 24px; color: var(--muted); font-size: 14px; }
 .int-account-main .int-account-sub, .int-account-main .int-account-sub span { white-space: normal; overflow: visible; }
+.int-login-toggle { display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0; flex-wrap: wrap; padding: 4px 0; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.int-login-toggle > svg { flex: none; color: var(--muted); }
+.int-login-toggle:hover b { color: var(--brand); }
+.int-login-group { padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+.int-login-group:last-child { border-bottom: 0; }

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router'
-import { CheckCircle2, CircleAlert, ExternalLink, PlugZap, ScrollText, Trash2 } from 'lucide-react'
+import { CheckCircle2, ChevronDown, ChevronRight, CircleAlert, ExternalLink, PlugZap, ScrollText, Trash2 } from 'lucide-react'
 import { useAuth } from '@/auth/useAuth'
 import { Button } from '@/components/Button'
 import { Drawer } from '@/components/Drawer'
@@ -100,6 +100,15 @@ export function IntegrationsPage() {
   const [hxMonth, setHxMonth] = useState<{ calls: number; answered: number; cost: number; all: number } | null>(null)
   // a card's accounts: a one-line summary on the card, the full list in a modal
   const [listFor, setListFor] = useState<string | null>(null)
+  // Facebook / Google Ads → View accounts: which login groups are open (all start closed)
+  const [openLogins, setOpenLogins] = useState<Set<string>>(new Set())
+  const toggleLogin = (id: string) =>
+    setOpenLogins((s) => {
+      const n = new Set(s)
+      if (n.has(id)) n.delete(id)
+      else n.add(id)
+      return n
+    })
   const load = useCallback(() => {
     listIntegrations(tenant.id).then(setRows, (e: Error) => setNotice({ error: e.message }))
     listAdAccounts(tenant.id).then(setAdAccounts, () => setAdAccounts([]))
@@ -357,17 +366,18 @@ export function IntegrationsPage() {
                     return groups.map((g) => (
                       <div key={g.login?.id ?? 'none'} className="int-login-group">
                         <div className="int-login-head">
-                          <span>
+                          <button type="button" className="int-login-toggle" aria-expanded={openLogins.has(g.login?.id ?? 'none')} onClick={() => toggleLogin(g.login?.id ?? 'none')}>
+                            {openLogins.has(g.login?.id ?? 'none') ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
                             <b>{g.login ? g.login.label || g.login.config.business_name || g.login.config.fb_name || 'Facebook login' : 'Not connected any more (numbers kept)'}</b>
-                            {g.login && (
-                              <span className="muted small">
+                            <span className="muted small">
                                 {' '}
                                 · {g.list.length} ad account{g.list.length === 1 ? '' : 's'}
-                                {g.login.config.auth === 'token' ? ' · connected with keys' : ''}
-                                {g.login.status === 'error' && g.login.last_error ? ` · ${g.login.last_error}` : ''}
-                              </span>
-                            )}
-                          </span>
+                                {g.list.length > 0 ? ` · ${g.list.filter((x) => x.is_enabled).length} bringing in numbers` : ''}
+                                {g.list.some((x) => x.last_error) ? ` · ${g.list.filter((x) => x.last_error).length} with an error` : ''}
+                                {g.login?.config.auth === 'token' ? ' · connected with keys' : ''}
+                                {g.login?.status === 'error' && g.login.last_error ? ` · ${g.login.last_error}` : ''}
+                            </span>
+                          </button>
                           {g.login && !off && (
                             <span className="row" style={{ gap: 6 }}>
                               <button
@@ -384,6 +394,7 @@ export function IntegrationsPage() {
                             </span>
                           )}
                         </div>
+                        {openLogins.has(g.login?.id ?? 'none') && (
                         <div className="int-accounts">
                           {g.list.map((x) => (
                             <div key={x.id} className="int-account">
@@ -408,6 +419,7 @@ export function IntegrationsPage() {
                           ))}
                           {!g.list.length && <div className="int-account muted small">No ad accounts from this login.</div>}
                         </div>
+                        )}
                       </div>
                     ))
                   })()}
@@ -535,16 +547,17 @@ export function IntegrationsPage() {
                     return groups.map((g) => (
                   <div key={g.login?.id ?? 'none'} className="int-login-group">
                     <div className="int-login-head">
-                      <span>
+                      <button type="button" className="int-login-toggle" aria-expanded={openLogins.has(g.login?.id ?? 'none')} onClick={() => toggleLogin(g.login?.id ?? 'none')}>
+                        {openLogins.has(g.login?.id ?? 'none') ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
                         <b>{g.login ? (g.login.config.auth === 'oauth' ? g.login.config.google_email || 'Google login' : 'Connected with keys') : 'Not connected any more (numbers kept)'}</b>
-                        {g.login && (
-                          <span className="muted small">
-                            {' '}
-                            · {g.list.length} ad account{g.list.length === 1 ? '' : 's'}
-                            {g.login.status === 'error' && g.login.last_error ? ` · ${g.login.last_error}` : ''}
-                          </span>
-                        )}
-                      </span>
+                        <span className="muted small">
+                          {' '}
+                          · {g.list.length} ad account{g.list.length === 1 ? '' : 's'}
+                          {g.list.length > 0 ? ` · ${g.list.filter((x) => x.is_enabled).length} bringing in numbers` : ''}
+                          {g.list.some((x) => x.last_error) ? ` · ${g.list.filter((x) => x.last_error).length} with an error` : ''}
+                          {g.login?.status === 'error' && g.login.last_error ? ` · ${g.login.last_error}` : ''}
+                        </span>
+                      </button>
                       {g.login && !off && (
                         <span className="row" style={{ gap: 6 }}>
                           <button type="button" className="btn btn-outline btn-sm" disabled={!!gWait} onClick={() => connectG(g.login!.id)}>
@@ -556,6 +569,7 @@ export function IntegrationsPage() {
                         </span>
                       )}
                     </div>
+                  {openLogins.has(g.login?.id ?? 'none') && (
                   <div className="int-accounts">
                     {g.list
                       .map((x) => (
@@ -575,6 +589,7 @@ export function IntegrationsPage() {
                       ))}
                     {!g.list.length && <div className="int-account muted small">No ad accounts ticked for this login: press Change accounts.</div>}
                   </div>
+                  )}
                   </div>
                     ))
                   })()}
