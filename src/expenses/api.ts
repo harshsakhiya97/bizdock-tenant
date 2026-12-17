@@ -23,6 +23,18 @@ export type Expense = {
   is_gst: boolean
   /** GST claimed as input tax credit: the P&L counts the amount without the GST */
   itc_claim: boolean
+  /** INR, or the bill's own currency (amount stays in ₹: foreign_amount × fx_rate) */
+  currency: string
+  foreign_amount: number | null
+  fx_rate: number | null
+  /** reverse charge: GST the business pays itself on an imported service */
+  is_rcm: boolean
+  rcm_gst: number | null
+  /** repeats by itself every period (expense_repeat_run); the copies have repeat_of = this one */
+  repeat: boolean
+  repeat_mode: 'auto' | 'draft'
+  repeat_until: string | null
+  repeat_of: string | null
   supplier_gstin: string | null
   taxable_value: number | null
   igst: number | null
@@ -105,13 +117,41 @@ export function shareOf(e: Pick<Expense, 'splits' | 'business_id'>, businessId: 
 
 /** an expense's cost in a month (YYYY-MM): One-time / Monthly all in the payment month; Quarterly / Yearly spread
  *  evenly from the payment month, the last month taking the rounding. Same as the database (private.expense_lines). */
-type CostOf = Pick<Expense, 'amount' | 'period' | 'spent_on'> & Partial<Pick<Expense, 'is_gst' | 'itc_claim' | 'igst' | 'cgst' | 'sgst' | 'cess'>>
+type CostOf = Pick<Expense, 'amount' | 'period' | 'spent_on'> & Partial<Pick<Expense, 'is_gst' | 'itc_claim' | 'igst' | 'cgst' | 'sgst' | 'cess' | 'is_rcm' | 'rcm_gst'>>
 /** GST on the bill (IGST + CGST + SGST + cess) */
 export const gstOf = (e: Partial<Pick<Expense, 'igst' | 'cgst' | 'sgst' | 'cess'>>) => r2([e.igst, e.cgst, e.sgst, e.cess].reduce<number>((t, v) => t + (Number(v) || 0), 0))
 /** what an expense costs in the P&L: the amount paid, less its GST when that GST is claimed as ITC (private.expense_cost) */
 export function expenseCost(e: CostOf) {
   const amt = Number(e.amount) || 0
-  return e.is_gst && e.itc_claim !== false ? Math.max(0, r2(amt - Math.min(amt, gstOf(e)))) : amt
+  const base = e.is_gst && e.itc_claim !== false ? Math.max(0, r2(amt - Math.min(amt, gstOf(e)))) : amt
+  return e.is_rcm && e.itc_claim === false ? r2(base + (Number(e.rcm_gst) || 0)) : base
+}
+
+export const CURRENCIES = ['INR', 'USD', 'EUR', 'GBP', 'AED', 'SGD', 'AUD', 'CAD']
+const SYMBOL: Record<string, string> = { USD: '$', EUR: '€', GBP: '£' }
+/** "$16.00" / "AED 50" */
+export const foreignMoney = (amt: number | null | undefined, cur: string) =>
+  `${SYMBOL[cur] ?? `${cur} `}${(Number(amt) || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+/** ₹ for 1 unit of a currency on (or the last day before) a date, from the saved daily rates; null when none */
+export async function fxRateOn(currency: string, day: string) {
+  if (!currency || currency === 'INR') return null
+  const { data } = await db().from('fx_rates').select('inr, day').eq('currency', currency).lte('day', day).order('day', { ascending: false }).limit(1).maybeSingle()
+  return data ? { rate: Number(data.inr), day: String(data.day) } : null
+}
+/** the next date a repeating expense is added */
+export function nextRepeat(e: Pick<Expense, 'spent_on' | 'period'>, after = todayIso()) {
+  const n = monthsOf(e.period)
+  for (let k = 1; k <= 120; k++) {
+    const d = new Date(`${e.spent_on}T00:00:00`)
+    const day = d.getDate()
+    d.setDate(1)
+    d.setMonth(d.getMonth() + n * k)
+    const last = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()
+    d.setDate(Math.min(day, last))
+    const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+    if (iso > after) return iso
+  }
+  return null
 }
 export function monthCost(e: CostOf, month: string) {
   const n = monthsOf(e.period)

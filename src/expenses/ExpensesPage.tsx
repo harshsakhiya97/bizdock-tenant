@@ -21,6 +21,7 @@ import {
   loadExpenses,
   loadMemberNames,
   loadPnl,
+  foreignMoney,
   keepMailFiles,
   monthCost,
   monthDiff,
@@ -255,9 +256,13 @@ export function ExpensesPage() {
         </td>
         <td className="small nowrap">
           {periodLabel(e.period)}
+          {(e.repeat || e.repeat_of) && <span className="badge badge-info" style={{ marginLeft: 6 }} title={e.repeat ? 'Repeats by itself' : 'Added by a repeat'}>↻</span>}
           {n > 1 && !outside && <div className="muted">month {k} of {n}</div>}
         </td>
-        <td className="num nowrap">{money(e.amount)}</td>
+        <td className="num nowrap">
+          {money(e.amount)}
+          {e.currency && e.currency !== 'INR' && e.foreign_amount != null && <div className="muted small">{foreignMoney(e.foreign_amount, e.currency)}</div>}
+        </td>
         <td className="num nowrap">
           <b>{money(Math.round(tm * 100) / 100)}</b>
         </td>
@@ -273,6 +278,7 @@ export function ExpensesPage() {
         <td className="small nowrap">
           {e.invoice_no || <span className="muted">—</span>}
           {e.is_gst && <span className="badge badge-info" style={{ marginLeft: 6 }}>GST</span>}
+          {e.is_rcm && <span className="badge badge-warning" style={{ marginLeft: 6 }}>RCM</span>}
         </td>
         <td className="small nowrap">{e.invoice_date ? monthName(monthOf(e.invoice_date), true) : <span className="muted">—</span>}</td>
         <td className="small">{e.created_by ? names.get(e.created_by) : '—'}</td>
@@ -465,9 +471,15 @@ export function ExpensesPage() {
                     {drafts.map((d) => (
                       <tr key={d.id}>
                         <td className="small">
-                          <button type="button" className="link-btn" onClick={() => void openInvoice(d.invoice_path!, d.invoice_bucket).catch((x: Error) => setError(x.message))}>
-                            {d.invoice_file_name || 'Invoice'}
-                          </button>
+                          {d.invoice_path ? (
+                            <button type="button" className="link-btn" onClick={() => void openInvoice(d.invoice_path!, d.invoice_bucket).catch((x: Error) => setError(x.message))}>
+                              {d.invoice_file_name || 'Invoice'}
+                            </button>
+                          ) : (
+                            <span>
+                              ↻ {d.category} · {money(d.amount)} <span className="muted">(repeat of {fmtDay(d.spent_on)}, add the invoice)</span>
+                            </span>
+                          )}
                         </td>
                         <td className="small">
                           {reading === d.id

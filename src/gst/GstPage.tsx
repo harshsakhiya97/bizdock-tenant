@@ -15,7 +15,7 @@ import { db } from '@/lib/supabase'
 import { useTenant } from '@/tenant/useTenant'
 import { ExpenseDrawer } from '@/expenses/ExpenseDrawer'
 import { fmtDay, invoiceUrl, loadCategories, loadExpenses, monthName, openInvoice, uploadInvoice, INVOICE_TYPES, okInvoiceFile, type Category, type Expense } from '@/expenses/api'
-import { fyList, parseGstr2b, type Gstr2bRow } from './gstr2b'
+import { fyList, fyOf, parseGstr2b, type Gstr2bRow } from './gstr2b'
 import { zip } from './xlsx'
 import '@/styles/expenses.css'
 
@@ -143,6 +143,25 @@ export function GstPage() {
   const withPdf = shown.filter(hasPdf)
   const potential = sum(shown.filter((r) => r.itc_status === 'potential' || (r.itc_status === 'pending' && /^y/i.test(r.itc_available ?? ''))), gstOf)
   const verified = sum(shown.filter((r) => r.itc_status === 'verified'), gstOf)
+
+  // the other way round: GST bills in our books that no GSTR-2B row is linked to (the supplier hasn't filed: ITC held up)
+  const linked = useMemo(() => new Set((rows ?? []).map((r) => r.expense_id).filter(Boolean) as string[]), [rows])
+  const inPeriod = (e: Expense) => {
+    const d = e.invoice_date || e.spent_on
+    return (!fy || fyOf(d) === fy) && (!month || d.slice(0, 7) === month)
+  }
+  const missing = useMemo(
+    () =>
+      exps
+        .filter((e) => e.is_gst && !e.deleted_at && !e.is_draft && !linked.has(e.id) && inPeriod(e))
+        .sort((a, b) => (b.invoice_date || b.spent_on).localeCompare(a.invoice_date || a.spent_on)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [exps, linked, fy, month],
+  )
+  const missingGst = missing.reduce((t, e) => t + gstOf(e), 0)
+  const rcm = exps.filter((e) => e.is_rcm && !e.deleted_at && !e.is_draft && inPeriod(e))
+  const rcmGst = rcm.reduce((t, e) => t + (Number(e.rcm_gst) || 0), 0)
+  const [showMissing, setShowMissing] = useState(false)
 
   async function setItcStatus(r: Row, v: Row['itc_status']) {
     const { error: e } = await db().from('gst2b_invoices').update({ itc_status: v, itc_by: membership?.id ?? null, itc_at: new Date().toISOString() }).eq('id', r.id)
@@ -290,6 +309,15 @@ export function GstPage() {
         <StatCard icon={FileSpreadsheet} tone="ink" value={money(Math.round(sum(shown, (r) => Number(r.invoice_value) || 0)))} label="Invoice value" />
         <StatCard icon={FileSpreadsheet} tone="info" value={money(Math.round(potential))} label="Potential ITC" hint="Marked potentially eligible, or pending with ITC available in 2B" />
         <StatCard icon={FileSpreadsheet} tone="success" value={money(Math.round(verified))} label="CA verified ITC" />
+        <StatCard
+          icon={Unlink}
+          tone="warning"
+          value={money(Math.round(missingGst))}
+          label={`Not in GSTR-2B · ${missing.length}`}
+          hint="GST bills in our books no 2B row is linked to (ITC held up)"
+          onClick={() => setShowMissing(true)}
+        />
+        <StatCard icon={FileSpreadsheet} tone="purple" value={money(Math.round(rcmGst))} label={`RCM GST · ${rcm.length}`} hint="Reverse charge to pay in GSTR-3B (and claim as ITC)" />
       </div>
 
       <section className="panel">
@@ -484,6 +512,78 @@ export function GstPage() {
         )}
       </section>
 
+      {(showMissing || !!missing.length) && (
+        <section className="panel">
+          <div className="panel-head">
+            <h3>In our books, not in GSTR-2B · {missing.length}</h3>
+            <div className="row" style={{ gap: 8 }}>
+              <span className="muted small">{fy ? `FY ${fy}` : 'All years'}{month ? ` · ${monthName(month, true)}` : ''}</span>
+              {!!missing.length && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() =>
+                    downloadCsv(
+                      [
+                        ['Invoice date', 'Vendor', 'Supplier GSTIN', 'Invoice no.', 'Taxable', 'GST', 'Amount paid'],
+                        ...missing.map((e) => [e.invoice_date || e.spent_on, e.vendor ?? '', e.supplier_gstin ?? '', e.invoice_no ?? '', e.taxable_value ?? '', Math.round(gstOf(e) * 100) / 100, e.amount]),
+                      ],
+                      `not_in_gstr2b${fy ? `_${fy}` : ''}`,
+                    )
+                  }
+                >
+                  <Download size={14} /> Export
+                </Button>
+              )}
+            </div>
+          </div>
+          {!missing.length ? (
+            <Empty icon={Link2}>Every GST bill in the books is in GSTR-2B.</Empty>
+          ) : (
+            <div className="table-wrap">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>Invoice date</th>
+                    <th>Vendor</th>
+                    <th>Supplier GSTIN</th>
+                    <th>Invoice no.</th>
+                    <th className="num">GST</th>
+                    <th className="num">Amount</th>
+                    <th>PDF</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {missing.map((e) => (
+                    <tr key={e.id}>
+                      <td className="nowrap small">{fmtDay(e.invoice_date || e.spent_on)}</td>
+                      <td className="small">{e.vendor || e.category}</td>
+                      <td className="small nowrap">{e.supplier_gstin || <span className="danger-text">No GSTIN</span>}</td>
+                      <td className="small nowrap">{e.invoice_no || <span className="danger-text">No invoice no.</span>}</td>
+                      <td className="num nowrap">{money(Math.round(gstOf(e) * 100) / 100)}</td>
+                      <td className="num nowrap">{money(e.amount)}</td>
+                      <td>
+                        {e.invoice_path ? (
+                          <button type="button" className="btn btn-ghost btn-icon btn-sm" title="View PDF" aria-label="View PDF" onClick={() => void openInvoice(e.invoice_path!, e.invoice_bucket).catch((x: Error) => setError(x.message))}>
+                            <Eye size={14} />
+                          </button>
+                        ) : (
+                          <span className="muted small">—</span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          <Hint>
+            The supplier hasn’t shown these in their GSTR-1 yet (or the invoice number / GSTIN differs), so the ITC isn’t available. Recent bills often appear in the next month’s
+            2B; older ones: ask the supplier to file, or fix the invoice number / GSTIN here.
+          </Hint>
+        </section>
+      )}
+
       {!!imports.length && (
         <section className="panel">
           <div className="panel-head">
@@ -563,6 +663,15 @@ export function GstPage() {
             invoice_path: null,
             invoice_bucket: 'expense-invoices',
             itc_claim: true,
+            currency: 'INR',
+            foreign_amount: null,
+            fx_rate: null,
+            is_rcm: false,
+            rcm_gst: null,
+            repeat: false,
+            repeat_mode: 'draft',
+            repeat_until: null,
+            repeat_of: null,
             source: 'manual',
             mail_message_id: null,
             mail_thread_id: null,

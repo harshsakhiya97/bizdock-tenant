@@ -11,7 +11,10 @@ import { useTenant } from '@/tenant/useTenant'
 import {
   INVOICE_TYPES,
   PAYMENT_MODES,
+  CURRENCIES,
   PERIODS,
+  fxRateOn,
+  nextRepeat,
   expenseCost,
   fmtDay,
   possibleDuplicate,
@@ -74,6 +77,14 @@ export function ExpenseDrawer({
     invoice_date: row?.invoice_date ?? '',
     is_gst: row?.is_gst ?? false,
     itc_claim: row?.itc_claim ?? true,
+    currency: row?.currency ?? 'INR',
+    foreign_amount: str(row?.foreign_amount),
+    fx_rate: str(row?.fx_rate),
+    is_rcm: row?.is_rcm ?? false,
+    rcm_gst: str(row?.rcm_gst),
+    repeat: row?.repeat ?? false,
+    repeat_mode: (row?.repeat_mode ?? 'draft') as 'auto' | 'draft',
+    repeat_until: row?.repeat_until ?? '',
     supplier_gstin: row?.supplier_gstin ?? '',
     taxable_value: str(row?.taxable_value),
     igst: str(row?.igst),
@@ -95,10 +106,31 @@ export function ExpenseDrawer({
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((d) => ({ ...d, [k]: v }))
   const [id] = useState(() => row?.id ?? crypto.randomUUID())
   const draft = !!row?.is_draft
+  const foreign = f.currency !== 'INR'
+  const [fxNote, setFxNote] = useState<string | null>(null)
+  // a bill in another currency: the day's rate (saved daily rates), then ₹ = amount × rate
+  useEffect(() => {
+    if (!foreign || f.fx_rate) return
+    let live = true
+    fxRateOn(f.currency, f.spent_on || todayIso())
+      .then((r) => {
+        if (!live) return
+        if (r) {
+          setF((d) => ({ ...d, fx_rate: String(r.rate), amount: d.foreign_amount ? String(Math.round(Number(d.foreign_amount) * r.rate * 100) / 100) : d.amount }))
+          setFxNote(`Rate of ${fmtDay(r.day)} (you can change it to your bank's rate).`)
+        } else setFxNote('No saved rate for this currency: type the rate your bank charged.')
+      })
+      .catch(() => undefined)
+    return () => {
+      live = false
+    }
+  }, [foreign, f.currency, f.spent_on, f.fx_rate])
+  const setForeign = (amt: string, rate: string) =>
+    setF((d) => ({ ...d, foreign_amount: amt, fx_rate: rate, amount: Number(amt) && Number(rate) ? String(Math.round(Number(amt) * Number(rate) * 100) / 100) : d.amount }))
 
   const amount = Number(f.amount) || 0
   const pctTotal = splits.reduce((t, s) => t + (Number(s.pct) || 0), 0)
-  const gstForCost = { is_gst: f.is_gst, itc_claim: f.itc_claim, igst: Number(f.igst) || 0, cgst: Number(f.cgst) || 0, sgst: Number(f.sgst) || 0, cess: Number(f.cess) || 0 }
+  const gstForCost = { is_gst: f.is_gst, itc_claim: f.itc_claim, igst: Number(f.igst) || 0, cgst: Number(f.cgst) || 0, sgst: Number(f.sgst) || 0, cess: Number(f.cess) || 0, is_rcm: !f.is_gst && f.is_rcm, rcm_gst: Number(f.rcm_gst) || 0 }
   const cost = expenseCost({ amount, period: f.period, spent_on: f.spent_on || todayIso(), ...gstForCost })
   const spread = spreadText({ amount, period: f.period, spent_on: f.spent_on || todayIso(), ...gstForCost })
   const gstSum = [f.igst, f.cgst, f.sgst, f.cess].reduce((t, v) => t + (Number(v) || 0), 0)
@@ -216,6 +248,14 @@ export function ExpenseDrawer({
         invoice_date: f.invoice_date || null,
         is_gst: f.is_gst,
         itc_claim: f.itc_claim,
+        currency: f.currency,
+        foreign_amount: foreign ? num(f.foreign_amount) : null,
+        fx_rate: foreign ? num(f.fx_rate) : null,
+        is_rcm: !f.is_gst && f.is_rcm,
+        rcm_gst: !f.is_gst && f.is_rcm ? num(f.rcm_gst) : null,
+        repeat: f.period !== 'one_time' && !row?.repeat_of && f.repeat,
+        repeat_mode: f.repeat_mode,
+        repeat_until: f.repeat_until || null,
         supplier_gstin: f.is_gst ? f.supplier_gstin.trim().toUpperCase() || null : null,
         taxable_value: f.is_gst ? num(f.taxable_value) : null,
         igst: f.is_gst ? num(f.igst) : null,
@@ -235,7 +275,14 @@ export function ExpenseDrawer({
         ? await db().from('expenses').update(values).eq('id', id)
         : await db().from('expenses').insert({ ...values, id, tenant_id: tenant.id, created_by: memberId ?? null })
       if (e) throw new Error(e.message)
-      onSaved(draft ? `${f.category} · ${money(amount)} approved.` : row ? 'Expense saved.' : `${f.category} · ${money(amount)} added.`)
+      // a repeat switched on: the ones already due are added now (then every day by itself)
+      let made = 0
+      if (f.period !== 'one_time' && !row?.repeat_of && f.repeat) {
+        const { data: n } = await db().rpc('expense_repeat_now', { p_tenant: tenant.id })
+        made = Number(n) || 0
+      }
+      const extra = made ? ` ${made} repeat${made === 1 ? '' : 's'} already due ${made === 1 ? 'was' : 'were'} added.` : ''
+      onSaved((draft ? `${f.category} · ${money(amount)} approved.` : row ? 'Expense saved.' : `${f.category} · ${money(amount)} added.`) + extra)
     } catch (e) {
       setError((e as Error).message)
     }
@@ -274,8 +321,45 @@ export function ExpenseDrawer({
             <Label htmlFor="ex-amt" required>
               Amount paid (₹)
             </Label>
-            <TextInput id="ex-amt" type="number" min={0} step="0.01" value={f.amount} onChange={(e) => set('amount', e.target.value)} />
+            <div className="row" style={{ gap: 6 }}>
+              <div style={{ flex: 1 }}>
+                <TextInput id="ex-amt" type="number" min={0} step="0.01" value={f.amount} onChange={(e) => set('amount', e.target.value)} />
+              </div>
+              <div style={{ width: 96 }}>
+                <SearchSelect
+                  id="ex-cur"
+                  value={f.currency}
+                  onChange={(v) => {
+                    setFxNote(null)
+                    setF((d) => ({ ...d, currency: v ?? 'INR', fx_rate: '', foreign_amount: v && v !== 'INR' ? d.foreign_amount : '' }))
+                  }}
+                  options={CURRENCIES.map((c) => ({ value: c, label: c }))}
+                />
+              </div>
+            </div>
           </div>
+          {foreign && (
+            <>
+              <div>
+                <Label htmlFor="ex-famt" required>
+                  Bill amount ({f.currency})
+                </Label>
+                <TextInput id="ex-famt" type="number" min={0} step="0.01" value={f.foreign_amount} onChange={(e) => setForeign(e.target.value, f.fx_rate)} />
+              </div>
+              <div>
+                <Label htmlFor="ex-rate" required>
+                  Rate (₹ per 1 {f.currency})
+                </Label>
+                <TextInput id="ex-rate" type="number" min={0} step="0.0001" value={f.fx_rate} onChange={(e) => setForeign(f.foreign_amount, e.target.value)} />
+              </div>
+              <div className="span-2">
+                <Hint>
+                  {f.foreign_amount && f.fx_rate ? `${f.currency} ${f.foreign_amount} × ${f.fx_rate} = ${money(Number(f.amount) || 0)}. ` : ''}
+                  {fxNote ?? 'The ₹ amount (what your bank took) is what counts; change it if the bank charged more.'}
+                </Hint>
+              </div>
+            </>
+          )}
           <div>
             <Label htmlFor="ex-cat" required>
               Category
@@ -306,6 +390,41 @@ export function ExpenseDrawer({
             Paid once: {money(amount)} in {monthName(spread.from)}. Counted as {money(spread.per)} a month{cost !== amount ? ' (without the GST claimed as ITC)' : ''} from {monthName(spread.from, true)} to {monthName(spread.to, true)} in the P&amp;L.
           </Hint>
         )}
+        {f.period !== 'one_time' && !row?.repeat_of && (
+          <div style={{ marginTop: 12 }}>
+            <Checkbox
+              id="ex-repeat"
+              checked={f.repeat}
+              onChange={(v) => set('repeat', v)}
+              label={`Repeat ${f.period === 'monthly' ? 'every month' : f.period === 'quarterly' ? 'every 3 months' : 'every year'}`}
+              description="Salary, rent, subscriptions: the next one is added by itself on the same date."
+            />
+            {f.repeat && (
+              <div className="form-grid" style={{ marginTop: 8 }}>
+                <div>
+                  <Label htmlFor="ex-rmode">Add it as</Label>
+                  <SearchSelect
+                    id="ex-rmode"
+                    value={f.repeat_mode}
+                    onChange={(v) => set('repeat_mode', (v ?? 'draft') as 'auto' | 'draft')}
+                    options={[
+                      { value: 'draft', label: 'Draft to review (add the invoice, check the amount)' },
+                      { value: 'auto', label: 'Expense directly (same amount every time)' },
+                    ]}
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="ex-runtil">Stop after (optional)</Label>
+                  <TextInput id="ex-runtil" type="date" value={f.repeat_until} onChange={(e) => set('repeat_until', e.target.value)} />
+                </div>
+                <div className="span-2">
+                  <Hint>Next: {(() => { const nx = f.spent_on ? nextRepeat({ spent_on: f.spent_on, period: f.period }) : null; return nx ? fmtDay(nx) : '—' })()}. Switch this off any time to stop it; ones already added stay.</Hint>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+        {row?.repeat_of && <Hint>Added by a repeating expense. Change the repeat on the first one.</Hint>}
       </FormSection>
 
       <FormSection title="Which business" description="How much of this expense each business carries in its P&L.">
@@ -500,6 +619,30 @@ export function ExpenseDrawer({
                 </p>
               )}
             </div>
+          </div>
+        )}
+        {!f.is_gst && (
+          <div style={{ marginTop: 10 }}>
+            <Checkbox
+              id="ex-rcm"
+              checked={f.is_rcm}
+              onChange={(v) => setF((d) => ({ ...d, is_rcm: v, rcm_gst: v && !d.rcm_gst && Number(d.amount) ? String(Math.round(Number(d.amount) * 18) / 100) : d.rcm_gst }))}
+              label="Reverse charge (RCM)"
+              description="An imported service with no GST on the bill (Zoom, Google, Meta abroad…): the business pays the GST itself in GSTR-3B."
+            />
+            {f.is_rcm && (
+              <div className="form-grid" style={{ marginTop: 8 }}>
+                <div>
+                  <Label htmlFor="ex-rcm-gst">RCM GST paid (₹)</Label>
+                  <TextInput id="ex-rcm-gst" type="number" min={0} step="0.01" value={f.rcm_gst} onChange={(e) => set('rcm_gst', e.target.value)} />
+                  <Hint>Usually 18% of the ₹ amount.</Hint>
+                </div>
+                <div style={{ alignSelf: 'center' }}>
+                  <Checkbox id="ex-rcm-itc" checked={f.itc_claim} onChange={(v) => set('itc_claim', v)} label="Claimed back as ITC" description="Off: the RCM GST is a cost too." />
+                </div>
+                <div className="span-2 small muted">P&amp;L cost: {money(cost)}</div>
+              </div>
+            )}
           </div>
         )}
       </FormSection>
