@@ -13,3 +13,5 @@ interface ImportMeta {
 
 /** the git branch the app was built / started from (vite.config.ts) */
 declare const __GIT_BRANCH__: string
+/** the client's live address from deploy.config (e.g. https://pride.viralsakhiya.com/pride/) */
+declare const __SITE_URL__: string

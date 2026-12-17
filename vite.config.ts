@@ -80,8 +80,15 @@ export default defineConfig(({ mode }) => {
       })
     },
   }
+  // the client's live address (deploy.config SITE_URL): webhook URLs shown on a local copy point at the live site
+  let siteUrl = ''
+  try {
+    siteUrl = /^SITE_URL="?([^"\s#]*)"?/m.exec(fs.readFileSync(path.resolve(import.meta.dirname, 'deploy.config'), 'utf8'))?.[1] ?? ''
+  } catch {
+    siteUrl = ''
+  }
   return {
-    define: { __GIT_BRANCH__: JSON.stringify(branch) },
+    define: { __GIT_BRANCH__: JSON.stringify(branch), __SITE_URL__: JSON.stringify(siteUrl) },
     // the app can live in a sub-folder, e.g. https://pride.viralsakhiya.com/pride/ (VITE_BASE_PATH=/pride/)
     base: env.VITE_BASE_PATH || '/',
     plugins: [react(), tailwindcss(), embedScripts, liveBranch, liveTenantKey],

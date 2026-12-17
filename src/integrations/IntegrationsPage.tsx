@@ -347,11 +347,6 @@ export function IntegrationsPage() {
                     {{ connected: 'Connected', error: 'Error', reconnect: 'Reconnect needed', paused: 'Paused', off: 'Not connected', blocked: 'Not enabled', disconnected: 'Not connected' }[state]}
                   </span>
                 </div>
-                {r && !off && !stale && (
-                  <label className="switch" title={r.is_enabled ? 'Pause' : 'Turn on'}>
-                    <input type="checkbox" checked={r.is_enabled} onChange={() => void toggle(r)} />
-                  </label>
-                )}
               </div>
               <p className="int-desc">{p.description}</p>
               <div className="int-used">
@@ -679,11 +674,6 @@ export function IntegrationsPage() {
                           </span>
                         </div>
                         <div className="int-account-actions">
-                          {!off && (
-                            <label className="switch" title={a.is_enabled ? 'Pause this account' : 'Turn this account on'}>
-                              <input type="checkbox" checked={a.is_enabled} onChange={() => void toggle(a)} />
-                            </label>
-                          )}
                           {!off && (
                             <button
                               type="button"
