@@ -89,6 +89,9 @@ function LogsTab({
   const [status, setStatus] = useState<'' | WaLogStatus>('')
   const [source, setSource] = useState('')
   const [template, setTemplate] = useState('')
+  // only one WhatsApp account's messages ('' = all)
+  const [account, setAccount] = useState('')
+  const waAccounts = useWaAccounts()
   const templates = useMemo(() => [...new Set((rows ?? []).map((r) => r.template).filter(Boolean) as string[])].sort(), [rows])
   const shown = useMemo(() => {
     const s = q.trim().toLowerCase()
@@ -98,9 +101,10 @@ function LogsTab({
         (!status || r.status === status) &&
         (!source || r.source === source) &&
         (!template || r.template === template) &&
+        (!account || r.account_id === account) &&
         (!s || `${leadName(r)} ${r.template ?? ''} ${r.body ?? ''} ${r.workflows?.name ?? ''}`.toLowerCase().includes(s) || (digits.length >= 3 && r.phone.includes(digits))),
     )
-  }, [rows, q, status, source, template])
+  }, [rows, q, status, source, template, account])
   const count = (st: WaLogStatus) => (rows ?? []).filter((r) => r.status === st).length
 
   return (
@@ -130,8 +134,13 @@ function LogsTab({
             </option>
           ))}
         </Select>
+        {waAccounts && waAccounts.length > 1 && (
+          <div style={{ width: 240 }}>
+            <WaAccountSelect compact all id="log-acc" value={account} onChange={setAccount} />
+          </div>
+        )}
         <DateRangePicker value={range} onChange={setRange} />
-        {(q || status || source || template) && (
+        {(q || status || source || template || account) && (
           <button
             type="button"
             className="clear-btn"
@@ -140,6 +149,7 @@ function LogsTab({
               setStatus('')
               setSource('')
               setTemplate('')
+              setAccount('')
             }}
           >
             Reset

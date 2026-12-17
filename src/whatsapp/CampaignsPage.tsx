@@ -11,7 +11,7 @@ import { listMemberOptions } from '@/leads/api'
 import type { MemberOption } from '@/leads/types'
 import { at, nicePhone } from '@/integrations/waLogs'
 import { cn } from '@/lib/cn'
-import { useWaAccounts, waAccountName } from './accounts'
+import { useWaAccounts, waAccountName, WaAccountSelect } from './accounts'
 import { useTenant } from '@/tenant/useTenant'
 import {
   AUDIENCE_LABEL,
@@ -41,7 +41,7 @@ export function CampaignsPage() {
   const [members, setMembers] = useState<MemberOption[]>([])
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
-  const [f, setF] = useKept(`wa-campaigns.${tenant.id}`, { q: '', status: '' })
+  const [f, setF] = useKept(`wa-campaigns.${tenant.id}`, { q: '', status: '', account: '' })
   const [adding, setAdding] = useState(false)
   const [open, setOpen] = useState<Campaign | null>(null)
   const [cancelling, setCancelling] = useState<Campaign | null>(null)
@@ -70,7 +70,7 @@ export function CampaignsPage() {
 
   const visible = useMemo(() => {
     const q = f.q.trim().toLowerCase()
-    return (rows ?? []).filter((c) => (!f.status || c.status === f.status) && (!q || `${c.name} ${c.template}`.toLowerCase().includes(q)))
+    return (rows ?? []).filter((c) => (!f.status || c.status === f.status) && (!f.account || c.account_id === f.account) && (!q || `${c.name} ${c.template}`.toLowerCase().includes(q)))
   }, [rows, f])
 
   const totals = useMemo(() => {
@@ -157,6 +157,11 @@ export function CampaignsPage() {
       <div className="panel">
         <div className="panel-filters">
           <SearchInput placeholder="Campaign or template" value={f.q} onChange={(v) => setF((x) => ({ ...x, q: v }))} width={240} />
+          {waAccounts && waAccounts.length > 1 && (
+            <div style={{ width: 260 }}>
+              <WaAccountSelect compact all id="camp-acc" value={f.account ?? ''} onChange={(v) => setF((x) => ({ ...x, account: v }))} />
+            </div>
+          )}
           <Select className="input input-sm filter-select" value={f.status} onChange={(e) => setF((x) => ({ ...x, status: e.target.value }))} aria-label="Status">
             <option value="">All statuses</option>
             {Object.entries(CAMPAIGN_STATUS).map(([k, v]) => (
@@ -165,8 +170,8 @@ export function CampaignsPage() {
               </option>
             ))}
           </Select>
-          {(f.q || f.status) && (
-            <button type="button" className="clear-btn" onClick={() => setF({ q: '', status: '' })}>
+          {(f.q || f.status || f.account) && (
+            <button type="button" className="clear-btn" onClick={() => setF({ q: '', status: '', account: '' })}>
               Reset
             </button>
           )}

@@ -34,7 +34,7 @@ export const STATUS_META: Record<WaLogStatus, { label: string; cls: string }> = 
 export async function listWaLogs(tenantId: string, from: string, to: string): Promise<WaLog[]> {
   let q = db()
     .from('whatsapp_logs')
-    .select('id, direction, phone, lead_id, template, body, source, workflow_id, status, error, sent_at, delivered_at, read_at, leads(first_name, last_name), workflows(name), wa_campaigns(name)')
+    .select('id, direction, phone, lead_id, template, body, source, workflow_id, status, error, sent_at, delivered_at, read_at, account_id, leads(first_name, last_name), workflows(name), wa_campaigns(name)')
     .eq('tenant_id', tenantId)
   if (from) q = q.gte('sent_at', `${from}T00:00:00+05:30`)
   if (to) q = q.lte('sent_at', `${to}T23:59:59+05:30`)
