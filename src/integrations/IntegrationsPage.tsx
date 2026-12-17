@@ -352,12 +352,14 @@ export function IntegrationsPage() {
                   <span>
                     <b>
                       {adAccounts.length} ad account{adAccounts.length === 1 ? '' : 's'} connected
-                    </b>{' '}
-                    · {adAccounts.filter((x) => x.is_enabled).length} bringing in numbers
-                    {adAccounts.some((x) => x.last_error) && <span className="int-summary-err"> · {adAccounts.filter((x) => x.last_error).length} with an error</span>}
-                    {adAccounts.some((x) => x.is_enabled && rechargeStatus(x)?.key === 'low') && (
-                      <span className="int-summary-err"> · {adAccounts.filter((x) => x.is_enabled && rechargeStatus(x)?.key === 'low').length} need{adAccounts.filter((x) => x.is_enabled && rechargeStatus(x)?.key === 'low').length === 1 ? 's' : ''} recharge</span>
-                    )}
+                    </b>
+                    <span className="int-sum-sub">
+                      {adAccounts.filter((x) => x.is_enabled).length} bringing in numbers
+                      {adAccounts.some((x) => x.last_error) && <span className="int-summary-err"> · {adAccounts.filter((x) => x.last_error).length} with an error</span>}
+                      {adAccounts.some((x) => x.is_enabled && rechargeStatus(x)?.key === 'low') && (
+                        <span className="int-summary-err"> · {adAccounts.filter((x) => x.is_enabled && rechargeStatus(x)?.key === 'low').length} need{adAccounts.filter((x) => x.is_enabled && rechargeStatus(x)?.key === 'low').length === 1 ? 's' : ''} recharge</span>
+                      )}
+                    </span>
                     <SumLines
                       items={adAccounts.map((x) => ({
                         id: x.id,
@@ -551,9 +553,11 @@ export function IntegrationsPage() {
                     <span>
                       <b>
                         {ga.length} ad account{ga.length === 1 ? '' : 's'} connected
-                      </b>{' '}
-                      · {ga.filter((x) => x.is_enabled).length} bringing in numbers
-                      {ga.some((x) => x.last_error) && <span className="int-summary-err"> · {ga.filter((x) => x.last_error).length} with an error</span>}
+                      </b>
+                      <span className="int-sum-sub">
+                        {ga.filter((x) => x.is_enabled).length} bringing in numbers
+                        {ga.some((x) => x.last_error) && <span className="int-summary-err"> · {ga.filter((x) => x.last_error).length} with an error</span>}
+                      </span>
                       <SumLines items={ga.map((x) => ({ id: x.id, text: `${x.name || cidText(x.customer_id)} · ${cidText(x.customer_id)}`, tag: !x.is_enabled ? 'off' : null }))} />
                     </span>
                     <span className="int-summary-link">View accounts</span>
@@ -638,8 +642,11 @@ export function IntegrationsPage() {
                     <b>
                       {accounts.length} account{accounts.length === 1 ? '' : 's'} connected
                     </b>
-                    {accounts.some((a) => !a.is_enabled) && <span className="int-summary-err"> · {accounts.filter((a) => !a.is_enabled).length} paused</span>}
-                    {accounts.some((a) => a.status === 'error') && <span className="int-summary-err"> · {accounts.filter((a) => a.status === 'error').length} need attention</span>}
+                    {(accounts.some((a) => !a.is_enabled) || accounts.some((a) => a.status === 'error')) && (
+                      <span className="int-sum-sub int-summary-err">
+                        {[accounts.some((a) => !a.is_enabled) ? `${accounts.filter((a) => !a.is_enabled).length} paused` : '', accounts.some((a) => a.status === 'error') ? `${accounts.filter((a) => a.status === 'error').length} need attention` : ''].filter(Boolean).join(' · ')}
+                      </span>
+                    )}
                     <SumLines
                       items={accounts.map((a) => ({
                         id: a.id,
@@ -721,7 +728,7 @@ export function IntegrationsPage() {
                     <b>
                       {accounts.length} {p.id === 'zoom' ? 'Zoom' : p.id === 'razorpay' ? 'Razorpay' : p.id === 'google_drive' ? 'Google Drive' : ''} account{accounts.length === 1 ? '' : 's'} connected
                     </b>
-                    {accounts.some((a) => a.status === 'error') && <span className="int-summary-err"> · {accounts.filter((a) => a.status === 'error').length} need attention</span>}
+                    {accounts.some((a) => a.status === 'error') && <span className="int-sum-sub int-summary-err">{accounts.filter((a) => a.status === 'error').length} need attention</span>}
                     <SumLines
                       items={accounts.map((a) => ({
                         id: a.id,

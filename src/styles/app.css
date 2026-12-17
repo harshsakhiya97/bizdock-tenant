@@ -2689,7 +2689,12 @@ th.num .drive-sort { margin-left: auto; }
 .wa-bal-inline { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 /* System Connections card: the accounts, one per line under the count */
 .int-sum-lines { display: flex; flex-direction: column; gap: 2px; margin-top: 6px; }
-.int-sum-line { display: flex; align-items: center; gap: 6px; color: var(--text-2, #4b5563); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.int-sum-line { display: flex; align-items: baseline; flex-wrap: wrap; column-gap: 6px; color: var(--text-2, #4b5563); min-width: 0; overflow-wrap: anywhere; }
+.int-sum-sub { display: block; color: var(--text-2, #4b5563); margin-top: 2px; }
+/* a card listing its accounts: the list takes the full width, View accounts under it */
+.int-summary:has(.int-sum-lines) { flex-direction: column; align-items: stretch; }
+.int-summary:has(.int-sum-lines) .int-summary-link { align-self: flex-end; }
 .int-sum-tag { font-size: 11px; line-height: 1.5; padding: 0 7px; border-radius: 999px; background: var(--surface, #fff); border: 1px solid var(--line); color: var(--text-2, #4b5563); flex: none; }
 .int-sum-tag.is-bad { border-color: var(--danger); color: var(--danger); }
-.int-summary > span:first-child { min-width: 0; }
+.int-summary > span:first-child { min-width: 0; display: block; }
+.int-sum-sub.int-summary-err, .int-sum-line.int-summary-err { color: var(--danger); }
