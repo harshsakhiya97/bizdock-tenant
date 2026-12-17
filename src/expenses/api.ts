@@ -21,6 +21,8 @@ export type Expense = {
   invoice_no: string | null
   invoice_date: string | null
   is_gst: boolean
+  /** GST claimed as input tax credit: the P&L counts the amount without the GST */
+  itc_claim: boolean
   supplier_gstin: string | null
   taxable_value: number | null
   igst: number | null
@@ -103,15 +105,24 @@ export function shareOf(e: Pick<Expense, 'splits' | 'business_id'>, businessId: 
 
 /** an expense's cost in a month (YYYY-MM): One-time / Monthly all in the payment month; Quarterly / Yearly spread
  *  evenly from the payment month, the last month taking the rounding. Same as the database (private.expense_lines). */
-export function monthCost(e: Pick<Expense, 'amount' | 'period' | 'spent_on'>, month: string) {
+type CostOf = Pick<Expense, 'amount' | 'period' | 'spent_on'> & Partial<Pick<Expense, 'is_gst' | 'itc_claim' | 'igst' | 'cgst' | 'sgst' | 'cess'>>
+/** GST on the bill (IGST + CGST + SGST + cess) */
+export const gstOf = (e: Partial<Pick<Expense, 'igst' | 'cgst' | 'sgst' | 'cess'>>) => r2([e.igst, e.cgst, e.sgst, e.cess].reduce<number>((t, v) => t + (Number(v) || 0), 0))
+/** what an expense costs in the P&L: the amount paid, less its GST when that GST is claimed as ITC (private.expense_cost) */
+export function expenseCost(e: CostOf) {
+  const amt = Number(e.amount) || 0
+  return e.is_gst && e.itc_claim !== false ? Math.max(0, r2(amt - Math.min(amt, gstOf(e)))) : amt
+}
+export function monthCost(e: CostOf, month: string) {
   const n = monthsOf(e.period)
   const k = monthDiff(monthOf(e.spent_on), month)
   if (k < 0 || k >= n) return 0
-  const per = r2(Number(e.amount) / n)
-  return k === n - 1 ? r2(Number(e.amount) - per * (n - 1)) : per
+  const cost = expenseCost(e)
+  const per = r2(cost / n)
+  return k === n - 1 ? r2(cost - per * (n - 1)) : per
 }
 /** "₹1,000 a month, Jan 2027 to Dec 2027" */
-export function spreadText(e: Pick<Expense, 'amount' | 'period' | 'spent_on'>) {
+export function spreadText(e: CostOf) {
   const n = monthsOf(e.period)
   if (n === 1) return null
   const first = monthOf(e.spent_on)
@@ -171,6 +182,46 @@ export async function invoiceUrl(path: string, download?: string, bucket: string
 }
 export async function openInvoice(path: string, bucket?: string) {
   window.open(await invoiceUrl(path, undefined, bucket), '_blank', 'noopener')
+}
+
+/** invoices that came by mail: a copy of the file goes into the Expense Tracker's own storage (so it stays even if the
+ *  mailbox is removed); the expense then points at the copy. Returns how many were copied. */
+export async function keepMailFiles(tenantId: string, rows: Expense[], max = 25) {
+  let n = 0
+  for (const e of rows.filter((x) => x.invoice_bucket === 'admin-mail' && x.invoice_path).slice(0, max)) {
+    const { data: blob, error } = await db().storage.from('admin-mail').download(e.invoice_path!)
+    if (error || !blob) continue
+    const name = e.invoice_file_name || e.invoice_path!.split('/').pop() || 'invoice.pdf'
+    const f = new File([blob], name, { type: blob.type || (/\.pdf$/i.test(name) ? 'application/pdf' : '') })
+    try {
+      const up = await uploadInvoice(tenantId, e.id, f)
+      const { error: err } = await db().from('expenses').update({ invoice_path: up.path, invoice_bucket: BUCKET }).eq('id', e.id).eq('invoice_bucket', 'admin-mail')
+      if (!err) n++
+    } catch {
+      // tried again next time
+    }
+  }
+  return n
+}
+
+/** "is this already entered?": same invoice number (and GSTIN), or the same vendor / amount within 5 days */
+export function possibleDuplicate(all: Expense[], e: Pick<Expense, 'id' | 'invoice_no' | 'supplier_gstin' | 'vendor' | 'amount' | 'spent_on'>) {
+  const k = invoiceKey(e.invoice_no)
+  const g = (e.supplier_gstin ?? '').trim().toUpperCase()
+  const v = (e.vendor ?? '').trim().toLowerCase()
+  const amt = Number(e.amount) || 0
+  const day = Date.parse(e.spent_on)
+  for (const x of all) {
+    if (x.id === e.id || x.deleted_at) continue
+    if (k && invoiceKey(x.invoice_no) === k && (!g || !x.supplier_gstin || x.supplier_gstin.toUpperCase() === g)) return { row: x, sure: true }
+  }
+  if (!amt || !v || Number.isNaN(day)) return null
+  for (const x of all) {
+    if (x.id === e.id || x.deleted_at || x.is_draft) continue
+    if ((x.vendor ?? '').trim().toLowerCase() !== v || Math.abs((Number(x.amount) || 0) - amt) > 1) continue
+    if (Math.abs(Date.parse(x.spent_on) - day) <= 5 * 86400000) return { row: x, sure: false }
+  }
+  return null
 }
 
 /** AI invoice reader: reads the file and keeps its suggestions on the expense (ai_data); nothing else changes */

@@ -12,7 +12,9 @@ import {
   INVOICE_TYPES,
   PAYMENT_MODES,
   PERIODS,
-  invoiceKey,
+  expenseCost,
+  fmtDay,
+  possibleDuplicate,
   monthName,
   okGstin,
   okInvoiceFile,
@@ -71,6 +73,7 @@ export function ExpenseDrawer({
     invoice_no: row?.invoice_no ?? '',
     invoice_date: row?.invoice_date ?? '',
     is_gst: row?.is_gst ?? false,
+    itc_claim: row?.itc_claim ?? true,
     supplier_gstin: row?.supplier_gstin ?? '',
     taxable_value: str(row?.taxable_value),
     igst: str(row?.igst),
@@ -95,7 +98,9 @@ export function ExpenseDrawer({
 
   const amount = Number(f.amount) || 0
   const pctTotal = splits.reduce((t, s) => t + (Number(s.pct) || 0), 0)
-  const spread = spreadText({ amount, period: f.period, spent_on: f.spent_on || todayIso() })
+  const gstForCost = { is_gst: f.is_gst, itc_claim: f.itc_claim, igst: Number(f.igst) || 0, cgst: Number(f.cgst) || 0, sgst: Number(f.sgst) || 0, cess: Number(f.cess) || 0 }
+  const cost = expenseCost({ amount, period: f.period, spent_on: f.spent_on || todayIso(), ...gstForCost })
+  const spread = spreadText({ amount, period: f.period, spent_on: f.spent_on || todayIso(), ...gstForCost })
   const gstSum = [f.igst, f.cgst, f.sgst, f.cess].reduce((t, v) => t + (Number(v) || 0), 0)
   const catOptions = useMemo(() => {
     const list = categories.filter((c) => c.is_active).map((c) => ({ value: c.name, label: c.name }))
@@ -103,12 +108,13 @@ export function ExpenseDrawer({
     return list
   }, [categories, f.category])
   // the same invoice already entered (same number, same supplier GSTIN or none)
-  const dup = useMemo(() => {
-    const k = invoiceKey(f.invoice_no)
-    if (!k) return null
-    const g = f.supplier_gstin.trim().toUpperCase()
-    return all.find((e) => e.id !== id && !e.deleted_at && invoiceKey(e.invoice_no) === k && (!g || !e.supplier_gstin || e.supplier_gstin.toUpperCase() === g)) ?? null
-  }, [all, f.invoice_no, f.supplier_gstin, id])
+  const match = useMemo(
+    () => possibleDuplicate(all, { id, invoice_no: f.invoice_no, supplier_gstin: f.supplier_gstin, vendor: f.vendor, amount: Number(f.amount) || 0, spent_on: f.spent_on }),
+    [all, id, f.invoice_no, f.supplier_gstin, f.vendor, f.amount, f.spent_on],
+  )
+  const dup = match?.sure ? match.row : null
+  const near = match && !match.sure ? match.row : null
+  const [nearOk, setNearOk] = useState<string | null>(null)
 
   useEffect(() => {
     if (!f.category && catOptions.length) set('category', catOptions[0].value)
@@ -178,6 +184,10 @@ export function ExpenseDrawer({
     if (f.is_gst && f.supplier_gstin.trim() && !okGstin(f.supplier_gstin)) return setError('The supplier GSTIN doesn’t look right (15 characters, e.g. 27ABCDE1234F1Z5).')
     if (f.is_gst && !f.invoice_no.trim()) return setError('A GST bill needs its invoice number (it is how GSTR-2B is matched).')
     if (dup) return setError(`This invoice is already entered: ${dup.category} · ${money(dup.amount)} on ${dup.spent_on}${dup.deleted_at ? ' (in the Recycle bin)' : ''}.`)
+    if (near && nearOk !== near.id) {
+      setNearOk(near.id)
+      return setError(`Looks like this is already entered: ${near.vendor} · ${money(near.amount)} on ${fmtDay(near.spent_on)}. Click Save again to add it anyway.`)
+    }
     setBusy(true)
     setError(null)
     try {
@@ -205,6 +215,7 @@ export function ExpenseDrawer({
         invoice_no: f.invoice_no.trim() || null,
         invoice_date: f.invoice_date || null,
         is_gst: f.is_gst,
+        itc_claim: f.itc_claim,
         supplier_gstin: f.is_gst ? f.supplier_gstin.trim().toUpperCase() || null : null,
         taxable_value: f.is_gst ? num(f.taxable_value) : null,
         igst: f.is_gst ? num(f.igst) : null,
@@ -292,7 +303,7 @@ export function ExpenseDrawer({
         </div>
         {spread && amount > 0 && (
           <Hint>
-            Paid once: {money(amount)} in {monthName(spread.from)}. Counted as {money(spread.per)} a month from {monthName(spread.from, true)} to {monthName(spread.to, true)} in the P&amp;L.
+            Paid once: {money(amount)} in {monthName(spread.from)}. Counted as {money(spread.per)} a month{cost !== amount ? ' (without the GST claimed as ITC)' : ''} from {monthName(spread.from, true)} to {monthName(spread.to, true)} in the P&amp;L.
           </Hint>
         )}
       </FormSection>
@@ -436,6 +447,11 @@ export function ExpenseDrawer({
             {dup.deleted_at ? ' (in the Recycle bin)' : ''}.
           </p>
         )}
+        {!dup && near && (
+          <p className="small" style={{ color: 'var(--warning, #b45309)' }}>
+            Maybe already entered: {near.vendor} · {money(near.amount)} on {fmtDay(near.spent_on)} ({near.category}).
+          </p>
+        )}
         <div style={{ marginTop: 10 }}>
           <Checkbox id="ex-gst" checked={f.is_gst} onChange={(v) => set('is_gst', v)} label="GST bill" description="The invoice has the supplier’s GSTIN and GST charged (it should show in GSTR-2B)." />
         </div>
@@ -468,6 +484,21 @@ export function ExpenseDrawer({
             <div className="small muted" style={{ alignSelf: 'end', paddingBottom: 8 }}>
               GST {money(gstSum)}
               {f.taxable_value ? ` · taxable + GST ${money((Number(f.taxable_value) || 0) + gstSum)}` : ''}
+            </div>
+            <div className="span-2">
+              <Checkbox
+                id="ex-itc"
+                checked={f.itc_claim}
+                onChange={(v) => set('itc_claim', v)}
+                label="GST claimed as input tax credit (ITC)"
+                description="On: the GST comes back, so the P&L counts the amount without it. Off (blocked credit, e.g. food, personal): the GST is a cost too."
+              />
+              {amount > 0 && gstSum > 0 && (
+                <p className="small muted" style={{ marginTop: 6 }}>
+                  P&amp;L cost: {money(cost)}
+                  {f.itc_claim ? ` (paid ${money(amount)} − GST ${money(Math.min(amount, gstSum))})` : ' (GST included)'}
+                </p>
+              )}
             </div>
           </div>
         )}

@@ -562,6 +562,7 @@ export function GstPage() {
             invoice_total: creating.invoice_value,
             invoice_path: null,
             invoice_bucket: 'expense-invoices',
+            itc_claim: true,
             source: 'manual',
             mail_message_id: null,
             mail_thread_id: null,

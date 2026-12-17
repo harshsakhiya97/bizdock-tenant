@@ -21,6 +21,7 @@ import {
   loadExpenses,
   loadMemberNames,
   loadPnl,
+  keepMailFiles,
   monthCost,
   monthDiff,
   monthName,
@@ -107,6 +108,12 @@ export function ExpensesPage() {
         setRows(r)
         setCats(c)
         setNames(n)
+        // invoices that came by mail: keep our own copy of the file (stays even if the mailbox is removed)
+        if (canEdit && r.some((x) => x.invoice_bucket === 'admin-mail' && x.invoice_path)) {
+          void keepMailFiles(tenant.id, r).then((k) => {
+            if (k) loadExpenses(tenant.id).then(setRows).catch(() => undefined)
+          })
+        }
       })
       .catch((e: Error) => {
         setError(e.message)
@@ -115,7 +122,7 @@ export function ExpensesPage() {
     loadMailSettings(tenant.id)
       .then(setMailSet)
       .catch(() => setMailSet(null))
-  }, [tenant.id])
+  }, [tenant.id, canEdit])
   useEffect(load, [load])
   // revenue and ad spend: the last 12 months (to this month, or the picked month if later) and the picked month
   const pnlTo = month > thisMonth() ? month : thisMonth()
@@ -424,6 +431,7 @@ export function ExpensesPage() {
           {shows('email') && (
             <EmailInvoicesSection
               rows={mailDrafts}
+              all={rows ?? []}
               settings={mailSet}
               canEdit={canEdit}
               onReview={(d) => setOpen({ row: d })}

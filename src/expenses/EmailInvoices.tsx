@@ -11,7 +11,7 @@ import { db } from '@/lib/supabase'
 import { EmailAccountDrawer } from '@/mail/EmailAccountDrawer'
 import { setMailTenant, syncMail } from '@/mail/api'
 import { useTenant } from '@/tenant/useTenant'
-import { fmtDay, openInvoice, type Expense } from './api'
+import { fmtDay, openInvoice, possibleDuplicate, type Expense } from './api'
 
 /** Expense Tracker → Email invoices: settings of which mails are purchase invoices (one row per workspace) */
 export type MailSettings = {
@@ -46,6 +46,7 @@ const lines = (s: string) => [...new Set(s.split(/[\n,]+/).map((x) => x.trim()).
 /** the drafts that came from mail: each needs its business, GST and the rest, then Save makes it a normal expense */
 export function EmailInvoicesSection({
   rows,
+  all,
   settings,
   canEdit,
   onReview,
@@ -54,6 +55,8 @@ export function EmailInvoicesSection({
   onError,
 }: {
   rows: Expense[]
+  /** every expense (for the "already entered?" check) */
+  all: Expense[]
   settings: MailSettings | null
   canEdit: boolean
   onReview: (e: Expense) => void
@@ -105,7 +108,17 @@ export function EmailInvoicesSection({
                       </>
                     )}
                   </td>
-                  <td className="small nowrap">{d.invoice_no || <span className="muted">—</span>}</td>
+                  <td className="small nowrap">
+                    {d.invoice_no || <span className="muted">—</span>}
+                    {(() => {
+                      const m = possibleDuplicate(all, d)
+                      return m ? (
+                        <div className="small" style={{ color: 'var(--warning, #b45309)' }} title={`${m.row.vendor ?? m.row.category} · ${money(m.row.amount)} on ${fmtDay(m.row.spent_on)}`}>
+                          {m.sure ? 'Already entered' : 'Maybe already entered'}
+                        </div>
+                      ) : null
+                    })()}
+                  </td>
                   <td className="right nowrap">{d.amount ? money(d.amount) : <span className="muted">—</span>}</td>
                   <td className="small">
                     {d.invoice_path ? (
