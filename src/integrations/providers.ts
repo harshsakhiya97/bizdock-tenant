@@ -141,7 +141,9 @@ export const PROVIDERS: Provider[] = [
     color: '#25d366',
     description: 'WhatsApp Business API for sending messages from leads, clients and workflows.',
     usedFor: 'Lead & client messages, booking confirmations, workflow steps',
-    // set per WhatsApp provider below (the admin picks the provider)
+    // several WhatsApp numbers (WATI and / or Interakt), one the default; fields per provider below
+    multiple: true,
+    accountHint: 'e.g. Sales WhatsApp',
     fields: [],
   },
   {
@@ -366,13 +368,20 @@ export const watiPrompt = (webhookUrl: string | null) => `In Chrome I'm logged i
 export const mask = (v: string) => (v ? `${'•'.repeat(8)}${v.slice(-4)}` : '')
 
 /** WhatsApp providers the admin can allow; each needs its own keys */
-export type WhatsAppVendor = 'wati' | 'dovesoft' | 'aisensy' | 'meta'
+export type WhatsAppVendor = 'wati' | 'interakt' | 'dovesoft' | 'aisensy' | 'meta'
 export const WHATSAPP_VENDORS: Record<WhatsAppVendor, { label: string; fields: ProviderField[] }> = {
   wati: {
     label: 'WATI',
     fields: [
       { key: 'api_endpoint', label: 'API endpoint', required: true, placeholder: 'https://live-mt-server.wati.io/123456', hint: 'WATI → API Docs → API Endpoint' },
       { key: 'access_token', label: 'Access token', secret: true, required: true, hint: 'WATI → API Docs → Access Token (without “Bearer”)' },
+      { key: 'business_number', label: 'WhatsApp business number', required: true, placeholder: '+91 98765 43210' },
+    ],
+  },
+  interakt: {
+    label: 'Interakt',
+    fields: [
+      { key: 'api_key', label: 'Secret key', secret: true, required: true, hint: 'Interakt → Settings → Developer Setting → Secret Key (copy it as shown).' },
       { key: 'business_number', label: 'WhatsApp business number', required: true, placeholder: '+91 98765 43210' },
     ],
   },

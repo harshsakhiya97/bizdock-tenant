@@ -31,6 +31,8 @@ export type Campaign = {
   finished_at: string | null
   created_by: string | null
   created_at: string
+  /** the WhatsApp account it went from */
+  account_id: string | null
 }
 
 export type CampaignStats = {
@@ -74,7 +76,7 @@ export type NewRecipient = { phone: string; name: string; lead_id: string | null
 export async function listCampaigns(tenantId: string): Promise<Campaign[]> {
   const { data, error } = await db()
     .from('wa_campaigns')
-    .select('id, name, template, template_language, template_body, audience, total, status, scheduled_at, started_at, finished_at, created_by, created_at')
+    .select('id, name, template, template_language, template_body, audience, total, status, scheduled_at, started_at, finished_at, created_by, created_at, account_id')
     .eq('tenant_id', tenantId)
     .order('scheduled_at', { ascending: false })
     .limit(1000)
@@ -106,7 +108,7 @@ export async function campaignPeople(tenantId: string, id: string): Promise<Camp
 
 export async function createCampaign(
   tenantId: string,
-  c: { name: string; template: string; template_language: string; template_body: string; audience: Campaign['audience']; scheduled_at: string | null },
+  c: { name: string; template: string; template_language: string; template_body: string; audience: Campaign['audience']; scheduled_at: string | null; account_id?: string | null },
   recipients: NewRecipient[],
 ): Promise<string> {
   const { data, error } = await db().rpc('wa_campaign_create', { p_tenant: tenantId, p_campaign: c, p_recipients: recipients })

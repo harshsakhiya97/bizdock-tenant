@@ -9,6 +9,7 @@ import { hx as hxCall } from '@/aicalls/api'
 import { WaBubble } from '@/integrations/WaBubble'
 import { DateVarsContext, HasEventContext, HookVarsContext, LeadLookupContext, STEP_VAR_LABEL, StepOrderContext, fieldLabel, orderedGroups, stepGroups, VarOptions, useVarGroups } from './varGroups'
 import { SearchSelect } from '@/components/SearchSelect'
+import { pickWaAccount, useWaAccounts, WaAccountSelect } from '@/whatsapp/accounts'
 import { TemplateParams, WhatsAppFields, findTemplate, pickTemplate, templateOptions, templateVars, useWatiTemplates, watiVars } from './WhatsAppFields'
 import { ALL_TRIGGERS, STEP_META, aiGap, aiTries, anchorText, bulkAnchor, rowDir, rowOffset, meetingHooks, TRIGGERS, casesOf, problem, rowsOf } from './steps'
 import { LEAD_FIELDS, OP_LABEL, choicesFor, fieldDef, listValues, needsValue, normalize, opsFor } from './conditions'
@@ -494,7 +495,9 @@ function BulkFields({
   disabled: boolean
   extraFields: string[]
 }) {
-  const { list, error, loading, reload } = useWatiTemplates()
+  // one WhatsApp account for all the step's messages (none saved = the default account)
+  const account = pickWaAccount(useWaAccounts(), d.wa_account as string | undefined)
+  const { list, error, loading, reload } = useWatiTemplates(account?.id ?? null)
   const [open, setOpen] = useState<string | null>(null)
   // the row whose message preview is shown
   const [peek, setPeek] = useState<string | null>(null)
@@ -548,6 +551,16 @@ function BulkFields({
 
   return (
     <>
+      <WaAccountSelect
+        id="cb-bulk-acc"
+        value={account?.id ?? null}
+        disabled={disabled}
+        // another account has other templates: each message's template is picked again
+        onChange={(v) =>
+          v !== account?.id &&
+          onChange({ ...d, wa_account: v, rows: rows.map((r) => ({ ...r, template: '', template_language: '', template_body: '', template_vars: [], params: {} })) })
+        }
+      />
       <div>
         <div className="row-between">
           <span className="field-label">Messages</span>

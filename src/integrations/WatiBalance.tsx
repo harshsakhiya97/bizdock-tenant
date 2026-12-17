@@ -15,8 +15,9 @@ const money = (n: number, cur: string) => {
   }
 }
 
-/** System Connections → WhatsApp · WATI: the wallet balance, free conversations left, and Add balance (WATI's wallet) */
-export function WatiBalance({ tenantId }: { tenantId: string }) {
+/** System Connections → WhatsApp · WATI: an account's wallet balance, free conversations left, and Add balance (WATI's wallet).
+ * compact: one line (View accounts list). */
+export function WatiBalance({ tenantId, accountId, compact = false }: { tenantId: string; accountId?: string | null; compact?: boolean }) {
   const [c, setC] = useState<Credits | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -24,17 +25,31 @@ export function WatiBalance({ tenantId }: { tenantId: string }) {
   const load = useCallback(async () => {
     setBusy(true)
     setError(null)
-    const { data, error: e } = await db().functions.invoke('whatsapp-templates', { body: { action: 'credits', tenant_id: tenantId } })
+    const { data, error: e } = await db().functions.invoke('whatsapp-templates', { body: { action: 'credits', tenant_id: tenantId, account_id: accountId ?? null } })
     let why = (data as { error?: string } | null)?.error
     if (e && !why) why = (await (e as { context?: Response }).context?.json?.().catch(() => null))?.error ?? 'Couldn’t read the WATI balance.'
     if (why) setError(why)
     else setC(data as Credits)
     setBusy(false)
-  }, [tenantId])
+  }, [tenantId, accountId])
 
   useEffect(() => {
     void load()
   }, [load])
+
+  if (compact)
+    return (
+      <span className="wa-bal-inline">
+        <b className={c && c.credit < 500 ? 'danger-text' : undefined}>{c ? money(c.credit, c.currency) : error ? '—' : '…'}</b>
+        {c && c.credit < 500 && <span className="int-funds-badge is-low">Low</span>}
+        <button type="button" className="link-btn small" title={error ?? 'Check the balance again'} onClick={() => void load()} disabled={busy}>
+          <RefreshCw size={12} className={busy ? 'spin' : undefined} />
+        </button>
+        <a className="link-btn small" href={WATI_WALLET_URL} target="_blank" rel="noreferrer">
+          Add balance <ExternalLink size={12} />
+        </a>
+      </span>
+    )
 
   return (
     <div className="wa-bal">

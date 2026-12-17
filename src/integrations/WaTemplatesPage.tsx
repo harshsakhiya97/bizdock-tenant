@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { Link, useNavigate, useSearchParams } from 'react-router'
 import { Copy, Plus, RefreshCw, Trash2 } from 'lucide-react'
 import { Modal } from '@/components/Modal'
 import { ConfirmModal, Empty, PageHead, SearchInput } from '@/components/ui'
@@ -10,6 +10,7 @@ import { WaBubble } from './WaBubble'
 import { deleteWatiTemplate, listWatiTemplates, type WatiTemplate } from './watiApi'
 import { Flash } from '@/components/Flash'
 import { Select } from '@/components/Field'
+import { pickWaAccount, useWaAccounts, WaAccountSelect, WA_VENDOR_LABEL } from '@/whatsapp/accounts'
 
 const STATUS: Record<string, { label: string; tone: string }> = {
   APPROVED: { label: 'Approved', tone: 'badge-success' },
@@ -36,7 +37,13 @@ export function WaTemplatesPage() {
   const { can } = useAuth()
   const manage = can('whatsapp', 'templates')
   // Duplicate: the new-template page, filled in from this one
-  const duplicate = (t: WatiTemplate) => navigate('/whatsapp/templates/new', { state: { from: t } })
+  // the WhatsApp account whose templates are shown (?account=…; none = the default account)
+  const [sp, setSp] = useSearchParams()
+  const accounts = useWaAccounts()
+  const account = pickWaAccount(accounts, sp.get('account'))
+  const accountId = account?.id ?? null
+  const newLink = `/whatsapp/templates/new${accountId ? `?account=${accountId}` : ''}`
+  const duplicate = (t: WatiTemplate) => navigate(newLink, { state: { from: t } })
   const [rows, setRows] = useState<WatiTemplate[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [tab, setTab] = useState('APPROVED')
@@ -50,14 +57,23 @@ export function WaTemplatesPage() {
   const load = useCallback(() => {
     setLoading(true)
     setError(null)
-    listWatiTemplates(tenant.id)
-      .then(setRows, (e: Error) => {
-        setError(e.message)
-        setRows((r) => r ?? [])
-      })
-      .finally(() => setLoading(false))
-  }, [tenant.id])
-  useEffect(load, [load])
+    setRows(null)
+    let live = true
+    listWatiTemplates(tenant.id, accountId)
+      .then(
+        (r) => live && setRows(r),
+        (e: Error) => {
+          if (!live) return
+          setError(e.message)
+          setRows((r) => r ?? [])
+        },
+      )
+      .finally(() => live && setLoading(false))
+    return () => {
+      live = false
+    }
+  }, [tenant.id, accountId])
+  useEffect(() => (accounts ? load() : undefined), [load, accounts])
 
   const cats = useMemo(() => [...new Set((rows ?? []).map((t) => t.category).filter(Boolean))], [rows])
   const base = (rows ?? []).filter(
@@ -78,14 +94,14 @@ export function WaTemplatesPage() {
     <>
       <PageHead
         title="WhatsApp templates"
-        subtitle="Your templates in WATI. New templates go to Meta for approval; only approved ones can be sent."
+        subtitle={`Your templates in ${account ? (WA_VENDOR_LABEL[account.vendor] ?? 'WhatsApp') : 'WATI'}${accounts && accounts.length > 1 ? ' (each WhatsApp account has its own)' : ''}. New templates go to Meta for approval; only approved ones can be sent.`}
         actions={
           <>
-            <button type="button" className="btn btn-outline" onClick={load} disabled={loading}>
+            <button type="button" className="btn btn-outline" onClick={() => void load()} disabled={loading}>
               <RefreshCw size={15} className={cn(loading && 'spin')} /> Refresh
             </button>
             {manage && (
-              <Link to="/whatsapp/templates/new" className="btn btn-primary">
+              <Link to={newLink} className="btn btn-primary">
                 <Plus size={16} /> New template
               </Link>
             )}
@@ -106,6 +122,11 @@ export function WaTemplatesPage() {
           </div>
         </div>
         <div className="panel-filters">
+          {accounts && accounts.length > 1 && (
+            <div style={{ width: 280 }}>
+              <WaAccountSelect compact value={accountId} onChange={(v) => setSp(v ? { account: v } : {}, { replace: true })} />
+            </div>
+          )}
           <SearchInput placeholder="Template name or text" value={q} onChange={setQ} width={240} />
           <Select className="input input-sm filter-select" value={cat} onChange={(e) => setCat(e.target.value)} aria-label="Category">
             <option value="">All categories</option>
@@ -237,7 +258,7 @@ export function WaTemplatesPage() {
             setRemoving(null)
             setOpen(null)
             try {
-              await deleteWatiTemplate(tenant.id, t)
+              await deleteWatiTemplate(tenant.id, t, accountId)
               setNotice(`${t.elementName} deleted.`)
               load()
             } catch (e) {

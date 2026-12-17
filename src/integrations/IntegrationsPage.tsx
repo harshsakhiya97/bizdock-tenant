@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { CheckCircle2, ChevronDown, ChevronRight, CircleAlert, ExternalLink, PlugZap, ScrollText, Trash2 } from 'lucide-react'
+import { WaVendorPicker } from './WaVendorPicker'
 import { useAuth } from '@/auth/useAuth'
 import { Button } from '@/components/Button'
 import { Drawer } from '@/components/Drawer'
@@ -16,7 +17,8 @@ import { useTenant } from '@/tenant/useTenant'
 import { WaWebhookBox } from './WaWebhookBox'
 import { WatiBalance } from './WatiBalance'
 import { FormPromptTabs, PromptBox } from './PromptBox'
-import { waHook, waHookUrl } from './waLogs'
+import { waAccountHook, waHookUrl } from './waLogs'
+import { reloadWaAccounts } from '@/whatsapp/accounts'
 import { disconnectIntegration, listIntegrations, setConnectionMembers, zoomAccountUsage, saveIntegration, setIntegrationEnabled, setZoomDefault, type IntegrationRow } from './api'
 import { db } from '@/lib/supabase'
 import { PROVIDERS, claudeKeyPrompt, geminiKeyPrompt, hellorixKeyPrompt,googleAdsPrompts, razorpayKeysPrompt, WHATSAPP_VENDORS, watiPrompt, zoomKeysPrompt, type Provider, type WhatsAppVendor } from './providers'
@@ -42,7 +44,7 @@ export function IntegrationsPage() {
   const { can } = useAuth()
   const [rows, setRows] = useState<IntegrationRow[] | null>(null)
   const [members, setMembers] = useState<MemberOption[]>([])
-  const [open, setOpen] = useState<{ p: Provider; row: IntegrationRow | null } | null>(null)
+  const [open, setOpen] = useState<{ p: Provider; row: IntegrationRow | null; vendor?: WhatsAppVendor } | null>(null)
   const [removing, setRemoving] = useState<IntegrationRow | null>(null)
   /** a Zoom account being removed: how many meetings / webinars stay without it (null while counting) */
   const [removeUsage, setRemoveUsage] = useState<{ meetings: number; webinars: number } | null>(null)
@@ -81,11 +83,13 @@ export function IntegrationsPage() {
       .maybeSingle()
       .then(({ data }) => setAllow((data?.connections as typeof allow) ?? {}))
   }, [tenant.id])
-  const waVendor = allow?.whatsapp?.allowed ? (allow.whatsapp.provider ?? null) : null
-  /** WhatsApp: fields of the provider the admin picked */
-  const effective = (p: Provider): Provider =>
-    p.id === 'whatsapp' && waVendor ? { ...p, name: `WhatsApp · ${WHATSAPP_VENDORS[waVendor].label}`, fields: WHATSAPP_VENDORS[waVendor].fields } : p
-  const blocked = (p: Provider) => (p.id === 'whatsapp' ? !waVendor : !allow?.[p.id]?.allowed)
+  const waAllowed = !!allow?.whatsapp?.allowed
+  /** WhatsApp: the keys of one provider (WATI / Interakt), picked when an account is added */
+  const waProvider = (p: Provider, vendor: WhatsAppVendor): Provider => ({ ...p, name: `WhatsApp · ${WHATSAPP_VENDORS[vendor]?.label ?? vendor}`, fields: WHATSAPP_VENDORS[vendor]?.fields ?? [] })
+  const effective = (p: Provider): Provider => p
+  const blocked = (p: Provider) => !allow?.[p.id]?.allowed || (p.id === 'whatsapp' && !waAllowed)
+  // WhatsApp → Connect: pick the provider first (WATI, Interakt, HelloRix soon)
+  const [waPick, setWaPick] = useState(false)
   // only what BizDock has turned on for this workspace (plus anything still saved, so it can be disconnected)
   const visible = allow ? PROVIDERS.filter((p) => !blocked(p) || (rows ?? []).some((r) => r.provider === p.id)) : []
 
@@ -270,9 +274,22 @@ export function IntegrationsPage() {
     }
   }
 
+  // the WhatsApp account picked first everywhere (only one)
+  async function makeWaDefault(r: IntegrationRow) {
+    try {
+      await setZoomDefault(allOf('whatsapp'), r.id)
+      setNotice({ ok: `${r.label} is now the default WhatsApp account.` })
+      reloadWaAccounts()
+      load()
+    } catch (e) {
+      setNotice({ error: (e as Error).message })
+    }
+  }
+
   async function toggle(r: IntegrationRow) {
     try {
       await setIntegrationEnabled(r.id, !r.is_enabled)
+      if (r.provider === 'whatsapp') reloadWaAccounts()
       load()
     } catch (e) {
       setNotice({ error: (e as Error).message })
@@ -295,8 +312,7 @@ export function IntegrationsPage() {
           const accounts = p.multiple ? allOf(p.id) : []
           const Icon = p.icon
           const off = blocked(p)
-          // the admin switched WhatsApp to another provider: the saved keys don't fit
-          const stale = p.id === 'whatsapp' && !!r && !!waVendor && r.config.vendor !== waVendor
+          const stale = false
           const state = off
             ? 'blocked'
             : p.multiple
@@ -341,7 +357,6 @@ export function IntegrationsPage() {
               <div className="int-used">
                 <span>Used for</span> {p.usedFor}
               </div>
-              {p.id === 'whatsapp' && r && r.is_enabled && r.config.vendor === 'wati' && waVendor === 'wati' && <WatiBalance tenantId={tenant.id} />}
               {p.id === 'facebook_ads' && adAccounts.length > 0 && (
                 <button type="button" className="int-summary" onClick={() => setListFor(p.id)}>
                   <span>
@@ -618,7 +633,87 @@ export function IntegrationsPage() {
                   </button>
                 </div>
               )}
-              {p.multiple && p.id !== 'facebook_ads' && accounts.length > 0 && (
+              {p.id === 'whatsapp' && accounts.length > 0 && (
+                <button type="button" className="int-summary" onClick={() => setListFor(p.id)}>
+                  <span>
+                    <b>
+                      {accounts.length} account{accounts.length === 1 ? '' : 's'} connected
+                    </b>
+                    {accounts.find((a) => a.config.is_default === 'Yes') && <> · default: {accounts.find((a) => a.config.is_default === 'Yes')?.label}</>}
+                    {accounts.some((a) => !a.is_enabled) && <span className="int-summary-err"> · {accounts.filter((a) => !a.is_enabled).length} paused</span>}
+                    {accounts.some((a) => a.status === 'error') && <span className="int-summary-err"> · {accounts.filter((a) => a.status === 'error').length} need attention</span>}
+                  </span>
+                  <span className="int-summary-link">View accounts</span>
+                </button>
+              )}
+              {p.id === 'whatsapp' && accounts.length > 0 && listFor === p.id && (
+                <Modal open onClose={() => setListFor(null)} width={720} title={`WhatsApp · ${accounts.length} account${accounts.length === 1 ? '' : 's'}`}>
+                  <div className="int-accounts">
+                    {accounts.map((a) => (
+                      <div key={a.id} className="int-account">
+                        {/* the radio picks the default account (picked first in templates, chats, campaigns and workflow steps) */}
+                        <label className="int-default" title={a.config.is_default === 'Yes' ? 'Default account' : 'Make this the default account'}>
+                          <input type="radio" name="wa-default" checked={a.config.is_default === 'Yes'} disabled={off} onChange={() => void makeWaDefault(a)} />
+                        </label>
+                        <div className="int-account-main">
+                          <b>
+                            {a.label || 'WhatsApp'}
+                            {a.config.is_default === 'Yes' && <span className="badge badge-muted" style={{ marginLeft: 6 }}>Default</span>}
+                            {!a.is_enabled && <span className="badge badge-warning" style={{ marginLeft: 6 }}>Paused</span>}
+                          </b>
+                          <span className="muted small int-account-sub">
+                            {a.config.business_number || 'No number saved'} · {WHATSAPP_VENDORS[a.config.vendor as WhatsAppVendor]?.label ?? a.config.vendor}
+                            {a.status === 'error' && a.last_error ? ` · ${a.last_error}` : ''}
+                          </span>
+                          <span className="small int-account-sub">
+                            {a.config.vendor === 'wati' && a.is_enabled ? (
+                              <WatiBalance tenantId={tenant.id} accountId={a.id} compact />
+                            ) : a.config.vendor === 'interakt' ? (
+                              <span className="wa-bal-inline">
+                                <span className="muted">Balance: see Interakt</span>
+                                <a className="link-btn small" href="https://app.interakt.ai/" target="_blank" rel="noreferrer">
+                                  Open Interakt <ExternalLink size={12} />
+                                </a>
+                              </span>
+                            ) : null}
+                          </span>
+                        </div>
+                        <div className="int-account-actions">
+                          {!off && (
+                            <label className="switch" title={a.is_enabled ? 'Pause this account' : 'Turn this account on'}>
+                              <input type="checkbox" checked={a.is_enabled} onChange={() => void toggle(a)} />
+                            </label>
+                          )}
+                          {!off && (
+                            <button
+                              type="button"
+                              className="btn btn-ghost btn-sm"
+                              onClick={() => {
+                                setListFor(null)
+                                const v = (a.config.vendor || 'wati') as WhatsAppVendor
+                                setOpen({ p: waProvider(p, v), row: a, vendor: v })
+                              }}
+                            >
+                              Settings
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-sm"
+                            onClick={() => {
+                              setListFor(null)
+                              setRemoving(a)
+                            }}
+                          >
+                            Disconnect
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </Modal>
+              )}
+              {p.multiple && p.id !== 'facebook_ads' && p.id !== 'whatsapp' && accounts.length > 0 && (
                 <button type="button" className="int-summary" onClick={() => setListFor(p.id)}>
                   <span>
                     <b>
@@ -630,7 +725,7 @@ export function IntegrationsPage() {
                   <span className="int-summary-link">View accounts</span>
                 </button>
               )}
-              {p.multiple && p.id !== 'facebook_ads' && accounts.length > 0 && listFor === p.id && (
+              {p.multiple && p.id !== 'facebook_ads' && p.id !== 'whatsapp' && accounts.length > 0 && listFor === p.id && (
                 <Modal open onClose={() => setListFor(null)} width={640} title={`${p.name} · ${accounts.length} account${accounts.length === 1 ? '' : 's'}`}>
                 <div className="int-accounts">
                   {accounts.map((a) => (
@@ -731,7 +826,6 @@ export function IntegrationsPage() {
                 </div>
               )}
               {off && allow && <div className="int-note">BizDock has turned {p.name} off for your workspace. Disconnect to remove the saved keys.</div>}
-              {stale && <div className="int-err"><CircleAlert size={14} /> Your WhatsApp provider is now {WHATSAPP_VENDORS[waVendor!].label}. Enter its keys again.</div>}
               {r?.status === 'error' && r.last_error && (
                 <div className="int-err">
                   <CircleAlert size={14} /> {r.last_error}
@@ -770,7 +864,7 @@ export function IntegrationsPage() {
                       ? `Connected with Google${r.config.google_email ? ` · ${r.config.google_email}` : ''} · numbers every 3 hours`
                     : (p.id === 'facebook_ads' && !off && accounts.length) || (p.id === 'google_ads' && !off && r && r.status === 'connected')
                       ? 'Numbers every 3 hours · last 7 days again every night'
-                    : off ? 'Turned off by BizDock' : p.multiple ? (accounts.length ? (p.id === 'zoom' ? 'Add as many Zoom accounts as you use' : p.id === 'google_drive' ? 'Add as many Google Drives as you use' : p.id === 'razorpay' ? 'Payments checked every 5 min · add as many accounts as you use' : 'Add as many ad accounts as you run') : 'Not set up yet') : r ? `Connected ${ago(r.connected_at)}${r.connected_by ? ` by ${members.find((m) => m.id === r.connected_by)?.name ?? 'someone'}` : ''}` : 'Not set up yet'}
+                    : off ? 'Turned off by BizDock' : p.multiple ? (accounts.length ? (p.id === 'zoom' ? 'Add as many Zoom accounts as you use' : p.id === 'whatsapp' ? 'Add as many WhatsApp numbers as you use (WATI or Interakt)' : p.id === 'google_drive' ? 'Add as many Google Drives as you use' : p.id === 'razorpay' ? 'Payments checked every 5 min · add as many accounts as you use' : 'Add as many ad accounts as you run') : 'Not set up yet') : r ? `Connected ${ago(r.connected_at)}${r.connected_by ? ` by ${members.find((m) => m.id === r.connected_by)?.name ?? 'someone'}` : ''}` : 'Not set up yet'}
                 </span>
                 <div className="row">
                   {p.id === 'zoom' && !off && (
@@ -804,7 +898,7 @@ export function IntegrationsPage() {
                     </button>
                   )}
                   {p.multiple && p.id !== 'zoom' && p.id !== 'facebook_ads' && p.id !== 'google_drive' && !off && (
-                    <button type="button" className={cn('btn btn-sm', accounts.length ? 'btn-outline' : 'btn-primary')} onClick={() => setOpen({ p, row: null })}>
+                    <button type="button" className={cn('btn btn-sm', accounts.length ? 'btn-outline' : 'btn-primary')} onClick={() => (p.id === 'whatsapp' ? setWaPick(true) : setOpen({ p, row: null }))}>
                       <PlugZap size={14} /> {accounts.length ? 'Add account' : 'Connect'}
                     </button>
                   )}
@@ -895,15 +989,26 @@ export function IntegrationsPage() {
       {open && (
         <ConnectDrawer
           provider={open.p}
-          existing={open.row && open.p.id === 'whatsapp' && open.row.config.vendor !== waVendor ? null : open.row}
+          existing={open.row}
           replaceId={open.p.multiple ? null : (open.row?.id ?? null)}
-          vendor={open.p.id === 'whatsapp' ? waVendor : null}
-          zoomCount={allOf('zoom').length}
+          vendor={open.p.id === 'whatsapp' ? (open.vendor ?? null) : null}
+          zoomCount={open.p.id === 'whatsapp' ? allOf('whatsapp').length : allOf('zoom').length}
           onClose={() => setOpen(null)}
           onSaved={(msg) => {
             setOpen(null)
             setNotice({ ok: msg })
+            reloadWaAccounts()
             load()
+          }}
+        />
+      )}
+      {waPick && (
+        <WaVendorPicker
+          onClose={() => setWaPick(false)}
+          onPick={(v) => {
+            setWaPick(false)
+            const p = PROVIDERS.find((x) => x.id === 'whatsapp')!
+            setOpen({ p: waProvider(p, v), row: null, vendor: v })
           }}
         />
       )}
@@ -962,7 +1067,9 @@ export function IntegrationsPage() {
                         removeUsage.meetings ? `${removeUsage.meetings} meeting${removeUsage.meetings === 1 ? '' : 's'}` : '',
                         removeUsage.webinars ? `${removeUsage.webinars} webinar${removeUsage.webinars === 1 ? '' : 's'}` : '',
                       ].filter(Boolean).join(' and ')} stay in BizDock, but are no longer linked to this Zoom account: their attendance and recordings stop updating, and they can’t be changed on Zoom from BizDock.`
-                : 'The saved keys are removed. Anything using this connection stops until it is connected again.'
+                : removing.provider === 'whatsapp'
+                  ? `The saved keys of this WhatsApp account are removed. Its messages stay in Chats and History logs.${allOf('whatsapp').length > 1 ? ' Workflows, campaigns and webinar messages set to this account stop sending until another account is picked in them' + (removing.config.is_default === 'Yes' ? '; another account becomes the default.' : '.') : ' Nothing can be sent on WhatsApp until an account is connected again.'}`
+                  : 'The saved keys are removed. Anything using this connection stops until it is connected again.'
           }
           confirmLabel={removing.provider === 'zoom' ? 'Remove account' : 'Disconnect'}
           danger
@@ -973,6 +1080,12 @@ export function IntegrationsPage() {
             setRemoving(null)
             try {
               await disconnectIntegration(r.id, r.provider)
+              // the default WhatsApp account removed: the next one becomes the default
+              if (r.provider === 'whatsapp' && r.config.is_default === 'Yes') {
+                const rest = allOf('whatsapp').filter((x) => x.id !== r.id)
+                if (rest.length) await setZoomDefault(rest, rest[0].id)
+              }
+              if (r.provider === 'whatsapp') reloadWaAccounts()
               setNotice({ ok: 'Disconnected.' })
               load()
             } catch (e) {
@@ -1120,6 +1233,8 @@ function ConnectDrawer({
       config.cloud_record = 'Yes'
       config.is_default = zoomCount ? 'No' : 'Yes'
     }
+    // WhatsApp: the first account is the default one (zoomCount = WhatsApp accounts here)
+    if (provider.id === 'whatsapp' && !existing) config.is_default = zoomCount ? 'No' : 'Yes'
     setBusy(true)
     try {
       const id = await saveIntegration(tenant.id, membership?.id, existing ?? (replaceId ? ({ id: replaceId } as IntegrationRow) : null), provider.id, config, provider.multiple ? label.trim() : null)
@@ -1184,8 +1299,8 @@ function ConnectDrawer({
   const showForm = !tabbed || tab === 'keys'
   const [hookUrl, setHookUrl] = useState<string | null>(null)
   useEffect(() => {
-    if (provider.id === 'whatsapp' && vendor === 'wati') void waHook(tenant.id).then((h) => setHookUrl(waHookUrl(h.key)), () => setHookUrl(null))
-  }, [provider.id, vendor, tenant.id])
+    if (provider.id === 'whatsapp' && vendor === 'wati' && existing) void waAccountHook(existing.id).then((h) => setHookUrl(waHookUrl(h.key)), () => setHookUrl(null))
+  }, [provider.id, vendor, existing])
   return (
     <Drawer
       open
@@ -1401,7 +1516,7 @@ function ConnectDrawer({
             ) : null}
           </div>
         ))}
-        {showForm && existing && provider.id === 'whatsapp' && vendor === 'wati' && <WaWebhookBox />}
+        {showForm && existing && provider.id === 'whatsapp' && (vendor === 'wati' || vendor === 'interakt') && <WaWebhookBox accountId={existing.id} vendor={vendor} />}
         {showForm && existing && provider.id === 'zoom' && <WatchedMeetings integrationId={existing.id} />}
         <ConfirmModal
           open={askZoomDel}

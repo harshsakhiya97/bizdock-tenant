@@ -12,6 +12,7 @@ import { cn } from '@/lib/cn'
 import { DateRangePicker, type Range } from '@/components/DateRange'
 import { useTenant } from '@/tenant/useTenant'
 import { templateOptions, useWatiTemplates, watiVars } from '@/workflows/WhatsAppFields'
+import { pickWaAccount, useWaAccounts, WaAccountSelect, waAccountName } from '@/whatsapp/accounts'
 import { at, leadName, listChat, listWaChatsLive, listWaLogs, nicePhone, sendWaTemplate, sendWaText, STATUS_META, type WaChat, type WaLog, type WaLogStatus } from './waLogs'
 
 const day = (d: Date) => d.toLocaleDateString('en-CA')
@@ -57,7 +58,15 @@ export function WaLogsPage({ view }: { view: 'logs' | 'chats' }) {
       {view === 'logs' ? (
         <LogsTab rows={rows} range={range} setRange={setRange} reload={load} openChat={(p) => navigate(`/whatsapp/chats?phone=${p}`)} />
       ) : (
-        <ChatsTab from={from} to={to} phone={params.get('phone')} pick={(p) => setParams({ phone: p }, { replace: true })} />
+        <ChatsTab
+          from={from}
+          to={to}
+          phone={params.get('phone')}
+          chatAccount={params.get('acc')}
+          filter={params.get('account')}
+          setFilter={(a) => setParams(a ? { account: a } : {}, { replace: true })}
+          pick={(p, acc) => setParams({ ...(params.get('account') ? { account: params.get('account')! } : {}), phone: p, ...(acc ? { acc } : {}) }, { replace: true })}
+        />
       )}
     </>
   )
@@ -198,8 +207,29 @@ const CHAT_PAGE = 20
 const EMOJIS = ['😊', '🙂', '😀', '😄', '😁', '🤗', '🙏', '👍', '👌', '👏', '🙌', '💪', '❤️', '💖', '✨', '🌟', '🔥', '🎉', '🎊', '💯', '✅', '☑️', '📌', '📅', '⏰', '🕉️', '🧘', '🌸', '🌼', '🌞', '😇', '🥰', '😍', '🤩', '😅', '😂', '🤔', '😔', '😢', '👋', '📞', '💬', '📖', '🎥', '🔗', '➡️', '⭐', '💐']
 
 /** Individual chat: the numbers 20 at a time (Show more); search asks the server, then 20 at a time too */
-function ChatsTab({ from, to, phone, pick }: { from: string; to: string; phone: string | null; pick: (p: string) => void }) {
+function ChatsTab({
+  from,
+  to,
+  phone,
+  chatAccount,
+  filter,
+  setFilter,
+  pick,
+}: {
+  from: string
+  to: string
+  phone: string | null
+  /** the open chat's WhatsApp account */
+  chatAccount: string | null
+  /** only the chats of this WhatsApp account ('' / null = all) */
+  filter: string | null
+  setFilter: (account: string) => void
+  pick: (p: string, account: string | null) => void
+}) {
   const tenant = useTenant()
+  const accounts = useWaAccounts()
+  const many = (accounts?.length ?? 0) > 1
+  const accountOf = (id: string | null | undefined) => accounts?.find((a) => a.id === id) ?? null
   const [q, setQ] = useState('')
   const [term, setTerm] = useState('')
   const [chats, setChats] = useState<WaChat[] | null>(null)
@@ -219,7 +249,7 @@ function ChatsTab({ from, to, phone, pick }: { from: string; to: string; phone: 
       setBusy(true)
       setError(null)
       // one extra row tells whether there are more
-      return listWaChatsLive(tenant.id, from, to, term, offset, CHAT_PAGE + 1, show === 'live')
+      return listWaChatsLive(tenant.id, from, to, term, offset, CHAT_PAGE + 1, show === 'live', filter || null)
         .then(({ rows: r, all, live }) => {
           setCounts({ all, live })
           setMore(r.length > CHAT_PAGE)
@@ -229,19 +259,28 @@ function ChatsTab({ from, to, phone, pick }: { from: string; to: string; phone: 
         .catch((e: Error) => setError(e.message))
         .finally(() => setBusy(false))
     },
-    [tenant.id, from, to, term, show],
+    [tenant.id, from, to, term, show, filter],
   )
   useEffect(() => {
     setChats(null)
     void page(0)
   }, [page])
   const reload = () => void page(0)
-  const active = phone ?? chats?.[0]?.phone ?? null
+  const first = chats?.[0]
+  const active = phone ?? first?.phone ?? null
+  // the open chat's account: the one in the link, else the chat's in the list (each number has a chat per account)
+  const activeAccount = phone ? (chatAccount ?? chats?.find((c) => c.phone === phone)?.account_id ?? null) : (first?.account_id ?? null)
+  const chatKey = (c: { phone: string; account_id?: string | null }) => `${c.phone}|${c.account_id ?? ''}`
 
   return (
     <div className="wa-chats">
       <aside className="wa-chat-list">
         <div style={{ padding: 10 }}>
+          {many && (
+            <div style={{ marginBottom: 8 }}>
+              <WaAccountSelect compact all id="wa-chat-acc" value={filter} onChange={setFilter} />
+            </div>
+          )}
           <SearchInput placeholder="Search chats" value={q} onChange={setQ} />
           <div className="seg" style={{ marginTop: 8 }}>
             <button type="button" className={cn(show === 'all' && 'is-active')} onClick={() => setShow('all')}>
@@ -263,7 +302,12 @@ function ChatsTab({ from, to, phone, pick }: { from: string; to: string; phone: 
           </div>
         ) : (
           chats.map((c) => (
-            <button key={c.phone} type="button" className={cn('wa-chat-item', c.phone === active && 'is-active')} onClick={() => pick(c.phone)}>
+            <button
+              key={chatKey(c)}
+              type="button"
+              className={cn('wa-chat-item', c.phone === active && (c.account_id ?? null) === activeAccount && 'is-active')}
+              onClick={() => pick(c.phone, c.account_id ?? null)}
+            >
               <span className="wa-avatar">{(c.name || '#').slice(0, 1).toUpperCase()}</span>
               <span className="wa-chat-main">
                 <span className="wa-chat-top">
@@ -277,6 +321,14 @@ function ChatsTab({ from, to, phone, pick }: { from: string; to: string; phone: 
                   {c.last.direction === 'in' ? '↩ ' : ''}
                   {c.last.body || c.last.template || ''}
                 </span>
+                {many && (
+                  <span className="wa-acc-tag" title="WhatsApp account">
+                    {(() => {
+                      const a = accountOf(c.account_id)
+                      return a ? a.business_number || a.label || 'WhatsApp' : 'Removed account'
+                    })()}
+                  </span>
+                )}
               </span>
             </button>
           ))
@@ -290,7 +342,11 @@ function ChatsTab({ from, to, phone, pick }: { from: string; to: string; phone: 
         )}
       </aside>
       <section className="wa-chat-pane">
-        {active ? <Conversation key={active} tenantId={tenant.id} phone={active} onSent={reload} /> : <Empty icon={MessageCircle}>Pick a chat.</Empty>}
+        {active ? (
+          <Conversation key={`${active}|${activeAccount ?? ''}`} tenantId={tenant.id} phone={active} accountId={activeAccount} onSent={reload} />
+        ) : (
+          <Empty icon={MessageCircle}>Pick a chat.</Empty>
+        )}
       </section>
     </div>
   )
@@ -311,9 +367,12 @@ export function Conversation({
   leadId: fixedLead,
   hideHead,
   extra,
+  accountId,
 }: {
   tenantId: string
   phone: string
+  /** the chat's WhatsApp account (Individual chat): its messages only, replies go from it. None (lead page): every account, sent from the one picked */
+  accountId?: string | null
   onSent: () => void
   phones?: string[]
   leadId?: string
@@ -321,7 +380,12 @@ export function Conversation({
   extra?: ChatExtra[]
 }) {
   const [logs, setMsgs] = useState<WaLog[] | null>(null)
-  const { list, error: tplError } = useWatiTemplates()
+  const accounts = useWaAccounts()
+  const [fromPicked, setFromPicked] = useState<string | null>(null)
+  // the account replies and templates go from
+  const sendFrom = pickWaAccount(accounts, accountId ?? fromPicked)
+  const sendFromId = sendFrom?.id ?? null
+  const { list, error: tplError } = useWatiTemplates(sendFromId)
   const [pickedKey, setPickedKey] = useState<string | null>(null)
   const [vals, setVals] = useState<Record<string, string>>({})
   const [busy, setBusy] = useState(false)
@@ -334,9 +398,9 @@ export function Conversation({
   const end = useRef<HTMLDivElement>(null)
 
   const load = useCallback(() => {
-    listChat(tenantId, phones ?? phone).then(setMsgs, (e: Error) => setError(e.message))
+    listChat(tenantId, phones ?? phone, accountId ?? null).then(setMsgs, (e: Error) => setError(e.message))
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tenantId, phone, (phones ?? []).join(',')])
+  }, [tenantId, phone, (phones ?? []).join(','), accountId])
   // WATI's messages and the extra ones, oldest first
   const msgs = useMemo(
     () =>
@@ -365,7 +429,8 @@ export function Conversation({
   const body = picked ? picked.bodyOriginal || picked.body || '' : ''
 
   // WhatsApp's 24-hour window: open while the person's last message is under 24 hours old (free text allowed)
-  const lastIn = msgs?.filter((m) => m.direction === 'in').at(-1)?.sent_at ?? null
+  // (per account: the window is with the number the person wrote to)
+  const lastIn = msgs?.filter((m) => m.direction === 'in' && (!sendFromId || !m.account_id || m.account_id === sendFromId)).at(-1)?.sent_at ?? null
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
     const t = window.setInterval(() => setNow(Date.now()), 60_000)
@@ -396,7 +461,7 @@ export function Conversation({
     setBusy(true)
     setError(null)
     try {
-      await sendWaText(tenantId, { phone, text, lead_id: leadId })
+      await sendWaText(tenantId, { phone, text, lead_id: leadId, account_id: sendFromId })
       setReply('')
       load()
       onSent()
@@ -413,7 +478,7 @@ export function Conversation({
     setBusy(true)
     setError(null)
     try {
-      await sendWaTemplate(tenantId, { phone, template: picked.elementName, params: Object.fromEntries(vars.map((v) => [v, vals[v] ?? ''])), body, lead_id: leadId })
+      await sendWaTemplate(tenantId, { phone, template: picked.elementName, params: Object.fromEntries(vars.map((v) => [v, vals[v] ?? ''])), body, lead_id: leadId, account_id: sendFromId })
       setPickedKey(null)
       setTplOpen(false)
       setVals({})
@@ -432,7 +497,10 @@ export function Conversation({
         <span className="wa-avatar">{(name || '#').slice(0, 1).toUpperCase()}</span>
         <div>
           <b>{name || nicePhone(phone)}</b>
-          <div className="muted small">{nicePhone(phone)}</div>
+          <div className="muted small">
+            {nicePhone(phone)}
+            {accountId && (accounts?.length ?? 0) > 1 && sendFrom && <> · with {waAccountName(sendFrom)}</>}
+          </div>
         </div>
         {leadId && (
           <Link to={`/leads/${leadId}`} className="btn btn-outline btn-sm" style={{ marginLeft: 'auto' }}>
@@ -476,6 +544,23 @@ export function Conversation({
       <footer className="wa-chat-foot">
         {error && <div className="alert alert-error small">{error}</div>}
         {tplError && <div className="alert alert-error small">{tplError}</div>}
+        {!accountId && (accounts?.length ?? 0) > 1 && (
+          <div className="row nowrap" style={{ gap: 8, marginBottom: 8, alignItems: 'center' }}>
+            <span className="muted small nowrap">Send from</span>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <WaAccountSelect
+                compact
+                id="wa-send-from"
+                value={sendFromId}
+                onChange={(v) => {
+                  setFromPicked(v)
+                  setPickedKey(null)
+                  setVals({})
+                }}
+              />
+            </div>
+          </div>
+        )}
         <div className="wa-compose">
           {/* Live chat ⇄ Template: only while the chat is open (otherwise templates only) */}
           {open && (

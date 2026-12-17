@@ -6,32 +6,42 @@ import { SearchSelect, type SearchOption } from '@/components/SearchSelect'
 import { WaBubble } from '@/integrations/WaBubble'
 import { listWatiTemplates, type WatiTemplate } from '@/integrations/watiApi'
 import { useTenant } from '@/tenant/useTenant'
+import { pickWaAccount, useWaAccounts, WaAccountSelect } from '@/whatsapp/accounts'
 import { VARIABLES } from './types'
 
-// approved templates, fetched once per page visit
-let cache: { tenant: string; list: WatiTemplate[] } | null = null
+// approved templates of each WhatsApp account, fetched once per page visit
+const cache = new Map<string, WatiTemplate[]>()
 const varsIn = (s: string) => [...new Set([...s.matchAll(/\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/g)].map((m) => m[1]))]
 const LEAD_VARS = new Set<string>(VARIABLES.map(([k]) => k))
 
-/** approved WATI templates of this workspace */
-export function useWatiTemplates(): { list: WatiTemplate[] | null; error: string | null; loading: boolean; reload: () => void } {
+/** approved templates of a WhatsApp account (none = the default account) */
+export function useWatiTemplates(accountId?: string | null): { list: WatiTemplate[] | null; error: string | null; loading: boolean; reload: () => void } {
   const tenant = useTenant()
-  const [list, setList] = useState<WatiTemplate[] | null>(cache?.tenant === tenant.id ? cache.list : null)
+  const key = `${tenant.id}|${accountId ?? ''}`
+  const [list, setList] = useState<WatiTemplate[] | null>(cache.get(key) ?? null)
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   function load(force = false) {
-    if (!force && cache?.tenant === tenant.id) return setList(cache.list)
+    if (!force && cache.has(key)) {
+      setError(null)
+      return setList(cache.get(key)!)
+    }
+    let live = true
+    setList(null)
     setLoading(true)
     setError(null)
-    listWatiTemplates(tenant.id)
+    listWatiTemplates(tenant.id, accountId)
       .then((all) => {
         const ok = all.filter((t) => (t.status ?? '').toUpperCase() === 'APPROVED')
-        cache = { tenant: tenant.id, list: ok }
-        setList(ok)
-      }, (e: Error) => setError(e.message))
-      .finally(() => setLoading(false))
+        cache.set(key, ok)
+        if (live) setList(ok)
+      }, (e: Error) => live && setError(e.message))
+      .finally(() => live && setLoading(false))
+    return () => {
+      live = false
+    }
   }
-  useEffect(() => load(), [tenant.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => load(), [key]) // eslint-disable-line react-hooks/exhaustive-deps
   return { list, error, loading, reload: () => load(true) }
 }
 
@@ -124,6 +134,7 @@ export function WhatsAppFields({
   disabled,
   messageField,
   extraFields = [],
+  hideAccount = false,
 }: {
   d: Record<string, unknown>
   set: (k: string, v: unknown) => void
@@ -132,8 +143,12 @@ export function WhatsAppFields({
   messageField: React.ReactNode
   /** extra lead fields (purpose, company, form / sheet columns) */
   extraFields?: string[]
+  /** the account is picked above (Bulk WhatsApp: once for the step) */
+  hideAccount?: boolean
 }) {
-  const { list, error, loading, reload } = useWatiTemplates()
+  const accounts = useWaAccounts()
+  const account = pickWaAccount(accounts, d.wa_account as string | undefined)
+  const { list, error, loading, reload } = useWatiTemplates(account?.id ?? null)
   const name = String(d.template ?? '')
   const picked = findTemplate(list, d)
   const body = picked ? picked.bodyOriginal || picked.body || '' : String(d.template_body ?? '')
@@ -149,6 +164,15 @@ export function WhatsAppFields({
 
   return (
     <>
+      {!hideAccount && (
+        <WaAccountSelect
+          id="cb-wa-acc"
+          value={account?.id ?? null}
+          disabled={disabled}
+          // another account has other templates: the template is picked again
+          onChange={(v) => v !== account?.id && onChange({ ...d, wa_account: v, template: '', template_language: '', template_body: '', template_vars: [], params: {} })}
+        />
+      )}
       <div>
         <div className="row-between">
           <Label htmlFor="cb-wa-t">Template</Label>

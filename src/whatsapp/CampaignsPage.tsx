@@ -11,6 +11,7 @@ import { listMemberOptions } from '@/leads/api'
 import type { MemberOption } from '@/leads/types'
 import { at, nicePhone } from '@/integrations/waLogs'
 import { cn } from '@/lib/cn'
+import { useWaAccounts, waAccountName } from './accounts'
 import { useTenant } from '@/tenant/useTenant'
 import {
   AUDIENCE_LABEL,
@@ -34,6 +35,7 @@ const EMPTY_STATS = (c: Campaign): CampaignStats => ({ campaign_id: c.id, total:
 /** WhatsApp → Campaign: the campaigns sent (with WATI-style counts), a report per campaign, and Send new campaign. */
 export function CampaignsPage() {
   const tenant = useTenant()
+  const waAccounts = useWaAccounts()
   const [rows, setRows] = useState<Campaign[] | null>(null)
   const [stats, setStats] = useState<Map<string, CampaignStats>>(new Map())
   const [members, setMembers] = useState<MemberOption[]>([])
@@ -206,7 +208,10 @@ export function CampaignsPage() {
                           <td className="small nowrap">{at(c.scheduled_at)}</td>
                           <td>
                             <b>{c.name}</b>
-                            <div className="muted small">{c.template}</div>
+                            <div className="muted small">
+                              {c.template}
+                              {waAccounts && waAccounts.length > 1 && c.account_id && <> · {(() => { const a = waAccounts.find((x) => x.id === c.account_id); return a ? waAccountName(a) : 'removed account' })()}</>}
+                            </div>
                           </td>
                           <td className="small">{c.audience.label ?? (c.audience.kind ? AUDIENCE_LABEL[c.audience.kind] : '—')}</td>
                           <td style={{ textAlign: 'right' }}>{c.total}</td>

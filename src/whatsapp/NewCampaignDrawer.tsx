@@ -21,6 +21,7 @@ import { listMembers } from '@/team/api'
 import type { MemberRow } from '@/team/types'
 import { useTenant } from '@/tenant/useTenant'
 import { templateOptions, useWatiTemplates, watiVars } from '@/workflows/WhatsAppFields'
+import { pickWaAccount, useWaAccounts, WaAccountSelect } from './accounts'
 import { AUDIENCE_LABEL, createCampaign, waNumber, type AudienceKind, type NewRecipient } from './api'
 
 /** someone the campaign could go to, before the numbers are checked */
@@ -190,7 +191,11 @@ export function NewCampaignDrawer({ onClose, onDone }: { onClose: () => void; on
   }
 
   // Step 2 · template, variables, when
-  const { list: templates, error: tplError, loading: tplLoading, reload: reloadTpl } = useWatiTemplates()
+  // the WhatsApp account it goes from (the default first); its templates
+  const waAccounts = useWaAccounts()
+  const [accountId, setAccountId] = useState<string | null>(null)
+  const account = pickWaAccount(waAccounts, accountId)
+  const { list: templates, error: tplError, loading: tplLoading, reload: reloadTpl } = useWatiTemplates(account?.id ?? null)
   const [tplKey, setTplKey] = useState<string | null>(null)
   const tpl = templates?.find((t) => `${t.elementName}|${t.language?.value ?? ''}` === tplKey) ?? null
   const { vars, where } = tpl ? watiVars(tpl) : { vars: [] as string[], where: {} as Record<string, string> }
@@ -261,7 +266,7 @@ export function NewCampaignDrawer({ onClose, onDone }: { onClose: () => void; on
     setError(null)
     setBusy(true)
     try {
-      await sendWaTemplate(tenant.id, { phone: test, template: tpl.elementName, params: paramsOf(first), body, lead_id: null })
+      await sendWaTemplate(tenant.id, { phone: test, template: tpl.elementName, params: paramsOf(first), body, lead_id: null, account_id: account?.id ?? null })
       setTestMsg(`Test sent to ${nicePhone(waNumber(test))} with ${first.name || nicePhone(first.phone)}’s values.`)
     } catch (e) {
       setError((e as Error).message)
@@ -285,7 +290,7 @@ export function NewCampaignDrawer({ onClose, onDone }: { onClose: () => void; on
             : AUDIENCE_LABEL[kind]
       await createCampaign(
         tenant.id,
-        { name: name.trim() || tpl.elementName, template: tpl.elementName, template_language: tpl.language?.value ?? '', template_body: body, audience: { kind, label }, scheduled_at: atIso },
+        { name: name.trim() || tpl.elementName, template: tpl.elementName, template_language: tpl.language?.value ?? '', template_body: body, audience: { kind, label }, scheduled_at: atIso, account_id: account?.id ?? null },
         recipients,
       )
       onDone(when === 'now' ? `Campaign started: ${recipients.length} messages, about 1 a second.` : `Campaign scheduled for ${new Date(at).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}.`)
@@ -543,6 +548,17 @@ export function NewCampaignDrawer({ onClose, onDone }: { onClose: () => void; on
       ) : (
         <div className="wa-camp-2">
           <div className="stack">
+            <WaAccountSelect
+              id="c-account"
+              value={account?.id ?? null}
+              onChange={(v) => {
+                if (v === account?.id) return
+                // another account has other templates
+                setAccountId(v)
+                setTplKey(null)
+                setMap({})
+              }}
+            />
             <div>
               <Label htmlFor="c-tpl" required>
                 Template
