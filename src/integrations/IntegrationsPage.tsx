@@ -109,6 +109,21 @@ export function IntegrationsPage() {
   const [hxMonth, setHxMonth] = useState<{ calls: number; answered: number; cost: number; all: number } | null>(null)
   // a card's accounts: a one-line summary on the card, the full list in a modal
   const [listFor, setListFor] = useState<string | null>(null)
+  // WhatsApp → View accounts: a WATI / HelloRix account without a number gets it from the provider (once per visit)
+  const [numTried, setNumTried] = useState<Set<string>>(new Set())
+  useEffect(() => {
+    if (listFor !== 'whatsapp') return
+    const missing = (rows ?? []).filter((r) => r.provider === 'whatsapp' && r.is_enabled && ['wati', 'hellorix'].includes(r.config.vendor) && !(r.config.business_number ?? '').trim() && !numTried.has(r.id))
+    if (!missing.length) return
+    setNumTried((s) => new Set([...s, ...missing.map((r) => r.id)]))
+    void Promise.all(missing.map((r) => db().functions.invoke('whatsapp-templates', { body: { action: 'number', tenant_id: tenant.id, account_id: r.id } }))).then((res) => {
+      if (res.some((x) => (x.data as { number?: string | null } | null)?.number)) {
+        reloadWaAccounts()
+        load()
+      }
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [listFor, rows])
   // Facebook / Google Ads → View accounts: which login groups are open (all start closed)
   const [openLogins, setOpenLogins] = useState<Set<string>>(new Set())
   const toggleLogin = (id: string) =>
