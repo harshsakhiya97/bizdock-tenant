@@ -675,6 +675,8 @@ export function GstPage() {
             source: 'manual',
             mail_message_id: null,
             mail_thread_id: null,
+            tenant_mail_message_id: null,
+            mail_ref: null,
             invoice_file_name: null,
             ai_status: null,
             ai_data: null,

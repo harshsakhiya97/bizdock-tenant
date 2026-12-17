@@ -110,7 +110,7 @@ export function ExpensesPage() {
         setCats(c)
         setNames(n)
         // invoices that came by mail: keep our own copy of the file (stays even if the mailbox is removed)
-        if (canEdit && r.some((x) => x.invoice_bucket === 'admin-mail' && x.invoice_path)) {
+        if (canEdit && r.some((x) => x.invoice_bucket !== 'expense-invoices' && x.invoice_path)) {
           void keepMailFiles(tenant.id, r).then((k) => {
             if (k) loadExpenses(tenant.id).then(setRows).catch(() => undefined)
           })

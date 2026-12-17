@@ -50,6 +50,10 @@ export type Expense = {
   source: string
   mail_message_id: string | null
   mail_thread_id: string | null
+  /** made from a mail of the client Email (Sign in with Gmail / Custom) */
+  tenant_mail_message_id: string | null
+  /** the mail's Message-ID (the same mail is never added twice) */
+  mail_ref: string | null
   ai_status: string | null
   ai_data: AiRead | null
   ai_error: string | null
@@ -228,14 +232,14 @@ export async function openInvoice(path: string, bucket?: string) {
  *  mailbox is removed); the expense then points at the copy. Returns how many were copied. */
 export async function keepMailFiles(tenantId: string, rows: Expense[], max = 25) {
   let n = 0
-  for (const e of rows.filter((x) => x.invoice_bucket === 'admin-mail' && x.invoice_path).slice(0, max)) {
-    const { data: blob, error } = await db().storage.from('admin-mail').download(e.invoice_path!)
+  for (const e of rows.filter((x) => x.invoice_bucket !== BUCKET && x.invoice_path).slice(0, max)) {
+    const { data: blob, error } = await db().storage.from(e.invoice_bucket).download(e.invoice_path!)
     if (error || !blob) continue
     const name = e.invoice_file_name || e.invoice_path!.split('/').pop() || 'invoice.pdf'
     const f = new File([blob], name, { type: blob.type || (/\.pdf$/i.test(name) ? 'application/pdf' : '') })
     try {
       const up = await uploadInvoice(tenantId, e.id, f)
-      const { error: err } = await db().from('expenses').update({ invoice_path: up.path, invoice_bucket: BUCKET }).eq('id', e.id).eq('invoice_bucket', 'admin-mail')
+      const { error: err } = await db().from('expenses').update({ invoice_path: up.path, invoice_bucket: BUCKET }).eq('id', e.id).eq('invoice_bucket', e.invoice_bucket)
       if (!err) n++
     } catch {
       // tried again next time

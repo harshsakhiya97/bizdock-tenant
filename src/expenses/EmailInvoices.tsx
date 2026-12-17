@@ -5,6 +5,7 @@ import { useAuth } from '@/auth/useAuth'
 import { Button } from '@/components/Button'
 import { Drawer } from '@/components/Drawer'
 import { Checkbox, Hint, Label, TextArea, TextInput } from '@/components/Field'
+import { MultiSelect } from '@/components/MultiSelect'
 import { Empty } from '@/components/ui'
 import { money } from '@/leads/labels'
 import { db } from '@/lib/supabase'
@@ -20,6 +21,8 @@ export type MailSettings = {
   use_keywords: boolean
   keywords: string[]
   senders: string[]
+  /** Gmail labels (by name): a mail with one is always an invoice */
+  labels: string[]
   from_date: string | null
 }
 export type MailBox = { id: string; email: string; provider: string; is_enabled: boolean; status: string; last_error: string | null; last_synced_at: string | null; mails: number }
@@ -27,7 +30,7 @@ export type MailBox = { id: string; email: string; provider: string; is_enabled:
 const DEFAULT_WORDS = ['invoice', 'tax invoice', 'receipt', 'bill', 'payment receipt']
 
 export async function loadMailSettings(tenantId: string) {
-  const { data, error } = await db().from('expense_mail_settings').select('tenant_id, enabled, use_keywords, keywords, senders, from_date').eq('tenant_id', tenantId).maybeSingle()
+  const { data, error } = await db().from('expense_mail_settings').select('tenant_id, enabled, use_keywords, keywords, senders, labels, from_date').eq('tenant_id', tenantId).maybeSingle()
   if (error) throw new Error(error.message)
   return (data ?? null) as MailSettings | null
 }
@@ -35,6 +38,11 @@ async function loadMailBoxes(tenantId: string) {
   const { data, error } = await db().rpc('expense_mail_accounts', { p_tenant: tenantId })
   if (error) throw new Error(error.message)
   return (data ?? []) as MailBox[]
+}
+async function loadGmailLabels(tenantId: string) {
+  const { data, error } = await db().rpc('expense_mail_labels', { p_tenant: tenantId })
+  if (error) throw new Error(error.message)
+  return ((data ?? []) as { name: string }[]).map((r) => r.name)
 }
 async function scanMail(tenantId: string) {
   const { data, error } = await db().rpc('expense_mail_scan', { p_tenant: tenantId })
@@ -99,7 +107,7 @@ export function EmailInvoicesSection({
                   <td className="small">{d.vendor || '—'}</td>
                   <td className="small" style={{ maxWidth: 320 }}>
                     {d.note || '—'}
-                    {d.mail_thread_id && (
+                    {d.mail_thread_id && d.mail_message_id && (
                       <>
                         {' '}
                         <Link className="link-btn small" to={`/email/${d.mail_thread_id}`}>
@@ -163,6 +171,9 @@ export function MailSetupDrawer({ onClose, onChanged }: { onClose: () => void; o
   const [words, setWords] = useState(DEFAULT_WORDS.join(', '))
   const [senders, setSenders] = useState('')
   const [fromDate, setFromDate] = useState('')
+  const [labels, setLabels] = useState<string[]>([])
+  const [labelText, setLabelText] = useState('')
+  const [gmailLabels, setGmailLabels] = useState<string[]>([])
   const [saved, setSaved] = useState(false)
   const [adding, setAdding] = useState(false)
   const [busy, setBusy] = useState<string | null>(null)
@@ -177,9 +188,14 @@ export function MailSetupDrawer({ onClose, onChanged }: { onClose: () => void; o
   useEffect(() => {
     setMailTenant(tenant.id)
     loadBoxes()
+    loadGmailLabels(tenant.id)
+      .then(setGmailLabels)
+      .catch(() => setGmailLabels([]))
     loadMailSettings(tenant.id)
       .then((s) => {
         if (!s) return
+        setLabels(s.labels ?? [])
+        setLabelText((s.labels ?? []).join(', '))
         setSaved(true)
         setEnabled(s.enabled)
         setUseWords(s.use_keywords)
@@ -195,7 +211,8 @@ export function MailSetupDrawer({ onClose, onChanged }: { onClose: () => void; o
     setError(null)
     setNote(null)
     if (useWords && !lines(words).length) return setError('Add at least one invoice word (or switch the words off and use the vendor list).')
-    if (!useWords && !lines(senders).length) return setError('Add at least one vendor email, or switch the invoice words on.')
+    const pickedLabels = gmailLabels.length ? labels : lines(labelText)
+    if (!useWords && !lines(senders).length && !pickedLabels.length) return setError('Add a vendor email or a Gmail label, or switch the invoice words on.')
     setBusy(andFetch ? 'fetch' : 'save')
     try {
       const { error: e } = await db()
@@ -206,6 +223,7 @@ export function MailSetupDrawer({ onClose, onChanged }: { onClose: () => void; o
           use_keywords: useWords,
           keywords: lines(words),
           senders: lines(senders).map((s) => s.toLowerCase()),
+          labels: pickedLabels,
           from_date: fromDate || null,
           updated_by: membership?.id ?? null,
           updated_at: new Date().toISOString(),
@@ -295,8 +313,8 @@ export function MailSetupDrawer({ onClose, onChanged }: { onClose: () => void; o
           <Hint>Only people with System Connections access can connect a mailbox.</Hint>
         )}
         <Hint>
-          Gmail: turn on 2-step verification, make an App password (Google Account → Security → App passwords) and use it here. Mail is checked every 2 minutes; mail from before
-          connecting isn’t brought in (only the latest few at the start).
+          Two ways: a Gmail connected with Sign in with Gmail (System Connections → Email, once BizDock turns it on) shows here by itself and its labels can be
+          used below; or connect here with an App password (Google Account → Security → App passwords). Mail is checked every 2 minutes.
         </Hint>
 
         <h4 className="exp-h4" style={{ marginTop: 18 }}>
@@ -322,11 +340,23 @@ export function MailSetupDrawer({ onClose, onChanged }: { onClose: () => void; o
           <TextArea id="mail-from" rows={4} value={senders} onChange={(e) => setSenders(e.target.value)} placeholder={'billing@zoom.us\n@wati.io\ninvoices@razorpay.com'} />
           <Hint>A full address, or @domain for every address of that company.</Hint>
         </div>
+        <div style={{ marginTop: 12 }}>
+          <Label htmlFor="mail-labels">Gmail labels: a mail with one of them is always an invoice</Label>
+          {gmailLabels.length ? (
+            <MultiSelect value={labels} onChange={setLabels} options={[...new Set([...gmailLabels, ...labels])].map((l) => ({ value: l, label: l }))} placeholder="No label picked" />
+          ) : (
+            <TextInput id="mail-labels" value={labelText} onChange={(e) => setLabelText(e.target.value)} placeholder="e.g. Invoices" />
+          )}
+          <Hint>
+            For a Gmail connected with Sign in with Gmail (System Connections → Email). Make a Gmail filter that puts your bills under a label (e.g. “Invoices”); put the same label
+            on old invoices in Gmail and they come in too.
+          </Hint>
+        </div>
         <div style={{ marginTop: 12, maxWidth: 240 }}>
           <Label htmlFor="mail-date">Only mail received from (optional)</Label>
           <TextInput id="mail-date" type="date" value={fromDate} onChange={(e) => setFromDate(e.target.value)} />
         </div>
-        <Hint>The same mail is never added twice. Gmail labels / folders other than the Inbox aren’t read yet.</Hint>
+        <Hint>The same mail is never added twice, even if the mailbox is connected in two ways.</Hint>
       </Drawer>
 
       <EmailAccountDrawer
