@@ -368,7 +368,7 @@ export const watiPrompt = (webhookUrl: string | null) => `In Chrome I'm logged i
 export const mask = (v: string) => (v ? `${'•'.repeat(8)}${v.slice(-4)}` : '')
 
 /** WhatsApp providers the admin can allow; each needs its own keys */
-export type WhatsAppVendor = 'wati' | 'interakt' | 'dovesoft' | 'aisensy' | 'meta'
+export type WhatsAppVendor = 'wati' | 'interakt' | 'hellorix' | 'dovesoft' | 'aisensy' | 'meta'
 export const WHATSAPP_VENDORS: Record<WhatsAppVendor, { label: string; fields: ProviderField[] }> = {
   wati: {
     label: 'WATI',
@@ -383,6 +383,13 @@ export const WHATSAPP_VENDORS: Record<WhatsAppVendor, { label: string; fields: P
     fields: [
       { key: 'api_key', label: 'Secret key', secret: true, required: true, hint: 'Interakt → Settings → Developer Setting → Secret Key (copy it as shown).' },
       { key: 'business_number', label: 'WhatsApp business number', required: true, placeholder: '+91 98765 43210' },
+    ],
+  },
+  hellorix: {
+    label: 'HelloRix',
+    fields: [
+      { key: 'api_key', label: 'API key', secret: true, required: true, placeholder: 'hlx_live_…', hint: 'HelloRix → Settings → API keys. The key needs broadcasts.send and broadcasts.view.' },
+      { key: 'business_number', label: 'WhatsApp business number', required: true, placeholder: '+91 98765 43210', hint: 'The Business API number in HelloRix to send from.' },
     ],
   },
   dovesoft: {

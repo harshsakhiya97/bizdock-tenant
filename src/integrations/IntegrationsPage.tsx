@@ -663,11 +663,11 @@ export function IntegrationsPage() {
                           <span className="small int-account-sub">
                             {a.config.vendor === 'wati' && a.is_enabled ? (
                               <WatiBalance tenantId={tenant.id} accountId={a.id} compact />
-                            ) : a.config.vendor === 'interakt' ? (
+                            ) : a.config.vendor === 'interakt' || a.config.vendor === 'hellorix' ? (
                               <span className="wa-bal-inline">
-                                <span className="muted">Balance: see Interakt</span>
-                                <a className="link-btn small" href="https://app.interakt.ai/" target="_blank" rel="noreferrer">
-                                  Open Interakt <ExternalLink size={12} />
+                                <span className="muted">Balance: see {a.config.vendor === 'hellorix' ? 'HelloRix' : 'Interakt'}</span>
+                                <a className="link-btn small" href={a.config.vendor === 'hellorix' ? 'https://app.hellorix.ai/' : 'https://app.interakt.ai/'} target="_blank" rel="noreferrer">
+                                  Open {a.config.vendor === 'hellorix' ? 'HelloRix' : 'Interakt'} <ExternalLink size={12} />
                                 </a>
                               </span>
                             ) : null}
@@ -854,7 +854,7 @@ export function IntegrationsPage() {
                       ? `Connected with Google${r.config.google_email ? ` · ${r.config.google_email}` : ''} · numbers every 3 hours`
                     : (p.id === 'facebook_ads' && !off && accounts.length) || (p.id === 'google_ads' && !off && r && r.status === 'connected')
                       ? 'Numbers every 3 hours · last 7 days again every night'
-                    : off ? 'Turned off by BizDock' : p.multiple ? (accounts.length ? (p.id === 'zoom' ? 'Add as many Zoom accounts as you use' : p.id === 'whatsapp' ? 'Add as many WhatsApp numbers as you use (WATI or Interakt)' : p.id === 'google_drive' ? 'Add as many Google Drives as you use' : p.id === 'razorpay' ? 'Payments checked every 5 min · add as many accounts as you use' : 'Add as many ad accounts as you run') : 'Not set up yet') : r ? `Connected ${ago(r.connected_at)}${r.connected_by ? ` by ${members.find((m) => m.id === r.connected_by)?.name ?? 'someone'}` : ''}` : 'Not set up yet'}
+                    : off ? 'Turned off by BizDock' : p.multiple ? (accounts.length ? (p.id === 'zoom' ? 'Add as many Zoom accounts as you use' : p.id === 'whatsapp' ? 'Add as many WhatsApp numbers as you use (WATI, Interakt or HelloRix)' : p.id === 'google_drive' ? 'Add as many Google Drives as you use' : p.id === 'razorpay' ? 'Payments checked every 5 min · add as many accounts as you use' : 'Add as many ad accounts as you run') : 'Not set up yet') : r ? `Connected ${ago(r.connected_at)}${r.connected_by ? ` by ${members.find((m) => m.id === r.connected_by)?.name ?? 'someone'}` : ''}` : 'Not set up yet'}
                 </span>
                 <div className="row">
                   {p.id === 'zoom' && !off && (

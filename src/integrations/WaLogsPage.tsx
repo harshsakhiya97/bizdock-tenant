@@ -437,7 +437,8 @@ export function Conversation({
     return () => window.clearInterval(t)
   }, [])
   const closesAt = lastIn ? new Date(lastIn).getTime() + 24 * 3_600_000 : 0
-  const open = closesAt > now
+  // HelloRix sends approved templates only: no free replies from its accounts
+  const open = closesAt > now && sendFrom?.vendor !== 'hellorix'
   const left = Math.max(0, closesAt - now)
   const leftText = `${Math.floor(left / 3_600_000)}h ${Math.floor((left % 3_600_000) / 60_000)}m`
   // the compose bar: Live chat (free text, only while open) or Template; it follows the window until changed by hand

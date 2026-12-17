@@ -27,16 +27,15 @@ export function WaVendorPicker({ onPick, onClose }: { onPick: (v: WhatsAppVendor
           </span>
           <ChevronRight size={18} className="muted" />
         </button>
-        <button type="button" className="mail-choice" disabled aria-disabled>
-          <span className="mail-choice-icon">
+        <button type="button" className="mail-choice" onClick={() => onPick('hellorix')}>
+          <span className="mail-choice-icon" style={{ color: '#7c3aed' }}>
             <PhoneCall size={20} />
           </span>
           <span className="mail-choice-text">
-            <b>
-              HelloRix <span className="badge badge-warning">In progress</span>
-            </b>
-            <span className="muted small">WhatsApp through HelloRix. Coming soon.</span>
+            <b>HelloRix</b>
+            <span className="muted small">With an API key from HelloRix → Settings → API keys. Sends approved templates; templates are made in HelloRix.</span>
           </span>
+          <ChevronRight size={18} className="muted" />
         </button>
       </div>
     </Modal>

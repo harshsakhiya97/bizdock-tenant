@@ -100,7 +100,7 @@ export function WaTemplatesPage() {
             <button type="button" className="btn btn-outline" onClick={() => void load()} disabled={loading}>
               <RefreshCw size={15} className={cn(loading && 'spin')} /> Refresh
             </button>
-            {manage && (
+            {manage && account?.vendor !== 'hellorix' && (
               <Link to={newLink} className="btn btn-primary">
                 <Plus size={16} /> New template
               </Link>
@@ -109,6 +109,14 @@ export function WaTemplatesPage() {
         }
       />
       {error && <div className="alert alert-error">{error}</div>}
+      {account?.vendor === 'hellorix' && (
+        <div className="alert alert-info">
+          This account’s templates are made and approved in HelloRix; they show here once made.{' '}
+          <a href="https://app.hellorix.ai/" target="_blank" rel="noreferrer">
+            Open HelloRix
+          </a>
+        </div>
+      )}
       <Flash msg={notice} />
 
       <div className="panel">
