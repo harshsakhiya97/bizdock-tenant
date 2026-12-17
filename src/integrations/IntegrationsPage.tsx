@@ -1506,7 +1506,7 @@ function ConnectDrawer({
             ) : null}
           </div>
         ))}
-        {showForm && existing && provider.id === 'whatsapp' && (vendor === 'wati' || vendor === 'interakt') && <WaWebhookBox accountId={existing.id} vendor={vendor} />}
+        {showForm && existing && provider.id === 'whatsapp' && (vendor === 'wati' || vendor === 'interakt' || vendor === 'hellorix') && <WaWebhookBox accountId={existing.id} vendor={vendor} />}
         {showForm && existing && provider.id === 'zoom' && <WatchedMeetings integrationId={existing.id} />}
         <ConfirmModal
           open={askZoomDel}

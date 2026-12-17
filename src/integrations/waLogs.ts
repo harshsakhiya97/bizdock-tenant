@@ -87,12 +87,12 @@ export async function waAccountHook(accountId: string): Promise<{ key: string; l
   if (error) throw new Error(error.message)
   return data as { key: string; last_event_at: string | null }
 }
-/** the account's webhook on the client's own site (<site>/api/wa-webhook.php, passed on to BizDock's wati-webhook);
- * on a local copy, the live site's address (deploy.config SITE_URL) */
+/** the account's webhook on the client's own site (<site>/webhook/?key=…, same as every client: passed on to BizDock's
+ * wati-webhook by api/wa-webhook.php); on a local copy, the live site's address (deploy.config SITE_URL) */
 export function waHookUrl(key: string) {
   const local = /^(localhost|127\.|0\.0\.0\.0)/.test(window.location.hostname)
   const site = local && __SITE_URL__ ? __SITE_URL__ : `${window.location.origin}${import.meta.env.BASE_URL}`
-  return `${site.replace(/\/?$/, '/')}api/wa-webhook.php?key=${key}`
+  return `${site.replace(/\/?$/, '/')}webhook/?key=${key}`
 }
 
 /** a template to one number (kept in the logs) */
