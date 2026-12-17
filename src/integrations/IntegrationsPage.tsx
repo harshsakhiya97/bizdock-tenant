@@ -31,7 +31,7 @@ import { SavedKey } from './SavedKey'
 import { AiOrderCard } from './AiOrder'
 import { WatchedMeetings } from '@/zoom/WatchedMeetings'
 import { ZoomWebhookBox } from '@/zoom/ZoomWebhookBox'
-import { FundsLine } from '@/meta/FundsLine'
+import { FundsLine, rechargeStatus } from '@/meta/FundsLine'
 import { DrivePicker } from '@/drive/DrivePicker'
 import { MembersDrawer } from '@/connections/MembersDrawer'
 import { cidText, connectGoogle, listGoogleAccounts, syncGoogle, testGoogle, updateGoogleAccount, type GAccount } from '@/google/api'
@@ -350,6 +350,9 @@ export function IntegrationsPage() {
                     </b>{' '}
                     · {adAccounts.filter((x) => x.is_enabled).length} bringing in numbers
                     {adAccounts.some((x) => x.last_error) && <span className="int-summary-err"> · {adAccounts.filter((x) => x.last_error).length} with an error</span>}
+                    {adAccounts.some((x) => x.is_enabled && rechargeStatus(x)?.key === 'low') && (
+                      <span className="int-summary-err"> · {adAccounts.filter((x) => x.is_enabled && rechargeStatus(x)?.key === 'low').length} need{adAccounts.filter((x) => x.is_enabled && rechargeStatus(x)?.key === 'low').length === 1 ? 's' : ''} recharge</span>
+                    )}
                   </span>
                   <span className="int-summary-link">View accounts</span>
                 </button>
@@ -368,14 +371,18 @@ export function IntegrationsPage() {
                         <div className="int-login-head">
                           <button type="button" className="int-login-toggle" aria-expanded={openLogins.has(g.login?.id ?? 'none')} onClick={() => toggleLogin(g.login?.id ?? 'none')}>
                             {openLogins.has(g.login?.id ?? 'none') ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+                            <span className="int-login-title">
                             <b>{g.login ? g.login.label || g.login.config.business_name || g.login.config.fb_name || 'Facebook login' : 'Not connected any more (numbers kept)'}</b>
                             <span className="muted small">
-                                {' '}
-                                · {g.list.length} ad account{g.list.length === 1 ? '' : 's'}
+                                {g.list.length} ad account{g.list.length === 1 ? '' : 's'}
                                 {g.list.length > 0 ? ` · ${g.list.filter((x) => x.is_enabled).length} bringing in numbers` : ''}
                                 {g.list.some((x) => x.last_error) ? ` · ${g.list.filter((x) => x.last_error).length} with an error` : ''}
                                 {g.login?.config.auth === 'token' ? ' · connected with keys' : ''}
                                 {g.login?.status === 'error' && g.login.last_error ? ` · ${g.login.last_error}` : ''}
+                            </span>
+                            {g.list.some((x) => x.is_enabled && rechargeStatus(x)?.key === 'low') && (
+                              <span className="int-funds-badge is-low">{g.list.filter((x) => x.is_enabled && rechargeStatus(x)?.key === 'low').length} need{g.list.filter((x) => x.is_enabled && rechargeStatus(x)?.key === 'low').length === 1 ? 's' : ''} recharge</span>
+                            )}
                             </span>
                           </button>
                           {g.login && !off && (
@@ -403,6 +410,10 @@ export function IntegrationsPage() {
                               </label>
                               <div className="int-account-main">
                                 <b>{x.name || x.act_id}</b>
+                                {(() => {
+                                  const st = rechargeStatus(x)
+                                  return st ? <span className={cn('int-funds-badge', `is-${st.key}`)}>{st.label}</span> : null
+                                })()}
                                 <span className="muted small int-account-sub">
                                   {x.act_id.replace(/^act_/, '')}
                                   <FundsLine a={x} inline />
@@ -549,13 +560,14 @@ export function IntegrationsPage() {
                     <div className="int-login-head">
                       <button type="button" className="int-login-toggle" aria-expanded={openLogins.has(g.login?.id ?? 'none')} onClick={() => toggleLogin(g.login?.id ?? 'none')}>
                         {openLogins.has(g.login?.id ?? 'none') ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+                        <span className="int-login-title">
                         <b>{g.login ? (g.login.config.auth === 'oauth' ? g.login.config.google_email || 'Google login' : 'Connected with keys') : 'Not connected any more (numbers kept)'}</b>
                         <span className="muted small">
-                          {' '}
-                          · {g.list.length} ad account{g.list.length === 1 ? '' : 's'}
+                          {g.list.length} ad account{g.list.length === 1 ? '' : 's'}
                           {g.list.length > 0 ? ` · ${g.list.filter((x) => x.is_enabled).length} bringing in numbers` : ''}
                           {g.list.some((x) => x.last_error) ? ` · ${g.list.filter((x) => x.last_error).length} with an error` : ''}
                           {g.login?.status === 'error' && g.login.last_error ? ` · ${g.login.last_error}` : ''}
+                        </span>
                         </span>
                       </button>
                       {g.login && !off && (

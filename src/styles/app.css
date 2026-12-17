@@ -2668,3 +2668,10 @@ th.num .drive-sort { margin-left: auto; }
 .int-login-toggle:hover b { color: var(--brand); }
 .int-login-group { padding-bottom: 6px; border-bottom: 1px solid var(--line); }
 .int-login-group:last-child { border-bottom: 0; }
+.int-login-toggle { align-items: flex-start; flex-wrap: nowrap; }
+.int-login-toggle > svg { margin-top: 2px; }
+.int-login-title { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.int-login-title .int-funds-badge { align-self: flex-start; }
+.int-funds-badge { display: inline-block; align-self: flex-start; margin: 2px 0; padding: 1px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 600; line-height: 1.6; background: var(--surface-muted); color: var(--muted); }
+.int-funds-badge.is-low { background: var(--danger-soft, #fde8e8); color: var(--danger, #c0392b); }
+.int-funds-badge.is-ok { background: var(--success-soft, #e6f6ec); color: var(--success, #1e8e4e); }
