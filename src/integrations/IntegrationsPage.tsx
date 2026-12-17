@@ -19,7 +19,7 @@ import { WatiBalance } from './WatiBalance'
 import { FormPromptTabs, PromptBox } from './PromptBox'
 import { waAccountHook, waHookUrl } from './waLogs'
 import { reloadWaAccounts } from '@/whatsapp/accounts'
-import { disconnectIntegration, listIntegrations, setConnectionMembers, zoomAccountUsage, saveIntegration, setIntegrationEnabled, setZoomDefault, type IntegrationRow } from './api'
+import { disconnectIntegration, listIntegrations, setConnectionMembers, zoomAccountUsage, saveIntegration, setZoomDefault, type IntegrationRow } from './api'
 import { db } from '@/lib/supabase'
 import { PROVIDERS, claudeKeyPrompt, geminiKeyPrompt, hellorixKeyPrompt,googleAdsPrompts, razorpayKeysPrompt, WHATSAPP_VENDORS, watiPrompt, zoomKeysPrompt, type Provider, type WhatsAppVendor } from './providers'
 import { Flash } from '@/components/Flash'
@@ -280,16 +280,6 @@ export function IntegrationsPage() {
       await setZoomDefault(allOf('whatsapp'), r.id)
       setNotice({ ok: `${r.label} is now the default WhatsApp account.` })
       reloadWaAccounts()
-      load()
-    } catch (e) {
-      setNotice({ error: (e as Error).message })
-    }
-  }
-
-  async function toggle(r: IntegrationRow) {
-    try {
-      await setIntegrationEnabled(r.id, !r.is_enabled)
-      if (r.provider === 'whatsapp') reloadWaAccounts()
       load()
     } catch (e) {
       setNotice({ error: (e as Error).message })
@@ -677,14 +667,14 @@ export function IntegrationsPage() {
                           {!off && (
                             <button
                               type="button"
-                              className="btn btn-ghost btn-sm"
+                              className="btn btn-outline btn-sm"
                               onClick={() => {
                                 setListFor(null)
                                 const v = (a.config.vendor || 'wati') as WhatsAppVendor
                                 setOpen({ p: waProvider(p, v), row: a, vendor: v })
                               }}
                             >
-                              Settings
+                              Change key
                             </button>
                           )}
                           <button
@@ -725,11 +715,7 @@ export function IntegrationsPage() {
                         <label className="int-default" title={a.config.is_default === 'Yes' ? 'Default account' : 'Make this the default account'}>
                           <input type="radio" name="zoom-default" checked={a.config.is_default === 'Yes'} disabled={off} onChange={() => void makeDefault(a)} />
                         </label>
-                      ) : (
-                        <label className="switch" title={a.is_enabled ? 'Pause' : 'Turn on'}>
-                          <input type="checkbox" checked={a.is_enabled} disabled={off} onChange={() => void toggle(a)} />
-                        </label>
-                      )}
+                      ) : null}
                       <div className="int-account-main">
                         <b>
                           {a.label || (p.id === 'razorpay' ? 'Razorpay (no name yet)' : a.config.ad_account_id)}
@@ -752,7 +738,7 @@ export function IntegrationsPage() {
                       {!off && p.id === 'zoom' && (a.config.auth !== 'oauth' || a.status === 'error') && (
                         <button
                           type="button"
-                          className={cn('btn btn-sm', a.status === 'error' ? 'btn-outline' : 'btn-ghost')}
+                          className="btn btn-outline btn-sm"
                           disabled={!!zoomWait}
                           title={a.config.auth === 'oauth' ? 'Log in to Zoom again' : 'Replace this account’s keys with Connect with Zoom (same account, its meetings stay linked)'}
                           onClick={() => connect(a.id)}
@@ -763,7 +749,7 @@ export function IntegrationsPage() {
                       {!off && p.id === 'google_drive' && (
                         <button
                           type="button"
-                          className="btn btn-ghost btn-sm"
+                          className="btn btn-outline btn-sm"
                           title="Who can use this Drive"
                           onClick={() => {
                             setListFor(null)
@@ -776,7 +762,7 @@ export function IntegrationsPage() {
                       {!off && p.id === 'google_drive' && (
                         <button
                           type="button"
-                          className={cn('btn btn-sm', a.status === 'error' ? 'btn-outline' : 'btn-ghost')}
+                          className="btn btn-outline btn-sm"
                           disabled={!!dWait}
                           title="Log in to Google again"
                           onClick={() => {
@@ -788,18 +774,18 @@ export function IntegrationsPage() {
                         </button>
                       )}
                       {!off && p.id !== 'google_drive' && (
-                        <button type="button" className="btn btn-ghost btn-sm" onClick={() => {
+                        <button type="button" className="btn btn-outline btn-sm" onClick={() => {
                           setListFor(null)
                           setOpen({ p: p.id === 'zoom' ? zoomSettings(p, a.config.auth === 'oauth') : p, row: a })
                         }}>
-                          Settings
+                          {p.id === 'zoom' && a.config.auth === 'oauth' ? 'Settings' : 'Change key'}
                         </button>
                       )}
                       <button type="button" className="btn btn-ghost btn-sm" onClick={() => {
                         setListFor(null)
                         setRemoving(a)
                       }}>
-                        Remove
+                        Disconnect
                       </button>
                       </div>
                     </div>
@@ -1044,7 +1030,7 @@ export function IntegrationsPage() {
       {removing && (
         <ConfirmModal
           open
-          title={`${removing.label ? `Remove ${removing.label}` : `Disconnect ${PROVIDERS.find((p) => p.id === removing.provider)?.name}`}?`}
+          title={`Disconnect ${removing.label || PROVIDERS.find((p) => p.id === removing.provider)?.name}?`}
           message={
             removing.provider === 'facebook_ads'
               ? 'BizDock stops bringing in this Facebook login’s ad numbers. The numbers already brought in, and the funnels’ campaign links, stay.'
@@ -1061,7 +1047,7 @@ export function IntegrationsPage() {
                   ? `The saved keys of this WhatsApp account are removed. Its messages stay in Chats and History logs.${allOf('whatsapp').length > 1 ? ' Workflows, campaigns and webinar messages set to this account stop sending until another account is picked in them' + (removing.config.is_default === 'Yes' ? '; another account becomes the default.' : '.') : ' Nothing can be sent on WhatsApp until an account is connected again.'}`
                   : 'The saved keys are removed. Anything using this connection stops until it is connected again.'
           }
-          confirmLabel={removing.provider === 'zoom' ? 'Remove account' : 'Disconnect'}
+          confirmLabel="Disconnect"
           danger
           busy={removing.provider === 'zoom' && removeUsage === null}
           onCancel={() => setRemoving(null)}
@@ -1224,7 +1210,7 @@ function ConnectDrawer({
       config.is_default = zoomCount ? 'No' : 'Yes'
     }
     // WhatsApp: the first account is the default one (zoomCount = WhatsApp accounts here)
-    if (provider.id === 'whatsapp' && !existing) config.is_default = zoomCount ? 'No' : 'Yes'
+    if (provider.id === 'whatsapp' && !existing && !zoomCount) config.is_default = 'Yes'
     setBusy(true)
     try {
       const id = await saveIntegration(tenant.id, membership?.id, existing ?? (replaceId ? ({ id: replaceId } as IntegrationRow) : null), provider.id, config, provider.multiple ? label.trim() : null)
