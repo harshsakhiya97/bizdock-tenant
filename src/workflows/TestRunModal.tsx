@@ -19,9 +19,17 @@ const SKIP = new Set(['name', 'first_name', 'last_name', 'full_name', 'phone', '
 /** Run a workflow once with typed-in lead details (no lead is created; it also works while the workflow is off). */
 export function TestRunModal({ workflow, refData, onClose, onStarted }: { workflow: WorkflowRow; refData: RefData | null; onClose: () => void; onStarted: () => void }) {
   const extras = [...new Set((refData?.pages ?? []).filter((p) => p.funnel_id === workflow.funnel_id).flatMap((p) => p.fields))].filter((k) => !SKIP.has(k))
-  const fields = [...BASE, ...extras.map((k) => ({ key: k, label: label(k), required: false }))]
+  // a TagMango workflow: the event's values too ({{tm_course}}, {{tm_amount}}, {{tm_order_id}}), the course from the trigger
+  const trig = (workflow.nodes.find((n) => n.id === 'trigger')?.data ?? {}) as { tm_event?: string; course_name?: string }
+  const tm = workflow.trigger_type === 'tagmango'
+  const TM = [
+    { key: 'tm_course', label: 'TagMango course', required: false },
+    { key: 'tm_amount', label: 'Amount (₹)', required: false },
+    { key: 'tm_order_id', label: 'Order ID', required: false },
+  ]
+  const fields = [...BASE, ...extras.map((k) => ({ key: k, label: label(k), required: false })), ...(tm ? TM : [])]
   const funnel = refData?.funnels.find((f) => f.id === workflow.funnel_id)
-  const [data, setData] = useState<Record<string, string>>({})
+  const [data, setData] = useState<Record<string, string>>(() => (tm && trig.course_name ? { tm_course: trig.course_name } : ({} as Record<string, string>)))
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
@@ -31,7 +39,13 @@ export function TestRunModal({ workflow, refData, onClose, onStarted }: { workfl
     if ((data.phone ?? '').replace(/\D/g, '').length < 10) return setError('Enter a valid phone number.')
     setBusy(true)
     setError(null)
-    const clean = Object.fromEntries(Object.entries(data).map(([k, v]) => [k, v.trim()]).filter(([, v]) => v))
+    const clean: Record<string, string> = Object.fromEntries(Object.entries(data).map(([k, v]) => [k, v.trim()]).filter(([, v]) => v))
+    if (tm && trig.tm_event) {
+      // what the event would set: {{tm_event}} and the order's status for a "TagMango order" switch
+      clean.tm_event = trig.tm_event
+      const order = trig.tm_event === 'order_completed' ? 'paid' : trig.tm_event === 'order_failed' ? 'failed' : trig.tm_event === 'order_initiated' ? 'started' : ''
+      if (order) clean.tm_order = order
+    }
     const { error: err } = await db().rpc('workflow_test_run', { p_workflow: workflow.id, p_data: clean })
     setBusy(false)
     if (err) return setError(err.message)
@@ -60,8 +74,8 @@ export function TestRunModal({ workflow, refData, onClose, onStarted }: { workfl
     >
       <form id="wf-test-form" onSubmit={submit} className="stack">
         <Hint>
-          Fill the details a {funnel ? <b>{funnel.name}</b> : 'funnel'} form would send. The workflow runs once for them, with real messages, even if it’s switched off. No lead is
-          added.
+          {tm ? 'Fill the details a TagMango event would send.' : <>Fill the details a {funnel ? <b>{funnel.name}</b> : 'funnel'} form would send.</>} The workflow runs once for them, with
+          real messages, even if it’s switched off. No lead is added.
         </Hint>
         <div className="form-grid">
           {fields.map((f) => (
