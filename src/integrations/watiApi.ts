@@ -55,6 +55,21 @@ export const listWatiTemplates = (tenantId: string, accountId?: string | null) =
 export const createWatiTemplate = (tenantId: string, template: WatiTemplateInput, accountId?: string | null) =>
   call({ tenant_id: tenantId, account_id: accountId || null, action: 'create', template })
 
+/** a template made in a HelloRix account (its own create API; variables become {{1}}, {{2}}… in order) */
+export async function createHellorixTemplate(tenantId: string, template: WatiTemplateInput, accountId: string) {
+  const { data, error } = await db().functions.invoke('hellorix-template-create', { body: { tenant_id: tenantId, account_id: accountId, template } })
+  if (error) {
+    const ctx = (error as { context?: Response }).context
+    if (ctx && typeof ctx.json === 'function') {
+      const payload = await ctx.json().catch(() => null)
+      if (payload?.error) throw new Error(payload.error)
+    }
+    throw error
+  }
+  if (data?.error) throw new Error(data.error)
+  return data
+}
+
 export const deleteWatiTemplate = (tenantId: string, t: WatiTemplate, accountId?: string | null) =>
   call({ tenant_id: tenantId, account_id: accountId || null, action: 'delete', waba_id: t.wabaId, name: t.elementName, language: t.language?.value })
 

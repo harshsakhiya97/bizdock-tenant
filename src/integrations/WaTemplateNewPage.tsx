@@ -6,7 +6,7 @@ import { Hint, Label, Select, TextInput } from '@/components/Field'
 import { cn } from '@/lib/cn'
 import { useTenant } from '@/tenant/useTenant'
 import { WaBubble } from './WaBubble'
-import { createWatiTemplate, listWatiTemplates, uploadWaMedia, type WatiTemplate, type WatiTemplateInput } from './watiApi'
+import { createHellorixTemplate, createWatiTemplate, listWatiTemplates, uploadWaMedia, type WatiTemplate, type WatiTemplateInput } from './watiApi'
 
 const CATEGORIES = [
   { value: 'MARKETING', label: 'Marketing', hint: 'Offers, reminders to book, announcements' },
@@ -77,7 +77,8 @@ export function WaTemplateNewPage() {
   // the WhatsApp account it's made in (?account=…; none = the default account)
   const [sp, setSp] = useSearchParams()
   const accounts = useWaAccounts()
-  const accountId = pickWaAccount(accounts, sp.get('account'))?.id ?? null
+  const account = pickWaAccount(accounts, sp.get('account'))
+  const accountId = account?.id ?? null
   const backTo = `/whatsapp/templates${accountId ? `?account=${accountId}` : ''}`
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const copy = useMemo(() => fromTemplate(from), [])
@@ -202,7 +203,8 @@ export function WaTemplateNewPage() {
     }
     setBusy(true)
     try {
-      await createWatiTemplate(tenant.id, template, accountId)
+      if (account?.vendor === 'hellorix' && accountId) await createHellorixTemplate(tenant.id, template, accountId)
+      else await createWatiTemplate(tenant.id, template, accountId)
       navigate(backTo, { replace: true })
     } catch (e) {
       // the connection dropped before WATI's answer came back (it can take a while with a video):
