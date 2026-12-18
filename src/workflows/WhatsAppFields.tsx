@@ -88,7 +88,15 @@ export function sameTemplateIn(list: WatiTemplate[] | null, d: Record<string, un
     list.find((x) => x.elementName === name && x.language?.value === d.template_language) ??
     list.find((x) => x.elementName === name) ??
     list.find((x) => x.elementName.toLowerCase() === name.toLowerCase())
-  return t ? pickTemplate(list, `${t.elementName}|${t.language?.value ?? ''}`, (d.params ?? {}) as Record<string, string>, extraFields) : null
+  if (!t) return null
+  const old = (d.params ?? {}) as Record<string, string>
+  // WATI names its variables ({{name}}), HelloRix numbers them ({{1}}): the same template's variables go across
+  // in the order they come in the old message ({{name}} first → {{1}})
+  const mapped: Record<string, string> = { ...old }
+  const named = varsIn(String(d.template_body ?? '')).filter((v) => !/^\d+$/.test(v))
+  const newVars = watiVars(t).vars
+  if (named.length && newVars.every((v) => /^\d+$/.test(v))) named.forEach((v, i) => old[v] != null && mapped[String(i + 1)] == null && (mapped[String(i + 1)] = old[v]))
+  return pickTemplate(list, `${t.elementName}|${t.language?.value ?? ''}`, mapped, extraFields)
 }
 /** found / not found in the account's templates, for the green / red marks */
 export function TemplateCheck({ found, total, account }: { found: number; total: number; account: string }) {
