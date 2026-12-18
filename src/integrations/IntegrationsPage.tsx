@@ -129,9 +129,9 @@ export function IntegrationsPage() {
   const visible = allow ? PROVIDERS.filter((p) => !blocked(p) || (rows ?? []).some((r) => r.provider === p.id)) : []
 
   // Facebook Ads: the ad accounts of each Facebook connection
-  const [adAccounts, setAdAccounts] = useState<AdAccount[]>([])
+  const [adAll, setAdAccounts] = useState<AdAccount[]>([])
   // Google Ads: the ad accounts found with the saved keys
-  const [gAccounts, setGAccounts] = useState<GAccount[]>([])
+  const [gAll, setGAccounts] = useState<GAccount[]>([])
   const [gBusy, setGBusy] = useState(false)
   // Gemini AI: this month's tokens (BizDock's own AI calls)
   const [aiUse, setAiUse] = useState<{ model: string; calls: number; input: number; output: number }[]>([])
@@ -192,6 +192,9 @@ export function IntegrationsPage() {
   const byProvider = new Map<string, IntegrationRow>()
   for (const r of [...(rows ?? [])].sort((a, b) => String(a.connected_at ?? '').localeCompare(String(b.connected_at ?? '')))) if (!byProvider.has(r.provider)) byProvider.set(r.provider, r)
   const allOf = (id: string) => (rows ?? []).filter((r) => r.provider === id)
+  // ad accounts of a login that was disconnected aren't shown any more (their numbers stay in the reports)
+  const adAccounts = adAll.filter((x) => allOf('facebook_ads').some((l) => l.id === x.integration_id))
+  const gAccounts = gAll.filter((x) => allOf('google_ads').some((l) => l.id === x.integration_id))
   const connected = new Set((rows ?? []).filter((r) => r.is_enabled && r.status === 'connected').map((r) => r.provider)).size
 
   // Connect with Zoom: the popup is open (Cancel stops waiting)

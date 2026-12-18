@@ -136,7 +136,7 @@ export function GoogleConnectPage() {
   }
 
   const icon = !r ? '⏳' : r.ok ? '✅' : '⚠️'
-  const what = r?.kind === 'drive' ? 'Google Drive' : 'Google Ads'
+  const what = r?.kind === 'drive' ? 'Google Drive' : r?.kind === 'gmail' ? 'Gmail' : 'Google Ads'
   const title = !r ? 'Connecting Google…' : r.ok ? `${what} connected` : `${what} not connected`
   return (
     <div style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', background: 'var(--bg, #f6f7f9)', padding: 16 }}>

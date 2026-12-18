@@ -13,6 +13,17 @@ export type Release = {
 // Newest first. The first entry is shown as "Current".
 export const releases: Release[] = [
   {
+    version: '0.61',
+    date: '2026-12-18',
+    title: 'Callyzer calls on leads, disconnected ad accounts hidden, Gmail sign-in message',
+    fixed: [
+      'Callyzer: calls now come in and show on their leads (matching a call to its lead was too slow for a big workspace); the past 6 months come in a week at a time.',
+      'System Connections → Facebook Ads and Google Ads: ad accounts of a disconnected login are no longer shown (their numbers stay in the reports).',
+      'Connecting Gmail now says “Gmail connected” (it said Google Ads).',
+      'Team Members: people can be dragged from one team to another (each role now has its team).',
+    ],
+  },
+  {
     version: '0.60',
     date: '2026-12-18',
     title: 'Team, HR, Access Control, Drive, Email, every connection with several accounts, Personal Branding',
