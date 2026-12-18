@@ -13,6 +13,17 @@ export type Release = {
 // Newest first. The first entry is shown as "Current".
 export const releases: Release[] = [
   {
+    version: '0.88',
+    date: '2026-12-18',
+    title: 'System Connections: several accounts on every card',
+    summary: 'TagMango, Callyzer, Gemini, Claude, AI Calling and the other one-account cards can now hold more than one account, each with its own name.',
+    new: [
+      'Add account on the one-account cards (Callyzer, Gemini, Claude, AI Calling, TagMango…): each extra account gets its own name; the first one stays the main account.',
+      'With more than one account, the card lists them like Zoom and Razorpay (N accounts connected, then each account), and View accounts has Change key / Disconnect for each.',
+      'Callyzer: add another Callyzer account with its own name; every account’s calls are pulled.',
+    ],
+  },
+  {
     version: '0.87',
     date: '2026-12-17',
     title: 'WhatsApp through HelloRix',

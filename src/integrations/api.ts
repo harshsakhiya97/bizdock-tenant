@@ -39,7 +39,7 @@ export async function saveIntegration(
     ? await db().from('integrations').update(row).eq('id', existing.id).select('id').maybeSingle()
     : await db().from('integrations').insert({ ...row, tenant_id: tenantId, provider, connected_by: memberId ?? null }).select('id').single()
   if (!error) return (data?.id as string | undefined) ?? existing?.id ?? null
-  throw new Error(error.message.includes('integrations_fb_account') ? 'This ad account is already connected.' : error.message.includes('integrations_zoom_name') ? 'A Zoom account with this name already exists.' : error.message.includes('integrations_razorpay_name') ? 'A Razorpay account with this name already exists.' : error.message.includes('integrations_whatsapp_name') ? 'A WhatsApp account with this name already exists.' : error.message)
+  throw new Error(error.message.includes('integrations_fb_account') ? 'This ad account is already connected.' : error.message.includes('integrations_zoom_name') ? 'A Zoom account with this name already exists.' : error.message.includes('integrations_razorpay_name') ? 'A Razorpay account with this name already exists.' : error.message.includes('integrations_whatsapp_name') ? 'A WhatsApp account with this name already exists.' : error.message.includes('integrations_account_name') ? 'An account with this name already exists.' : error.message)
 }
 
 export async function setIntegrationEnabled(id: string, on: boolean) {
