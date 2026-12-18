@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router'
-import { CheckCircle2, ChevronDown, ChevronRight, CircleAlert, ExternalLink, PlugZap, ScrollText, Trash2 } from 'lucide-react'
+import { CheckCircle2, ChevronDown, ChevronRight, CircleAlert, ExternalLink, PlugZap, Plus, ScrollText, Trash2 } from 'lucide-react'
 import { WaVendorPicker } from './WaVendorPicker'
 import { useAuth } from '@/auth/useAuth'
 import { Button } from '@/components/Button'
@@ -58,7 +58,7 @@ export function IntegrationsPage() {
     }
   }, [removing])
   // Connect Callyzer side panel (reconnect: Settings, change the key)
-  const [czOpen, setCzOpen] = useState<{ reconnect: boolean; row: IntegrationRow | null } | null>(null)
+  const [czOpen, setCzOpen] = useState<{ reconnect: boolean; row: IntegrationRow | null; addNew?: boolean } | null>(null)
   const [czBusy, setCzBusy] = useState(false)
   async function czSync() {
     setCzBusy(true)
@@ -158,7 +158,9 @@ export function IntegrationsPage() {
     void listMemberOptions(tenant.id).then(setMembers)
   }, [tenant.id])
 
-  const byProvider = new Map((rows ?? []).map((r) => [r.provider, r]))
+  // a card's main account: the one connected first (more accounts: Add account → each with its own name)
+  const byProvider = new Map<string, IntegrationRow>()
+  for (const r of [...(rows ?? [])].sort((a, b) => String(a.connected_at ?? '').localeCompare(String(b.connected_at ?? '')))) if (!byProvider.has(r.provider)) byProvider.set(r.provider, r)
   const allOf = (id: string) => (rows ?? []).filter((r) => r.provider === id)
   const connected = new Set((rows ?? []).filter((r) => r.is_enabled && r.status === 'connected').map((r) => r.provider)).size
 
@@ -319,7 +321,9 @@ export function IntegrationsPage() {
       <div className="int-grid">
         {visible.map((p) => {
           const r = p.multiple ? undefined : byProvider.get(p.id)
-          const accounts = p.multiple ? allOf(p.id) : []
+          const accounts = allOf(p.id)
+          // more than one account on a one-account card: listed like the multi-account cards
+          const many = p.multiple || accounts.length > 1
           const Icon = p.icon
           const off = blocked(p)
           const stale = false
@@ -352,8 +356,8 @@ export function IntegrationsPage() {
                       state === 'connected' ? 'badge-success' : state === 'error' || state === 'reconnect' ? 'badge-danger' : state === 'paused' ? 'badge-warning' : 'badge-muted',
                     )}
                   >
-                    {p.multiple && accounts.length ? `${accounts.length} account${accounts.length === 1 ? '' : 's'}` : ''}
-                    {p.multiple && accounts.length ? ' · ' : ''}
+                    {many && accounts.length ? `${accounts.length} account${accounts.length === 1 ? '' : 's'}` : ''}
+                    {many && accounts.length ? ' · ' : ''}
                     {{ connected: 'Connected', error: 'Error', reconnect: 'Reconnect needed', paused: 'Paused', off: 'Not connected', blocked: 'Not enabled', disconnected: 'Not connected' }[state]}
                   </span>
                 </div>
@@ -737,18 +741,18 @@ export function IntegrationsPage() {
                   </div>
                 </Modal>
               )}
-              {p.multiple && p.id !== 'facebook_ads' && p.id !== 'whatsapp' && accounts.length > 0 && (
+              {many && p.id !== 'facebook_ads' && p.id !== 'whatsapp' && accounts.length > 0 && (
                 <button type="button" className="int-summary" onClick={() => setListFor(p.id)}>
                   <span>
                     <b>
-                      {accounts.length} {p.id === 'zoom' ? 'Zoom' : p.id === 'razorpay' ? 'Razorpay' : p.id === 'google_drive' ? 'Google Drive' : ''} account{accounts.length === 1 ? '' : 's'} connected
+                      {accounts.length} {p.multiple ? (p.id === 'zoom' ? 'Zoom' : p.id === 'razorpay' ? 'Razorpay' : p.id === 'google_drive' ? 'Google Drive' : '') : effective(p).name} account{accounts.length === 1 ? '' : 's'} connected
                     </b>
                     {accounts.some((a) => a.status === 'error') && <span className="int-sum-sub int-summary-err">{accounts.filter((a) => a.status === 'error').length} need attention</span>}
                     <SumLines
                       items={accounts.map((a) => ({
                         id: a.id,
                         text: [
-                          a.label || (p.id === 'google_drive' ? a.config.google_email : null) || 'Account',
+                          a.label || (p.id === 'google_drive' ? a.config.google_email : null) || (p.multiple ? 'Account' : `${effective(p).name} (main)`),
                           p.id === 'zoom' ? a.config.zoom_email || a.config.host_email || null : p.id === 'google_drive' && a.label !== a.config.google_email ? a.config.google_email || null : null,
                         ]
                           .filter(Boolean)
@@ -761,7 +765,7 @@ export function IntegrationsPage() {
                   <span className="int-summary-link">View accounts</span>
                 </button>
               )}
-              {p.multiple && p.id !== 'facebook_ads' && p.id !== 'whatsapp' && accounts.length > 0 && listFor === p.id && (
+              {many && p.id !== 'facebook_ads' && p.id !== 'whatsapp' && accounts.length > 0 && listFor === p.id && (
                 <Modal open onClose={() => setListFor(null)} width={640} title={`${p.name} · ${accounts.length} account${accounts.length === 1 ? '' : 's'}`}>
                 <div className="int-accounts">
                   {accounts.map((a) => (
@@ -774,7 +778,7 @@ export function IntegrationsPage() {
                       ) : null}
                       <div className="int-account-main">
                         <b>
-                          {a.label || (p.id === 'razorpay' ? 'Razorpay (no name yet)' : a.config.ad_account_id)}
+                          {a.label || (p.id === 'razorpay' ? 'Razorpay (no name yet)' : p.multiple ? a.config.ad_account_id : `${effective(p).name} (main)`)}
                           {p.id === 'zoom' && a.config.is_default === 'Yes' && <span className="badge badge-muted" style={{ marginLeft: 6 }}>Default</span>}
                         </b>
                         <span className="muted small">
@@ -786,7 +790,9 @@ export function IntegrationsPage() {
                               : a.config.host_email || 'Connected with keys'
                             : p.id === 'razorpay'
                               ? `${String(a.config.key_id ?? '').slice(0, 9)}… · ${a.config.last_sync_at ? `checked ${ago(a.config.last_sync_at)}` : 'first check within 5 minutes'}${String(a.config.auto_capture ?? '').toLowerCase() === 'off' ? '' : ' · auto-capture on'}`
-                              : a.config.ad_account_id}
+                              : p.multiple
+                                ? a.config.ad_account_id
+                                : `${a.status === 'connected' ? 'Connected' : a.status}${a.connected_at ? ` ${ago(a.connected_at)}` : ''}${a.id === r?.id ? ' · main account' : ''}`}
                           {a.status === 'error' && a.last_error ? ` · ${a.last_error}` : ''}
                         </span>
                       </div>
@@ -832,7 +838,9 @@ export function IntegrationsPage() {
                       {!off && p.id !== 'google_drive' && (
                         <button type="button" className="btn btn-outline btn-sm" onClick={() => {
                           setListFor(null)
-                          setOpen({ p: p.id === 'zoom' ? zoomSettings(p, a.config.auth === 'oauth') : p, row: a })
+                          if (p.id === 'callyzer') return setCzOpen({ reconnect: true, row: a })
+                          // a one-account card's extra account keeps its name (asked like a multi-account card)
+                          setOpen({ p: p.id === 'zoom' ? zoomSettings(p, a.config.auth === 'oauth') : p.multiple || a.id === r?.id ? effective(p) : { ...effective(p), multiple: true }, row: a })
                         }}>
                           {p.id === 'zoom' && a.config.auth === 'oauth' ? 'Settings' : 'Change key'}
                         </button>
@@ -949,9 +957,19 @@ export function IntegrationsPage() {
                       {czBusy ? 'Checking…' : 'Sync now'}
                     </button>
                   )}
-                  {r && !(p.id === 'google_ads' && gAccounts.some((x) => !x.is_manager)) && (
+                  {r && !many && !(p.id === 'google_ads' && gAccounts.some((x) => !x.is_manager)) && (
                     <button type="button" className="btn btn-ghost btn-sm" onClick={() => setRemoving(r)}>
                       Disconnect
+                    </button>
+                  )}
+                  {r && !p.multiple && !off && !stale && (
+                    <button
+                      type="button"
+                      className="btn btn-outline btn-sm"
+                      title={`Connect another ${effective(p).name} account`}
+                      onClick={() => (p.id === 'callyzer' ? setCzOpen({ reconnect: false, row: null, addNew: true }) : setOpen({ p: { ...effective(p), multiple: true }, row: null }))}
+                    >
+                      <Plus size={14} /> Add account
                     </button>
                   )}
                   {p.id === 'callyzer' && !off && (
@@ -1048,6 +1066,7 @@ export function IntegrationsPage() {
         <CallyzerConnect
           reconnect={czOpen.reconnect}
           row={czOpen.row}
+          addNew={czOpen.addNew}
           onClose={() => setCzOpen(null)}
           onDone={(msg) => {
             setCzOpen(null)

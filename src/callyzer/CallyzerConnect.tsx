@@ -19,19 +19,22 @@ const callyzerPrompt = () => `In Chrome I'm logged in to the Callyzer web dashbo
 4. After I've done that, tell me only: "The key is on screen — copy it into BizDock".`
 
 /** Connect Callyzer (or change its key): Claude in Chrome prompt, the steps, and the key. BizDock checks the key with Callyzer on Connect. */
-export function CallyzerConnect({ reconnect, row, onClose, onDone }: { reconnect: boolean; row?: IntegrationRow | null; onClose: () => void; onDone: (msg: string) => void }) {
+export function CallyzerConnect({ reconnect, row, addNew, onClose, onDone }: { reconnect: boolean; row?: IntegrationRow | null; addNew?: boolean; onClose: () => void; onDone: (msg: string) => void }) {
   const tenant = useTenant()
   const [key, setKey] = useState('')
+  // another Callyzer account: its own name
+  const [label, setLabel] = useState(row?.label ?? '')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [tab, setTab] = useState<'key' | 'prompt'>('key')
 
   async function save() {
+    if (addNew && !label.trim()) return setError('Give this account a name.')
     if (!key.trim()) return setError('API access key is required.')
     setBusy(true)
     setError(null)
     try {
-      await connectCallyzer(tenant.id, key.trim())
+      await connectCallyzer(tenant.id, key.trim(), { id: row?.id, addNew, label: label.trim() || undefined })
       onDone(reconnect ? 'Callyzer key updated.' : 'Callyzer connected. Past calls (last 180 days) are being brought in; they appear on leads within a few minutes.')
     } catch (e) {
       setError((e as Error).message)
@@ -44,7 +47,7 @@ export function CallyzerConnect({ reconnect, row, onClose, onDone }: { reconnect
       open
       onClose={onClose}
       width={520}
-      title={reconnect ? 'Callyzer settings' : 'Connect Callyzer'}
+      title={addNew ? 'Add Callyzer account' : reconnect ? `${row?.label || 'Callyzer'} settings` : 'Connect Callyzer'}
       footer={
         <>
           <Button variant="outline" onClick={onClose}>
@@ -78,6 +81,14 @@ export function CallyzerConnect({ reconnect, row, onClose, onDone }: { reconnect
               <div className="muted small">Call logs from your team’s phones, matched to leads by phone number.</div>
             </div>
           </div>
+          {addNew && (
+            <div>
+              <Label htmlFor="cz-name" required>
+                Account name
+              </Label>
+              <TextInput id="cz-name" placeholder="e.g. Sales team phones" value={label} onChange={(e) => setLabel(e.target.value)} />
+            </div>
+          )}
           <div>
             <Label htmlFor="cz-key" required>
               API access key

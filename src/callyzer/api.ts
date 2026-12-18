@@ -18,6 +18,7 @@ async function call(body: Record<string, unknown>) {
 /** checks a Callyzer API key: phone calls in the last 7 days */
 export const testCallyzer = (tenantId: string, apiKey: string) => call({ action: 'test', tenant_id: tenantId, api_key: apiKey })
 /** saves the key and starts pulling the last 180 days */
-export const connectCallyzer = (tenantId: string, apiKey: string) => call({ action: 'connect', tenant_id: tenantId, api_key: apiKey })
+export const connectCallyzer = (tenantId: string, apiKey: string, opts: { id?: string; addNew?: boolean; label?: string } = {}) =>
+  call({ action: 'connect', tenant_id: tenantId, api_key: apiKey, id: opts.id, add_new: opts.addNew, label: opts.label })
 /** pull now (normally every 5 minutes) */
 export const syncCallyzer = (tenantId: string) => call({ action: 'sync', tenant_id: tenantId })
