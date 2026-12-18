@@ -159,8 +159,6 @@ export function GstPage() {
     [exps, linked, fy, month],
   )
   const missingGst = missing.reduce((t, e) => t + gstOf(e), 0)
-  const rcm = exps.filter((e) => e.is_rcm && !e.deleted_at && !e.is_draft && inPeriod(e))
-  const rcmGst = rcm.reduce((t, e) => t + (Number(e.rcm_gst) || 0), 0)
   const [showMissing, setShowMissing] = useState(false)
 
   async function setItcStatus(r: Row, v: Row['itc_status']) {
@@ -317,7 +315,6 @@ export function GstPage() {
           hint="GST bills in our books no 2B row is linked to (ITC held up)"
           onClick={() => setShowMissing(true)}
         />
-        <StatCard icon={FileSpreadsheet} tone="purple" value={money(Math.round(rcmGst))} label={`RCM GST · ${rcm.length}`} hint="Reverse charge to pay in GSTR-3B (and claim as ITC)" />
       </div>
 
       <section className="panel">

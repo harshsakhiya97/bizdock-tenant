@@ -621,30 +621,6 @@ export function ExpenseDrawer({
             </div>
           </div>
         )}
-        {!f.is_gst && (
-          <div style={{ marginTop: 10 }}>
-            <Checkbox
-              id="ex-rcm"
-              checked={f.is_rcm}
-              onChange={(v) => setF((d) => ({ ...d, is_rcm: v, rcm_gst: v && !d.rcm_gst && Number(d.amount) ? String(Math.round(Number(d.amount) * 18) / 100) : d.rcm_gst }))}
-              label="Reverse charge (RCM)"
-              description="An imported service with no GST on the bill (Zoom, Google, Meta abroad…): the business pays the GST itself in GSTR-3B."
-            />
-            {f.is_rcm && (
-              <div className="form-grid" style={{ marginTop: 8 }}>
-                <div>
-                  <Label htmlFor="ex-rcm-gst">RCM GST paid (₹)</Label>
-                  <TextInput id="ex-rcm-gst" type="number" min={0} step="0.01" value={f.rcm_gst} onChange={(e) => set('rcm_gst', e.target.value)} />
-                  <Hint>Usually 18% of the ₹ amount.</Hint>
-                </div>
-                <div style={{ alignSelf: 'center' }}>
-                  <Checkbox id="ex-rcm-itc" checked={f.itc_claim} onChange={(v) => set('itc_claim', v)} label="Claimed back as ITC" description="Off: the RCM GST is a cost too." />
-                </div>
-                <div className="span-2 small muted">P&amp;L cost: {money(cost)}</div>
-              </div>
-            )}
-          </div>
-        )}
       </FormSection>
     </Drawer>
   )

@@ -278,7 +278,6 @@ export function ExpensesPage() {
         <td className="small nowrap">
           {e.invoice_no || <span className="muted">—</span>}
           {e.is_gst && <span className="badge badge-info" style={{ marginLeft: 6 }}>GST</span>}
-          {e.is_rcm && <span className="badge badge-warning" style={{ marginLeft: 6 }}>RCM</span>}
         </td>
         <td className="small nowrap">{e.invoice_date ? monthName(monthOf(e.invoice_date), true) : <span className="muted">—</span>}</td>
         <td className="small">{e.created_by ? names.get(e.created_by) : '—'}</td>
