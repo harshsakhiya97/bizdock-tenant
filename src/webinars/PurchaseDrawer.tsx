@@ -275,6 +275,63 @@ export function PurchaseDrawer({
       ),
     );
   }
+  // Full payment (one part, the whole amount) or in parts
+  const [payMode, setPayMode] = useState<"full" | "part">(
+    () => ((purchase?.purchase_payments ?? []).length > 1 ? "part" : "full"),
+  );
+  // back to Full only while no saved part would be dropped (payments are never deleted from here)
+  const canFull = f.parts.filter((p) => p.id).length <= 1;
+  function switchPay(m: "full" | "part") {
+    if (m === payMode) return;
+    if (m === "full") {
+      if (!canFull) return;
+      setPayMode("full");
+      setAutoPart(true);
+      setF((d) => {
+        const first = d.parts.find((p) => p.id) ?? d.parts[0];
+        return {
+          ...d,
+          parts: [
+            {
+              ...(first ?? {
+                key: key(),
+                due_on: today(),
+                mode: "",
+                note: "",
+                status: "pending" as const,
+                paid_on: "",
+              }),
+              label: "Full payment",
+              amount: total ? String(r2(total)) : "",
+            } as PartDraft,
+          ],
+        };
+      });
+      return;
+    }
+    setPayMode("part");
+    setAutoPart(false);
+    const used = new Set<string>();
+    setF((d) => {
+      const parts = d.parts.map((p, i) => {
+        const label = p.label === "Full payment" ? PART_LABELS[i] ?? "Payment" : p.label;
+        used.add(label);
+        return { ...p, label };
+      });
+      if (parts.length < 2)
+        parts.push({
+          key: key(),
+          label: PART_LABELS.find((l) => !used.has(l)) ?? "Payment",
+          due_on: today(),
+          amount: "",
+          mode: "",
+          note: "",
+          status: "pending",
+          paid_on: "",
+        });
+      return { ...d, parts };
+    });
+  }
   function addPart() {
     setAutoPart(false);
     const left = Math.max(0, Math.round((total - planned) * 100) / 100);
@@ -587,6 +644,39 @@ export function PurchaseDrawer({
               )}
             </div>
           )}
+          {!free && canEdit && (
+            <div
+              className="seg"
+              role="tablist"
+              aria-label="Payment"
+              style={{ marginBottom: 10 }}
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={payMode === "full"}
+                className={payMode === "full" ? "is-active" : undefined}
+                disabled={!canFull}
+                title={
+                  canFull
+                    ? undefined
+                    : "More than one part is already saved: payments aren’t deleted from here"
+                }
+                onClick={() => switchPay("full")}
+              >
+                Full payment
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={payMode === "part"}
+                className={payMode === "part" ? "is-active" : undefined}
+                onClick={() => switchPay("part")}
+              >
+                Part payment
+              </button>
+            </div>
+          )}
           {!free && f.parts.length > 0 && (
             <div className="stack" style={{ gap: 8 }}>
               {f.parts.map((p) => {
@@ -740,7 +830,7 @@ export function PurchaseDrawer({
           )}
           {!free && (
             <div className="row-between">
-              {canEdit ? (
+              {canEdit && payMode === "part" ? (
                 <Button variant="outline" size="sm" onClick={addPart}>
                   <Plus /> Add payment part
                 </Button>
