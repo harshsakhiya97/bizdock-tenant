@@ -2721,3 +2721,9 @@ th.num .drive-sort { margin-left: auto; }
 .wa-sw-list li { display: grid; gap: 1px; padding: 6px 10px; border-radius: var(--radius-sm); font-size: 13px; }
 .wa-sw-list li.is-bad { background: var(--danger-soft); border-left: 3px solid var(--danger); }
 .wa-sw-list li.is-ok { background: var(--success-soft); border-left: 3px solid var(--success); }
+
+.tpl-accounts { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; margin-top: 6px; }
+.tpl-account { padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface, #fff); align-items: center; }
+.tpl-account.on { border-color: var(--brand); background: var(--brand-soft); }
+.tpl-account > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.tpl-account small { font-size: 12px; }

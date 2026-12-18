@@ -1,6 +1,6 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
-import { pickWaAccount, useWaAccounts, WaAccountSelect } from '@/whatsapp/accounts'
+import { pickWaAccount, useWaAccounts, WA_VENDOR_LABEL, waAccountName, type WaAccount } from '@/whatsapp/accounts'
 import { ArrowLeft, Bold, Italic, Loader2, Plus, Strikethrough, Trash2, Upload } from 'lucide-react'
 import { Hint, Label, Select, TextInput } from '@/components/Field'
 import { cn } from '@/lib/cn'
@@ -75,7 +75,7 @@ export function WaTemplateNewPage() {
   const navigate = useNavigate()
   const from = (useLocation().state as { from?: WatiTemplate } | null)?.from
   // the WhatsApp account it's made in (?account=…; none = the default account)
-  const [sp, setSp] = useSearchParams()
+  const [sp] = useSearchParams()
   const accounts = useWaAccounts()
   const account = pickWaAccount(accounts, sp.get('account'))
   const accountId = account?.id ?? null
@@ -96,6 +96,13 @@ export function WaTemplateNewPage() {
   const [newVar, setNewVar] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  // the accounts to make it in (ticked; starts with the page's account) — the same template in each, in one go
+  const [targets, setTargets] = useState<string[]>([])
+  useEffect(() => {
+    if (accountId && !targets.length) setTargets([accountId])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [accountId])
+  const toggleTarget = (id: string) => setTargets((ts) => (ts.includes(id) ? ts.filter((x) => x !== id) : [...ts, id]))
   // the header's sample file: uploaded to our storage, its public link used for WATI
   const fileRef = useRef<HTMLInputElement>(null)
   const [uploading, setUploading] = useState(false)
@@ -201,24 +208,39 @@ export function WaTemplateNewPage() {
       customParams: vars.map((v) => ({ paramName: v, paramValue: samples[v].trim() })),
       creationMethod: 0,
     }
+    const picked = (accounts ?? []).filter((a) => targets.includes(a.id))
+    if (accounts && accounts.length > 1 && !picked.length) return setError('Tick at least one WhatsApp account to make it in.')
+    const list: (WaAccount | null)[] = picked.length ? picked : [account]
     setBusy(true)
-    try {
-      if (account?.vendor === 'hellorix' && accountId) await createHellorixTemplate(tenant.id, template, accountId)
-      else await createWatiTemplate(tenant.id, template, accountId)
-      navigate(backTo, { replace: true })
-    } catch (e) {
-      // the connection dropped before WATI's answer came back (it can take a while with a video):
-      // the template may well be saved, so look for it before calling it a failure
-      const lost = /failed to (send a request|fetch)|load failed|networkerror|network request failed/i.test(`${(e as Error).name} ${(e as Error).message}`)
-      if (lost) {
-        const saved = await listWatiTemplates(tenant.id, accountId)
-          .then((all) => all.some((t) => t.elementName === element && (t.language?.value ?? language) === language))
-          .catch(() => false)
-        if (saved) return navigate(backTo, { replace: true })
-        setError('The connection dropped before WATI answered. Check Your templates in WATI (or reload this list) before submitting again, so it isn’t saved twice.')
-      } else setError((e as Error).message)
-      setBusy(false)
+    setError(null)
+    const made: string[] = []
+    const failed: string[] = []
+    for (const acc of list) {
+      const id = acc?.id ?? null
+      const who = acc ? waAccountName(acc) : 'WhatsApp'
+      try {
+        if (acc?.vendor === 'hellorix' && id) await createHellorixTemplate(tenant.id, template, id)
+        else await createWatiTemplate(tenant.id, template, id)
+        made.push(id ?? '')
+      } catch (e) {
+        // the connection dropped before WATI's answer came back (it can take a while with a video):
+        // the template may well be saved, so look for it before calling it a failure
+        const lost = /failed to (send a request|fetch)|load failed|networkerror|network request failed/i.test(`${(e as Error).name} ${(e as Error).message}`)
+        const saved = lost
+          ? await listWatiTemplates(tenant.id, id)
+              .then((all) => all.some((t) => t.elementName === element && (t.language?.value ?? language) === language))
+              .catch(() => false)
+          : false
+        if (saved) made.push(id ?? '')
+        else failed.push(`${who}: ${lost ? 'the connection dropped before it answered; check its template list before submitting again' : (e as Error).message}`)
+      }
     }
+    if (!failed.length) return navigate(backTo, { replace: true })
+    // keep only the accounts it failed in ticked, so submitting again doesn't make it twice
+    setTargets((ts) => ts.filter((x) => !made.includes(x)))
+    const doneNames = list.filter((a) => made.includes(a?.id ?? '')).map((a) => (a ? waAccountName(a) : 'WhatsApp'))
+    setError(`${doneNames.length ? `Made in ${doneNames.join(', ')}. ` : ''}Not made in ${failed.join(' · ')}`)
+    setBusy(false)
   }
 
   return (
@@ -229,7 +251,7 @@ export function WaTemplateNewPage() {
       <div className="row-between page-top">
         <div className="page-head">
           <h2>{from ? `New template · copy of ${from.elementName}` : 'New template'}</h2>
-          <p>{from ? 'Everything is filled in from that template: give it a new name, change what you need and submit. ' : ''}Submitted to WATI and sent to Meta for approval. Approval usually takes a few minutes to a day.</p>
+          <p>{from ? 'Everything is filled in from that template: give it a new name, change what you need and submit. ' : ''}Submitted to each ticked account and sent to Meta for approval. Approval usually takes a few minutes to a day.</p>
         </div>
         <div className="row page-actions">
           {error && <span className="err-text">{error}</span>}
@@ -242,7 +264,24 @@ export function WaTemplateNewPage() {
       <div className="tpl-editor">
         <div className="card card-pad stack" style={{ gap: 22 }}>
           {accounts && accounts.length > 1 && (
-            <WaAccountSelect id="tpl-account" label="Make it in WhatsApp account" value={accountId} onChange={(v) => setSp(v ? { account: v } : {}, { replace: true, state: from ? { from } : undefined })} />
+            <div>
+              <Label>Make it in WhatsApp accounts</Label>
+              <div className="tpl-accounts">
+                {accounts.map((a) => (
+                  <label key={a.id} className={cn('check-row tpl-account', targets.includes(a.id) && 'on')}>
+                    <input type="checkbox" checked={targets.includes(a.id)} onChange={() => toggleTarget(a.id)} disabled={busy} />
+                    <span>
+                      <strong>{waAccountName(a)}</strong>
+                      <small className="muted">
+                        {WA_VENDOR_LABEL[a.vendor] ?? a.vendor}
+                        {a.is_default ? ' · default' : ''}
+                      </small>
+                    </span>
+                  </label>
+                ))}
+              </div>
+              <Hint>Tick more than one to make the same template in each account in one go.</Hint>
+            </div>
           )}
           <div className="form-grid tpl-top-grid">
             <div>
