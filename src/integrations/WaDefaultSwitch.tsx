@@ -4,17 +4,29 @@ import { Button } from '@/components/Button'
 import { Modal } from '@/components/Modal'
 import { db } from '@/lib/supabase'
 import { useTenant } from '@/tenant/useTenant'
-import { sameTemplateIn } from '@/workflows/WhatsAppFields'
-import { listWatiTemplates } from './watiApi'
+import { sameTemplateIn, watiVars } from '@/workflows/WhatsAppFields'
+import { listWatiTemplates, type WatiTemplate } from './watiApi'
 import type { IntegrationRow } from './api'
 
 type Node = { id: string; type: string; data: Record<string, unknown> }
 type Wf = { id: string; name: string; nodes: Node[] }
-/** a template a workflow step uses and whether the new account has it */
-type Use = { name: string; workflows: string[]; found: boolean }
+/**
+ * a template a workflow step uses, and what would stop it in the new account:
+ * missing = no approved template with that name; media = its header is a video / image / document, which the
+ * new account needs sent with every message (WATI sends the template's own); button = the old step filled a
+ * variable outside the message (a button link like ?{{utr_suffix}}) that the new template doesn't take
+ */
+type Use = { name: string; workflows: string[]; found: boolean; media: string | null; button: string[] }
 type Plan = { workflows: Wf[]; uses: Use[]; nextNodes: Map<string, Node[]> }
 
 const WA_STEPS = new Set(['whatsapp', 'bulk_whatsapp'])
+const MEDIA = new Set(['image', 'video', 'document'])
+const varsIn = (s: string) => [...new Set([...s.matchAll(/\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/g)].map((m) => m[1]))]
+/** the same template in the new account, by name (the same language first) */
+const byName = (list: WatiTemplate[], d: Record<string, unknown>) => {
+  const name = String(d.template ?? '').trim()
+  return list.find((x) => x.elementName === name && x.language?.value === d.template_language) ?? list.find((x) => x.elementName === name) ?? list.find((x) => x.elementName.toLowerCase() === name.toLowerCase()) ?? null
+}
 
 /** the steps on the old account: the ones saved with it, or with no account saved (they went from the default) */
 const onOld = (d: Record<string, unknown>, fromId: string) => !d.wa_account || d.wa_account === fromId
@@ -110,7 +122,15 @@ export function WaDefaultSwitch({
         const tpl = String(d.template ?? '').trim()
         if (!tpl) return d
         const t = sameTemplateIn(list, d, [])
-        const u = uses.get(tpl) ?? { name: tpl, workflows: [], found: !!t }
+        const raw = byName(list, d)
+        const head = (raw?.header?.typeString ?? raw?.header?.headerTypeString ?? '').toLowerCase()
+        // the old step's variables that weren't in its message (a button link / header): the new numbered template doesn't take them
+        const params = (d.params ?? {}) as Record<string, string>
+        const inBody = varsIn(String(d.template_body ?? ''))
+        const newVars = raw ? watiVars(raw).vars : []
+        const button = raw && newVars.every((v) => /^\d+$/.test(v)) ? Object.keys(params).filter((k) => !/^\d+$/.test(k) && !inBody.includes(k) && String(params[k] ?? '').trim()) : []
+        const u = uses.get(tpl) ?? { name: tpl, workflows: [], found: !!t, media: raw && MEDIA.has(head) ? head : null, button: [] }
+        for (const b of button) if (!u.button.includes(b)) u.button.push(b)
         if (!u.workflows.includes(wf)) u.workflows.push(wf)
         uses.set(tpl, u)
         return t ? { ...d, ...t } : d
@@ -132,7 +152,8 @@ export function WaDefaultSwitch({
           nextNodes.set(w.id, nodes)
         }
       }
-      setPlan({ workflows: moving, uses: [...uses.values()].sort((a, b) => Number(a.found) - Number(b.found) || a.name.localeCompare(b.name)), nextNodes })
+      const bad = (u: Use) => (!u.found ? 0 : u.media || u.button.length ? 1 : 2)
+      setPlan({ workflows: moving, uses: [...uses.values()].sort((a, b) => bad(a) - bad(b) || a.name.localeCompare(b.name)), nextNodes })
     } catch (e) {
       setError((e as Error).message)
     }
@@ -146,10 +167,10 @@ export function WaDefaultSwitch({
     try {
       for (const w of plan.workflows) await saveNodes(w.id, JSON.parse(JSON.stringify(plan.nextNodes.get(w.id) ?? w.nodes)) as Node[])
       await setDefault()
-      const missing = plan.uses.filter((u) => !u.found).length
+      const missing = plan.uses.filter((u) => !u.found || u.media || u.button.length).length
       onDone(
         `${to.label} is now the default WhatsApp account; ${plan.workflows.length} workflow${plan.workflows.length === 1 ? '' : 's'} switched to it.` +
-          (missing ? ` ${missing} template${missing === 1 ? ' is' : 's are'} missing there: pick ${missing === 1 ? 'it' : 'them'} in the workflow (shown red).` : ''),
+          (missing ? ` ${missing} template${missing === 1 ? ' has' : 's have'} a problem there (missing, video or button link): their messages fail until it's fixed.` : ''),
       )
     } catch (e) {
       setError((e as Error).message)
@@ -158,7 +179,28 @@ export function WaDefaultSwitch({
   }
 
   const missing = plan?.uses.filter((u) => !u.found) ?? []
-  const found = plan?.uses.filter((u) => u.found) ?? []
+  const media = plan?.uses.filter((u) => u.found && u.media) ?? []
+  const buttons = plan?.uses.filter((u) => u.found && u.button.length) ?? []
+  const problems = plan?.uses.filter((u) => !u.found || u.media || u.button.length) ?? []
+  const fine = plan?.uses.filter((u) => u.found && !u.media && !u.button.length) ?? []
+  /** one problem list: template name, why, and the workflows using it */
+  const list = (title: string, rows: Use[], why: (u: Use) => string) =>
+    rows.length > 0 && (
+      <div>
+        <div className="field-label">
+          {title} ({rows.length})
+        </div>
+        <ul className="wa-sw-list">
+          {rows.map((u) => (
+            <li key={u.name} className="is-bad">
+              <b>{u.name}</b>
+              <span className="small">{why(u)}</span>
+              <span className="muted small">{u.workflows.join(', ')}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    )
   return (
     <Modal
       open
@@ -173,7 +215,7 @@ export function WaDefaultSwitch({
               Back
             </Button>
             <Button onClick={() => void switchAll()} disabled={busy || !plan}>
-              {busy ? 'Switching…' : missing.length ? 'Switch anyway' : 'Switch'}
+              {busy ? 'Switching…' : problems.length ? 'Switch anyway' : 'Switch'}
             </Button>
           </>
         ) : undefined
@@ -215,33 +257,40 @@ export function WaDefaultSwitch({
               <b>{plan.uses.length}</b>
               <span>template{plan.uses.length === 1 ? '' : 's'} used</span>
             </div>
+            <div className={problems.length ? 'is-bad' : 'is-ok'}>
+              <b>{problems.length}</b>
+              <span>with a problem</span>
+            </div>
+          </div>
+          <div className="wa-sw-stats">
             <div className={missing.length ? 'is-bad' : 'is-ok'}>
               <b>{missing.length}</b>
               <span>missing in {to.label}</span>
             </div>
+            <div className={media.length ? 'is-bad' : 'is-ok'}>
+              <b>{media.length}</b>
+              <span>need a video / image</span>
+            </div>
+            <div className={buttons.length ? 'is-bad' : 'is-ok'}>
+              <b>{buttons.length}</b>
+              <span>button link not carried</span>
+            </div>
           </div>
-          {missing.length > 0 ? (
+          {problems.length > 0 ? (
             <div className="wa-tcheck is-bad">
-              <AlertTriangle size={14} style={{ verticalAlign: -2 }} /> These templates aren’t approved in {to.label} with the same name. After switching, their messages show red in the workflow: pick a template there.
+              <AlertTriangle size={14} style={{ verticalAlign: -2 }} /> {problems.length} template{problems.length === 1 ? '' : 's'} won’t send from {to.label} as it is. Their messages fail after switching until each problem is fixed.
             </div>
           ) : (
-            plan.uses.length > 0 && <div className="wa-tcheck is-ok">All templates are in {to.label}.</div>
+            plan.uses.length > 0 && <div className="wa-tcheck is-ok">All templates are in {to.label} and ready to send.</div>
           )}
-          {missing.length > 0 && (
-            <ul className="wa-sw-list">
-              {missing.map((u) => (
-                <li key={u.name} className="is-bad">
-                  <b>{u.name}</b>
-                  <span className="muted small">{u.workflows.join(', ')}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-          {found.length > 0 && (
+          {list('Missing', missing, () => `No approved template with this name in ${to.label}.`)}
+          {list('Need a video / image', media, (u) => `Its header is a ${u.media}: ${to.label} needs the ${u.media} sent with every message (add a sample to the template in ${to.label}).`)}
+          {list('Button link not carried', buttons, (u) => `The old step filled ${u.button.map((b) => `{{${b}}}`).join(', ')} outside the message (a button link); the ${to.label} template doesn’t take it.`)}
+          {fine.length > 0 && (
             <details>
-              <summary className="small">Found in {to.label} ({found.length})</summary>
+              <summary className="small">Ready in {to.label} ({fine.length})</summary>
               <ul className="wa-sw-list">
-                {found.map((u) => (
+                {fine.map((u) => (
                   <li key={u.name} className="is-ok">
                     <b>{u.name}</b>
                     <span className="muted small">{u.workflows.join(', ')}</span>

@@ -10,7 +10,7 @@ import { WaBubble } from '@/integrations/WaBubble'
 import { DateVarsContext, HasEventContext, HookVarsContext, LeadLookupContext, STEP_VAR_LABEL, StepOrderContext, fieldLabel, orderedGroups, stepGroups, VarOptions, useVarGroups } from './varGroups'
 import { SearchSelect } from '@/components/SearchSelect'
 import { pickWaAccount, useWaAccounts, waAccountName, WaAccountSelect } from '@/whatsapp/accounts'
-import { TemplateCheck, TemplateParams, WhatsAppFields, findTemplate, pickTemplate, sameTemplateIn, templateOptions, templateVars, useWatiTemplates, watiVars } from './WhatsAppFields'
+import { MediaCheck, TemplateCheck, TemplateParams, needsMedia, WhatsAppFields, findTemplate, pickTemplate, sameTemplateIn, templateOptions, templateVars, useWatiTemplates, watiVars } from './WhatsAppFields'
 import { ALL_TRIGGERS, STEP_META, aiGap, aiTries, anchorText, bulkAnchor, rowDir, rowOffset, meetingHooks, TRIGGERS, casesOf, problem, rowsOf } from './steps'
 import { LEAD_FIELDS, OP_LABEL, choicesFor, fieldDef, listValues, needsValue, normalize, opsFor } from './conditions'
 import { TRIGGER_DEFAULTS, VARIABLES, newBulkRow, type BulkRow, type ConditionData, type SwitchCase, type FlowContext, type StepKind, type StepNode, type TriggerData, type TriggerEvent, type Unit, varKey } from './types'
@@ -585,6 +585,12 @@ function BulkFields({
           account={account ? waAccountName(account) : 'this account'}
         />
       )}
+      {!error && list && (
+        <MediaCheck
+          count={rows.filter((r) => r.template && needsMedia(account?.vendor, findTemplate(list, r as unknown as Record<string, unknown>))).length}
+          account={account ? waAccountName(account) : 'this account'}
+        />
+      )}
       <div>
         <div className="row-between">
           <span className="field-label">Messages</span>
@@ -697,7 +703,7 @@ function BulkFields({
                           <input className="input input-sm" placeholder="Template name" value={r.template} onChange={(e) => setRow(r.id, { template: e.target.value })} disabled={disabled} />
                         ) : (
                           <SearchSelect
-                            className={cn(list && r.template && (picked ? switched && 'tpl-ok' : 'tpl-missing'))}
+                            className={cn(list && r.template && (picked && !needsMedia(account?.vendor, picked) ? switched && 'tpl-ok' : 'tpl-missing'))}
                             value={picked ? `${picked.elementName}|${picked.language?.value ?? ''}` : r.template ? '__missing' : ''}
                             onChange={(v) => {
                               if (v === '__missing') return

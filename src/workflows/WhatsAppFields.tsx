@@ -112,6 +112,20 @@ export function TemplateCheck({ found, total, account }: { found: number; total:
     </div>
   )
 }
+/**
+ * HelloRix needs a template's video / image / document sent with every message (WATI sends the template's own):
+ * such a template can't go from a HelloRix account as it is
+ */
+export const needsMedia = (vendor: string | undefined, t: WatiTemplate | null) =>
+  vendor === 'hellorix' && !!t && ['image', 'video', 'document'].includes((t.header?.typeString ?? t.header?.headerTypeString ?? '').toLowerCase())
+export function MediaCheck({ count, account }: { count: number; account: string }) {
+  if (!count) return null
+  return (
+    <div className="wa-tcheck is-bad">
+      {count} template{count === 1 ? ' has' : 's have'} a video / image header: {account} needs it sent with every message, so {count === 1 ? 'this message fails' : 'these messages fail'} (marked red). Add a sample to the template in {account}, or pick another template.
+    </div>
+  )
+}
 export const findTemplate = (list: WatiTemplate[] | null, d: Record<string, unknown>) =>
   list?.find((t) => t.elementName === d.template && (!d.template_language || t.language?.value === d.template_language)) ?? null
 /** the step's template variables (from the template itself when it's in the list; else as saved) */
@@ -240,6 +254,7 @@ export function WhatsAppFields({
           </button>
         </div>
         {!error && list && name && (switched || !picked) && <TemplateCheck found={picked ? 1 : 0} total={1} account={accName} />}
+        {!error && <MediaCheck count={needsMedia(account?.vendor, picked) ? 1 : 0} account={accName} />}
         {error ? (
           <>
             <TextInput id="cb-wa-t" placeholder="Template name (approved in WhatsApp)" value={name} onChange={(e) => set('template', e.target.value)} disabled={disabled} />
@@ -247,7 +262,7 @@ export function WhatsAppFields({
           </>
         ) : (
           <SearchSelect
-            className={cn(list && name && (picked ? switched && 'tpl-ok' : 'tpl-missing'))}
+            className={cn(list && name && (picked && !needsMedia(account?.vendor, picked) ? switched && 'tpl-ok' : 'tpl-missing'))}
             id="cb-wa-t"
             value={picked ? `${picked.elementName}|${picked.language?.value ?? ''}` : name ? '__missing' : ''}
             onChange={(v) => v !== '__missing' && pick(v ?? '')}
