@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { CheckCircle2, ChevronDown, ChevronRight, CircleAlert, ExternalLink, PlugZap, ScrollText, Trash2 } from 'lucide-react'
 import { WaVendorPicker } from './WaVendorPicker'
+import { WaDefaultSwitch } from './WaDefaultSwitch'
 import { useAuth } from '@/auth/useAuth'
 import { Button } from '@/components/Button'
 import { Drawer } from '@/components/Drawer'
@@ -294,16 +295,10 @@ export function IntegrationsPage() {
     }
   }
 
-  // the WhatsApp account picked first everywhere (only one)
-  async function makeWaDefault(r: IntegrationRow) {
-    try {
-      await setZoomDefault(allOf('whatsapp'), r.id)
-      setNotice({ ok: `${r.label} is now the default WhatsApp account.` })
-      reloadWaAccounts()
-      load()
-    } catch (e) {
-      setNotice({ error: (e as Error).message })
-    }
+  // the WhatsApp account picked first everywhere (only one): asks first what the existing workflows do
+  const [waSwitch, setWaSwitch] = useState<IntegrationRow | null>(null)
+  function makeWaDefault(r: IntegrationRow) {
+    setWaSwitch(r)
   }
 
   return (
@@ -1083,6 +1078,19 @@ export function IntegrationsPage() {
           load()
         }}
       />
+      {waSwitch && (
+        <WaDefaultSwitch
+          from={allOf('whatsapp').find((a) => a.config.is_default === 'Yes') ?? null}
+          to={waSwitch}
+          onClose={() => setWaSwitch(null)}
+          onDone={(msg) => {
+            setWaSwitch(null)
+            setNotice({ ok: msg })
+            reloadWaAccounts()
+            load()
+          }}
+        />
+      )}
       {removing && (
         <ConfirmModal
           open
