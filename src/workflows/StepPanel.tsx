@@ -9,8 +9,8 @@ import { hx as hxCall } from '@/aicalls/api'
 import { WaBubble } from '@/integrations/WaBubble'
 import { DateVarsContext, HasEventContext, HookVarsContext, LeadLookupContext, STEP_VAR_LABEL, StepOrderContext, fieldLabel, orderedGroups, stepGroups, VarOptions, useVarGroups } from './varGroups'
 import { SearchSelect } from '@/components/SearchSelect'
-import { pickWaAccount, useWaAccounts, WaAccountSelect } from '@/whatsapp/accounts'
-import { TemplateParams, WhatsAppFields, findTemplate, pickTemplate, templateOptions, templateVars, useWatiTemplates, watiVars } from './WhatsAppFields'
+import { pickWaAccount, useWaAccounts, waAccountName, WaAccountSelect } from '@/whatsapp/accounts'
+import { TemplateCheck, TemplateParams, WhatsAppFields, findTemplate, pickTemplate, sameTemplateIn, templateOptions, templateVars, useWatiTemplates, watiVars } from './WhatsAppFields'
 import { ALL_TRIGGERS, STEP_META, aiGap, aiTries, anchorText, bulkAnchor, rowDir, rowOffset, meetingHooks, TRIGGERS, casesOf, problem, rowsOf } from './steps'
 import { LEAD_FIELDS, OP_LABEL, choicesFor, fieldDef, listValues, needsValue, normalize, opsFor } from './conditions'
 import { TRIGGER_DEFAULTS, VARIABLES, newBulkRow, type BulkRow, type ConditionData, type SwitchCase, type FlowContext, type StepKind, type StepNode, type TriggerData, type TriggerEvent, type Unit, varKey } from './types'
@@ -499,6 +499,21 @@ function BulkFields({
   const account = pickWaAccount(useWaAccounts(), d.wa_account as string | undefined)
   const { list, error, loading, reload } = useWatiTemplates(account?.id ?? null)
   const [open, setOpen] = useState<string | null>(null)
+  // after switching account: every message keeps its place and time; its template is matched by name in the new
+  // account's list once it has loaded (green = found, red = not found)
+  const [remap, setRemap] = useState<string | null>(null)
+  // green / the "all found" line show only right after switching account (not when the step is opened again)
+  const [switched, setSwitched] = useState(false)
+  useEffect(() => {
+    if (!remap || remap !== account?.id || !list) return
+    setRemap(null)
+    const next = rowsOf(d).map((r) => {
+      const t = sameTemplateIn(list, r as unknown as Record<string, unknown>, extraFields)
+      return t ? { ...r, template: t.template, template_language: t.template_language, template_body: t.template_body, template_vars: t.template_vars, params: t.params } : r
+    })
+    onChange({ ...d, rows: next })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [remap, account?.id, list])
   // the row whose message preview is shown
   const [peek, setPeek] = useState<string | null>(null)
   // drag to reorder (only how the list looks: each message still goes at its own time)
@@ -555,12 +570,21 @@ function BulkFields({
         id="cb-bulk-acc"
         value={account?.id ?? null}
         disabled={disabled}
-        // another account has other templates: each message's template is picked again
-        onChange={(v) =>
-          v !== account?.id &&
-          onChange({ ...d, wa_account: v, rows: rows.map((r) => ({ ...r, template: '', template_language: '', template_body: '', template_vars: [], params: {} })) })
-        }
+        // the messages stay as they are: each template is looked up by name in the new account
+        onChange={(v) => {
+          if (v === account?.id) return
+          onChange({ ...d, wa_account: v })
+          setRemap(v)
+          setSwitched(true)
+        }}
       />
+      {!error && list && (switched || rows.some((r) => r.template && !findTemplate(list, r as unknown as Record<string, unknown>))) && (
+        <TemplateCheck
+          found={rows.filter((r) => r.template && findTemplate(list, r as unknown as Record<string, unknown>)).length}
+          total={rows.filter((r) => r.template).length}
+          account={account ? waAccountName(account) : 'this account'}
+        />
+      )}
       <div>
         <div className="row-between">
           <span className="field-label">Messages</span>
@@ -673,6 +697,7 @@ function BulkFields({
                           <input className="input input-sm" placeholder="Template name" value={r.template} onChange={(e) => setRow(r.id, { template: e.target.value })} disabled={disabled} />
                         ) : (
                           <SearchSelect
+                            className={cn(list && r.template && (picked ? switched && 'tpl-ok' : 'tpl-missing'))}
                             value={picked ? `${picked.elementName}|${picked.language?.value ?? ''}` : r.template ? '__missing' : ''}
                             onChange={(v) => {
                               if (v === '__missing') return

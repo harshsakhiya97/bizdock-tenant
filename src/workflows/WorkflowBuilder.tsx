@@ -26,6 +26,7 @@ import { saveWorkflow } from './api'
 import { AddCtx } from './addCtx'
 import { FlowCtx, NODE_TYPES } from './StepBox'
 import { StepPanel } from './StepPanel'
+import { pickWaAccount, useWaAccounts } from '@/whatsapp/accounts'
 import { useCopiedStep } from './stepClipboard'
 import { PALETTE, aiExits, STEP_META, WEBINAR_STEPS, addCase, caseLabel, casesOf, flowContext, problem, upstreamOf } from './steps'
 import { STEP_DEFAULTS, type FlowEdge, type RefData, type StepKind, type StepNode, type WorkflowHook, type WorkflowRow } from './types'
@@ -152,6 +153,7 @@ function Builder({ workflow, refData, canEdit, onSaved }: Props) {
   }, [edges, nodes, ctx])
 
   // steps not reachable from the trigger, and steps with missing settings
+  const waAccounts = useWaAccounts()
   const issues = useMemo(() => {
     const out = new Map<string, string>()
     const next = new Map<string, string[]>()
@@ -198,6 +200,8 @@ function Builder({ workflow, refData, canEdit, onSaved }: Props) {
 
   const copied = useCopiedStep()
   function addStep(kind: StepKind, position?: { x: number; y: number }, data?: Record<string, unknown>) {
+    // a new WhatsApp step keeps the account that is the default now (changing the default later doesn't move it)
+    const waDefault = kind === 'whatsapp' || kind === 'bulk_whatsapp' ? (pickWaAccount(waAccounts, null)?.id ?? '') : ''
     const id = newId(kind)
     const target = from && nodes.find((n) => n.id === from.source)
     let pos: { x: number; y: number }
@@ -243,7 +247,7 @@ function Builder({ workflow, refData, canEdit, onSaved }: Props) {
         ])
       }
     }
-    setNodes((ns) => [...ns.map((n) => ({ ...n, selected: false })), { id, type: kind, position: pos, data: data ? JSON.parse(JSON.stringify(data)) : { ...STEP_DEFAULTS[kind as Exclude<StepKind, 'trigger'>] }, selected: true }])
+    setNodes((ns) => [...ns.map((n) => ({ ...n, selected: false })), { id, type: kind, position: pos, data: data ? JSON.parse(JSON.stringify(data)) : { ...STEP_DEFAULTS[kind as Exclude<StepKind, 'trigger'>], ...(waDefault ? { wa_account: waDefault } : {}) }, selected: true }])
     setSelectedId(id)
     setAdding(false)
     setFrom(null)
@@ -575,6 +579,7 @@ function Builder({ workflow, refData, canEdit, onSaved }: Props) {
           )}
           {selected && !adding && (
             <StepPanel
+              key={selected.id}
               node={selected}
               ctx={panelCtx}
               canEdit={canEdit}

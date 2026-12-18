@@ -6,7 +6,8 @@ import { SearchSelect, type SearchOption } from '@/components/SearchSelect'
 import { WaBubble } from '@/integrations/WaBubble'
 import { listWatiTemplates, type WatiTemplate } from '@/integrations/watiApi'
 import { useTenant } from '@/tenant/useTenant'
-import { pickWaAccount, useWaAccounts, WaAccountSelect } from '@/whatsapp/accounts'
+import { pickWaAccount, useWaAccounts, waAccountName, WaAccountSelect } from '@/whatsapp/accounts'
+import { cn } from '@/lib/cn'
 import { VARIABLES } from './types'
 
 // approved templates of each WhatsApp account, fetched once per page visit
@@ -18,7 +19,13 @@ const LEAD_VARS = new Set<string>(VARIABLES.map(([k]) => k))
 export function useWatiTemplates(accountId?: string | null): { list: WatiTemplate[] | null; error: string | null; loading: boolean; reload: () => void } {
   const tenant = useTenant()
   const key = `${tenant.id}|${accountId ?? ''}`
-  const [list, setList] = useState<WatiTemplate[] | null>(cache.get(key) ?? null)
+  const [list, setListRaw] = useState<WatiTemplate[] | null>(cache.get(key) ?? null)
+  // which account the list in hand belongs to: right after switching account the old list is never shown as the new one's
+  const [listKey, setListKey] = useState<string | null>(cache.has(key) ? key : null)
+  const setList = (l: WatiTemplate[] | null) => {
+    setListRaw(l)
+    setListKey(l ? key : null)
+  }
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   function load(force = false) {
@@ -42,7 +49,7 @@ export function useWatiTemplates(accountId?: string | null): { list: WatiTemplat
     }
   }
   useEffect(() => load(), [key]) // eslint-disable-line react-hooks/exhaustive-deps
-  return { list, error, loading, reload: () => load(true) }
+  return { list: listKey === key ? list : null, error, loading, reload: () => load(true) }
 }
 
 /** every variable of a template: its message, header and button links (e.g. a "Watch video" button's {{link}}) */
@@ -69,6 +76,33 @@ export function pickTemplate(list: WatiTemplate[] | null, key: string, oldParams
   const { vars } = watiVars(t)
   for (const v of vars) params[v] = oldParams[v] ?? (LEAD_VARS.has(v) || extraFields.includes(v) ? `{{${v}}}` : v === 'name' ? '{{first_name}}' : '')
   return { template: t.elementName, template_language: t.language?.value ?? '', template_body: b, template_vars: vars, params, message: b }
+}
+/**
+ * the same template in another account's list, by its name (the same language first): used when the WhatsApp
+ * account is switched, so the steps stay as they are and only the template's details come from the new account
+ */
+export function sameTemplateIn(list: WatiTemplate[] | null, d: Record<string, unknown>, extraFields: string[]) {
+  const name = String(d.template ?? '').trim()
+  if (!list || !name) return null
+  const t =
+    list.find((x) => x.elementName === name && x.language?.value === d.template_language) ??
+    list.find((x) => x.elementName === name) ??
+    list.find((x) => x.elementName.toLowerCase() === name.toLowerCase())
+  return t ? pickTemplate(list, `${t.elementName}|${t.language?.value ?? ''}`, (d.params ?? {}) as Record<string, string>, extraFields) : null
+}
+/** found / not found in the account's templates, for the green / red marks */
+export function TemplateCheck({ found, total, account }: { found: number; total: number; account: string }) {
+  if (!total) return null
+  const missing = total - found
+  return missing ? (
+    <div className="wa-tcheck is-bad">
+      {missing} of {total} template{total === 1 ? '' : 's'} not found in {account}: pick {missing === 1 ? 'it' : 'them'} (marked red), or approve a template with the same name there and press Refresh.
+    </div>
+  ) : (
+    <div className="wa-tcheck is-ok">
+      All {total} template{total === 1 ? '' : 's'} found in {account}.
+    </div>
+  )
 }
 export const findTemplate = (list: WatiTemplate[] | null, d: Record<string, unknown>) =>
   list?.find((t) => t.elementName === d.template && (!d.template_language || t.language?.value === d.template_language)) ?? null
@@ -155,6 +189,18 @@ export function WhatsAppFields({
   const params = (d.params ?? {}) as Record<string, string>
   const vars = name ? templateVars(d, picked) : []
   const where = picked ? watiVars(picked).where : {}
+  // after switching account: the template is matched by name in the new account's list once it has loaded
+  const [remap, setRemap] = useState<string | null>(null)
+  // green / the "all found" line show only right after switching account (not when the step is opened again)
+  const [switched, setSwitched] = useState(false)
+  useEffect(() => {
+    if (!remap || remap !== account?.id || !list) return
+    setRemap(null)
+    const t = sameTemplateIn(list, d, extraFields)
+    if (t) onChange({ ...d, ...t })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [remap, account?.id, list])
+  const accName = account ? waAccountName(account) : 'this account'
 
   function pick(key: string) {
     if (!key) return onChange({ ...d, template: '', template_language: '', template_body: '', template_vars: [], params: {} })
@@ -169,8 +215,13 @@ export function WhatsAppFields({
           id="cb-wa-acc"
           value={account?.id ?? null}
           disabled={disabled}
-          // another account has other templates: the template is picked again
-          onChange={(v) => v !== account?.id && onChange({ ...d, wa_account: v, template: '', template_language: '', template_body: '', template_vars: [], params: {} })}
+          // the step stays as it is: its template is looked up by name in the new account (green = found, red = not found)
+          onChange={(v) => {
+            if (v === account?.id) return
+            onChange({ ...d, wa_account: v })
+            setRemap(v)
+            setSwitched(true)
+          }}
         />
       )}
       <div>
@@ -180,6 +231,7 @@ export function WhatsAppFields({
             <RefreshCw size={12} className={loading ? 'spin' : undefined} /> Refresh
           </button>
         </div>
+        {!error && list && name && (switched || !picked) && <TemplateCheck found={picked ? 1 : 0} total={1} account={accName} />}
         {error ? (
           <>
             <TextInput id="cb-wa-t" placeholder="Template name (approved in WhatsApp)" value={name} onChange={(e) => set('template', e.target.value)} disabled={disabled} />
@@ -187,6 +239,7 @@ export function WhatsAppFields({
           </>
         ) : (
           <SearchSelect
+            className={cn(list && name && (picked ? switched && 'tpl-ok' : 'tpl-missing'))}
             id="cb-wa-t"
             value={picked ? `${picked.elementName}|${picked.language?.value ?? ''}` : name ? '__missing' : ''}
             onChange={(v) => v !== '__missing' && pick(v ?? '')}
