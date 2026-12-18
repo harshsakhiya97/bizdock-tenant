@@ -587,7 +587,7 @@ function BulkFields({
       )}
       {!error && list && (
         <MediaCheck
-          count={rows.filter((r) => r.template && needsMedia(account?.vendor, findTemplate(list, r as unknown as Record<string, unknown>))).length}
+          count={rows.filter((r) => r.template && needsMedia(account?.vendor, findTemplate(list, r as unknown as Record<string, unknown>), r.params)).length}
           account={account ? waAccountName(account) : 'this account'}
         />
       )}
@@ -703,7 +703,7 @@ function BulkFields({
                           <input className="input input-sm" placeholder="Template name" value={r.template} onChange={(e) => setRow(r.id, { template: e.target.value })} disabled={disabled} />
                         ) : (
                           <SearchSelect
-                            className={cn(list && r.template && (picked && !needsMedia(account?.vendor, picked) ? switched && 'tpl-ok' : 'tpl-missing'))}
+                            className={cn(list && r.template && (picked && !needsMedia(account?.vendor, picked, r.params) ? switched && 'tpl-ok' : 'tpl-missing'))}
                             value={picked ? `${picked.elementName}|${picked.language?.value ?? ''}` : r.template ? '__missing' : ''}
                             onChange={(v) => {
                               if (v === '__missing') return

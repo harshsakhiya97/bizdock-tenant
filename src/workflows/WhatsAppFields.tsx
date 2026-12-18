@@ -75,6 +75,8 @@ export function pickTemplate(list: WatiTemplate[] | null, key: string, oldParams
   const params: Record<string, string> = {}
   const { vars } = watiVars(t)
   for (const v of vars) params[v] = oldParams[v] ?? (LEAD_VARS.has(v) || extraFields.includes(v) ? `{{${v}}}` : v === 'name' ? '{{first_name}}' : '')
+  // the header file and URL-button values (HelloRix) stay when the template is picked again
+  for (const [k, v] of Object.entries(oldParams)) if (k === 'header_url' || /^button_\d+$/.test(k)) params[k] = v
   return { template: t.elementName, template_language: t.language?.value ?? '', template_body: b, template_vars: vars, params, message: b }
 }
 /**
@@ -116,8 +118,8 @@ export function TemplateCheck({ found, total, account }: { found: number; total:
  * HelloRix needs a template's video / image / document sent with every message (WATI sends the template's own):
  * such a template can't go from a HelloRix account as it is
  */
-export const needsMedia = (vendor: string | undefined, t: WatiTemplate | null) =>
-  vendor === 'hellorix' && !!t && ['image', 'video', 'document'].includes((t.header?.typeString ?? t.header?.headerTypeString ?? '').toLowerCase())
+export const needsMedia = (vendor: string | undefined, t: WatiTemplate | null, params?: unknown) =>
+  vendor === 'hellorix' && !!t && !String((params as Record<string, string> | undefined)?.header_url ?? '').trim() && ['image', 'video', 'document'].includes((t.header?.typeString ?? t.header?.headerTypeString ?? '').toLowerCase())
 export function MediaCheck({ count, account }: { count: number; account: string }) {
   if (!count) return null
   return (
@@ -254,7 +256,7 @@ export function WhatsAppFields({
           </button>
         </div>
         {!error && list && name && (switched || !picked) && <TemplateCheck found={picked ? 1 : 0} total={1} account={accName} />}
-        {!error && <MediaCheck count={needsMedia(account?.vendor, picked) ? 1 : 0} account={accName} />}
+        {!error && <MediaCheck count={needsMedia(account?.vendor, picked, d.params) ? 1 : 0} account={accName} />}
         {error ? (
           <>
             <TextInput id="cb-wa-t" placeholder="Template name (approved in WhatsApp)" value={name} onChange={(e) => set('template', e.target.value)} disabled={disabled} />
@@ -262,7 +264,7 @@ export function WhatsAppFields({
           </>
         ) : (
           <SearchSelect
-            className={cn(list && name && (picked && !needsMedia(account?.vendor, picked) ? switched && 'tpl-ok' : 'tpl-missing'))}
+            className={cn(list && name && (picked && !needsMedia(account?.vendor, picked, d.params) ? switched && 'tpl-ok' : 'tpl-missing'))}
             id="cb-wa-t"
             value={picked ? `${picked.elementName}|${picked.language?.value ?? ''}` : name ? '__missing' : ''}
             onChange={(v) => v !== '__missing' && pick(v ?? '')}

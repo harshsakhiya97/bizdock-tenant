@@ -16,7 +16,9 @@ type Wf = { id: string; name: string; nodes: Node[] }
  * new account needs sent with every message (WATI sends the template's own); button = the old step filled a
  * variable outside the message (a button link like ?{{utr_suffix}}) that the new template doesn't take
  */
-type Use = { name: string; workflows: string[]; found: boolean; media: string | null; button: string[] }
+type Use = { name: string; workflows: string[]; found: boolean; media: string | null; button: string[]; mediaAdded: boolean; buttonFilled: boolean }
+/** a template's header file (our copy) and URL-button count in the new account (table wa_template_extras) */
+type Extra = { template: string; media_url: string | null; button_count: number }
 type Plan = { workflows: Wf[]; uses: Use[]; nextNodes: Map<string, Node[]> }
 
 const WA_STEPS = new Set(['whatsapp', 'bulk_whatsapp'])
@@ -113,8 +115,13 @@ export function WaDefaultSwitch({
     setError(null)
     try {
       const fromId = from?.id ?? ''
-      const [wfs, all] = await Promise.all([loadWorkflows(), listWatiTemplates(tenant.id, to.id)])
+      const [wfs, all, ex] = await Promise.all([
+        loadWorkflows(),
+        listWatiTemplates(tenant.id, to.id),
+        db().from('wa_template_extras').select('template, media_url, button_count').eq('account_id', to.id),
+      ])
       const list = all.filter((t) => (t.status ?? '').toUpperCase() === 'APPROVED')
+      const extras = new Map(((ex.data ?? []) as Extra[]).map((e) => [e.template, e]))
       const uses = new Map<string, Use>()
       const moving: Wf[] = []
       const nextNodes = new Map<string, Node[]>()
@@ -124,16 +131,35 @@ export function WaDefaultSwitch({
         const t = sameTemplateIn(list, d, [])
         const raw = byName(list, d)
         const head = (raw?.header?.typeString ?? raw?.header?.headerTypeString ?? '').toLowerCase()
-        // the old step's variables that weren't in its message (a button link / header): the new numbered template doesn't take them
+        const extra = extras.get(raw?.elementName ?? tpl)
         const params = (d.params ?? {}) as Record<string, string>
+        // the header file: our copy of it goes with every message (header_url)
+        const isMedia = !!raw && MEDIA.has(head)
+        const mediaUrl = isMedia ? (extra?.media_url ?? null) : null
+        // the URL button: filled from the old step's link variable ({{link}}) or its short-link code
+        const linkFrom =
+          params.link ??
+          Object.entries(params).find(([k, v]) => !/^\d+$/.test(k) && !varsIn(String(d.template_body ?? '')).includes(k) && String(v ?? '').trim())?.[1] ??
+          Object.values(params).find((v) => /link_code/i.test(String(v ?? '')))
+        const needsButton = extra ? extra.button_count > 0 : false
+        const buttonValue = needsButton && linkFrom ? String(linkFrom) : null
+        // without the account's template details: the old step's variables outside its message are a button we can't place
         const inBody = varsIn(String(d.template_body ?? ''))
         const newVars = raw ? watiVars(raw).vars : []
-        const button = raw && newVars.every((v) => /^\d+$/.test(v)) ? Object.keys(params).filter((k) => !/^\d+$/.test(k) && !inBody.includes(k) && String(params[k] ?? '').trim()) : []
-        const u = uses.get(tpl) ?? { name: tpl, workflows: [], found: !!t, media: raw && MEDIA.has(head) ? head : null, button: [] }
+        const button =
+          extra
+            ? needsButton && !buttonValue ? ['link'] : []
+            : raw && newVars.every((v) => /^\d+$/.test(v))
+              ? Object.keys(params).filter((k) => !/^\d+$/.test(k) && !inBody.includes(k) && String(params[k] ?? '').trim())
+              : []
+        const u =
+          uses.get(tpl) ?? { name: tpl, workflows: [], found: !!t, media: isMedia && !mediaUrl ? head : null, button: [], mediaAdded: !!mediaUrl, buttonFilled: !!buttonValue }
         for (const b of button) if (!u.button.includes(b)) u.button.push(b)
         if (!u.workflows.includes(wf)) u.workflows.push(wf)
         uses.set(tpl, u)
-        return t ? { ...d, ...t } : d
+        if (!t) return d
+        const np = { ...(t.params as Record<string, string>), ...(mediaUrl ? { header_url: mediaUrl } : {}), ...(buttonValue ? { button_1: buttonValue } : {}) }
+        return { ...d, ...t, params: np }
       }
       for (const w of wfs) {
         let moves = false
@@ -183,6 +209,8 @@ export function WaDefaultSwitch({
   const buttons = plan?.uses.filter((u) => u.found && u.button.length) ?? []
   const problems = plan?.uses.filter((u) => !u.found || u.media || u.button.length) ?? []
   const fine = plan?.uses.filter((u) => u.found && !u.media && !u.button.length) ?? []
+  const mediaAdded = fine.filter((u) => u.mediaAdded).length
+  const buttonFilled = fine.filter((u) => u.buttonFilled).length
   /** one problem list: template name, why, and the workflows using it */
   const list = (title: string, rows: Use[], why: (u: Use) => string) =>
     rows.length > 0 && (
@@ -257,9 +285,9 @@ export function WaDefaultSwitch({
               <b>{plan.uses.length}</b>
               <span>template{plan.uses.length === 1 ? '' : 's'} used</span>
             </div>
-            <div className={problems.length ? 'is-bad' : 'is-ok'}>
-              <b>{problems.length}</b>
-              <span>with a problem</span>
+            <div className="is-ok">
+              <b>{fine.length}</b>
+              <span>ready</span>
             </div>
           </div>
           <div className="wa-sw-stats">
@@ -269,30 +297,39 @@ export function WaDefaultSwitch({
             </div>
             <div className={media.length ? 'is-bad' : 'is-ok'}>
               <b>{media.length}</b>
-              <span>need a video / image</span>
+              <span>need a video / image{mediaAdded ? ` · ${mediaAdded} added` : ''}</span>
             </div>
             <div className={buttons.length ? 'is-bad' : 'is-ok'}>
               <b>{buttons.length}</b>
-              <span>button link not carried</span>
+              <span>button link missing{buttonFilled ? ` · ${buttonFilled} filled` : ''}</span>
             </div>
           </div>
+          {fine.length > 0 && (
+            <div className="wa-tcheck is-ok">
+              {fine.length} of {plan.uses.length} template{plan.uses.length === 1 ? '' : 's'} ready in {to.label}
+              {mediaAdded || buttonFilled ? ` (video / image added to ${mediaAdded}, button link filled in ${buttonFilled})` : ''}.
+            </div>
+          )}
           {problems.length > 0 ? (
             <div className="wa-tcheck is-bad">
               <AlertTriangle size={14} style={{ verticalAlign: -2 }} /> {problems.length} template{problems.length === 1 ? '' : 's'} won’t send from {to.label} as it is. Their messages fail after switching until each problem is fixed.
             </div>
           ) : (
-            plan.uses.length > 0 && <div className="wa-tcheck is-ok">All templates are in {to.label} and ready to send.</div>
+            plan.uses.length > 0 && <div className="wa-tcheck is-ok">Nothing pending: every template sends from {to.label}.</div>
           )}
           {list('Missing', missing, () => `No approved template with this name in ${to.label}.`)}
           {list('Need a video / image', media, (u) => `Its header is a ${u.media}: ${to.label} needs the ${u.media} sent with every message (add a sample to the template in ${to.label}).`)}
           {list('Button link not carried', buttons, (u) => `The old step filled ${u.button.map((b) => `{{${b}}}`).join(', ')} outside the message (a button link); the ${to.label} template doesn’t take it.`)}
           {fine.length > 0 && (
-            <details>
+            <details open={!problems.length}>
               <summary className="small">Ready in {to.label} ({fine.length})</summary>
               <ul className="wa-sw-list">
                 {fine.map((u) => (
                   <li key={u.name} className="is-ok">
                     <b>{u.name}</b>
+                    {(u.mediaAdded || u.buttonFilled) && (
+                      <span className="small">{[u.mediaAdded && 'video / image added', u.buttonFilled && 'button link filled'].filter(Boolean).join(' · ')}</span>
+                    )}
                     <span className="muted small">{u.workflows.join(', ')}</span>
                   </li>
                 ))}
