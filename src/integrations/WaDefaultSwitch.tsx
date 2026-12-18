@@ -165,24 +165,18 @@ export function WaDefaultSwitch({
       onClose={busy ? () => {} : onClose}
       title={step === 'ask' ? `Make ${to.label} the default WhatsApp account?` : `Switch existing workflows to ${to.label}?`}
       width={620}
+      // the × in the corner cancels; the foot only has Back and Switch (on the check step)
       footer={
-        step === 'ask' ? (
-          <Button variant="outline" onClick={onClose} disabled={busy}>
-            Cancel
-          </Button>
-        ) : (
+        step === 'check' ? (
           <>
             <Button variant="outline" onClick={() => setStep('ask')} disabled={busy}>
               Back
-            </Button>
-            <Button variant="outline" onClick={onClose} disabled={busy}>
-              Cancel
             </Button>
             <Button onClick={() => void switchAll()} disabled={busy || !plan}>
               {busy ? 'Switching…' : missing.length ? 'Switch anyway' : 'Switch'}
             </Button>
           </>
-        )
+        ) : undefined
       }
     >
       {error && <div className="alert alert-error small">{error}</div>}
@@ -191,6 +185,7 @@ export function WaDefaultSwitch({
           <p className="muted small" style={{ margin: 0 }}>
             New workflow steps will send from {to.label}. What about the workflows you already have (they send from {name(from)} now)?
           </p>
+          <div className="wa-sw-opts">
           <button type="button" className="wa-sw-opt" onClick={() => void keep()} disabled={busy}>
             <CheckCircle2 size={18} />
             <span>
@@ -205,6 +200,7 @@ export function WaDefaultSwitch({
               <span className="muted small">Their messages stay the same; each template is matched by name in {to.label}. You see what’s missing before anything changes.</span>
             </span>
           </button>
+          </div>
         </div>
       ) : !plan ? (
         !error && <div className="muted small">Checking your workflows and {to.label}’s templates…</div>
