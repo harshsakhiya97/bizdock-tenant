@@ -1,5 +1,5 @@
 import { type AttRow, type AttSettings, type DayOff, type Person, workedMinutes } from '@/attendance/api'
-import { perDaySalary, type HrSettings, type Leave, type Salary } from './api'
+import { partsOf, perDaySalary, statutoryOf, type HrSettings, type HrStaff, type Leave, type Salary } from './api'
 
 export const monthDays = (ym: string) => {
   const [y, m] = ym.split('-').map(Number)
@@ -30,10 +30,27 @@ export type MonthStats = {
   leave: number
 }
 
+/** every day from one date to another (YYYY-MM-DD) */
+export function daysBetween(from: string, to: string) {
+  const out: string[] = []
+  const d = new Date(`${from}T00:00:00`)
+  const end = new Date(`${to}T00:00:00`)
+  while (d <= end && out.length < 3700) {
+    out.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`)
+    d.setDate(d.getDate() + 1)
+  }
+  return out
+}
+
 export function monthStats(ym: string, today: string, person: Person, rows: AttRow[], offs: DayOff[], leaves: Leave[], s: AttSettings): MonthStats {
+  return rangeStats(monthDays(ym), today, person, rows, offs, leaves, s)
+}
+
+/** one person's numbers over any days (Monthly summary with a date range) */
+export function rangeStats(days: string[], today: string, person: Person, rows: AttRow[], offs: DayOff[], leaves: Leave[], s: AttSettings): MonthStats {
   const st: MonthStats = { totalDays: 0, present: 0, absent: 0, absentAsked: 0, half: 0, late: 0, extra: 0, holidays: 0, leave: 0 }
   const weeklyOff = person.weekly_off.length ? person.weekly_off : s.weekly_off
-  for (const d of monthDays(ym)) {
+  for (const d of days) {
     const r = rows.find((x) => x.member_id === person.id && x.work_date === d)
     const worked = !!r?.check_in
     const holiday = offs.find((o) => o.kind === 'holiday' && o.from <= d && o.to >= d && (!o.members.length || o.members.includes(person.id)))
@@ -81,6 +98,8 @@ export function computeSalary(
   hr: HrSettings,
   prevLeft: number,
   extra: { other_allowances?: number; incentives?: number; deduction?: number } = {},
+  /** for the split: their TDS and CTC */
+  staff: HrStaff | null = null,
 ): Omit<Salary, 'id' | 'tenant_id' | 'member_id' | 'month' | 'remark' | 'status' | 'payment_type' | 'payment_remark' | 'paid_at'> {
   const weeklyOff = person.weekly_off.length ? person.weekly_off : s.weekly_off
   const perDay = perDaySalary(basic, ym, weeklyOff, hr.per_day_basis)
@@ -94,6 +113,9 @@ export function computeSalary(
   const other = extra.other_allowances ?? 0
   const inc = extra.incentives ?? 0
   const ded = extra.deduction ?? 0
+  // split salaries (HR settings): the month's earned gross in parts, PF / ESIC / PT / TDS taken off
+  const parts = hr.pay_structure ? partsOf(basic - absentAmt, hr.pay_structure, staff, basic) : null
+  const statutory = statutoryOf(parts)
   return {
     basic,
     per_day: perDay,
@@ -113,10 +135,12 @@ export function computeSalary(
     other_allowances: other,
     incentives: inc,
     deduction: ded,
-    net: r2(basic - absentAmt + extraAmt + other + inc - ded),
+    statutory,
+    parts,
+    net: r2(basic - absentAmt + extraAmt + other + inc - ded - statutory),
   }
 }
 
 /** net from a saved row's amounts (after Edit) */
-export const netOf = (r: Pick<Salary, 'basic' | 'absent_amt' | 'extra_amt' | 'other_allowances' | 'incentives' | 'deduction'>) =>
-  r2(r.basic - r.absent_amt + r.extra_amt + r.other_allowances + r.incentives - r.deduction)
+export const netOf = (r: Pick<Salary, 'basic' | 'absent_amt' | 'extra_amt' | 'other_allowances' | 'incentives' | 'deduction'> & { statutory?: number }) =>
+  r2(r.basic - r.absent_amt + r.extra_amt + r.other_allowances + r.incentives - r.deduction - (r.statutory ?? 0))

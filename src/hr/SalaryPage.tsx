@@ -10,9 +10,9 @@ import { SearchSelect } from '@/components/SearchSelect'
 import { PageHead, Paged, SearchInput } from '@/components/ui'
 import { useTenant } from '@/tenant/useTenant'
 import type { Person } from '@/attendance/api'
-import { inr, insertSalaries, PAYMENT_TYPES, updateSalary, type HrStaff, type Salary } from './api'
+import { inr, insertSalaries, partsOf, PAYMENT_TYPES, statutoryOf, updateSalary, type HrStaff, type Salary } from './api'
 import { computeSalary, monthLabel, netOf, shiftYm } from './calc'
-import { printSlip } from './printSlip'
+import { salarySlipHref } from './SalarySlipPage'
 import { useHrMonth, type HrMonth } from './useHrMonth'
 
 const n = (v: number) => (Number.isInteger(v) ? String(v) : v.toFixed(1))
@@ -38,7 +38,7 @@ export function SalaryPage() {
       .map((p) => {
         const staff = data.staff.find((x) => x.member_id === p.id) ?? null
         const saved = data.salaries.find((x) => x.member_id === p.id) ?? null
-        const preview = !saved && staff?.basic_salary != null ? draft(data, p, staff.basic_salary, ym) : null
+        const preview = !saved && staff?.basic_salary != null ? draft(data, p, staff.basic_salary, ym, {}, staff) : null
         return { p, staff, saved, preview }
       })
   }, [data, q, ym])
@@ -176,7 +176,7 @@ export function SalaryPage() {
                             <td className="right">{inr(r.per_day)}</td>
                             <td className="right text-danger">{inr(r.absent_amt)}</td>
                             <td className="right">{inr(r.extra_amt)}</td>
-                            <td className="right">{inr(r.deduction)}</td>
+                            <td className="right" title={r.statutory ? `Includes PF / ESIC / PT / TDS ${inr(r.statutory)}` : undefined}>{inr(r.deduction + (r.statutory || 0))}</td>
                             <td className="right">{inr(r.incentives)}</td>
                             <td className="right">
                               <b>{inr(r.net)}</b>
@@ -195,27 +195,18 @@ export function SalaryPage() {
                             </td>
                             <td className="right nowrap">
                               {saved && (
-                                <>
-                                  <button type="button" className="btn btn-ghost btn-icon btn-sm" title="Edit" aria-label="Edit" onClick={() => setEdit({ s: saved, p })}>
+                                // one row, same height, even gaps
+                                <div className="hr-sal-acts">
+                                  <Button size="sm" variant="outline" className="btn-icon" title="Edit" aria-label="Edit" onClick={() => setEdit({ s: saved, p })}>
                                     <Pencil size={14} />
-                                  </button>
+                                  </Button>
                                   <Button size="sm" variant="outline" onClick={() => setPay({ s: saved, p })}>
                                     Status
-                                  </Button>{' '}
-                                  <Button
-                                    size="sm"
-                                    variant="outline"
-                                    onClick={() => {
-                                      try {
-                                        printSlip(saved, p.name, staff, data!.hr)
-                                      } catch (e) {
-                                        setNotice({ error: (e as Error).message })
-                                      }
-                                    }}
-                                  >
+                                  </Button>
+                                  <Button size="sm" variant="outline" onClick={() => window.open(salarySlipHref(saved.id), '_blank')}>
                                     <Printer size={14} /> Slip
                                   </Button>
-                                </>
+                                </div>
                               )}
                             </td>
                           </>
@@ -278,11 +269,11 @@ export function SalaryPage() {
 }
 
 /** what a person's salary would be now */
-function draft(data: HrMonth, p: Person, basic: number, ym: string, keep: { other_allowances?: number; incentives?: number; deduction?: number } = {}) {
+function draft(data: HrMonth, p: Person, basic: number, ym: string, keep: { other_allowances?: number; incentives?: number; deduction?: number } = {}, staff: HrStaff | null = null) {
   const st = data.stats.get(p.id)
   if (!st) return null
   const prevLeft = data.prevSalaries.find((x) => x.member_id === p.id)?.leave_left ?? 0
-  return computeSalary(ym, p, basic, st, data.att, data.hr, prevLeft, keep)
+  return computeSalary(ym, p, basic, st, data.att, data.hr, prevLeft, keep, staff)
 }
 
 function EditDrawer({ s, person, data, ym, onClose, onSaved }: { s: Salary; person: Person; data: HrMonth; ym: string; onClose: () => void; onSaved: (msg: string) => void }) {
@@ -290,7 +281,10 @@ function EditDrawer({ s, person, data, ym, onClose, onSaved }: { s: Salary; pers
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const staff: HrStaff | undefined = data.staff.find((x) => x.member_id === person.id)
-  const net = netOf({ basic: s.basic, absent_amt: f.absent_amt, extra_amt: f.extra_amt, other_allowances: f.other_allowances, incentives: f.incentives, deduction: f.deduction })
+  // split salaries: the parts follow the absent deduction
+  const parts = data.hr.pay_structure ? partsOf(s.basic - f.absent_amt, data.hr.pay_structure, staff ?? null, s.basic) : null
+  const statutory = statutoryOf(parts)
+  const net = netOf({ basic: s.basic, absent_amt: f.absent_amt, extra_amt: f.extra_amt, other_allowances: f.other_allowances, incentives: f.incentives, deduction: f.deduction, statutory })
   const num = (k: 'other_allowances' | 'incentives' | 'deduction' | 'absent_amt' | 'extra_amt') => ({
     type: 'number',
     min: 0,
@@ -305,12 +299,12 @@ function EditDrawer({ s, person, data, ym, onClose, onSaved }: { s: Salary; pers
     try {
       if (recalc) {
         const basic = staff?.basic_salary ?? s.basic
-        const d = draft(data, person, basic, ym, { other_allowances: f.other_allowances, incentives: f.incentives, deduction: f.deduction })
+        const d = draft(data, person, basic, ym, { other_allowances: f.other_allowances, incentives: f.incentives, deduction: f.deduction }, staff ?? null)
         if (!d) throw new Error('No attendance for this person.')
         await updateSalary(s.id, { ...d, remark: f.remark.trim() || null })
         onSaved(`${person.name}’s salary worked out again from attendance.`)
       } else {
-        await updateSalary(s.id, { other_allowances: f.other_allowances, incentives: f.incentives, deduction: f.deduction, absent_amt: f.absent_amt, extra_amt: f.extra_amt, net, remark: f.remark.trim() || null })
+        await updateSalary(s.id, { other_allowances: f.other_allowances, incentives: f.incentives, deduction: f.deduction, absent_amt: f.absent_amt, extra_amt: f.extra_amt, statutory, parts, net, remark: f.remark.trim() || null })
         onSaved(`${person.name}’s salary saved.`)
       }
     } catch (e) {
@@ -384,6 +378,11 @@ function EditDrawer({ s, person, data, ym, onClose, onSaved }: { s: Salary; pers
           </div>
         </div>
       </FormSection>
+      {parts && (
+        <p className="muted small" style={{ margin: '0 0 8px' }}>
+          PF {inr(parts.pf)} · ESIC {inr(parts.esic)} · PT {inr(parts.pt)} · TDS {inr(parts.tds)} taken off (HR settings → Salary split).
+        </p>
+      )}
       <div className="hr-net">
         <span>Net salary</span>
         <b>{inr(net)}</b>

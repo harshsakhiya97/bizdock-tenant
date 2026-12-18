@@ -1,4 +1,4 @@
-import { Crown, Gem, Gift, ShoppingBag, BookOpenText, HandCoins, History, Landmark, Banknote, Briefcase, CalendarOff, ClipboardList, IdCard, PartyPopper, Settings2, BarChart3, BadgeIndianRupee, Zap, Blocks, GraduationCap, TrendingUp, Wallet, Building2, CalendarCheck, CalendarClock, Clock3, Contact, CreditCard, Database, FileText, Handshake, LayoutGrid, Megaphone, MessageCircle, MessageSquareText, MessagesSquare, Network, PackageCheck, Phone, PhoneCall, PhoneOutgoing, Plug, ScrollText, ShieldCheck, Sparkles, Sun, User, Users, Users2, Workflow, type LucideIcon } from 'lucide-react'
+import { HardDrive, Mail, Award, FileCheck2, Gauge, Target, ClipboardCheck, Crown, Gem, Gift, ShoppingBag, BookOpenText, HandCoins, History, Landmark, Banknote, Briefcase, CalendarOff, ClipboardList, IdCard, PartyPopper, Settings2, BarChart3, BadgeIndianRupee, Zap, Blocks, GraduationCap, TrendingUp, Wallet, Building2, CalendarCheck, CalendarClock, Clock3, Contact, CreditCard, Database, FileText, Handshake, LayoutGrid, Megaphone, MessageCircle, MessageSquareText, MessagesSquare, Network, PackageCheck, Phone, PhoneCall, PhoneOutgoing, Plug, ScrollText, ShieldCheck, Sparkles, Sun, User, Users, Users2, Workflow, type LucideIcon } from 'lucide-react'
 import { type SubBusinessType } from '@/auth/auth-context'
 
 /** `module` (+ `action`, default view): only shown to people with that permission */
@@ -20,6 +20,10 @@ export type NavItem = {
   optIn?: boolean
   /** only Tech Support and the Owner see it */
   ownerOnly?: boolean
+  /** only the Owner, Admin / HR and our support team */
+  staffOnly?: boolean
+  /** only support, or a person / role with this module's View ticked (the Owner too needs the tick) */
+  supportFirst?: boolean
   /** an accordion: these open under it (it shows when one of them does) */
   children?: NavItem[]
 }
@@ -56,9 +60,12 @@ export const navSections: { title: string; /** no heading shown in the side menu
       { to: '/customers', label: 'Customers', icon: Contact, area: 'leads' },
       { to: '/follow-ups', label: 'Follow-ups', icon: CalendarClock, area: 'leads' },
       { to: '/meetings', label: 'My Calendar', icon: Handshake, module: 'calendar' },
-      { to: '/bookings', label: 'Studio Schedule', icon: CalendarCheck, module: 'bookings', onlyType: 'STUDIO-RENTAL' },
+      // Utility: only our support team, unless ticked in Access Control (not even the Owner by default), as in Amiett
+      { to: '/drive', label: 'Drive', icon: HardDrive, module: 'drive', supportFirst: true },
+      { to: '/email', label: 'Email', icon: Mail, module: 'email', supportFirst: true },
+      { to: '/bookings', label: 'Studio Schedule', icon: CalendarCheck, module: 'bookings', onlyType: ['STUDIO-RENTAL', 'PAID-PODCAST'] },
       // Orders: hidden for now (the page stays at /orders)
-      { to: '/booking-list', label: 'Bookings', icon: PackageCheck, module: 'booking_list', onlyType: 'STUDIO-RENTAL' },
+      { to: '/booking-list', label: 'Bookings', icon: PackageCheck, module: 'booking_list', onlyType: ['STUDIO-RENTAL', 'PAID-PODCAST'] },
       { to: '/enrolled-courses', label: 'Enrolled Courses', icon: GraduationCap, area: 'leads', onlyType: 'WEBINAR', optIn: true },
       { to: '/course-reports', label: 'Course reports', icon: BarChart3, area: 'leads', onlyType: 'WEBINAR', optIn: true },
       { to: '/upsell', label: 'Upsell', icon: TrendingUp, area: 'leads', onlyType: 'WEBINAR', optIn: true },
@@ -67,8 +74,8 @@ export const navSections: { title: string; /** no heading shown in the side menu
         label: 'Payments',
         icon: CreditCard,
         children: [
-          { to: '/invoices', label: 'Invoices', icon: FileText, module: 'bookings', onlyType: 'STUDIO-RENTAL' },
-          { to: '/invoice-payments', label: 'Payments', icon: BadgeIndianRupee, module: 'bookings', onlyType: 'STUDIO-RENTAL' },
+          { to: '/invoices', label: 'Invoices', icon: FileText, module: 'bookings', onlyType: ['STUDIO-RENTAL', 'PAID-PODCAST'] },
+          { to: '/invoice-payments', label: 'Payments', icon: BadgeIndianRupee, module: 'bookings', onlyType: ['STUDIO-RENTAL', 'PAID-PODCAST'] },
           // course (Webinar) businesses: course purchases (TagMango and added here)
           { to: '/tm-payments', label: 'Invoices', icon: FileText, area: 'leads', onlyType: 'WEBINAR' },
           { to: '/tm-payment-rows', label: 'Payments', icon: BadgeIndianRupee, area: 'leads', onlyType: 'WEBINAR' },
@@ -137,19 +144,30 @@ export const navSections: { title: string; /** no heading shown in the side menu
     items: [
       { to: '/attendance', label: 'Attendance', icon: Clock3, area: 'attendance' },
       {
+        // HR & Payroll (as in Manifest Anything): each page by the team's access (Owner, Administration / HR and support to start)
         to: '/hr',
         label: 'HR & Payroll',
         icon: Briefcase,
-        ownerOnly: true,
         children: [
-          { to: '/hr/holidays', label: 'Holidays', icon: PartyPopper },
-          { to: '/hr/leaves', label: 'Leave requests', icon: CalendarOff },
+          { to: '/hr/holidays', label: 'Holidays', icon: PartyPopper, module: 'hr', action: 'holidays_view' },
+          { to: '/hr/leaves', label: 'Leave requests', icon: CalendarOff, module: 'hr', action: 'leaves_view' },
           { to: '/hr/summary', label: 'Monthly summary', icon: ClipboardList, module: 'hr', action: 'summary' },
+          { to: '/hr/attendance-report', label: 'Attendance report', icon: ClipboardCheck, module: 'hr', action: 'attendance_report' },
           { to: '/hr/salary', label: 'Salary', icon: Banknote, module: 'hr', action: 'salary' },
           { to: '/hr/staff', label: 'Staff details', icon: IdCard, module: 'hr', action: 'staff' },
-          { to: '/hr/settings', label: 'HR settings', icon: Settings2, module: 'hr', action: 'settings', or: { module: 'attendance', action: 'edit' } },
+          { to: '/hr/settings', label: 'HR settings', icon: Settings2, module: 'hr', action: 'settings' },
         ],
       },
+      // Team (as in Manifest Anything): people, teams, roles & KRAs, tasks, requests, performance
+      { to: '/team-dashboard', label: 'Team Dashboard', icon: Gauge, optIn: true },
+      { to: '/performance', label: 'Performance', icon: TrendingUp, optIn: true },
+      { to: '/teams-roles', label: 'Teams & Roles', icon: Users2, optIn: true },
+      { to: '/tasks', label: 'Tasks', icon: ClipboardCheck, optIn: true },
+      { to: '/requests', label: 'Requests', icon: FileCheck2, optIn: true },
+      { to: '/scorecards', label: 'Scorecards', icon: Award, optIn: true },
+      { to: '/kra-setup', label: 'Roles & KRAs', icon: Target, optIn: true },
+      { to: '/teams', label: 'Teams', icon: Users2, optIn: true },
+      { to: '/team-members', label: 'Team Members', icon: Contact, optIn: true },
     ],
   },
   {
@@ -171,14 +189,19 @@ export const navSections: { title: string; /** no heading shown in the side menu
   },
 ]
 
+/** the menu group a page sits in (its accordion), e.g. '/hr/salary' → '/hr' */
+export const groupOf = (to: string) => navSections.flatMap((s) => s.items).find((i) => i.children?.some((c) => c.to === to))?.to ?? null
+
 /** A workspace's own menu: the sections and the pages in them, by path (from navSections; a group keeps its sub-pages).
  *  Pages not listed don't show in that menu. Chosen by tenants.extra_pages 'happy-menu' (Parikshit Sir, like Manifest Anything). */
 export type LayoutItem = string | { to: string; label?: string; icon?: LucideIcon }
 const HAPPY_TAIL: { title: string; items: LayoutItem[] }[] = [
   { title: 'Reports', items: ['/course-reports', { to: '/reports/team', label: 'Team Report' }, { to: '/reports/funnel', label: 'Funnel Report' }] },
-  { title: 'Team', items: ['/attendance', '/hr'] },
+  { title: 'Utility', items: ['/drive', '/email'] },
+  { title: 'Team', items: [{ to: '/performance', label: 'Performance' }, '/team-members', '/tasks', '/requests', '/attendance', '/hr'] },
   { title: 'Growth', items: ['/automation', '/whatsapp', '/ai-calling', '/callyzer'] },
-  { title: 'Settings', items: ['/businesses', '/masters', '/access-control', '/integrations', '/widgets', '/activity-log'] },
+  // Teams & Roles and Access Control are inside Team Members (Teams button, a role's settings → Access), as in Manifest Anything
+  { title: 'Settings', items: ['/businesses', '/masters', '/integrations', '/widgets', '/activity-log'] },
 ]
 const OVERVIEW = { title: 'Overview', items: ['/dashboard', '/my-day', { to: '/meetings', label: 'Calendar' }, '/mgmt'] as LayoutItem[] }
 const COURSE_BILLING = { title: 'Billing', items: ['/tm-payments', '/tm-payment-rows', '/all-purchases', '/collections', '/ledger', '/bank-reconciliation', { to: '/payments/logs', label: 'Razorpay' }] as LayoutItem[] }
@@ -190,7 +213,17 @@ export const menuLayouts: Record<string, { title: string; items: LayoutItem[] }[
     OVERVIEW,
     { title: 'Students', items: ['/leads', '/customers', '/follow-ups'] },
     COURSE_BILLING,
-    { title: 'Podcast Studio', items: ['/bookings', '/booking-list', { to: '/invoices', label: 'Studio invoices' }, { to: '/invoice-payments', label: 'Studio payments' }] },
+    // the studio's and Personal Branding's pages are the same (bookings = podcasts, invoices, payments): one section for both
+    { title: 'Studio & Personal Branding', items: ['/bookings', { to: '/booking-list', label: 'Bookings & podcasts' }, { to: '/invoices', label: 'Studio & podcast invoices' }, { to: '/invoice-payments', label: 'Studio & podcast payments' }] },
+    ...HAPPY_TAIL,
+  ],
+  // Personal Branding (Paid Podcast business): lead → follow-ups → meetings → podcasts (bookings, with the Studio Schedule) → invoices
+  'happy:PAID-PODCAST': [
+    OVERVIEW,
+    { title: 'Leads', items: ['/leads', '/customers', '/follow-ups'] },
+    // they can shoot in their own studio: the Studio Schedule too (unlike Amiett's)
+    { title: 'Studio', items: ['/bookings', { to: '/booking-list', label: 'Podcasts' }] },
+    { title: 'Billing', items: ['/invoices', '/invoice-payments', '/collections', '/ledger', '/bank-reconciliation', { to: '/payments/logs', label: 'Razorpay' }] },
     ...HAPPY_TAIL,
   ],
   // Podcast Studio (Studio Rental): Pride's studio pages
@@ -224,6 +257,16 @@ export function menuFor(look?: string | null, type?: string | null) {
 
 /** Top bar title + breadcrumb for each page. */
 export const pageMeta: Record<string, { title: string; crumb: string; icon: LucideIcon }> = {
+  '/team-dashboard': { title: 'Team Dashboard', crumb: 'Tasks, KPI scores & escalations', icon: Gauge },
+  '/tasks': { title: 'Tasks', crumb: 'KRA & add-on tasks', icon: ClipboardCheck },
+  '/requests': { title: 'Requests', crumb: 'Purchases, refunds & approvals', icon: FileCheck2 },
+  '/scorecards': { title: 'Scorecards', crumb: 'Monthly KPI scores', icon: Award },
+  '/kra-setup': { title: 'Roles & KRAs', crumb: 'Roles, KRAs, weights & versions', icon: Target },
+  '/performance': { title: 'Performance', crumb: 'My work, my team and scorecards', icon: TrendingUp },
+  '/teams-roles': { title: 'Teams & Roles', crumb: 'Teams, roles & KRAs', icon: Users2 },
+  '/team-members': { title: 'Team Members', crumb: 'People, roles & reporting', icon: Contact },
+  '/teams': { title: 'Teams', crumb: 'Departments & leads', icon: Users2 },
+  '/hr/attendance-report': { title: 'HR & Payroll', crumb: 'Attendance report', icon: ClipboardCheck },
   '/my-day': { title: 'My Day', crumb: 'Today', icon: Sun },
   '/dashboard': { title: 'Dashboards', crumb: 'Overview', icon: LayoutGrid },
   '/follow-ups': { title: 'Follow-ups', crumb: 'Calls & reminders', icon: CalendarClock },
@@ -284,6 +327,8 @@ export const pageMeta: Record<string, { title: string; crumb: string; icon: Luci
   '/callyzer/report': { title: 'Callyzer', crumb: 'Report', icon: BarChart3 },
   '/whatsapp': { title: 'WhatsApp', crumb: 'Chats & campaigns', icon: MessageCircle },
   '/businesses': { title: 'Businesses', crumb: 'Overview', icon: Building2 },
+  '/drive': { title: 'Drive', crumb: 'Google Drive', icon: HardDrive },
+  '/email': { title: 'Email', crumb: 'Inbox, replies and new emails', icon: Mail },
   '/integrations': { title: 'System Connections', crumb: 'Third-party integrations', icon: Plug },
   '/access-control': { title: 'Access Control', crumb: 'Team & roles', icon: ShieldCheck },
   '/profile': { title: 'My Profile', crumb: 'Overview', icon: User },

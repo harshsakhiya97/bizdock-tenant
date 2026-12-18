@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react'
-import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { Link } from 'react-router'
 import { PageHead, Paged, SearchInput } from '@/components/ui'
 import { cn } from '@/lib/cn'
 import { useTenant } from '@/tenant/useTenant'
-import { monthLabel, shiftYm } from './calc'
+import { DateRangePicker, defaultRange, type Range } from '@/components/DateRange'
 import { useHrMonth } from './useHrMonth'
 
 const n = (v: number) => (v ? (Number.isInteger(v) ? String(v) : v.toFixed(1)) : '—')
@@ -11,9 +11,11 @@ const n = (v: number) => (v ? (Number.isInteger(v) ? String(v) : v.toFixed(1)) :
 /** HR → Monthly summary: one row per staff member for the month */
 export function SummaryPage() {
   const tenant = useTenant()
-  const [ym, setYm] = useState(new Date().toISOString().slice(0, 7))
+  // any dates (this month to start)
+  const [range, setRange] = useState<Range>(defaultRange)
   const [q, setQ] = useState('')
-  const { data, error } = useHrMonth(tenant.id, ym, false)
+  const ym = (range.from || new Date().toISOString()).slice(0, 7)
+  const { data, error } = useHrMonth(tenant.id, ym, false, range.from && range.to ? { from: range.from, to: range.to } : undefined)
 
   const list = useMemo(() => {
     if (!data) return []
@@ -28,7 +30,7 @@ export function SummaryPage() {
 
   return (
     <>
-      <PageHead title="Monthly summary" subtitle="Each staff member’s month: working days, present, absent, half days, late marks, extra days, holidays and leave." />
+      <PageHead title="Monthly summary" subtitle="Each staff member’s days in the dates picked: working days, present, absent, half days, late marks, extra days, holidays and leave." />
       {error && <div className="alert alert-error">{error}</div>}
 
       <div className="hr-cards">
@@ -54,15 +56,7 @@ export function SummaryPage() {
       <div className="panel">
         <div className="panel-bar">
           <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-            <div className="att-month">
-              <button type="button" onClick={() => setYm(shiftYm(ym, -1))} aria-label="Previous month">
-                <ChevronLeft size={16} />
-              </button>
-              <span>{monthLabel(ym)}</span>
-              <button type="button" onClick={() => setYm(shiftYm(ym, 1))} aria-label="Next month">
-                <ChevronRight size={16} />
-              </button>
-            </div>
+            <DateRangePicker value={range} onChange={setRange} future />
             <SearchInput placeholder="Search staff" value={q} onChange={setQ} width={220} />
           </div>
           <span className="muted small">{data ? `${list.length} staff` : 'Loading…'}</span>
@@ -89,7 +83,9 @@ export function SummaryPage() {
                   {paged.map(({ p, s }) => (
                     <tr key={p.id}>
                       <td>
-                        <b>{p.name}</b>
+                        <Link className="task-title-btn" to={`/attendance?member=${p.id}&month=${ym}`} title="Open attendance">
+                          <b>{p.name}</b>
+                        </Link>
                       </td>
                       <td className="right">{s.totalDays}</td>
                       <td className="right">{n(s.present)}</td>

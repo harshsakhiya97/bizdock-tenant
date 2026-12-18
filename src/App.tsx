@@ -1,3 +1,6 @@
+import { DrivePage } from '@/drive/DrivePage'
+import { EmailPage } from '@/mail/EmailPage'
+import { GoogleConnectPage } from '@/pages/GoogleConnect'
 import { BrowserRouter, Navigate, Route, Routes, useParams } from 'react-router'
 import { AuthProvider } from '@/auth/AuthProvider'
 import { TenantProvider } from '@/tenant/TenantProvider'
@@ -81,7 +84,18 @@ import { AttendancePage } from '@/attendance/AttendancePage'
 import { HrSettingsPage } from '@/hr/HrSettingsPage'
 import { HrStaffPage } from '@/hr/HrStaffPage'
 import { HolidaysPage } from '@/hr/HolidaysPage'
-import { OwnerOnly } from '@/hr/OwnerOnly'
+import { AttendanceReportPage } from '@/hr/AttendanceReportPage'
+import { SalarySlipPage } from '@/hr/SalarySlipPage'
+import { LetterPage } from '@/hr/LetterPage'
+import { TeamsPage } from '@/kra/TeamsPage'
+import { TeamMembersPage } from '@/kra/TeamMembersPage'
+import { PerformancePage } from '@/kra/PerformancePage'
+import { TeamsRolesPage } from '@/kra/TeamsRolesPage'
+import { KraSetupPage } from '@/kra/KraSetupPage'
+import { TasksPage } from '@/kra/TasksPage'
+import { ScorecardsPage } from '@/kra/ScorecardsPage'
+import { RequestsPage } from '@/kra/RequestsPage'
+import { TeamDashboardPage } from '@/kra/TeamDashboardPage'
 import { LeavesPage } from '@/hr/LeavesPage'
 import { SummaryPage } from '@/hr/SummaryPage'
 import { SalaryPage } from '@/hr/SalaryPage'
@@ -99,6 +113,7 @@ export default function App() {
             {/* widgets embedded on other sites (no login): <app>/embed/<code> */}
             <Route path="/embed/:code" element={<EmbedPage />} />
             <Route path="/zoom-connect" element={<ZoomConnectPage />} />
+            <Route path="/google-connect" element={<GoogleConnectPage />} />
             <Route path="/meta-connect" element={<MetaConnectPage />} />
             <Route path="/privacy-policy" element={<PrivacyPage />} />
             <Route path="/terms" element={<TermsPage />} />
@@ -108,6 +123,8 @@ export default function App() {
             <Route path="/join/:id" element={<ZoomJoinPage />} />
             <Route path="/:code" element={<ShortLinkPage />} />
             <Route element={<RequireAuth />}>
+              <Route path="/hr/salary/:id/slip" element={<RequirePermission module="hr" action="salary"><SalarySlipPage /></RequirePermission>} />
+              <Route path="/hr/letter/:memberId/:kind" element={<RequirePermission module="hr" action="staff"><LetterPage /></RequirePermission>} />
               <Route path="/tm-invoice/:id" element={<TmInvoicePage />} />
               <Route
                 path="/invoices/:id/print"
@@ -182,13 +199,25 @@ export default function App() {
                   }
                 />
                 <Route path="/meetings" element={<RequirePermission module="calendar"><MeetingsPage /></RequirePermission>} />
+                <Route path="/drive" element={<RequirePermission module="drive" supportFirst><DrivePage /></RequirePermission>} />
+                <Route path="/email/*" element={<RequirePermission module="email" supportFirst><EmailPage /></RequirePermission>} />
                 <Route path="/attendance" element={<RequirePermission area="attendance"><AttendancePage /></RequirePermission>} />
-                <Route path="/hr/holidays" element={<OwnerOnly><HolidaysPage /></OwnerOnly>} />
-                <Route path="/hr/leaves" element={<OwnerOnly><LeavesPage /></OwnerOnly>} />
-                <Route path="/hr/summary" element={<OwnerOnly><RequirePermission module="hr" action="summary"><SummaryPage /></RequirePermission></OwnerOnly>} />
-                <Route path="/hr/salary" element={<OwnerOnly><RequirePermission module="hr" action="salary"><SalaryPage /></RequirePermission></OwnerOnly>} />
-                <Route path="/hr/staff" element={<OwnerOnly><RequirePermission module="hr" action="staff"><HrStaffPage /></RequirePermission></OwnerOnly>} />
-                <Route path="/hr/settings" element={<OwnerOnly><RequirePermission module="hr" action="settings" orModule="attendance" orAction="edit"><HrSettingsPage /></RequirePermission></OwnerOnly>} />
+                <Route path="/hr/holidays" element={<RequirePermission module="hr" action="holidays_view"><HolidaysPage /></RequirePermission>} />
+                <Route path="/hr/leaves" element={<RequirePermission module="hr" action="leaves_view"><LeavesPage /></RequirePermission>} />
+                <Route path="/hr/summary" element={<RequirePermission module="hr" action="summary"><SummaryPage /></RequirePermission>} />
+                <Route path="/hr/attendance-report" element={<RequirePermission module="hr" action="attendance_report"><AttendanceReportPage /></RequirePermission>} />
+                <Route path="/hr/salary" element={<RequirePermission module="hr" action="salary"><SalaryPage /></RequirePermission>} />
+                <Route path="/hr/staff" element={<RequirePermission module="hr" action="staff"><HrStaffPage /></RequirePermission>} />
+                <Route path="/hr/settings" element={<RequirePermission module="hr" action="settings"><HrSettingsPage /></RequirePermission>} />
+                <Route path="/team-dashboard" element={<TeamDashboardPage />} />
+                <Route path="/tasks" element={<TasksPage />} />
+                <Route path="/requests" element={<RequestsPage />} />
+                <Route path="/scorecards" element={<ScorecardsPage />} />
+                <Route path="/kra-setup" element={<KraSetupPage />} />
+                <Route path="/teams" element={<TeamsPage />} />
+                <Route path="/teams-roles" element={<TeamsRolesPage />} />
+                <Route path="/team-members" element={<TeamMembersPage />} />
+                <Route path="/performance" element={<PerformancePage />} />
                 <Route
                   path="/funnels"
                   element={

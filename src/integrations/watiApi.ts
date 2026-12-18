@@ -1,23 +1,4 @@
-import { useEffect, useState } from 'react'
 import { db } from '@/lib/supabase'
-
-const VENDOR_LABEL: Record<string, string> = { wati: 'WATI', interakt: 'Interakt', dovesoft: 'Dovesoft', aisensy: 'AiSensy', meta: 'Meta' }
-/** the name of the workspace's WhatsApp provider (WATI, Interakt…), for the words on the WhatsApp pages */
-export function useWaProvider(tenantId: string) {
-  const [name, setName] = useState('your WhatsApp provider')
-  useEffect(() => {
-    void db()
-      .from('tenants')
-      .select('connections')
-      .eq('id', tenantId)
-      .maybeSingle()
-      .then(({ data }) => {
-        const v = (data?.connections as { whatsapp?: { provider?: string } } | null)?.whatsapp?.provider
-        if (v && VENDOR_LABEL[v]) setName(VENDOR_LABEL[v])
-      })
-  }, [tenantId])
-  return name
-}
 
 /** A template as WATI lists it (GET /api/v2/getMessageTemplates) */
 export type WatiTemplate = {
@@ -67,13 +48,15 @@ async function call<T>(body: Record<string, unknown>): Promise<T> {
   return data as T
 }
 
-export const listWatiTemplates = (tenantId: string) =>
-  call<{ templates: WatiTemplate[] }>({ tenant_id: tenantId, action: 'list' }).then((d) => d.templates ?? [])
+/** accountId: a WhatsApp account of System Connections (none = the default account) */
+export const listWatiTemplates = (tenantId: string, accountId?: string | null) =>
+  call<{ templates: WatiTemplate[] }>({ tenant_id: tenantId, account_id: accountId || null, action: 'list' }).then((d) => d.templates ?? [])
 
-export const createWatiTemplate = (tenantId: string, template: WatiTemplateInput) => call({ tenant_id: tenantId, action: 'create', template })
+export const createWatiTemplate = (tenantId: string, template: WatiTemplateInput, accountId?: string | null) =>
+  call({ tenant_id: tenantId, account_id: accountId || null, action: 'create', template })
 
-export const deleteWatiTemplate = (tenantId: string, t: WatiTemplate) =>
-  call({ tenant_id: tenantId, action: 'delete', waba_id: t.wabaId, name: t.elementName, language: t.language?.value })
+export const deleteWatiTemplate = (tenantId: string, t: WatiTemplate, accountId?: string | null) =>
+  call({ tenant_id: tenantId, account_id: accountId || null, action: 'delete', waba_id: t.wabaId, name: t.elementName, language: t.language?.value })
 
 /** a template header's sample file (image / video / document) put in our public storage; its link goes to WATI */
 export async function uploadWaMedia(tenantId: string, file: File) {

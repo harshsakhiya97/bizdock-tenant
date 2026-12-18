@@ -18,6 +18,7 @@ export function MultiSelect({
   className,
   style,
   ariaLabel,
+  noAll,
 }: {
   value: string[]
   onChange: (value: string[]) => void
@@ -30,6 +31,8 @@ export function MultiSelect({
   className?: string
   style?: CSSProperties
   ariaLabel?: string
+  /** a form field, not a filter: no "nothing ticked = all" row (the placeholder just says what to pick) */
+  noAll?: boolean
 }) {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
@@ -57,10 +60,12 @@ export function MultiSelect({
     const above = r.top - 8
     const up = below < 280 && above > below
     const room = Math.max(160, Math.min(360, up ? above : below))
-    const width = Math.max(r.width, 240)
+    // wide enough for the longest name (up to 460px and the screen), never narrower than the field
+    const longest = options.reduce((n, o) => Math.max(n, String(o.label ?? '').length), 0)
+    const width = Math.min(Math.max(r.width, 240, longest * 7.6 + 72), 460, window.innerWidth - 16)
     const left = Math.min(r.left, window.innerWidth - width - 8)
     setPos({ position: 'fixed', left: Math.max(8, left), width, ...(up ? { bottom: window.innerHeight - r.top + 4 } : { top: r.bottom + 4 }), maxHeight: room })
-  }, [close])
+  }, [close, options])
   useLayoutEffect(() => {
     if (!open) return setPos(null)
     place()
@@ -119,12 +124,12 @@ export function MultiSelect({
               </div>
             </div>
             <ul role="listbox" aria-multiselectable className="ss-list">
-              <li>
+              {!noAll && <li>
                 <button type="button" className={cn('multi-opt is-check', !value.length && 'is-on')} onClick={() => onChange([])}>
                   <span className="multi-box">{!value.length && <Check size={12} />}</span>
                   <span className="cell-clip">{placeholder}</span>
                 </button>
-              </li>
+              </li>}
               {shown.length === 0 ? (
                 <li className="ss-empty">No matches</li>
               ) : (

@@ -1,4 +1,4 @@
-import { Bot, ChartNoAxesColumn, Filter, GraduationCap, CreditCard, Sparkles, Megaphone, MessageCircle, PhoneCall, PhoneOutgoing, Plug, Video, type LucideIcon } from 'lucide-react'
+import { GraduationCap, Filter, Bot, ChartNoAxesColumn, CreditCard, HardDrive, Sparkles, Megaphone, MessageCircle, PhoneCall, PhoneOutgoing, Plug, Video, type LucideIcon } from 'lucide-react'
 
 /** the scopes a Zoom Server-to-Server app needs for BizDock (Add with keys) */
 export const ZOOM_KEYS_SCOPES: { label: string; items: string[] }[] = [
@@ -10,9 +10,10 @@ export const ZOOM_KEYS_SCOPES: { label: string; items: string[] }[] = [
     items: ['webinar:read:webinar:admin', 'webinar:write:webinar:admin', 'webinar:update:webinar:admin', 'webinar:delete:webinar:admin', 'webinar:write:registrant:admin', 'webinar:read:past_qa:admin'],
   },
   { label: 'Attendance', items: ['report:read:list_meeting_participants:admin', 'report:read:list_webinar_participants:admin'] },
-  { label: 'Q&A and polls', items: ['report:read:meeting_qa:admin', 'meeting:read:list_past_poll_results:admin', 'webinar:read:list_past_poll_results:admin'] },
+  { label: 'Q&A and polls', items: ['meeting:read:past_qa:admin', 'meeting:read:list_poll_results:admin', 'webinar:read:list_past_polls:admin'] },
   { label: 'Chat (cloud recording)', items: ['cloud_recording:read:list_recording_files:admin'] },
   { label: 'Past sessions and their recordings', items: ['meeting:read:list_past_instances:admin', 'cloud_recording:read:list_user_recordings:admin'] },
+  { label: 'Delete from Zoom after it’s in Drive (optional)', items: ['cloud_recording:delete:meeting_recording:admin'] },
 ]
 
 /** a prompt for Claude in Chrome that makes the Zoom Server-to-Server app (the person is logged in to Zoom as the owner / admin) */
@@ -105,14 +106,12 @@ export const claudeKeyPrompt = () => `In Chrome I'm logged in to the Anthropic C
 3. When the key is shown (it starts with sk-ant-), stop and tell me "Copy the API key now".
 4. Then open Settings → Billing and tell me (no secrets) the credit balance, so I know the key can be used.`
 
-/** TagMango: a prompt for Claude in Chrome that finds the dashboard address and where the API key comes from */
 export const tagmangoPrompt = () => `In Chrome I'm logged in to my TagMango creator dashboard. Help me connect TagMango to my CRM "BizDock". Never read out, copy or paste an API key into this chat — if one is on screen, stop and tell me to copy it myself. Don't change any setting, course or payment. If a screen doesn't match, stop and tell me what you see.
 
 1. Tell me the dashboard address from the address bar, without https:// (e.g. mydomain.tagmango.com or our own domain) — I'll paste it in BizDock.
 2. Look for an API / Developer / Integrations section (Settings → Integrations, or Account). If an "External API key" is there, stop and tell me "Copy the API key now".
 3. If there is none, tell me so: the external API key is on TagMango's Ultimate plan and comes from the TagMango account manager. Draft a short WhatsApp / email to them asking for the external API key for our account.`
 
-/** FlexiFunnels: a prompt for Claude in Chrome that pastes the two BizDock webhook URLs into the forms and products */
 export const flexiPrompt = () => `In Chrome I'm logged in to FlexiFunnels. Help me send my opt-ins and purchases to my CRM "BizDock" by webhook. I'll paste the two BizDock webhook URLs (Opt-ins and Purchases) below this message when you ask. Ask me before every Save click. Don't change anything else on the pages or products. If a screen doesn't match, stop and tell me what you see.
 
 1. Ask me for the Opt-ins URL and the Purchases URL.
@@ -120,7 +119,6 @@ export const flexiPrompt = () => `In Chrome I'm logged in to FlexiFunnels. Help 
 3. Purchases: open Products, list them and ask which ones to connect. For each: open the product → Set Rules → Webhook URL → paste the Purchases URL → Save (ask first).
 4. At the end tell me which forms and products now have the webhook, and which you skipped.`
 
-/** Facebook Ads with keys: a prompt for Claude in Chrome that finds the IDs and makes the system user token */
 export const facebookAdsPrompt = () => `In Chrome I'm logged in to Meta Business Suite (business.facebook.com) as the business's admin. Help me get the keys to connect our Facebook ad account to my CRM "BizDock". Never read out, copy or paste an access token into this chat — when it's on screen, stop and tell me to copy it myself. Ask me before any final Add / Generate / Save click. Don't change ads, budgets or billing. If a screen doesn't match, stop and tell me what you see.
 
 1. Settings → Business info: tell me the Business Manager ID.
@@ -129,20 +127,18 @@ export const facebookAdsPrompt = () => `In Chrome I'm logged in to Meta Business
 4. Settings → Users → System users: use a system user named "BizDock" (create it as Admin if there is none — ask first). Assign it the chosen ad account (View performance / Manage campaigns) and the Page (lead access).
 5. On that system user press Generate token, pick our app, tick ads_read, leads_retrieval and pages_read_engagement, set it to never expire. When the token is shown, stop and tell me "Copy the token now".`
 
-/** Callyzer: a prompt for Claude in Chrome that opens the API config */
 export const callyzerPrompt = () => `In Chrome I'm logged in to the Callyzer web dashboard (app.callyzer.co) as the admin. Help me connect Callyzer to my CRM "BizDock". Never read out, copy or paste the API key into this chat — when it's on screen, stop and tell me to copy it myself. Ask me before any Generate / Save click. Don't change anything else. If a screen doesn't match, stop and tell me what you see.
 
 1. Open Connectors → API & Webhook → API Config.
 2. If there is no API access key, generate one (ask me first). When it's shown, stop and tell me "Copy the API key now".
 3. Then tell me (no secrets) how many team members / devices are on the account and whether call recording sync is on.`
 
-/** Interakt: a prompt for Claude in Chrome that opens the secret key */
 export const interaktPrompt = () => `In Chrome I'm logged in to Interakt (app.interakt.ai) as an admin. Help me connect our WhatsApp to my CRM "BizDock". Never read out, copy or paste the secret key into this chat — when it's on screen, stop and tell me to copy it myself. Don't change any setting, template or campaign. If a screen doesn't match, stop and tell me what you see.
 
 1. Open Settings → Developer Setting. When the Secret Key is shown, stop and tell me "Copy the Secret Key now" (copy it exactly as shown).
 2. Tell me the WhatsApp business number connected to this account, and how many approved message templates there are.`
 
-export type ProviderId = 'flexifunnels' | 'tagmango' | 'whatsapp' | 'facebook_ads' | 'callyzer' | 'zoom' | 'voice_call' | 'perisclaw' | 'razorpay' | 'google_ads' | 'gemini' | 'hellorix' | 'claude'
+export type ProviderId = 'flexifunnels' | 'tagmango' |'whatsapp' | 'facebook_ads' | 'callyzer' | 'zoom' | 'voice_call' | 'perisclaw' | 'razorpay' | 'google_ads' | 'google_drive' | 'gemini' | 'hellorix' | 'claude'
 export type ProviderField = {
   key: string
   label: string
@@ -210,7 +206,9 @@ export const PROVIDERS: Provider[] = [
     color: '#25d366',
     description: 'WhatsApp Business API for sending messages from leads, clients and workflows.',
     usedFor: 'Lead & client messages, booking confirmations, workflow steps',
-    // set per WhatsApp provider below (the admin picks the provider)
+    // several WhatsApp numbers (WATI and / or Interakt), one the default; fields per provider below
+    multiple: true,
+    accountHint: 'e.g. Sales WhatsApp',
     fields: [],
   },
   {
@@ -221,12 +219,6 @@ export const PROVIDERS: Provider[] = [
     description: 'Your Meta (Facebook / Instagram) ad account, for ad spend, campaign results and lead forms.',
     usedFor: 'Ad spend & cost per lead on funnels, Facebook lead forms into leads',
     multiple: true,
-    guide: [
-      'Easiest: close this and press Continue with Facebook on the card. Use these keys only if that doesn’t suit.',
-      'business.facebook.com → Settings → Accounts → Ad accounts: copy the Ad account ID (act_…) and, from Business info, the Business Manager ID.',
-      'Settings → Users → System users: add (or pick) a system user, give it the ad account (and the Page for lead forms), then Generate token with ads_read and leads_retrieval. Copy the token.',
-      'Pages: copy the Facebook Page ID your lead ads run from (only for lead forms). Paste everything in the Keys tab and press Connect.',
-    ],
     fields: [
       { key: 'ad_account_id', label: 'Ad account ID', required: true, placeholder: 'act_1234567890', hint: 'Meta Business Suite → Settings → Ad accounts' },
       { key: 'business_id', label: 'Business Manager ID', placeholder: '1234567890' },
@@ -241,11 +233,6 @@ export const PROVIDERS: Provider[] = [
     color: '#2563eb',
     description: 'Call logs from your team’s phones, matched to leads by phone number.',
     usedFor: 'Call history on leads, caller reports',
-    guide: [
-      'Log in to the Callyzer web dashboard (app.callyzer.co) as the account’s admin.',
-      'Connectors → API & Webhook → API Config: copy the API access key (generate one if there is none).',
-      'Paste it in the Keys tab and press Connect. Calls from the team’s phones are checked every 5 minutes and matched to leads by phone number.',
-    ],
     fields: [
       { key: 'api_key', label: 'API access key', secret: true, required: true, hint: 'Callyzer → Connectors → API & Webhook → API Config' },
     ],
@@ -298,6 +285,16 @@ export const PROVIDERS: Provider[] = [
       { key: 'login_customer_id', label: 'Manager (MCC) ID', placeholder: '123-456-7890', hint: 'If the ad accounts sit under a manager account.' },
       { key: 'customer_ids', label: 'Customer IDs', placeholder: '123-456-7890, 234-567-8901', hint: 'The ad accounts to bring in. Empty: every account the login sees.' },
     ],
+  },
+  {
+    id: 'google_drive',
+    name: 'Google Drive',
+    icon: HardDrive,
+    color: '#188038',
+    description: 'Your Google Drives inside BizDock (the Drive page), and Zoom recordings saved into them. Connect as many as you use.',
+    usedFor: 'Drive page (files and folders), Zoom recordings (each Zoom account picks its Drive and folder)',
+    fields: [],
+    multiple: true,
   },
   {
     id: 'gemini',
@@ -381,10 +378,12 @@ export const PROVIDERS: Provider[] = [
       { key: 'account_id', label: 'Account ID', required: true, hint: 'The first value on your app’s App credentials page (step 3 above).' },
       { key: 'client_id', label: 'Client ID', required: true, hint: 'Just below the Account ID on the App credentials page.' },
       { key: 'client_secret', label: 'Client secret', secret: true, required: true, hint: 'Below the Client ID — click the copy icon next to it (or the eye to show it).' },
+      { key: 'webhook_secret', label: 'Webhook Secret Token', secret: true, hint: 'Only for Auto-import recordings: this app → Features → Event Subscriptions → Secret Token (copy it). Zoom signs every “recording ready” message with it.' },
       { key: 'host_email', label: 'Host (Zoom user email)', placeholder: 'host@yourcompany.com', hint: 'Meetings are created under this Zoom user. Empty = the app’s owner.' },
       { key: 'host_key', label: 'Host key', placeholder: '6-digit host key', hint: 'Zoom → Profile → Host key. Shown when someone joins, to claim host if Zoom opens them as a guest.' },
       { key: 'cloud_record', label: 'Cloud-record meetings', options: ['Yes', 'No'], hint: 'Needed to fetch the in-meeting chat afterwards.' },
       { key: 'is_default', label: 'Default account', options: ['No', 'Yes'], hint: 'Picked first for new meetings and workflow steps.' },
+      { key: 'drive_id', label: 'Save recordings in Google Drive', hint: 'Every file Zoom gives (videos, audio, each person’s audio, transcript, chat…), past and new, with Zoom’s file names, in <picked folder> / BizDock / Zoom / a folder per meeting (its title in BizDock · date, time). No folder picked = My Drive / BizDock / Zoom. Connect Google Drive first.' },
     ],
   },
   {
@@ -434,21 +433,31 @@ export const watiPrompt = (webhookUrl: string | null) => `In Chrome I'm logged i
 export const mask = (v: string) => (v ? `${'•'.repeat(8)}${v.slice(-4)}` : '')
 
 /** WhatsApp providers the admin can allow; each needs its own keys */
-export type WhatsAppVendor = 'wati' | 'interakt' | 'dovesoft' | 'aisensy' | 'meta'
+export type WhatsAppVendor = 'wati' | 'interakt' | 'hellorix' | 'dovesoft' | 'aisensy' | 'meta'
 export const WHATSAPP_VENDORS: Record<WhatsAppVendor, { label: string; fields: ProviderField[] }> = {
   wati: {
     label: 'WATI',
     fields: [
       { key: 'api_endpoint', label: 'API endpoint', required: true, placeholder: 'https://live-mt-server.wati.io/123456', hint: 'WATI → API Docs → API Endpoint' },
       { key: 'access_token', label: 'Access token', secret: true, required: true, hint: 'WATI → API Docs → Access Token (without “Bearer”)' },
-      { key: 'business_number', label: 'WhatsApp business number', required: true, placeholder: '+91 98765 43210' },
+      { key: 'business_number', label: 'WhatsApp business number', placeholder: '+91 98765 43210', hint: 'Read from WATI when connected; change it here if needed.' },
+      { key: 'is_default', label: 'Default account', options: ['No', 'Yes'], hint: 'Picked first in templates, chats, campaigns and workflow steps.' },
     ],
   },
   interakt: {
     label: 'Interakt',
     fields: [
       { key: 'api_key', label: 'Secret key', secret: true, required: true, hint: 'Interakt → Settings → Developer Setting → Secret Key (copy it as shown).' },
-      { key: 'business_number', label: 'WhatsApp business number', required: true, placeholder: '+91 98765 43210' },
+      { key: 'business_number', label: 'WhatsApp business number', placeholder: '+91 98765 43210', hint: 'Optional: shown in BizDock to tell your WhatsApp accounts apart.' },
+      { key: 'is_default', label: 'Default account', options: ['No', 'Yes'], hint: 'Picked first in templates, chats, campaigns and workflow steps.' },
+    ],
+  },
+  hellorix: {
+    label: 'HelloRix',
+    fields: [
+      { key: 'api_key', label: 'API key', secret: true, required: true, placeholder: 'hlx_live_…', hint: 'HelloRix → Settings → API keys. The key needs broadcasts.send and broadcasts.view.' },
+      { key: 'business_number', label: 'WhatsApp business number', placeholder: '+91 98765 43210', hint: 'Read from HelloRix when connected. Type a number only to send from that one (when HelloRix has several).' },
+      { key: 'is_default', label: 'Default account', options: ['No', 'Yes'], hint: 'Picked first in templates, chats, campaigns and workflow steps.' },
     ],
   },
   dovesoft: {

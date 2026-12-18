@@ -11,6 +11,9 @@ import { DevelopedBy } from '@/components/DevelopedBy'
 import { TenantLockup } from '@/components/Logo'
 import { LogoutDialog } from '@/components/LogoutDialog'
 import { APP_VERSION } from '@/config'
+import { isStaff, supportOrTicked } from '@/auth/staff'
+import { OverdueBadge } from '@/kra/OverdueBadge'
+import { SupportSwitch } from '@/auth/SupportSwitch'
 import { cn } from '@/lib/cn'
 import { AiInsights } from '@/ai/AiInsights'
 import { NotificationBell } from './NotificationBell'
@@ -39,7 +42,7 @@ export function AppLayout() {
 
 function Shell() {
   const { pathname } = useLocation()
-  const { profile, user, can, scope, level } = useAuth()
+  const { profile, user, can, scope, pageOn, membership, level } = useAuth()
   const tenant = useTenant()
   const term = useTerm()
   const [collapsed, setCollapsed] = useState(readCollapsed)
@@ -60,9 +63,11 @@ function Shell() {
   // onlyType: shown when that type of business is picked in the top bar, or when all businesses are shown
   const type = activeType(selected, sub)
   // a hidden page hides what's under it too ('/whatsapp' → '/whatsapp/chats')
-  const isHidden = (to: string) => hiddenPages.some((p) => to === p || to.startsWith(`${p}/`))
+  const isHidden = (to: string) => hiddenPages.some((p) => to === p || to.startsWith(`${p}/`)) || !pageOn(to)
   const shows = (i: NavItem) =>
     !isHidden(i.to) &&
+    (!i.staffOnly || isStaff(membership)) &&
+    (!i.supportFirst || (!!i.module && supportOrTicked(membership, i.module))) &&
     (!i.onlyType || !type || [i.onlyType].flat().includes(type)) &&
     (i.area ? scope(i.area) !== 'none' : true) &&
     (!i.module || can(i.module, i.action ?? 'view') || Boolean(i.or && can(i.or.module, i.or.action)))
@@ -155,7 +160,7 @@ function Shell() {
                       {groupOpen(to) && (
                         <div className="nav-subs">
                           {children.map((c) => (
-                            <NavLink key={c.to} to={c.to} className="nav-item nav-sub" title={c.label} onClick={() => setMobileOpen(false)}>
+                            <NavLink key={c.to} to={c.to} end={children.some((o) => o.to.startsWith(`${c.to}/`))} className="nav-item nav-sub" title={c.label} onClick={() => setMobileOpen(false)}>
                               <c.icon size={16} strokeWidth={1.9} />
                               <span className="nav-text">{term(c.label)}</span>
                             </NavLink>
@@ -167,6 +172,7 @@ function Shell() {
                     <NavLink key={to} to={to} className="nav-item" title={label} onClick={() => setMobileOpen(false)}>
                       <I size={17} strokeWidth={1.9} />
                       <span className="nav-text">{term(label)}</span>
+                      {to === '/tasks' && <OverdueBadge />}
                     </NavLink>
                   ),
                 )}
@@ -218,6 +224,7 @@ function Shell() {
               <small>{term(meta.crumb)}</small>
             </div>
             <div className="topbar-right">
+              <SupportSwitch />
               <BusinessSwitcher />
               <NotificationBell />
             </div>

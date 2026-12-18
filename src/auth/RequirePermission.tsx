@@ -1,3 +1,4 @@
+import { supportOrTicked } from './staff'
 import type { ReactNode } from 'react'
 import { Lock } from 'lucide-react'
 import { Empty } from '@/components/ui'
@@ -10,6 +11,7 @@ export function RequirePermission({
   action = 'view',
   orModule,
   orAction = 'view',
+  supportFirst,
   children,
 }: {
   module?: string
@@ -19,11 +21,13 @@ export function RequirePermission({
   /** also allowed with this permission */
   orModule?: string
   orAction?: string
+  /** only support, or someone with this module's View ticked (Drive, Email: the Owner too needs the tick) */
+  supportFirst?: boolean
   children: ReactNode
 }) {
-  const { can, scope } = useAuth()
+  const { can, scope, membership } = useAuth()
   const areaOk = !area || scope(area) !== 'none'
-  const permOk = !module || can(module, action) || Boolean(orModule && can(orModule, orAction))
+  const permOk = supportFirst ? !!module && supportOrTicked(membership, module) : !module || can(module, action) || Boolean(orModule && can(orModule, orAction))
   if (!areaOk || !permOk) {
     return (
       <div className="card">

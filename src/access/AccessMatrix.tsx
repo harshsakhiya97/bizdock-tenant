@@ -1,7 +1,7 @@
 import { Fragment, type ReactNode } from 'react'
-import { FULL_ACCESS, MODE_ROW, MODULE_PAGE, sectionsFor, SCOPES, getAction, getScope, setAction, setScope, type ActionRow, type ModuleDef, type Permissions, type Scope } from './catalog'
-import { Select } from '@/components/Field'
 import { useTenant } from '@/tenant/useTenant'
+import { FULL_ACCESS, MODE_ROW, MODULE_PAGE, SCOPES, sectionsFor, getAction, getScope, setAction, setScope, type ActionRow, type ModuleDef, type Permissions, type Scope } from './catalog'
+import { Select } from '@/components/Field'
 
 export type MatrixColumn = {
   id: string
@@ -20,12 +20,12 @@ export function AccessMatrix({
   columns: MatrixColumn[]
   onChange: (id: string, perms: Permissions) => void
 }) {
-  const span = columns.length + 1
-  // pages hidden for this workspace are left out, as in the side menu
   const tenant = useTenant()
+  const look = (tenant.extra_pages ?? []).includes('happy-menu') ? 'happy' : tenant.sidebar_style
+  // pages hidden for this workspace are left out, as in the side menu
   const hidden = tenant.hidden_pages ?? []
-  const look = (tenant.extra_pages ?? []).includes('happy-menu') ? 'happy' : null
   const shown = (m: ModuleDef) => !MODULE_PAGE[m.key] || !hidden.some((p) => MODULE_PAGE[m.key] === p || MODULE_PAGE[m.key].startsWith(`${p}/`))
+  const span = columns.length + 1
   return (
     <div className="table-wrap">
       <table className="table access-matrix">

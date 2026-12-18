@@ -34,23 +34,13 @@ export type OpenRule =
 
 export type ModuleDef = { key: string; label: string; open: OpenRule; extraScopes?: { area: string; label: string; hint: string }[]; actions: ActionRow[] }
 
-/** the side-menu page of a module, so a page hidden for the workspace (tenants.hidden_pages) is hidden here too */
-export const MODULE_PAGE: Record<string, string> = {
-  widgets: '/widgets',
-  activity_log: '/activity-log',
-  course_reports: '/course-reports',
-  collections: '/collections',
-  ledger: '/ledger',
-  bank_recon: '/bank-reconciliation',
-}
-
 /** Same sections, names and order as the side menu. */
 export const MODULE_SECTIONS: { title: string; modules: ModuleDef[] }[] = [
   {
     title: 'Workspace',
     modules: [
       { key: 'my_day', label: 'My Day', open: { kind: 'always', note: 'Everyone' }, actions: [] },
-      { key: 'dashboards', label: 'Dashboards', open: { kind: 'scope', area: 'dashboards', hint: 'Whose numbers their dashboards show' }, actions: [] },
+      { key: 'dashboards', label: 'Dashboards', open: { kind: 'scope', area: 'dashboards', hint: 'Whose numbers their dashboards show. Only the Owner, Tech Support and team leads see Dashboards; members open on My Day' }, actions: [] },
       {
         key: 'leads',
         label: 'Leads',
@@ -64,7 +54,15 @@ export const MODULE_SECTIONS: { title: string; modules: ModuleDef[] }[] = [
         ],
       },
       { key: 'customers', label: 'Customers', open: { kind: 'with', note: 'With Leads' }, actions: [] },
-      { key: 'course_reports', label: 'Course reports', open: { kind: 'with', note: 'With Leads' }, actions: [] },
+      {
+        key: 'courses',
+        label: 'Courses',
+        open: { kind: 'with', note: 'Courses (Services & Courses, synced with TagMango)' },
+        actions: [
+          { module: 'courses', action: 'add', label: 'Create services and courses', hint: 'On TagMango' },
+          { module: 'courses', action: 'edit', label: 'Edit services and courses', hint: 'Edit, clone, show / hide, publish and course content (on TagMango)' },
+        ],
+      },
       {
         key: 'follow_ups',
         label: 'Follow-ups',
@@ -94,6 +92,23 @@ export const MODULE_SECTIONS: { title: string; modules: ModuleDef[] }[] = [
       },
 
       { key: 'booking_list', label: 'Bookings', open: { kind: 'action', module: 'booking_list', action: 'view', hint: 'The list of bookings (add / edit / delete as in Studio Schedule)' }, actions: [] },
+      {
+        key: 'drive',
+        label: 'Drive',
+        open: { kind: 'action', module: 'drive', action: 'view', hint: 'The workspace’s Google Drive: browse, open and download. Only Tech Support sees it unless ticked here (the Owner too)' },
+        actions: [
+          { module: 'drive', action: 'add', label: 'Upload files and make folders' },
+          { module: 'drive', action: 'edit', label: 'Rename, star and restore' },
+          { module: 'drive', action: 'delete', label: 'Move to trash', hint: 'Into Google Drive’s Trash (restorable for 30 days)' },
+          { module: 'drive', action: 'personal', label: 'Connect their own Google Drive', hint: 'My Profile → My connections: private, only they see it (when BizDock has turned it on)' },
+        ],
+      },
+      {
+        key: 'email',
+        label: 'Email',
+        open: { kind: 'action', module: 'email', action: 'view', hint: 'Read, reply and send from the mailboxes in System Connections → Email. Only Tech Support sees it unless ticked here (the Owner too)' },
+        actions: [],
+      },
     ],
   },
   {
@@ -101,13 +116,23 @@ export const MODULE_SECTIONS: { title: string; modules: ModuleDef[] }[] = [
     modules: [
       { key: 'invoices', label: 'Invoices', open: { kind: 'with', note: 'With Studio Schedule' }, actions: [] },
       { key: 'invoice_payments', label: 'Payments', open: { kind: 'with', note: 'With Studio Schedule' }, actions: [] },
-      { key: 'course_invoices', label: 'Course invoices, payments & purchases', open: { kind: 'with', note: 'With Leads' }, actions: [] },
+      {
+        key: 'affiliates',
+        label: 'Affiliate links',
+        open: { kind: 'action', module: 'affiliates', action: 'view', hint: 'Links for a course and the purchases they brought' },
+        actions: [
+          { module: 'affiliates', action: 'add', label: 'Create links' },
+          { module: 'affiliates', action: 'edit', label: 'Edit links' },
+          { module: 'affiliates', action: 'delete', label: 'Delete links' },
+        ],
+      },
       {
         key: 'payments',
         label: 'Razorpay',
         open: { kind: 'action', module: 'payments', action: 'view', hint: 'Payments → Razorpay: the Razorpay payments' },
         actions: [{ module: 'payments', action: 'verify', label: 'Capture payments', hint: 'Capture an authorized Razorpay payment' }],
       },
+      { key: 'course_invoices', label: 'Course invoices, payments & purchases', open: { kind: 'with', note: 'With Leads' }, actions: [] },
       { key: 'collections', label: 'Collections & EMI', open: { kind: 'action', module: 'collections', action: 'view', hint: 'Payments → Collections & EMI: unpaid EMIs and balances, overdue by age, WhatsApp reminders' }, actions: [] },
       { key: 'ledger', label: 'Ledger', open: { kind: 'action', module: 'ledger', action: 'view', hint: 'Payments → Ledger: invoices and payments with a running balance, by client or billing company' }, actions: [] },
       { key: 'bank_recon', label: 'Bank reconciliation', open: { kind: 'action', module: 'bank_recon', action: 'view', hint: 'Payments → Bank reconciliation: match a bank statement with the payments recorded' }, actions: [] },
@@ -116,11 +141,28 @@ export const MODULE_SECTIONS: { title: string; modules: ModuleDef[] }[] = [
   {
     title: 'Reports',
     modules: [
+      { key: 'course_reports', label: 'Course reports', open: { kind: 'with', note: 'With Leads' }, actions: [] },
       {
         key: 'mgmt_reports',
         label: 'Management reports',
-        open: { kind: 'action', module: 'mgmt_reports', action: 'view', hint: 'Overview → Reports: Revenue Report, Coach Bootcamp, AshtLaxmi Challenge, Upgrades, Free → Paid, Happy Parenting VIP, Diamond Membership, Customer value, Course by course, Expired & Renewals, New vs Repeat, Leads → Students (CEO view)' },
+        open: { kind: 'action', module: 'mgmt_reports', action: 'view', hint: 'Reports: Sampann Sadhana (with 21 Days, Batches 1 to 19), Method, Academy, Inner Circle, Advanced courses, Other courses (with Vision Board, Magic of Gratitude, Dark Meditation, Aadhyaa Shakti and a report for any course), Expired & Renewals, New vs Repeat, Leads → Customers (CEO view)' },
         actions: [],
+      },
+      {
+        key: 'social_media',
+        label: 'Social Media Tracker',
+        open: { kind: 'action', module: 'social_media', action: 'view', hint: 'Followers, posts and views of every social account; connect new accounts' },
+        actions: [
+          { module: 'social_media', action: 'overview', label: 'Overview tab' },
+          { module: 'social_media', action: 'youtube', label: 'YouTube tab' },
+          { module: 'social_media', action: 'instagram', label: 'Instagram tab' },
+          { module: 'social_media', action: 'facebook', label: 'Facebook tab' },
+          { module: 'social_media', action: 'threads', label: 'Threads tab' },
+          { module: 'social_media', action: 'linkedin', label: 'LinkedIn tab' },
+          { module: 'social_media', action: 'telegram', label: 'Telegram tab' },
+          { module: 'social_media', action: 'whatsapp', label: 'WhatsApp Channel tab' },
+          { module: 'social_media', action: 'x', label: 'Twitter (X) tab' },
+        ],
       },
       { key: 'team_report', label: 'Team Report', open: { kind: 'action', module: 'team_report', action: 'view', hint: 'Reports → Team Report: each team member’s follow-ups over the dates picked' }, actions: [] },
       {
@@ -129,6 +171,28 @@ export const MODULE_SECTIONS: { title: string; modules: ModuleDef[] }[] = [
         open: { kind: 'action', module: 'funnel_report', action: 'view', hint: 'Reports → Funnel Report: a funnel’s Overview report (leads, ad spend, Funnel / Scorecard / Lead flow / List)' },
         actions: [],
       },
+    ],
+  },
+  {
+    title: 'HR & Payroll',
+    modules: [
+      {
+        key: 'hr_holidays',
+        label: 'Holidays',
+        open: { kind: 'action', module: 'hr', action: 'holidays_view', hint: 'The company’s holidays' },
+        actions: [{ module: 'hr', action: 'holidays', label: 'Manage holidays', hint: 'Add, edit and delete holidays' }],
+      },
+      {
+        key: 'hr_leaves',
+        label: 'Leave requests',
+        open: { kind: 'action', module: 'hr', action: 'leaves_view', hint: 'Their own leave requests' },
+        actions: [{ module: 'hr', action: 'leaves', label: 'Approve / reject leave', hint: 'Everyone’s leave requests' }],
+      },
+      { key: 'hr_summary', label: 'Monthly summary', open: { kind: 'action', module: 'hr', action: 'summary', hint: 'Each staff member’s working days, present, absent, late marks, leave' }, actions: [] },
+      { key: 'hr_att_report', label: 'Attendance report', open: { kind: 'action', module: 'hr', action: 'attendance_report', hint: 'Everyone’s discipline (late, breaks, score) and who is in today' }, actions: [] },
+      { key: 'hr_salary', label: 'Salary', open: { kind: 'action', module: 'hr', action: 'salary', hint: 'Work out, save, adjust, mark paid and print salary slips' }, actions: [] },
+      { key: 'hr_staff', label: 'Staff details', open: { kind: 'action', module: 'hr', action: 'staff', hint: 'Employee ID, basic salary, UAN / PF and bank details (view and edit)' }, actions: [] },
+      { key: 'hr_settings', label: 'HR settings', open: { kind: 'action', module: 'hr', action: 'settings', hint: 'Office timings, late marks, extra days, leaves, salary and the pay slip' }, actions: [] },
     ],
   },
   {
@@ -187,7 +251,7 @@ export const MODULE_SECTIONS: { title: string; modules: ModuleDef[] }[] = [
       {
         key: 'ai_calling',
         label: 'AI Calling',
-        open: { kind: 'action', module: 'ai_calling', action: 'view', hint: 'Individual call, Call from AI on a lead (HelloRix)' },
+        open: { kind: 'action', module: 'ai_calling', action: 'view', hint: 'Individual call, Call from AI on a lead' },
         extraScopes: [{ area: 'ai_calls', label: 'Call history', hint: 'Whose AI calls they see in Call history (Own: the calls they placed)' }],
         actions: [{ module: 'ai_calling', action: 'templates', label: 'Manage templates', hint: 'Make, edit and delete the call scripts (also Write with AI)' }],
       },
@@ -210,7 +274,6 @@ export const MODULE_SECTIONS: { title: string; modules: ModuleDef[] }[] = [
       },
     ],
   },
-
   {
     title: 'Admin',
     modules: [
@@ -242,6 +305,7 @@ export const MODULE_SECTIONS: { title: string; modules: ModuleDef[] }[] = [
         actions: [
           { module: 'team', action: 'add', label: 'Add team members' },
           { module: 'team', action: 'edit', label: 'Edit team members', hint: 'Role, businesses, reset password, deactivate' },
+          { module: 'team', action: 'delete', label: 'Delete team members', hint: 'Login off and out of their teams; their tasks and history stay' },
           { module: 'access', action: 'edit', label: 'Change roles & access', hint: 'Also opens Access Control on its own' },
         ],
       },
@@ -300,20 +364,45 @@ export const scopeTone: Record<Scope, string> = {
   none: 'badge-muted',
 }
 
+/** the side-menu page of a module, so a page hidden for the workspace (tenants.hidden_pages) is hidden here too */
+export const MODULE_PAGE: Record<string, string> = {
+  widgets: '/widgets',
+  activity_log: '/activity-log',
+  collections: '/collections',
+  ledger: '/ledger',
+  bank_recon: '/bank-reconciliation',
+  course_reports: '/course-reports',
+}
+
 /**
- * The modules grouped like a workspace's own side menu (so Access Control matches the menu).
- * happy (Parikshit Sir, extra_pages 'happy-menu'): the sections of layout/nav.ts menuLayouts.happy:all.
+ * The modules grouped like a workspace look's own side menu (so Access Control matches the menu).
+ * Manifest (Dr. Amiett Kumar): one business, no funnels / studio / Razorpay / Callyzer / expenses.
  */
 const LOOK_SECTIONS: Record<string, { title: string; modules: [key: string, label?: string][] }[]> = {
+  // happy (Parikshit Sir, extra_pages 'happy-menu'): the sections of layout/nav.ts menuLayouts 'happy:all'
   happy: [
-    { title: 'Overview', modules: [['dashboards', 'Dashboard'], ['my_day'], ['calendar', 'Calendar'], ['mgmt_reports', 'Reports (Revenue Report, Coach Bootcamp, AshtLaxmi Challenge, Upgrades, Free → Paid, Happy Parenting VIP, Diamond Membership, Customer value, Course by course, Expired & Renewals, New vs Repeat, Leads → Students)']] },
+    { title: 'Overview', modules: [['dashboards', 'Dashboard'], ['my_day'], ['calendar', 'Calendar'], ['mgmt_reports', 'Reports']] },
     { title: 'Students', modules: [['leads'], ['customers', 'Students'], ['follow_ups']] },
     { title: 'Billing', modules: [['course_invoices', 'Invoices, payments & purchases'], ['collections'], ['ledger'], ['bank_recon'], ['payments', 'Razorpay']] },
-    { title: 'Podcast Studio', modules: [['bookings'], ['booking_list'], ['invoices', 'Studio invoices'], ['invoice_payments', 'Studio payments']] },
+    { title: 'Podcast Studio · Personal Branding', modules: [['bookings', 'Studio Schedule'], ['booking_list', 'Bookings / Podcasts'], ['invoices', 'Studio & podcast invoices'], ['invoice_payments', 'Studio & podcast payments']] },
     { title: 'Reports', modules: [['course_reports'], ['team_report'], ['funnel_report']] },
-    { title: 'Team', modules: [['attendance']] },
+    { title: 'Utility', modules: [['drive'], ['email']] },
+    { title: 'Team', modules: [['access', 'Team Members (people, teams & access)'], ['attendance'], ['hr_holidays'], ['hr_leaves'], ['hr_summary'], ['hr_att_report'], ['hr_salary'], ['hr_staff'], ['hr_settings']] },
     { title: 'Growth', modules: [['funnels'], ['workflows'], ['whatsapp'], ['ai_calling'], ['call_logs']] },
-    { title: 'Settings', modules: [['businesses'], ['masters'], ['access'], ['integrations'], ['widgets'], ['activity_log']] },
+    { title: 'Settings', modules: [['businesses'], ['masters'], ['integrations'], ['widgets'], ['activity_log']] },
+    { title: 'On every page', modules: [['ai_insights']] },
+  ],
+  manifest: [
+    { title: 'Overview', modules: [['dashboards', 'Dashboard'], ['my_day'], ['calendar', 'Calendar'], ['mgmt_reports', 'Reports (Sampann Sadhana (with 21 Days, Batches 1 to 19), Method, Academy, Inner Circle, Advanced courses, Other courses (with Vision Board, Magic of Gratitude, Dark Meditation, Aadhyaa Shakti and a report for any course), Expired & Renewals, New vs Repeat, Leads → Customers)']] },
+    { title: 'Social Media Tracker', modules: [['social_media']] },
+    { title: 'Students', modules: [['leads', 'Leads'], ['customers', 'Students & Subscriptions, and Growth → Courses (Services & Courses)'], ['follow_ups']] },
+    { title: 'Billing', modules: [['invoices', 'Invoices & Purchases'], ['invoice_payments', 'Payments'], ['affiliates', 'Affiliate links'], ['payments', 'Razorpay']] },
+    { title: 'Utility', modules: [['drive'], ['email']] },
+    { title: 'Team', modules: [['access', 'Team Members (people, teams & access)'], ['team_report', 'Performance → Follow-ups'], ['attendance']] },
+    // Personal Branding (only Owner, Admin / HR and PR / Collaboration open it): podcasts, their invoices and payments
+    { title: 'Personal Branding', modules: [['bookings', 'Podcasts, invoices & payments'], ['booking_list', 'Podcasts list']] },
+    { title: 'Growth', modules: [['funnels'], ['workflows'], ['whatsapp'], ['ai_calling']] },
+    { title: 'Settings', modules: [['masters'], ['integrations']] },
     { title: 'On every page', modules: [['ai_insights']] },
   ],
 }
@@ -324,11 +413,9 @@ export function sectionsFor(look?: string | null) {
   const all = MODULE_SECTIONS.flatMap((s) => s.modules)
   return layout.map((s) => ({
     title: s.title,
-    modules: s.modules
-      .map(([key, label]) => {
-        const m = all.find((x) => x.key === key)
-        return m ? { ...m, label: label ?? m.label } : null
-      })
-      .filter((m): m is ModuleDef => !!m),
+    modules: s.modules.map(([key, label]) => {
+      const m = all.find((x) => x.key === key)
+      return m ? { ...m, label: label ?? m.label } : null
+    }).filter((m): m is ModuleDef => !!m),
   }))
 }

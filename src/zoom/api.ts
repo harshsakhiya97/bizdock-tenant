@@ -128,6 +128,8 @@ export function connectZoom(tenantId: string, integrationId?: string | null) {
           if (res?.retry) state = res.retry
           else if (res && typeof res.ok === 'boolean') end({ ok: res.ok, message: String(res.message ?? '') })
           else if (Date.now() - startedAt > 15 * 60_000) end({ ok: false, message: 'This took too long: try again.' })
+          // the Zoom window was closed without finishing: back to the card (as Google and Facebook do)
+          else if (win.closed && Date.now() - startedAt > 3000) end({ ok: false, message: 'Cancelled.' })
         }, 2000)
       })
       .catch((e: Error) => {

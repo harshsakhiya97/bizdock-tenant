@@ -14,6 +14,8 @@ export type IntegrationRow = {
   connected_by: string | null
   connected_at: string
   updated_at: string
+  /** a business connection limited to these team members (empty = everyone with access to its page) */
+  access_members?: string[] | null
 }
 
 export async function listIntegrations(tenantId: string): Promise<IntegrationRow[]> {
@@ -37,7 +39,7 @@ export async function saveIntegration(
     ? await db().from('integrations').update(row).eq('id', existing.id).select('id').maybeSingle()
     : await db().from('integrations').insert({ ...row, tenant_id: tenantId, provider, connected_by: memberId ?? null }).select('id').single()
   if (!error) return (data?.id as string | undefined) ?? existing?.id ?? null
-  throw new Error(error.message.includes('integrations_fb_account') ? 'This ad account is already connected.' : error.message.includes('integrations_zoom_name') ? 'A Zoom account with this name already exists.' : error.message.includes('integrations_razorpay_name') ? 'A Razorpay account with this name already exists.' : error.message)
+  throw new Error(error.message.includes('integrations_fb_account') ? 'This ad account is already connected.' : error.message.includes('integrations_zoom_name') ? 'A Zoom account with this name already exists.' : error.message.includes('integrations_razorpay_name') ? 'A Razorpay account with this name already exists.' : error.message.includes('integrations_whatsapp_name') ? 'A WhatsApp account with this name already exists.' : error.message.includes('integrations_account_name') ? 'An account with this name already exists.' : error.message)
 }
 
 export async function setIntegrationEnabled(id: string, on: boolean) {
@@ -45,7 +47,21 @@ export async function setIntegrationEnabled(id: string, on: boolean) {
   if (error) throw new Error(error.message)
 }
 
-export async function disconnectIntegration(id: string) {
+/** a Zoom account's meetings and webinars: they stay when the account is removed, without their Zoom account */
+export async function zoomAccountUsage(id: string) {
+  const [m, w] = await Promise.all([
+    db().from('meetings').select('id', { count: 'exact', head: true }).eq('zoom_account_id', id),
+    db().from('webinars').select('id', { count: 'exact', head: true }).eq('zoom_account_id', id),
+  ])
+  return { meetings: m.count ?? 0, webinars: w.count ?? 0 }
+}
+
+export async function disconnectIntegration(id: string, provider?: ProviderId) {
+  // a Zoom account's meetings watched for attendance stop being watched (they'd block the remove); the meetings stay
+  if (provider === 'zoom') {
+    const { error: wErr } = await db().from('zoom_watched_meetings').delete().eq('integration_id', id)
+    if (wErr) throw new Error(wErr.message)
+  }
   const { error } = await db().from('integrations').delete().eq('id', id)
   if (error) throw new Error(error.message)
 }
@@ -58,4 +74,10 @@ export async function setZoomDefault(zoomRows: IntegrationRow[], id: string) {
     const { error } = await db().from('integrations').update({ config: { ...r.config, is_default: want } }).eq('id', r.id)
     if (error) throw new Error(error.message)
   }
+}
+
+/** a business connection (e.g. a shared Drive) limited to some team members; none = everyone with access */
+export async function setConnectionMembers(id: string, members: string[]) {
+  const { error } = await db().from('integrations').update({ access_members: members.length ? members : null }).eq('id', id)
+  if (error) throw new Error(error.message)
 }

@@ -120,7 +120,7 @@ export async function archiveWebinar(w: Pick<WebinarRow, 'id' | 'funnel_id'>) {
 }
 
 /** a WhatsApp to a date's registrants (rescheduled / cancelled): an approved template and its variables */
-export type DateNotice = { template: string; template_body: string; params: Record<string, string> }
+export type DateNotice = { template: string; template_body: string; params: Record<string, string>; account_id?: string | null }
 
 /**
  * "Delete" only this date: called off (and removed from Zoom), not made again; the webinar's next date follows.

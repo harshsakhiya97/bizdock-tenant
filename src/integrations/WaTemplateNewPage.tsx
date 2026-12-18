@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from 'react'
-import { Link, useLocation, useNavigate } from 'react-router'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
+import { pickWaAccount, useWaAccounts, WaAccountSelect } from '@/whatsapp/accounts'
 import { ArrowLeft, Bold, Italic, Loader2, Plus, Strikethrough, Trash2, Upload } from 'lucide-react'
 import { Hint, Label, Select, TextInput } from '@/components/Field'
 import { cn } from '@/lib/cn'
@@ -73,6 +74,11 @@ export function WaTemplateNewPage() {
   const tenant = useTenant()
   const navigate = useNavigate()
   const from = (useLocation().state as { from?: WatiTemplate } | null)?.from
+  // the WhatsApp account it's made in (?account=…; none = the default account)
+  const [sp, setSp] = useSearchParams()
+  const accounts = useWaAccounts()
+  const accountId = pickWaAccount(accounts, sp.get('account'))?.id ?? null
+  const backTo = `/whatsapp/templates${accountId ? `?account=${accountId}` : ''}`
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const copy = useMemo(() => fromTemplate(from), [])
   const bodyRef = useRef<HTMLTextAreaElement>(null)
@@ -196,17 +202,17 @@ export function WaTemplateNewPage() {
     }
     setBusy(true)
     try {
-      await createWatiTemplate(tenant.id, template)
-      navigate('/whatsapp/templates', { replace: true })
+      await createWatiTemplate(tenant.id, template, accountId)
+      navigate(backTo, { replace: true })
     } catch (e) {
       // the connection dropped before WATI's answer came back (it can take a while with a video):
       // the template may well be saved, so look for it before calling it a failure
       const lost = /failed to (send a request|fetch)|load failed|networkerror|network request failed/i.test(`${(e as Error).name} ${(e as Error).message}`)
       if (lost) {
-        const saved = await listWatiTemplates(tenant.id)
+        const saved = await listWatiTemplates(tenant.id, accountId)
           .then((all) => all.some((t) => t.elementName === element && (t.language?.value ?? language) === language))
           .catch(() => false)
-        if (saved) return navigate('/whatsapp/templates', { replace: true })
+        if (saved) return navigate(backTo, { replace: true })
         setError('The connection dropped before WATI answered. Check Your templates in WATI (or reload this list) before submitting again, so it isn’t saved twice.')
       } else setError((e as Error).message)
       setBusy(false)
@@ -215,7 +221,7 @@ export function WaTemplateNewPage() {
 
   return (
     <>
-      <Link to="/whatsapp/templates" className="back-link">
+      <Link to={backTo} className="back-link">
         <ArrowLeft size={15} /> WhatsApp templates
       </Link>
       <div className="row-between page-top">
@@ -233,6 +239,9 @@ export function WaTemplateNewPage() {
 
       <div className="tpl-editor">
         <div className="card card-pad stack" style={{ gap: 22 }}>
+          {accounts && accounts.length > 1 && (
+            <WaAccountSelect id="tpl-account" label="Make it in WhatsApp account" value={accountId} onChange={(v) => setSp(v ? { account: v } : {}, { replace: true, state: from ? { from } : undefined })} />
+          )}
           <div className="form-grid tpl-top-grid">
             <div>
               <Label htmlFor="t-name" required>

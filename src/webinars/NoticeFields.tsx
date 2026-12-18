@@ -6,16 +6,17 @@ import { NEXT_WEBINAR_VARS, WEBINAR_VARS } from '@/workflows/steps'
 import { DateVarsContext, StepOrderContext } from '@/workflows/varGroups'
 import { findTemplate, pickTemplate, TemplateParams, templateOptions, templateVars, useWatiTemplates, watiVars } from '@/workflows/WhatsAppFields'
 import type { DateNotice } from './api'
+import { pickWaAccount, useWaAccounts, WaAccountSelect } from '@/whatsapp/accounts'
 
 /** the picked template, as a workflow step keeps it */
-export type NoticeDraft = { template: string; template_language: string; template_body: string; template_vars: string[]; params: Record<string, string> }
+export type NoticeDraft = { template: string; template_language: string; template_body: string; template_vars: string[]; params: Record<string, string>; account_id?: string }
 export const EMPTY_NOTICE: NoticeDraft = { template: '', template_language: '', template_body: '', template_vars: [], params: {} }
 
 /** what goes to the database, or what's missing */
 export function noticeOf(d: NoticeDraft): DateNotice | string {
   if (!d.template) return 'Pick the message’s template.'
   if (Object.values(d.params).some((v) => !String(v ?? '').trim())) return 'Fill every variable of the message’s template.'
-  return { template: d.template, template_body: d.template_body, params: d.params }
+  return { template: d.template, template_body: d.template_body, params: d.params, account_id: d.account_id || null }
 }
 
 /**
@@ -23,7 +24,8 @@ export function noticeOf(d: NoticeDraft): DateNotice | string {
  * (rescheduled: the date's new values; cancelled: the cancelled date's, plus "Next webinar" — the date they move to).
  */
 export function NoticeFields({ value, onChange, kind }: { value: NoticeDraft; onChange: (d: NoticeDraft) => void; kind: 'reschedule' | 'cancel' }) {
-  const { list, error, loading, reload } = useWatiTemplates()
+  const account = pickWaAccount(useWaAccounts(), value.account_id)
+  const { list, error, loading, reload } = useWatiTemplates(account?.id ?? null)
   const picked = findTemplate(list, value)
   const vars = value.template ? templateVars(value, picked) : []
   // the cancelled date's joining links aren't of use any more
@@ -34,6 +36,7 @@ export function NoticeFields({ value, onChange, kind }: { value: NoticeDraft; on
     <StepOrderContext.Provider value={order}>
       <DateVarsContext.Provider value={['webinar_start', 'webinar_end', 'next_webinar_start', 'next_webinar_end']}>
         <div className="stack" style={{ gap: 12 }}>
+          <WaAccountSelect id="wn-account" value={account?.id ?? null} onChange={(v) => v !== account?.id && onChange({ ...EMPTY_NOTICE, account_id: v })} />
           <div>
             <div className="row-between">
               <Label htmlFor="wn-template" required>
@@ -51,9 +54,9 @@ export function NoticeFields({ value, onChange, kind }: { value: NoticeDraft; on
                 value={picked ? `${picked.elementName}|${picked.language?.value ?? ''}` : value.template ? '__missing' : ''}
                 onChange={(v) => {
                   if (v === '__missing') return
-                  if (!v) return onChange(EMPTY_NOTICE)
+                  if (!v) return onChange({ ...EMPTY_NOTICE, account_id: value.account_id })
                   const t = pickTemplate(list, v, value.params, [])
-                  if (t) onChange({ template: t.template, template_language: t.template_language, template_body: t.template_body, template_vars: t.template_vars, params: t.params })
+                  if (t) onChange({ account_id: value.account_id, template: t.template, template_language: t.template_language, template_body: t.template_body, template_vars: t.template_vars, params: t.params })
                 }}
                 disabled={!list}
                 placeholder={list ? '— Pick a template —' : 'Loading templates…'}

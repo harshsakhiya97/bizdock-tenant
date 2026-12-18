@@ -15,6 +15,8 @@ export type WaLog = {
   sent_at: string
   delivered_at: string | null
   read_at: string | null
+  /** the WhatsApp account it went from / came to */
+  account_id?: string | null
   leads?: { first_name: string; last_name: string | null } | null
   workflows?: { name: string } | null
   wa_campaigns?: { name: string } | null
@@ -32,7 +34,7 @@ export const STATUS_META: Record<WaLogStatus, { label: string; cls: string }> = 
 export async function listWaLogs(tenantId: string, from: string, to: string): Promise<WaLog[]> {
   let q = db()
     .from('whatsapp_logs')
-    .select('id, direction, phone, lead_id, template, body, source, workflow_id, status, error, sent_at, delivered_at, read_at, leads(first_name, last_name), workflows(name), wa_campaigns(name)')
+    .select('id, direction, phone, lead_id, template, body, source, workflow_id, status, error, sent_at, delivered_at, read_at, account_id, leads(first_name, last_name), workflows(name), wa_campaigns(name)')
     .eq('tenant_id', tenantId)
   if (from) q = q.gte('sent_at', `${from}T00:00:00+05:30`)
   if (to) q = q.lte('sent_at', `${to}T23:59:59+05:30`)
@@ -42,20 +44,29 @@ export async function listWaLogs(tenantId: string, from: string, to: string): Pr
 }
 
 /** Individual chat list: one row per number (newest message first), a page at a time, searched on the server */
-export type WaChat = { phone: string; name: string; last: WaLog; replies: number }
+export type WaChat = { phone: string; account_id?: string | null; name: string; last: WaLog; replies: number; last_in?: string | null }
+/** the chats with the All / Live counts; live = the person wrote in the last 24 hours (free replies allowed) */
+export async function listWaChatsLive(tenantId: string, from: string, to: string, q: string, offset: number, limit: number, live: boolean, account: string | null = null): Promise<{ rows: WaChat[]; all: number; live: number }> {
+  const { data, error } = await db().rpc('wa_chats', { p_tenant: tenantId, p_from: from || null, p_to: to || null, p_q: q || null, p_offset: offset, p_limit: limit, p_live: live, p_account: account })
+  if (error) throw error
+  const d = (data ?? {}) as { rows?: WaChat[]; all?: number; live?: number }
+  return { rows: d.rows ?? [], all: Number(d.all ?? 0), live: Number(d.live ?? 0) }
+}
 export async function listWaChats(tenantId: string, from: string, to: string, q: string, offset: number, limit: number): Promise<WaChat[]> {
   const { data, error } = await db().rpc('wa_chat_list', { p_tenant: tenantId, p_from: from || null, p_to: to || null, p_q: q || null, p_offset: offset, p_limit: limit })
   if (error) throw error
   return (data ?? []) as WaChat[]
 }
 
-/** one number's whole conversation, oldest first */
-export async function listChat(tenantId: string, phone: string | string[]): Promise<WaLog[]> {
-  const { data, error } = await db()
+/** one number's whole conversation, oldest first (account: only with that WhatsApp account) */
+export async function listChat(tenantId: string, phone: string | string[], account: string | null = null): Promise<WaLog[]> {
+  let q = db()
     .from('whatsapp_logs')
-    .select('id, direction, phone, lead_id, template, body, source, workflow_id, status, error, sent_at, delivered_at, read_at, leads(first_name, last_name), workflows(name)')
+    .select('id, direction, phone, lead_id, template, body, source, workflow_id, status, error, sent_at, delivered_at, read_at, account_id, leads(first_name, last_name), workflows(name)')
     .eq('tenant_id', tenantId)
     .in('phone', Array.isArray(phone) ? phone : [phone])
+  if (account) q = q.eq('account_id', account)
+  const { data, error } = await q
     .order('sent_at')
     .limit(1000)
   if (error) throw error
@@ -70,11 +81,33 @@ export async function waHook(tenantId: string): Promise<{ key: string; last_even
   if (error) throw error
   return made as { key: string; last_event_at: string | null }
 }
-export const waHookUrl = (key: string) => `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/wati-webhook?key=${key}`
+/** a WhatsApp account's webhook (its first, older URL if it has one) */
+export async function waAccountHook(accountId: string): Promise<{ key: string; last_event_at: string | null }> {
+  const { data, error } = await db().rpc('wa_account_hook', { p_account: accountId })
+  if (error) throw new Error(error.message)
+  return data as { key: string; last_event_at: string | null }
+}
+/** the account's webhook on the client's own site (<site>/webhook/?key=…, same as every client: passed on to BizDock's
+ * wati-webhook by api/wa-webhook.php); on a local copy, the live site's address (deploy.config SITE_URL) */
+export function waHookUrl(key: string) {
+  const local = /^(localhost|127\.|0\.0\.0\.0)/.test(window.location.hostname)
+  const site = local && __SITE_URL__ ? __SITE_URL__ : `${window.location.origin}${import.meta.env.BASE_URL}`
+  return `${site.replace(/\/?$/, '/')}webhook/?key=${key}`
+}
 
 /** a template to one number (kept in the logs) */
-export async function sendWaTemplate(tenantId: string, p: { phone: string; template: string; params: Record<string, string>; body: string; lead_id: string | null }) {
+export async function sendWaTemplate(tenantId: string, p: { phone: string; template: string; params: Record<string, string>; body: string; lead_id: string | null; account_id?: string | null }) {
   const { error } = await db().functions.invoke('whatsapp-templates', { body: { tenant_id: tenantId, action: 'send', ...p } })
+  if (error) {
+    const ctx = (error as { context?: Response }).context
+    const body = ctx ? await ctx.json().catch(() => null) : null
+    throw new Error(body?.error ?? error.message)
+  }
+}
+
+/** a free text reply (only within 24 hours of the person's last message; the server checks it too) */
+export async function sendWaText(tenantId: string, p: { phone: string; text: string; lead_id: string | null; account_id?: string | null }) {
+  const { error } = await db().functions.invoke('whatsapp-templates', { body: { tenant_id: tenantId, action: 'text', ...p } })
   if (error) {
     const ctx = (error as { context?: Response }).context
     const body = ctx ? await ctx.json().catch(() => null) : null

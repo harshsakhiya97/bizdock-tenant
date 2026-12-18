@@ -5,7 +5,7 @@ const esc = (s: string | null | undefined) => String(s ?? '').replace(/[&<>"']/g
 const amt = (n: number) => `₹${Math.round(n).toLocaleString('en-IN')} /-`
 const num = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1))
 
-/** the pay slip (same layout as the Pride slip) in a new window, ready to print / save as PDF */
+/** the pay slip (same layout as BizDock's standard slip) in a new window, ready to print / save as PDF */
 export function printSlip(s: Salary, name: string, staff: HrStaff | null, hr: HrSettings) {
   const ym = s.month.slice(0, 7)
   const earnings = s.basic + s.other_allowances + s.extra_amt + s.incentives

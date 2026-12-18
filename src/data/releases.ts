@@ -13,6 +13,29 @@ export type Release = {
 // Newest first. The first entry is shown as "Current".
 export const releases: Release[] = [
   {
+    version: '0.60',
+    date: '2026-12-18',
+    title: 'Team, HR, Access Control, Drive, Email, every connection with several accounts, Personal Branding',
+    new: [
+      'Team (as in Manifest Anything): Team Members as an organisation chart (team leads and their members), Teams & Roles with KRAs, Tasks, Requests, Performance, Scorecards and the Team Dashboard.',
+      'HR & Payroll per page by access: Holidays, Leaves, Monthly summary, Attendance report, Salary (pay slips), Staff details, HR settings, and HR letters.',
+      'Owner login for Parikshit Sir added (Team Members); default password for new logins set.',
+      'Utility menu: Drive (Google Drive, connected with BizDock’s Google app) and Email (Gmail, Microsoft or any other mailbox).',
+      'System Connections: Add account on every card (TagMango, Callyzer, Gemini, Claude, AI Calling, FlexiFunnels, Google Ads…), each account with its own name; View accounts lists them.',
+      'WhatsApp: pick WATI, Interakt or HelloRix and connect several numbers; the account is chosen in templates, chats, campaigns, workflow steps and webinar messages.',
+      'Google Ads: Connect Google Ads (sign in through BizDock) as well as Add with keys.',
+      'Lead → Research tab: the lead’s public business profile (website and Google), researched in the background.',
+      'New business: Personal Branding (paid podcast): leads, follow-ups, meetings, Studio Schedule, podcasts (bookings), invoices and payments.',
+      'Support: Switch user in the top bar.',
+    ],
+    improved: [
+      'Access Control grouped exactly like the side menu, with Collections & EMI, Ledger, Bank reconciliation, Course invoices, Course reports and Activity Log; pages hidden for the workspace are left out.',
+      'System Connections: every sign-in window (Google, Zoom, Facebook) shows the same waiting line with Cancel; closing the Zoom window brings the card back.',
+      'Team Members: no Teams button in the top bar.',
+    ],
+    removed: ['System Connections: the on / off checkbox on TagMango.'],
+  },
+  {
     version: '0.59',
     date: '2026-12-16',
     title: 'Dashboard: Classic or New CEO view',

@@ -31,6 +31,8 @@ export type Campaign = {
   finished_at: string | null
   created_by: string | null
   created_at: string
+  /** the WhatsApp account it went from */
+  account_id: string | null
 }
 
 export type CampaignStats = {
@@ -74,7 +76,7 @@ export type NewRecipient = { phone: string; name: string; lead_id: string | null
 export async function listCampaigns(tenantId: string): Promise<Campaign[]> {
   const { data, error } = await db()
     .from('wa_campaigns')
-    .select('id, name, template, template_language, template_body, audience, total, status, scheduled_at, started_at, finished_at, created_by, created_at')
+    .select('id, name, template, template_language, template_body, audience, total, status, scheduled_at, started_at, finished_at, created_by, created_at, account_id')
     .eq('tenant_id', tenantId)
     .order('scheduled_at', { ascending: false })
     .limit(1000)
@@ -91,15 +93,22 @@ export async function campaignStats(tenantId: string, ids: string[]): Promise<Ma
   return out
 }
 
+/** everyone in a campaign: read 1000 at a time (the server sends at most 1000 rows per request) */
 export async function campaignPeople(tenantId: string, id: string): Promise<CampaignPerson[]> {
-  const { data, error } = await db().rpc('wa_campaign_people', { p_tenant: tenantId, p_ids: [id] })
-  if (error) throw error
-  return (data ?? []) as CampaignPerson[]
+  const out: CampaignPerson[] = []
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await db().rpc('wa_campaign_people', { p_tenant: tenantId, p_ids: [id] }).order('id').range(from, from + 999)
+    if (error) throw error
+    const rows = (data ?? []) as CampaignPerson[]
+    out.push(...rows)
+    if (rows.length < 1000) break
+  }
+  return out
 }
 
 export async function createCampaign(
   tenantId: string,
-  c: { name: string; template: string; template_language: string; template_body: string; audience: Campaign['audience']; scheduled_at: string | null },
+  c: { name: string; template: string; template_language: string; template_body: string; audience: Campaign['audience']; scheduled_at: string | null; account_id?: string | null },
   recipients: NewRecipient[],
 ): Promise<string> {
   const { data, error } = await db().rpc('wa_campaign_create', { p_tenant: tenantId, p_campaign: c, p_recipients: recipients })
