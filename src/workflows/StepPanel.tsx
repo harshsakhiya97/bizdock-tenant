@@ -1,4 +1,5 @@
-import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
+import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { db } from '@/lib/supabase'
 import { RefreshCw } from 'lucide-react'
 import { cn } from '@/lib/cn'
 import { ArrowUp, Braces, ExternalLink, Eye, EyeOff, GripVertical, Plus, Save, Trash2, X } from 'lucide-react'
@@ -1660,6 +1661,8 @@ function TriggerFields({
         </>
       )}
 
+      {t.event === 'existing_leads' && <PickedLeadsStart workflowId={ctx.selfId} count={t.lead_ids?.length ?? 0} disabled={disabled} />}
+
       {t.event === 'lead_added' && (
         <>
           {funnelSelect(true)}
@@ -1777,5 +1780,47 @@ function TriggerFields({
         </>
       )}
     </>
+  )
+}
+
+/** "Selected leads" trigger: how many, how many already had it, and Start (once per lead) */
+function PickedLeadsStart({ workflowId, count, disabled }: { workflowId?: string; count: number; disabled?: boolean }) {
+  const [n, setN] = useState<{ total: number; started: number } | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState<{ ok?: string; error?: string }>({})
+  const load = useCallback(async () => {
+    if (!workflowId) return
+    const { data } = await db().rpc('workflow_existing_count', { p_workflow: workflowId, p_audience: 'picked', p_course: null })
+    setN((data as { total: number; started: number }) ?? null)
+  }, [workflowId])
+  useEffect(() => {
+    void load()
+  }, [load, count])
+  async function start() {
+    if (!workflowId) return
+    setBusy(true)
+    setMsg({})
+    const { data, error } = await db().rpc('workflow_start_existing', { p_workflow: workflowId })
+    setBusy(false)
+    if (error) return setMsg({ error: error.message })
+    const c = Number(data) || 0
+    setMsg({ ok: c ? `Started for ${c.toLocaleString('en-IN')} lead${c === 1 ? '' : 's'}. Follow it under Runs.` : 'All these leads have had it already.' })
+    void load()
+  }
+  const total = n?.total ?? count
+  const left = n ? Math.max(0, n.total - n.started) : count
+  return (
+    <div className="stack" style={{ gap: 8 }}>
+      <Hint>
+        {total.toLocaleString('en-IN')} selected lead{total === 1 ? '' : 's'}
+        {n?.started ? ` · ${n.started.toLocaleString('en-IN')} already had it` : ''}. To change who gets it, tick the leads on the Leads page and use Create workflow again.
+      </Hint>
+      <button type="button" className="btn btn-primary btn-sm" onClick={() => void start()} disabled={disabled || busy || !workflowId || left === 0}>
+        {busy ? 'Starting…' : `Start for ${left.toLocaleString('en-IN')} lead${left === 1 ? '' : 's'}`}
+      </button>
+      <Hint>Add the steps, Save and turn the workflow On first. Each lead gets it once.</Hint>
+      {msg.ok && <p className="small tone-success">{msg.ok}</p>}
+      {msg.error && <p className="err-text">{msg.error}</p>}
+    </div>
   )
 }

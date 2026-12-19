@@ -51,7 +51,9 @@ const localNow = () => {
 type LeadFilter = { biz: string; funnel: string; stage: string; temp: string; source: string; owner: string; from: string; to: string }
 
 /** WhatsApp → Campaign → Send new campaign: 1 who it goes to, 2 the template, its variables and when. */
-export function NewCampaignDrawer({ onClose, onDone }: { onClose: () => void; onDone: (msg: string) => void }) {
+/** leadIds: send to just these leads (ticked on the Leads page): the audience step shows only them */
+export function NewCampaignDrawer({ onClose, onDone, leadIds }: { onClose: () => void; onDone: (msg: string) => void; leadIds?: string[] }) {
+  const pickedLeads = useMemo(() => (leadIds?.length ? new Set(leadIds) : null), [leadIds])
   const tenant = useTenant()
   const { businesses } = useAuth()
   const { selected, sub } = useBusiness()
@@ -124,6 +126,7 @@ export function NewCampaignDrawer({ onClose, onDone }: { onClose: () => void; on
   const cands = useMemo<Cand[] | null>(() => {
     if (!leads) return null
     const fromLead = (l: LeadRow): Cand => ({ raw: l.whatsapp || l.phone, name: fullName(l), lead: l })
+    if (pickedLeads) return leads.filter((l) => pickedLeads.has(l.id)).map(fromLead)
     if (kind === 'leads')
       return leads
         .filter(
@@ -155,7 +158,7 @@ export function NewCampaignDrawer({ onClose, onDone }: { onClose: () => void; on
       .map((x) => x.trim())
       .filter(Boolean)
       .map((raw) => ({ raw, name: '', lead: byPhone.get(last10(raw)) ?? null }))
-  }, [kind, leads, lf, customerIds, team, picked, csv, paste, byPhone]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [kind, leads, lf, customerIds, team, picked, csv, paste, byPhone, pickedLeads]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // checked numbers: one per number, the invalid ones apart
   const audience = useMemo(() => {
@@ -282,8 +285,9 @@ export function NewCampaignDrawer({ onClose, onDone }: { onClose: () => void; on
       const recipients: NewRecipient[] = audience.people.map((p) => ({ phone: p.phone, name: p.name, lead_id: p.lead?.id ?? null, params: paramsOf(p) }))
       const b = lf.biz ? businesses.find((x) => x.id === lf.biz.split('|')[0]) : null
       const s = b && lf.biz.includes('|') ? b.subs.find((x) => x.id === lf.biz.split('|')[1]) : null
-      const label =
-        kind === 'csv'
+      const label = pickedLeads
+        ? `Selected leads (${pickedLeads.size})`
+        : kind === 'csv'
           ? `CSV · ${csv?.file ?? ''}`
           : kind === 'leads' || kind === 'customers'
             ? `${AUDIENCE_LABEL[kind]}${b ? ` · ${s?.name ?? b.name}` : ''}`
@@ -343,6 +347,12 @@ export function NewCampaignDrawer({ onClose, onDone }: { onClose: () => void; on
 
       {step === 1 ? (
         <div className="stack">
+          {pickedLeads && (
+            <div className="alert alert-info">
+              Sending to the {pickedLeads.size.toLocaleString('en-IN')} lead{pickedLeads.size === 1 ? '' : 's'} you selected on the Leads page.
+            </div>
+          )}
+          {!pickedLeads && (
           <div className="seg" role="group" aria-label="Send to">
             {KINDS.map((k) => (
               <button key={k} type="button" className={cn(kind === k && 'is-active')} onClick={() => setKind(k)}>
@@ -350,8 +360,9 @@ export function NewCampaignDrawer({ onClose, onDone }: { onClose: () => void; on
               </button>
             ))}
           </div>
+          )}
 
-          {(kind === 'leads' || kind === 'customers') && (
+          {!pickedLeads && (kind === 'leads' || kind === 'customers') && (
             <div className="form-grid form-grid-3">
               <div>
                 <Label htmlFor="c-biz">Business</Label>

@@ -6,7 +6,7 @@ import { getFollowUp, listOutcomes, pendingFollowUpId, scheduleFollowUp } from '
 import { CompleteModal } from '@/followups/CompleteModal'
 import type { FollowUpRow } from '@/followups/types'
 import { MeetingDrawer } from '@/meetings/MeetingDrawer'
-import { BadgeIndianRupee, CalendarCheck, CalendarClock, Download, KanbanSquare, Link2, List, Phone, X, Wallet, Plus, RotateCcw, Trash2, Trophy, Upload, UserPlus, Users } from 'lucide-react'
+import { BadgeIndianRupee, CalendarCheck, MessageCircle, Workflow, CalendarClock, Download, KanbanSquare, Link2, List, Phone, X, Wallet, Plus, RotateCcw, Trash2, Trophy, Upload, UserPlus, Users } from 'lucide-react'
 import { useAuth } from '@/auth/useAuth'
 import { useBusiness } from '@/business/useBusiness'
 import { activeType } from '@/business/activeType'
@@ -34,6 +34,8 @@ import { leadCols } from './statCols'
 import { ALL_DATES, DateRangePicker, isoDay, type Range } from '@/components/DateRange'
 import { listCustomerRevenue, type Revenue } from './customers'
 import { Select } from '@/components/Field'
+import { NewCampaignDrawer } from '@/whatsapp/NewCampaignDrawer'
+import { createWorkflow } from '@/workflows/api'
 
 type Filters = { q: string; funnel: string; sheet: string; source: string; temp: string; owner: string; followUp: string; form: string; step: string; archived: boolean; sort: string; range: Range }
 /** Paid Podcast → Leads board */
@@ -250,6 +252,20 @@ export function LeadsPage({ customers = false }: { customers?: boolean }) {
   const [params] = useSearchParams()
   const navigate = useNavigate()
   const [deleting, setDeleting] = useState(false)
+  // the ticked leads → a WhatsApp campaign / a new "Selected leads" workflow
+  const [campaignFor, setCampaignFor] = useState<string[] | null>(null)
+  const [makingFlow, setMakingFlow] = useState(false)
+  async function workflowForPicked(ids: string[]) {
+    setMakingFlow(true)
+    try {
+      const day = new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
+      const id = await createWorkflow(tenant.id, membership?.id, `Selected leads (${ids.length}) · ${day}`, 'existing_leads', undefined, undefined, { audience: 'picked', lead_ids: ids })
+      navigate(`/workflows/${id}`)
+    } catch (e) {
+      setNotice({ error: (e as Error).message })
+      setMakingFlow(false)
+    }
+  }
   const [adding, setAdding] = useState(false)
   const openId = params.get('open')
   useEffect(() => {
@@ -829,6 +845,16 @@ export function LeadsPage({ customers = false }: { customers?: boolean }) {
                 </button>
               </span>
             )}
+            {can('workflows', 'add') && !filters.archived && (
+              <button type="button" className="btn btn-outline btn-sm" disabled={makingFlow} onClick={() => void workflowForPicked(pickedIds)}>
+                <Workflow size={14} /> {makingFlow ? 'Creating…' : 'Create workflow'}
+              </button>
+            )}
+            {can('whatsapp', 'campaign') && !filters.archived && (
+              <button type="button" className="btn btn-outline btn-sm" onClick={() => setCampaignFor(pickedIds)}>
+                <MessageCircle size={14} /> Send WhatsApp
+              </button>
+            )}
             {can('leads', 'delete') &&
               (filters.archived ? (
                 <button
@@ -1106,6 +1132,18 @@ export function LeadsPage({ customers = false }: { customers?: boolean }) {
           </>
         )}
       </div>
+
+      {campaignFor && (
+        <NewCampaignDrawer
+          leadIds={campaignFor}
+          onClose={() => setCampaignFor(null)}
+          onDone={(msg) => {
+            setCampaignFor(null)
+            setPicked(new Set())
+            setNotice({ ok: msg })
+          }}
+        />
+      )}
 
       {importing && (
         <ImportLeadsModal

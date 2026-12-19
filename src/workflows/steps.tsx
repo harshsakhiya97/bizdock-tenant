@@ -44,10 +44,11 @@ export const ALL_TRIGGERS: { value: TriggerEvent; label: string; hint: string }[
   { value: 'tag_added', label: 'Tag added', hint: 'A tag is added to a lead' },
   { value: 'before_event', label: 'Before a webinar starts', hint: 'Some time before each date of the webinar starts, for the leads registered for that date' },
   { value: 'after_event', label: 'After a webinar ends', hint: 'Some time after each date of the webinar ends, for the leads registered for that date' },
+  { value: 'existing_leads', label: 'Selected leads', hint: 'Once, for the leads ticked on the Leads page (Create workflow there). Save, turn it On, then Start it from this box.' },
   { value: 'webhook_call', label: 'On webhook call', hint: 'A post to this workflow’s own webhook URL; not tied to a funnel, nothing is saved on leads' },
 ]
 /** triggers offered for new workflows */
-export const TRIGGERS = ALL_TRIGGERS.filter((t) => t.value !== 'stage_changed' && t.value !== 'tag_added')
+export const TRIGGERS = ALL_TRIGGERS.filter((t) => t.value !== 'stage_changed' && t.value !== 'tag_added' && t.value !== 'existing_leads')
 export const triggerLabel = (e: TriggerEvent | undefined) => ALL_TRIGGERS.find((t) => t.value === e)?.label ?? 'Trigger'
 
 /** the steps that can be dragged onto the canvas */
@@ -164,6 +165,10 @@ export function triggerSummary(t: TriggerData, ctx: FlowContext): string {
       if (!funnel) return 'Pick the funnel'
       const pages = (t.pages ?? []).map((id) => ctx.pages.find((p) => p.id === id)?.name ?? 'Deleted webhook')
       return `${funnel} · ${pages.length ? pages.join(', ') : 'any form'}`
+    }
+    case 'existing_leads': {
+      const n = t.lead_ids?.length ?? 0
+      return `${n.toLocaleString('en-IN')} selected lead${n === 1 ? '' : 's'}`
     }
     case 'lead_added':
       return `${funnel ?? 'Any funnel'} · ${{ any: 'any way', manual: 'added by hand', import: 'imported', form: 'from a form' }[t.source ?? 'any']}`
@@ -394,6 +399,7 @@ export function problem(kind: StepKind, d: Record<string, unknown>, ctx: FlowCon
       if ((t.event === 'form_submitted' || t.event === 'stage_changed') && !t.funnel_id) return 'Pick the funnel'
       if (t.event === 'stage_changed' && !t.stage_id) return 'Pick the stage'
       if (t.event === 'tag_added' && !String(t.tag ?? '').trim()) return 'Pick the tag'
+      if (t.event === 'existing_leads' && t.audience === 'picked' && !t.lead_ids?.length) return 'No leads selected'
       if ((t.event === 'before_event' || t.event === 'after_event') && !t.webinar_id && !t.event_id) return 'Pick the webinar'
       if ((t.event === 'before_event' || t.event === 'after_event') && !(Number(t.amount) >= 0)) return 'Set the time'
       return null

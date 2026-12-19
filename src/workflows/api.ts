@@ -27,9 +27,10 @@ export async function getWorkflow(id: string): Promise<WorkflowRow | null> {
 }
 
 /** a new workflow: just its trigger box, settings filled in on the canvas */
-export async function createWorkflow(tenantId: string, memberId: string | undefined, name: string, trigger: TriggerEvent, funnelId?: string, pages?: string[]) {
+export async function createWorkflow(tenantId: string, memberId: string | undefined, name: string, trigger: TriggerEvent, funnelId?: string, pages?: string[], extra?: Partial<TriggerData>) {
   const data: TriggerData = {
     ...TRIGGER_DEFAULTS[trigger],
+    ...(extra ?? {}),
     ...(funnelId && trigger !== 'before_event' && trigger !== 'after_event' ? { funnel_id: funnelId } : {}),
     ...(pages?.length ? { pages } : {}),
   }
