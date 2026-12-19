@@ -3,7 +3,7 @@ import type { Edge, Node } from '@xyflow/react'
 export type Unit = 'minutes' | 'hours' | 'days'
 
 /** what starts a workflow (the trigger box) */
-export type TriggerEvent = 'form_submitted' | 'lead_added' | 'existing_leads' | 'stage_changed' | 'tag_added' | 'before_event' | 'after_event' | 'webhook_call'
+export type TriggerEvent = 'form_submitted' | 'lead_added' | 'existing_leads' | 'stage_changed' | 'tag_added' | 'before_event' | 'after_event' | 'webhook_call' | 'erp_report'
 export type TriggerData = {
   event: TriggerEvent
   /** optional box name shown on the canvas */
@@ -21,6 +21,9 @@ export type TriggerData = {
   /** existing_leads: 'picked' = the leads ticked on the Leads page (lead_ids); started once from the trigger box */
   audience?: 'picked' | 'students' | 'leads'
   lead_ids?: string[]
+  /** erp_report: the Pride Computer Education ERP report it messages (a run per person in it, no lead) */
+  report_id?: string
+  report_name?: string
   /** before_event / after_event: the webinar (every date of it, for the leads registered on each) */
   webinar_id?: string
   /** before_event / after_event (older workflows): one calendar event */
@@ -191,6 +194,7 @@ export const STEP_DEFAULTS: Record<Exclude<StepKind, 'trigger'>, Record<string, 
 export const TRIGGER_DEFAULTS: Record<TriggerEvent, TriggerData> = {
   form_submitted: { event: 'form_submitted', funnel_id: '', pages: [] },
   existing_leads: { event: 'existing_leads', audience: 'picked', lead_ids: [] },
+  erp_report: { event: 'erp_report', report_id: '', report_name: '' },
   lead_added: { event: 'lead_added', funnel_id: '', source: 'any' },
   stage_changed: { event: 'stage_changed', funnel_id: '', stage_id: '' },
   tag_added: { event: 'tag_added', tag: '' },

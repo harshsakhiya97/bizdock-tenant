@@ -2727,3 +2727,13 @@ th.num .drive-sort { margin-left: auto; }
 .tpl-account.on { border-color: var(--brand); background: var(--brand-soft); }
 .tpl-account > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .tpl-account small { font-size: 12px; }
+
+/* ERP Enquiry / Student: branch picker, ticks, report bar */
+.bp-menu { position: absolute; top: calc(100% + 4px); left: 0; z-index: 60; width: 260px; display: flex; flex-direction: column; }
+.bp-mode { margin: 8px 8px 0; display: flex; }
+.bp-mode > button { flex: 1; }
+.bp-foot { display: flex; align-items: center; justify-content: space-between; padding: 8px; border-top: 1px solid var(--line); }
+.ss-trigger.bp-set { border-color: var(--brand); color: var(--brand); }
+.erp-tick { width: 34px; }
+.erp-tick input { width: 15px; height: 15px; cursor: pointer; }
+tr.is-picked td { background: var(--brand-soft); }

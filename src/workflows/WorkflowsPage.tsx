@@ -11,6 +11,8 @@ import { ConfirmModal, Empty, PageHead, SearchInput, Paged } from '@/components/
 import { cn } from '@/lib/cn'
 import { useTenant } from '@/tenant/useTenant'
 import { archiveWorkflow, createWorkflow, listWorkflows, loadRefData, setWorkflowActive, updateWorkflowMeta } from './api'
+import { SearchSelect } from '@/components/SearchSelect'
+import { listErpReports, type ErpReport } from '@/erp/reports'
 import { STEP_META, TRIGGERS, flowContext, triggerLabel, triggerSummary } from './steps'
 import type { RefData, TriggerData, TriggerEvent, WorkflowRow } from './types'
 import { Flash } from '@/components/Flash'
@@ -303,8 +305,8 @@ export function WorkflowsPage({ funnelId, eventId }: { funnelId?: string; eventI
           refData={refData && { ...refData, funnels: refData.funnels.filter((f) => inScope(f.business_id, f.sub_business_id)) }}
           onClose={() => setCreating(false)}
           initialFunnel={funnelId}
-          onCreate={async (name, trigger, pickedFunnel) => {
-            const id = await createWorkflow(tenant.id, membership?.id, name, trigger, pickedFunnel)
+          onCreate={async (name, trigger, pickedFunnel, extra) => {
+            const id = await createWorkflow(tenant.id, membership?.id, name, trigger, pickedFunnel, undefined, extra)
             open(id)
           }}
         />
@@ -419,8 +421,14 @@ function NewWorkflowModal({
   refData: RefData | null
   initialFunnel?: string
   onClose: () => void
-  onCreate: (name: string, trigger: TriggerEvent, funnelId?: string) => Promise<void>
+  onCreate: (name: string, trigger: TriggerEvent, funnelId?: string, extra?: Partial<TriggerData>) => Promise<void>
 }) {
+  const tenant = useTenant()
+  const [reports, setReports] = useState<ErpReport[]>([])
+  const [reportId, setReportId] = useState('')
+  useEffect(() => {
+    listErpReports(tenant.id).then(setReports, () => setReports([]))
+  }, [tenant.id])
   const [name, setName] = useState('')
   const [trigger, setTrigger] = useState<TriggerEvent>('form_submitted')
   const [funnelId, setFunnelId] = useState(initialFunnel ?? '')
@@ -433,7 +441,9 @@ function NewWorkflowModal({
     setBusy(true)
     setError(null)
     try {
-      await onCreate(name, trigger, funnelTrigger ? funnelId || undefined : undefined)
+      const rep = reports.find((x) => x.id === reportId)
+      if (trigger === 'erp_report' && !rep) throw new Error('Pick the report.')
+      await onCreate(name, trigger, funnelTrigger ? funnelId || undefined : undefined, trigger === 'erp_report' && rep ? { report_id: rep.id, report_name: rep.name } : undefined)
     } catch (e) {
       setError((e as Error).message)
       setBusy(false)
@@ -478,6 +488,20 @@ function NewWorkflowModal({
             ))}
           </div>
         </div>
+        {trigger === 'erp_report' && (
+          <div>
+            <Label htmlFor="wf-report" required>
+              Report
+            </Label>
+            <SearchSelect
+              id="wf-report"
+              value={reportId}
+              onChange={(v) => setReportId(v ?? '')}
+              placeholder="Pick a report"
+              options={reports.map((r) => ({ value: r.id, label: r.name, group: r.kind === 'students' ? 'Students' : 'Enquiries' }))}
+            />
+          </div>
+        )}
         {funnelTrigger && (
           <div>
             <Label htmlFor="wf-funnel">{trigger === 'webhook_call' ? 'Used in funnel' : 'Funnel'}</Label>

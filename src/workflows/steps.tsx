@@ -44,6 +44,7 @@ export const ALL_TRIGGERS: { value: TriggerEvent; label: string; hint: string }[
   { value: 'tag_added', label: 'Tag added', hint: 'A tag is added to a lead' },
   { value: 'before_event', label: 'Before a webinar starts', hint: 'Some time before each date of the webinar starts, for the leads registered for that date' },
   { value: 'after_event', label: 'After a webinar ends', hint: 'Some time after each date of the webinar ends, for the leads registered for that date' },
+  { value: 'erp_report', label: 'From a report', hint: 'Students or enquiries in a Pride Computer Education report; starts with its Start button, then joins new people and stops for those who leave' },
   { value: 'existing_leads', label: 'Selected leads', hint: 'Once, for the leads ticked on the Leads page (Create workflow there). Save, turn it On, then Start it from this box.' },
   { value: 'webhook_call', label: 'On webhook call', hint: 'A post to this workflow’s own webhook URL; not tied to a funnel, nothing is saved on leads' },
 ]
@@ -166,6 +167,8 @@ export function triggerSummary(t: TriggerData, ctx: FlowContext): string {
       const pages = (t.pages ?? []).map((id) => ctx.pages.find((p) => p.id === id)?.name ?? 'Deleted webhook')
       return `${funnel} · ${pages.length ? pages.join(', ') : 'any form'}`
     }
+    case 'erp_report':
+      return t.report_name ? `Report: ${t.report_name}` : 'Pick the report'
     case 'existing_leads': {
       const n = t.lead_ids?.length ?? 0
       return `${n.toLocaleString('en-IN')} selected lead${n === 1 ? '' : 's'}`
@@ -400,6 +403,7 @@ export function problem(kind: StepKind, d: Record<string, unknown>, ctx: FlowCon
       if (t.event === 'stage_changed' && !t.stage_id) return 'Pick the stage'
       if (t.event === 'tag_added' && !String(t.tag ?? '').trim()) return 'Pick the tag'
       if (t.event === 'existing_leads' && t.audience === 'picked' && !t.lead_ids?.length) return 'No leads selected'
+      if (t.event === 'erp_report' && !t.report_id) return 'Pick the report'
       if ((t.event === 'before_event' || t.event === 'after_event') && !t.webinar_id && !t.event_id) return 'Pick the webinar'
       if ((t.event === 'before_event' || t.event === 'after_event') && !(Number(t.amount) >= 0)) return 'Set the time'
       return null

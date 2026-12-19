@@ -194,7 +194,7 @@ export function RunsList({ workflow }: { workflow: WorkflowRow }) {
     const { error } = await db().rpc('workflow_rerun', { p_run: r.id })
     setRerunning(null)
     if (error) return setMsg({ error: error.message })
-    const who = r.leads ? [r.leads.first_name, r.leads.last_name].filter(Boolean).join(' ') : (r.test_data?.name ?? (r.payload ? 'the webhook post' : 'the test'))
+    const who = r.leads ? [r.leads.first_name, r.leads.last_name].filter(Boolean).join(' ') : (r.test_data?.name ?? (r.payload ? String(r.payload.name ?? 'the webhook post') : 'the test'))
     setMsg({ ok: `Started again for ${who}.${workflow.is_active || r.is_test ? '' : ' The workflow is off, so it stops at once — turn it on first.'}` })
     load()
   }
@@ -292,7 +292,7 @@ export function RunsList({ workflow }: { workflow: WorkflowRow }) {
                           <span className="muted">—</span>
                         )}
                         {r.is_test && <span className="badge badge-purple" style={{ marginLeft: 6 }}>Test</span>}
-                        {r.payload && <span className="badge badge-muted" style={{ marginLeft: 6 }}>Webhook</span>}
+                        {r.payload && <span className="badge badge-muted" style={{ marginLeft: 6 }}>{r.payload.erp_id ? 'Report' : 'Webhook'}</span>}
                         {(r.leads?.phone ?? r.test_data?.phone ?? (r.payload?.phone as string | undefined)) && (
                           <div className="muted small">{r.leads?.phone ?? r.test_data?.phone ?? String(r.payload?.phone)}</div>
                         )}

@@ -1,5 +1,6 @@
 import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { db } from '@/lib/supabase'
+import { erpReportCount, listErpReports, startReportWorkflow, type ErpReport } from '@/erp/reports'
 import { RefreshCw } from 'lucide-react'
 import { cn } from '@/lib/cn'
 import { ArrowUp, Braces, ExternalLink, Eye, EyeOff, GripVertical, Plus, Save, Trash2, X } from 'lucide-react'
@@ -8,7 +9,7 @@ import { HookTrigger } from './HookTrigger'
 import { useTenant } from '@/tenant/useTenant'
 import { hx as hxCall } from '@/aicalls/api'
 import { WaBubble } from '@/integrations/WaBubble'
-import { DateVarsContext, HasEventContext, HookVarsContext, LeadLookupContext, STEP_VAR_LABEL, StepOrderContext, fieldLabel, orderedGroups, stepGroups, VarOptions, useVarGroups } from './varGroups'
+import { DateVarsContext, ERP_REPORT_KEYS, HasEventContext, HookLabelContext, HookVarsContext, LeadLookupContext, STEP_VAR_LABEL, StepOrderContext, fieldLabel, orderedGroups, stepGroups, VarOptions, useVarGroups } from './varGroups'
 import { SearchSelect } from '@/components/SearchSelect'
 import { pickWaAccount, useWaAccounts, waAccountName, WaAccountSelect } from '@/whatsapp/accounts'
 import { MediaCheck, TemplateCheck, TemplateParams, needsMedia, WhatsAppFields, findTemplate, pickTemplate, sameTemplateIn, templateOptions, templateVars, useWatiTemplates, watiVars } from './WhatsAppFields'
@@ -46,12 +47,14 @@ export function StepPanel({
   const kind = node.type as StepKind
   // extra fields + earlier steps' variables (grouped in every variable picker)
   // a webhook-call workflow has only its webhook's fields (no lead, so no lead / extra fields)
-  const hookOnly = ctx.triggerEvent === 'webhook_call'
-  const hookKeys = hookOnly ? ctx.fieldKeys : null
+  // a "From a report" (ERP) workflow: no lead either; the person's ERP details are its fields
+  const erpOnly = ctx.triggerEvent === 'erp_report'
+  const hookOnly = ctx.triggerEvent === 'webhook_call' || erpOnly
+  const hookKeys = erpOnly ? ERP_REPORT_KEYS : hookOnly ? ctx.fieldKeys : null
   // Get lead details: also the found lead's extra fields
   const lookupExtras = (ctx.lookupExtraKeys ?? []).map(varKey)
   const extras = hookOnly
-    ? [...new Set([...ctx.fieldKeys, ...lookupExtras.filter((k) => !VARIABLES.some(([v]) => v === k)), ...ctx.linkVars])]
+    ? [...new Set([...(erpOnly ? ERP_REPORT_KEYS : ctx.fieldKeys), ...lookupExtras.filter((k) => !VARIABLES.some(([v]) => v === k)), ...ctx.linkVars])]
     : [...new Set(['purpose', ...ctx.fieldKeys, ...(ctx.extraKeys ?? []), ...lookupExtras].map(varKey)), ...ctx.linkVars].filter((k) => k && !VARIABLES.some(([v]) => v === k))
   const d = node.data
   const meta = STEP_META[kind]
@@ -62,6 +65,7 @@ export function StepPanel({
 
   return (
     <HookVarsContext.Provider value={hookKeys}>
+    <HookLabelContext.Provider value={erpOnly ? 'Report person (ERP)' : 'Webhook fields'}>
     <DateVarsContext.Provider value={ctx.dateVars ?? []}>
     <HasEventContext.Provider value={!!ctx.event}>
     <LeadLookupContext.Provider value={!!ctx.leadLookup}>
@@ -253,6 +257,7 @@ export function StepPanel({
     </LeadLookupContext.Provider>
     </HasEventContext.Provider>
     </DateVarsContext.Provider>
+    </HookLabelContext.Provider>
     </HookVarsContext.Provider>
   )
 }
@@ -1661,6 +1666,7 @@ function TriggerFields({
         </>
       )}
 
+      {t.event === 'erp_report' && <ErpReportFields reportId={t.report_id ?? ''} workflowId={ctx.selfId} disabled={disabled} onPick={(id, name) => set({ report_id: id, report_name: name })} />}
       {t.event === 'existing_leads' && <PickedLeadsStart workflowId={ctx.selfId} count={t.lead_ids?.length ?? 0} disabled={disabled} />}
 
       {t.event === 'lead_added' && (
@@ -1819,6 +1825,67 @@ function PickedLeadsStart({ workflowId, count, disabled }: { workflowId?: string
         {busy ? 'Starting…' : `Start for ${left.toLocaleString('en-IN')} lead${left === 1 ? '' : 's'}`}
       </button>
       <Hint>Add the steps, Save and turn the workflow On first. Each lead gets it once.</Hint>
+      {msg.ok && <p className="small tone-success">{msg.ok}</p>}
+      {msg.error && <p className="err-text">{msg.error}</p>}
+    </div>
+  )
+}
+
+/** "From a report" trigger: the ERP report (searchable), how many people are in it now, and Start */
+function ErpReportFields({ reportId, workflowId, disabled, onPick }: { reportId: string; workflowId?: string; disabled: boolean; onPick: (id: string, name: string) => void }) {
+  const tenant = useTenant()
+  const [reports, setReports] = useState<ErpReport[] | null>(null)
+  const [n, setN] = useState<number | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState<{ ok?: string; error?: string }>({})
+  useEffect(() => {
+    listErpReports(tenant.id).then(setReports, () => setReports([]))
+  }, [tenant.id])
+  useEffect(() => {
+    setN(null)
+    if (!reportId) return
+    let live = true
+    erpReportCount(tenant.id, reportId).then((r) => live && setN(r.total), () => live && setN(null))
+    return () => {
+      live = false
+    }
+  }, [tenant.id, reportId])
+  async function start() {
+    if (!workflowId) return
+    setBusy(true)
+    setMsg({})
+    try {
+      const r = await startReportWorkflow(tenant.id, workflowId)
+      setMsg({ ok: r.started ? `Started for ${r.started.toLocaleString('en-IN')} people. Follow it under Runs.` : 'Everyone in this report has had it already.' })
+    } catch (e) {
+      setMsg({ error: (e as Error).message })
+    }
+    setBusy(false)
+  }
+  return (
+    <div className="stack" style={{ gap: 8 }}>
+      <div>
+        <Label htmlFor="tr-report" required>
+          Report
+        </Label>
+        <SearchSelect
+          id="tr-report"
+          value={reportId}
+          disabled={disabled}
+          placeholder={reports ? 'Pick a report' : 'Loading reports…'}
+          onChange={(v) => {
+            const r = (reports ?? []).find((x) => x.id === v)
+            if (r) onPick(r.id, r.name)
+          }}
+          options={(reports ?? []).map((r) => ({ value: r.id, label: r.name, group: r.kind === 'students' ? 'Students' : 'Enquiries' }))}
+        />
+        <Hint>Default reports fill themselves from the ERP; make your own by ticking people on Enquiry / Student.</Hint>
+      </div>
+      {reportId && <Hint>{n == null ? 'Counting…' : `${n.toLocaleString('en-IN')} people in this report now (those without a phone number are left out).`}</Hint>}
+      <button type="button" className="btn btn-primary btn-sm" onClick={() => void start()} disabled={disabled || busy || !workflowId || !reportId}>
+        {busy ? 'Starting…' : 'Start for this report'}
+      </button>
+      <Hint>Add the steps, Save and turn the workflow On first. Each person gets it once. After the start, it checks every 15 minutes: new people in the report get it, and it stops for those who leave.</Hint>
       {msg.ok && <p className="small tone-success">{msg.ok}</p>}
       {msg.error && <p className="err-text">{msg.error}</p>}
     </div>

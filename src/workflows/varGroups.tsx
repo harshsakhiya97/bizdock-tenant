@@ -176,6 +176,10 @@ export function orderedGroups(
 
 /** "On webhook call" workflows: the webhook's fields (the only fields there are; no lead) */
 export const HookVarsContext = createContext<string[] | null>(null)
+/** what the run's own fields are called in the pickers (a webhook's post, or an ERP report's person) */
+export const HookLabelContext = createContext('Webhook fields')
+/** a "From a report" (ERP) run's fields */
+export const ERP_REPORT_KEYS = ['name', 'first_name', 'phone', 'email', 'course', 'branch', 'balance', 'fees', 'paid', 'status', 'amount', 'erp_report']
 
 /** varGroups, but for a webhook-call workflow: its webhook's fields, then the earlier steps' variables */
 /** the workflow (or its funnel) has an event / webinar: only then do Event title / date / time / link have a value */
@@ -190,6 +194,7 @@ export function useVarGroups(extra: string[], leadVars: readonly (readonly [stri
   const hasEvent = useContext(HasEventContext)
   const lookup = useContext(LeadLookupContext)
   const order = useContext(StepOrderContext)
+  const hookLabel = useContext(HookLabelContext)
   const lead = hasEvent ? leadVars : leadVars.filter(([k]) => !k.startsWith('event_'))
   // by step: Step 1: Trigger, Step 2: Get lead details, Step 3: Generate link…
   if (order?.length) {
@@ -201,13 +206,13 @@ export function useVarGroups(extra: string[], leadVars: readonly (readonly [stri
   if (!hook) return withDateParts(varGroups(extra, lead), dates)
   // webhook fields, then the found lead's fields (Lead, Extra fields) and the earlier steps'
   if (lookup) {
-    const hookGroup = { label: 'Webhook fields', items: hook.map((k) => [k, k] as [string, string]) }
+    const hookGroup = { label: hookLabel, items: hook.map((k) => [k, k] as [string, string]) }
     return withDateParts([hookGroup, ...varGroups([...new Set(extra)].filter((k) => k && !hook.includes(k)), lead)].filter((g) => g.items.length), dates)
   }
   const steps = [...new Set(extra)].filter((k) => k && !hook.includes(k))
   return withDateParts(
     [
-      { label: 'Webhook fields', items: hook.map((k) => [k, k] as [string, string]) },
+      { label: hookLabel, items: hook.map((k) => [k, k] as [string, string]) },
       ...stepGroups(steps),
     ].filter((g) => g.items.length),
     dates,
