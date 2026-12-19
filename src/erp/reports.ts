@@ -1,12 +1,12 @@
 import { db } from '@/lib/supabase'
 
 /** an ERP report: the default ones fill themselves (filter); the others keep the ERP ids ticked on the Enquiry / Student pages */
-export type ErpReport = { id: string; name: string; kind: 'students' | 'enquiries' | 'all'; filter: Record<string, unknown> | null; erp_ids: number[]; is_default: boolean; sort: number }
+export type ErpReport = { id: string; name: string; kind: 'students' | 'enquiries' | 'all'; filter: Record<string, unknown> | null; erp_ids: number[]; is_default: boolean; sort: number; lead_tags: string[] }
 
 export async function listErpReports(tenantId: string): Promise<ErpReport[]> {
   const { data, error } = await db()
     .from('erp_reports')
-    .select('id, name, kind, filter, erp_ids, is_default, sort')
+    .select('id, name, kind, filter, erp_ids, is_default, sort, lead_tags')
     .eq('tenant_id', tenantId)
     .is('archived_at', null)
     .order('is_default', { ascending: false })
@@ -45,7 +45,20 @@ async function call<T>(body: Record<string, unknown>): Promise<T> {
   return data as T
 }
 /** how many people a report has now (live from the ERP) */
-export type ReportCount = { total: number; parts: { label: string; n: number }[]; branches: { label: string; n: number }[] }
+export type ReportCount = { total: number; parts: { label: string; n: number }[]; tags: { label: string; n: number }[]; lead_tags: string[] }
+
+/** the lead tags in the workspace, with how many leads have each */
+export async function listLeadTags(tenantId: string): Promise<{ tag: string; n: number }[]> {
+  const { data, error } = await db().rpc('erp_lead_tags', { p_tenant: tenantId })
+  if (error) throw new Error(error.message)
+  return ((data ?? []) as { tag: string; n: number }[]).map((x) => ({ tag: x.tag, n: Number(x.n) }))
+}
+/** link lead tags to a report: leads with one of them are in the report too */
+export async function setReportTags(reportId: string, tags: string[]) {
+  const { data, error } = await db().rpc('erp_report_set_tags', { p_id: reportId, p_tags: tags })
+  if (error) throw new Error(error.message)
+  return (data ?? []) as string[]
+}
 export const erpReportCount = (tenantId: string, reportId: string) => call<ReportCount>({ tenant_id: tenantId, action: 'report_count', report_id: reportId })
 /** a "From a report" workflow: start it for everyone in its report who hasn't had it */
 export const startReportWorkflow = (tenantId: string, workflowId: string) =>

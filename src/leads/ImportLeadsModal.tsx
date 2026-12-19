@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { FileUp } from 'lucide-react'
+import { ClipboardPaste, FileUp } from 'lucide-react'
 import { Button } from '@/components/Button'
 import { Hint, Label, Select } from '@/components/Field'
 import { Modal } from '@/components/Modal'
@@ -17,6 +17,7 @@ const TARGETS = [
   { value: 'phone', label: 'Phone' },
   { value: 'email', label: 'Email' },
   { value: 'city', label: 'City' },
+  { value: 'tags', label: 'Tags' },
   { value: 'utm_source', label: 'utm_source' },
   { value: 'utm_medium', label: 'utm_medium' },
   { value: 'utm_campaign', label: 'utm_campaign' },
@@ -30,10 +31,22 @@ const GUESS: Record<string, string> = {
   name: 'name', full_name: 'name', fullname: 'name', lead_name: 'name', customer_name: 'name',
   first_name: 'first_name', firstname: 'first_name', last_name: 'last_name', lastname: 'last_name', surname: 'last_name',
   phone: 'phone', mobile: 'phone', contact: 'phone', phone_number: 'phone', mobile_number: 'phone', contact_number: 'phone', whatsapp: 'phone',
-  email: 'email', email_address: 'email', e_mail: 'email', city: 'city', town: 'city',
+  email: 'email', email_address: 'email', e_mail: 'email', city: 'city', town: 'city', tags: 'tags', tag: 'tags', labels: 'tags', label: 'tags',
   utm_source: 'utm_source', utm_medium: 'utm_medium', utm_campaign: 'utm_campaign', utm_term: 'utm_term', utm_content: 'utm_content',
 }
-const SAMPLE = 'Name,Phone,Email,City,Company name,utm_source\nRiya Shah,9876543210,riya@example.com,Ahmedabad,Riya Designs,instagram\n'
+// Tags: one or more per row, split with ; (e.g. "Seminar Dec 2026; Walk-in")
+const SAMPLE_HEAD = ['Name', 'Phone', 'Email', 'City', 'Company name', 'utm_source', 'Tags']
+const SAMPLE = `${SAMPLE_HEAD.join(',')}\nRiya Shah,9876543210,riya@example.com,Ahmedabad,Riya Designs,instagram,Seminar Dec 2026; Walk-in\n`
+/** a pasted list: tab separated (copied from Excel / Sheets) or comma separated; the column names row is optional */
+function parsePasted(text: string): string[][] {
+  const lines = text.replace(/\r/g, '').split('\n').filter((l) => l.trim())
+  if (!lines.length) return []
+  const rows = lines.some((l) => l.includes('\t')) ? lines.map((l) => l.split('\t')) : parseCsv(lines.join('\n'))
+  const first = rows[0] ?? []
+  // no names row (the first row already has a phone number): the sample's column order
+  const hasHead = first.some((x) => GUESS[keyOf(x)]) && !first.some((x) => /\d{7,}/.test(x.replace(/\D/g, '')))
+  return hasHead ? rows : [SAMPLE_HEAD.slice(0, Math.max(...rows.map((r) => r.length))), ...rows]
+}
 
 type Result = { created: number; updated: number; skipped: number; errors: { row: number; error: string }[] }
 
@@ -53,6 +66,8 @@ export function ImportLeadsModal({
 }) {
   const file = useRef<HTMLInputElement>(null)
   const [fileName, setFileName] = useState('')
+  const [mode, setMode] = useState<'file' | 'paste'>('file')
+  const [pasted, setPasted] = useState('')
   const [head, setHead] = useState<string[]>([])
   const [body, setBody] = useState<string[][]>([])
   const [map, setMap] = useState<string[]>([])
@@ -79,10 +94,13 @@ export function ImportLeadsModal({
     setError(null)
     setResult(null)
     if (f.size > 5 * 1024 * 1024) return setError('The file is larger than 5 MB. Split it into smaller files.')
-    const rows = parseCsv(await f.text())
-    if (rows.length < 2) return setError('The file has no rows under the header.')
+    load(parseCsv(await f.text()), f.name)
+  }
+
+  function load(rows: string[][], name: string) {
+    if (rows.length < 2) return setError(name === 'Pasted list' ? 'Paste at least one row (name and phone).' : 'The file has no rows under the header.')
     const h = rows[0].map((x) => x.trim())
-    setFileName(f.name)
+    setFileName(name)
     setHead(h)
     setBody(rows.slice(1))
     setMap(h.map((x) => GUESS[keyOf(x)] ?? '@extra'))
@@ -96,7 +114,8 @@ export function ImportLeadsModal({
           const v = (r[i] ?? '').trim()
           if (!m || !v) return
           const k = m === '@extra' ? keyOf(head[i]) : m
-          if (k) o[k] = v
+          // several tags in one cell: "a; b" or "a | b" → "a, b"
+          if (k) o[k] = k === 'tags' ? v.replace(/[;|]/g, ',') : v
         })
         return o
       }),
@@ -105,7 +124,7 @@ export function ImportLeadsModal({
   const funnel = funnels.find((f) => f.id === funnelId)
 
   async function run() {
-    if (!head.length) return setError('Choose a CSV file.')
+    if (!head.length) return setError(mode === 'paste' ? 'Paste the rows and press Use these rows.' : 'Choose a CSV file.')
     if (!map.includes('phone')) return setError('Match one column to Phone.')
     if (!map.includes('name') && !map.includes('first_name')) return setError('Match a column to Full name or First name.')
     if (fromFunnel === null) return setError('Answer: are these leads from a funnel?')
@@ -201,35 +220,64 @@ export function ImportLeadsModal({
         </div>
       ) : (
         <div className="stack">
-          <div className="row">
-            <input
-              ref={file}
-              type="file"
-              accept=".csv,text/csv"
-              hidden
-              onChange={(e) => {
-                const f = e.target.files?.[0]
-                e.target.value = ''
-                if (f) void pick(f)
-              }}
-            />
-            <Button variant="outline" onClick={() => file.current?.click()}>
-              <FileUp size={15} /> {fileName ? 'Choose another file' : 'Choose CSV file'}
-            </Button>
-            {fileName ? (
-              <span className="small">
-                <b>{fileName}</b> · {body.length} row{body.length === 1 ? '' : 's'}
-              </span>
-            ) : (
-              <a
-                className="link-btn"
-                href={`data:text/csv;charset=utf-8,${encodeURIComponent(SAMPLE)}`}
-                download="leads-sample.csv"
-              >
-                Download a sample CSV
-              </a>
-            )}
+          <div className="seg seg-sm" role="group" aria-label="How">
+            <button type="button" className={cn(mode === 'file' && 'is-active')} onClick={() => setMode('file')}>
+              <FileUp size={14} /> Upload CSV
+            </button>
+            <button type="button" className={cn(mode === 'paste' && 'is-active')} onClick={() => setMode('paste')}>
+              <ClipboardPaste size={14} /> Paste
+            </button>
           </div>
+          {mode === 'file' ? (
+            <div className="row">
+              <input
+                ref={file}
+                type="file"
+                accept=".csv,text/csv"
+                hidden
+                onChange={(e) => {
+                  const f = e.target.files?.[0]
+                  e.target.value = ''
+                  if (f) void pick(f)
+                }}
+              />
+              <Button variant="outline" onClick={() => file.current?.click()}>
+                <FileUp size={15} /> {fileName && fileName !== 'Pasted list' ? 'Choose another file' : 'Choose CSV file'}
+              </Button>
+              {fileName && fileName !== 'Pasted list' ? (
+                <span className="small">
+                  <b>{fileName}</b> · {body.length} row{body.length === 1 ? '' : 's'}
+                </span>
+              ) : (
+                <a className="link-btn" href={`data:text/csv;charset=utf-8,${encodeURIComponent(SAMPLE)}`} download="leads-sample.csv">
+                  Download a sample CSV
+                </a>
+              )}
+            </div>
+          ) : (
+            <div>
+              <textarea
+                className="input"
+                rows={6}
+                value={pasted}
+                aria-label="Paste the leads"
+                placeholder={`${SAMPLE_HEAD.join(', ')}\nRiya Shah, 9876543210, riya@example.com, Ahmedabad, Riya Designs, instagram, Seminar Dec 2026; Walk-in`}
+                onChange={(e) => setPasted(e.target.value)}
+                style={{ fontFamily: 'inherit', resize: 'vertical' }}
+              />
+              <div className="row" style={{ marginTop: 6 }}>
+                <Button variant="outline" size="sm" disabled={!pasted.trim()} onClick={() => (setError(null), setResult(null), load(parsePasted(pasted), 'Pasted list'))}>
+                  Use these rows
+                </Button>
+                {fileName === 'Pasted list' && (
+                  <span className="small">
+                    <b>{body.length}</b> row{body.length === 1 ? '' : 's'} ready
+                  </span>
+                )}
+              </div>
+              <Hint>One lead per line, comma separated or copied straight from Excel / Google Sheets. The first line can be the column names; without it the order is {SAMPLE_HEAD.join(', ')}. Several tags in one row: split them with ;</Hint>
+            </div>
+          )}
 
           {head.length > 0 && (
             <div>
@@ -275,7 +323,7 @@ export function ImportLeadsModal({
                   </tbody>
                 </table>
               </div>
-              <Hint>Phone and a name are required. A phone that is already there (in the chosen funnel, or in the business when there is no funnel) updates that lead instead of adding a new one.</Hint>
+              <Hint>Phone and a name are required. Tags: every lead gets the row’s tags (split with ; for more than one), so a report with that tag picks them up. A phone that is already there (in the chosen funnel, or in the business when there is no funnel) updates that lead instead of adding a new one.</Hint>
             </div>
           )}
 

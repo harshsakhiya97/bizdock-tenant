@@ -1872,7 +1872,7 @@ function ErpReportFields({ reportId, workflowId, disabled, onPick }: { reportId:
         />
         <Hint>Default reports fill themselves from the ERP; make your own by ticking people on Enquiry / Student.</Hint>
       </div>
-      <ReportCountHint reportId={reportId} />
+      <ReportCountHint reportId={reportId} canEdit={!disabled} />
       {reportId && <Hint>Those without a phone number are left out.</Hint>}
       <button type="button" className="btn btn-primary btn-sm" onClick={() => void start()} disabled={disabled || busy || !workflowId || !reportId}>
         {busy ? 'Starting…' : 'Start for this report'}
