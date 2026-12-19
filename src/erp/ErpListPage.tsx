@@ -42,7 +42,7 @@ export function ErpListPage({ kind }: { kind: Kind }) {
   const [f, setF] = useState<F>(EMPTY)
   const [q, setQ] = useState('')
   const [page, setPage] = useState(1)
-  const [per, setPer] = useState(50)
+  const [per, setPer] = useState(10)
   const [tick, setTick] = useState(0)
   const [enq, setEnq] = useState<EnquiryResult | null>(null)
   const [stu, setStu] = useState<StudentResult | null>(null)
