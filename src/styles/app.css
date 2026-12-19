@@ -2745,3 +2745,12 @@ tr.is-picked td { background: var(--brand-soft); }
 .rc-row { display: flex; justify-content: space-between; gap: 16px; padding: 4px 6px; border-radius: 6px; }
 .rc-row:hover { background: var(--surface-muted); }
 .rc-head { margin-top: 6px; padding: 4px 6px 2px; font-size: 11px; font-weight: 600; text-transform: uppercase; color: var(--text-muted); border-top: 1px solid var(--line); }
+
+/* report: lead tags box (icon and names on one line) */
+.rt { width: 100%; }
+.rt .ss-trigger { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.rt-value { display: inline-flex; align-items: center; gap: 6px; min-width: 0; flex: 1; }
+.rt-value svg { flex: none; }
+.rt-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.rt .bp-menu { width: 100%; min-width: 260px; }
+.rt-all { border-bottom: 1px solid var(--line); }

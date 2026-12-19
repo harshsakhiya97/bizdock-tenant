@@ -13,15 +13,21 @@ export function ReportCountHint({ reportId, canEdit = true }: { reportId: string
   const [c, setC] = useState<ReportCount | null>(null)
   const [error, setError] = useState(false)
   const [round, setRound] = useState(0)
+  const [busy, setBusy] = useState(false)
   useEffect(() => {
     setC(null)
+  }, [reportId])
+  useEffect(() => {
     setError(false)
     if (!reportId) return
+    setBusy(true)
     let live = true
-    erpReportCount(tenant.id, reportId).then(
-      (r) => live && setC(r),
-      () => live && setError(true),
-    )
+    erpReportCount(tenant.id, reportId)
+      .then(
+        (r) => live && setC(r),
+        () => live && setError(true),
+      )
+      .finally(() => live && setBusy(false))
     return () => {
       live = false
     }
@@ -34,7 +40,7 @@ export function ReportCountHint({ reportId, canEdit = true }: { reportId: string
     <div className="stack" style={{ gap: 6 }}>
       <div className="rc">
         <span className="rc-total" tabIndex={0}>
-          <Users size={14} /> <b>{n(c.total)}</b> people in this report
+          <Users size={14} /> <b>{n(c.total)}</b> people in this report{busy && <span className="muted"> · updating…</span>}
           <span className="rc-pop" role="tooltip">
             {c.parts.map((x) => (
               <span key={x.label} className="rc-row">
@@ -57,24 +63,51 @@ export function ReportCountHint({ reportId, canEdit = true }: { reportId: string
   )
 }
 
-/** a searchable tag dropdown with tick boxes; a new tag can be typed in. Saves on each tick. */
+/** a searchable tag dropdown with tick boxes (Select all at the top); a new tag can be typed in. Saved once, on Done / closing. */
 function ReportTags({ reportId, value, disabled, onSaved }: { reportId: string; value: string[]; disabled: boolean; onSaved: () => void }) {
   const tenant = useTenant()
   const [open, setOpen] = useState(false)
   const [q, setQ] = useState('')
   const [all, setAll] = useState<{ tag: string; n: number }[] | null>(null)
+  const [saved, setSaved] = useState<string[]>(value)
   const [picked, setPicked] = useState<string[]>(value)
   const [saving, setSaving] = useState(false)
   const [err, setErr] = useState('')
   const ref = useRef<HTMLDivElement>(null)
-  useEffect(() => setPicked(value), [value])
+  const draft = useRef(picked)
+  draft.current = picked
+  const same = (a: string[], b: string[]) => a.length === b.length && a.every((x) => b.includes(x))
+  useEffect(() => {
+    setSaved(value)
+    setPicked(value)
+  }, [value])
   useEffect(() => {
     if (open && !all) listLeadTags(tenant.id).then(setAll, () => setAll([]))
   }, [open, all, tenant.id])
+  async function close() {
+    setOpen(false)
+    setQ('')
+    const next = draft.current
+    if (same(next, saved)) return
+    setSaving(true)
+    setErr('')
+    try {
+      const v = await setReportTags(reportId, next)
+      setSaved(v)
+      setPicked(v)
+      onSaved()
+    } catch (e) {
+      setErr((e as Error).message)
+      setPicked(saved)
+    }
+    setSaving(false)
+  }
+  const closeRef = useRef(close)
+  closeRef.current = close
   useEffect(() => {
     if (!open) return
-    const onDown = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && setOpen(false)
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
+    const onDown = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && void closeRef.current()
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && void closeRef.current()
     document.addEventListener('mousedown', onDown)
     document.addEventListener('keydown', onKey)
     return () => {
@@ -82,31 +115,28 @@ function ReportTags({ reportId, value, disabled, onSaved }: { reportId: string; 
       document.removeEventListener('keydown', onKey)
     }
   }, [open])
-  async function save(next: string[]) {
-    setPicked(next)
-    setSaving(true)
-    setErr('')
-    try {
-      setPicked(await setReportTags(reportId, next))
-      onSaved()
-    } catch (e) {
-      setErr((e as Error).message)
-      setPicked(value)
-    }
-    setSaving(false)
-  }
-  const toggle = (t: string) => void save(picked.includes(t) ? picked.filter((x) => x !== t) : [...picked, t])
+  const toggle = (t: string) => setPicked((p) => (p.includes(t) ? p.filter((x) => x !== t) : [...p, t]))
   const term = q.trim()
   const list = [...(all ?? []), ...picked.filter((t) => !(all ?? []).some((x) => x.tag === t)).map((tag) => ({ tag, n: 0 }))]
   const shown = list.filter((x) => x.tag.toLowerCase().includes(term.toLowerCase()))
   const canAdd = term && !list.some((x) => x.tag.toLowerCase() === term.toLowerCase())
+  const allOn = shown.length > 0 && shown.every((x) => picked.includes(x.tag))
+  const selectAll = () =>
+    setPicked((p) => (allOn ? p.filter((t) => !shown.some((x) => x.tag === t)) : [...new Set([...p, ...shown.map((x) => x.tag)])]))
   return (
     <div>
       <span className="field-label">Lead tags in this report</span>
-      <div ref={ref} className="ss bp">
-        <button type="button" className={cn('input input-sm ss-trigger', open && 'is-open', picked.length > 0 && 'bp-set')} onClick={() => setOpen((o) => !o)} disabled={disabled} aria-label="Lead tags in this report">
-          <span className="ss-value">
-            <Tag size={13} /> {picked.length ? picked.join(', ') : 'No tags yet'}
+      <div ref={ref} className="ss bp rt">
+        <button
+          type="button"
+          className={cn('input input-sm ss-trigger', open && 'is-open', picked.length > 0 && 'bp-set')}
+          onClick={() => (open ? void close() : setOpen(true))}
+          disabled={disabled || saving}
+          aria-label="Lead tags in this report"
+        >
+          <span className="rt-value">
+            <Tag size={13} />
+            <span className="rt-text">{saving ? 'Saving…' : picked.length ? picked.join(', ') : 'No tags yet'}</span>
           </span>
           <ChevronDown size={15} />
         </button>
@@ -119,6 +149,16 @@ function ReportTags({ reportId, value, disabled, onSaved }: { reportId: string; 
               </div>
             </div>
             <ul className="ss-list">
+              {shown.length > 0 && (
+                <li>
+                  <button type="button" className={cn('multi-opt rt-all', allOn && 'is-on')} onClick={selectAll}>
+                    <span className="row" style={{ gap: 8 }}>
+                      <input type="checkbox" readOnly checked={allOn} tabIndex={-1} />
+                      <b>{term ? 'Select all shown' : 'Select all'}</b>
+                    </span>
+                  </button>
+                </li>
+              )}
               {canAdd && (
                 <li>
                   <button type="button" className="multi-opt" onClick={() => (toggle(term), setQ(''))}>
@@ -137,8 +177,8 @@ function ReportTags({ reportId, value, disabled, onSaved }: { reportId: string; 
                   const on = picked.includes(x.tag)
                   return (
                     <li key={x.tag}>
-                      <button type="button" className={cn('multi-opt', on && 'is-on')} onClick={() => toggle(x.tag)} disabled={saving}>
-                        <span className="row" style={{ gap: 8 }}>
+                      <button type="button" className={cn('multi-opt', on && 'is-on')} onClick={() => toggle(x.tag)}>
+                        <span className="row" style={{ gap: 8, minWidth: 0 }}>
                           <input type="checkbox" readOnly checked={on} tabIndex={-1} />
                           <span className="cell-clip">{x.tag}</span>
                           <span className="muted small">{x.n.toLocaleString('en-IN')}</span>
@@ -150,10 +190,19 @@ function ReportTags({ reportId, value, disabled, onSaved }: { reportId: string; 
                 })
               )}
             </ul>
+            <div className="bp-foot">
+              <button type="button" className="link-btn" onClick={() => setPicked([])} disabled={!picked.length}>
+                Clear
+              </button>
+              <span className="muted small">{picked.length} picked</span>
+              <button type="button" className="btn btn-primary btn-sm" onClick={() => void close()}>
+                Done
+              </button>
+            </div>
           </div>
         )}
       </div>
-      <p className="field-hint">Leads with any of these tags join this report by themselves (import them under Leads → Import with a Tags column).</p>
+      <p className="field-hint">Tick the tags, then Done (saved once). Leads with any of these tags join this report by themselves (import them under Leads → Import with a Tags column).</p>
       {err && <p className="err-text">{err}</p>}
     </div>
   )
