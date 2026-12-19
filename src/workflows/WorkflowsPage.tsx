@@ -498,7 +498,7 @@ function NewWorkflowModal({
               value={reportId}
               onChange={(v) => setReportId(v ?? '')}
               placeholder="Pick a report"
-              options={reports.map((r) => ({ value: r.id, label: r.name, group: r.kind === 'students' ? 'Students' : 'Enquiries' }))}
+              options={reports.map((r) => ({ value: r.id, label: r.name, group: r.kind === 'students' ? 'Students' : r.kind === 'enquiries' ? 'Enquiries' : 'Students + Enquiries' }))}
             />
           </div>
         )}

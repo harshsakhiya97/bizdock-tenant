@@ -1,7 +1,7 @@
 import { db } from '@/lib/supabase'
 
 /** an ERP report: the default ones fill themselves (filter); the others keep the ERP ids ticked on the Enquiry / Student pages */
-export type ErpReport = { id: string; name: string; kind: 'students' | 'enquiries'; filter: Record<string, unknown> | null; erp_ids: number[]; is_default: boolean; sort: number }
+export type ErpReport = { id: string; name: string; kind: 'students' | 'enquiries' | 'all'; filter: Record<string, unknown> | null; erp_ids: number[]; is_default: boolean; sort: number }
 
 export async function listErpReports(tenantId: string): Promise<ErpReport[]> {
   const { data, error } = await db()

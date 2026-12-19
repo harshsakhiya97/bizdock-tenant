@@ -1877,7 +1877,7 @@ function ErpReportFields({ reportId, workflowId, disabled, onPick }: { reportId:
             const r = (reports ?? []).find((x) => x.id === v)
             if (r) onPick(r.id, r.name)
           }}
-          options={(reports ?? []).map((r) => ({ value: r.id, label: r.name, group: r.kind === 'students' ? 'Students' : 'Enquiries' }))}
+          options={(reports ?? []).map((r) => ({ value: r.id, label: r.name, group: r.kind === 'students' ? 'Students' : r.kind === 'enquiries' ? 'Enquiries' : 'Students + Enquiries' }))}
         />
         <Hint>Default reports fill themselves from the ERP; make your own by ticking people on Enquiry / Student.</Hint>
       </div>
