@@ -15,8 +15,8 @@ export type ErpEnquiry = {
   course: string | null
   course_short: string | null
   source: string | null
-  lead: string | null
-  type: string | null
+  enquiry_lead: string | null
+  enquiry_type: string | null
   status: string | null
   taken_by: string | null
   branch: string | null

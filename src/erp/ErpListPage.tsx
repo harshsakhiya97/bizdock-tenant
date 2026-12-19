@@ -12,8 +12,11 @@ import { useTenant } from '@/tenant/useTenant'
 import { erpEnquiries, erpMeta, erpStudents, type ErpEnquiry, type ErpMeta, type ErpStudent } from './api'
 
 type Kind = 'enquiries' | 'students'
-const when = (v: string | null) => {
-  if (!v) return '—'
+/** the ERP joins several courses with <br> */
+const courses = (v: string | null) => (v ?? '').split(/<br\s*\/?>/i).map((x) => x.trim()).filter(Boolean).join(', ')
+const when = (raw: string | null) => {
+  if (!raw) return '—'
+  const v = raw.slice(0, 19)
   const d = new Date(v.replace(' ', 'T'))
   if (Number.isNaN(d.getTime())) return v
   const hasTime = /\d{2}:\d{2}/.test(v) && !/ 05:30:00$/.test(v) && !/ 00:00:00$/.test(v)
@@ -183,8 +186,8 @@ export function ErpListPage({ kind }: { kind: Kind }) {
                           <div className="small muted">{r.phone || r.whatsapp || ''}</div>
                         </td>
                         <td className="nowrap">{when(r.enquired_at)}</td>
-                        <td className="cell-clip" title={r.course ?? ''}>{r.course_short || r.course || '—'}</td>
-                        <td className="cell-clip">{[r.source, r.lead].filter(Boolean).join(' · ') || '—'}</td>
+                        <td className="cell-clip" title={courses(r.course)}>{courses(r.course_short) || courses(r.course) || '—'}</td>
+                        <td className="cell-clip">{[r.source, r.enquiry_lead].filter(Boolean).join(' · ') || '—'}</td>
                         <td>{r.status ? <span className={cn('badge', tone(r.status))}>{r.status}</span> : '—'}</td>
                         <td className="cell-clip">{r.branch || '—'}</td>
                         <td className="cell-clip">{r.taken_by || '—'}</td>
@@ -230,7 +233,7 @@ export function ErpListPage({ kind }: { kind: Kind }) {
                         </td>
                         <td className="nowrap">{r.admission_no || '—'}</td>
                         <td className="nowrap">{when(r.admitted_at)}</td>
-                        <td className="cell-clip" title={r.course ?? ''}>{r.course_short || r.course || '—'}</td>
+                        <td className="cell-clip" title={courses(r.course)}>{courses(r.course_short) || courses(r.course) || '—'}</td>
                         <td className="cell-clip">{r.branch || '—'}</td>
                         <td className="num">{money(r.price)}</td>
                         <td className="num tone-success">{money(r.total_paid)}</td>
