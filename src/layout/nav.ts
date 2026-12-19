@@ -1,4 +1,4 @@
-import { Banknote, Briefcase, CalendarOff, ClipboardList, IdCard, PartyPopper, Settings2, BarChart3, BadgeIndianRupee, Zap, Blocks, GraduationCap, TrendingUp, Wallet, Building2, CalendarCheck, CalendarClock, Clock3, Contact, CreditCard, Database, FileText, Handshake, HardDrive, LayoutGrid, Megaphone, MessageCircle, MessageSquareText, MessagesSquare, Network, PackageCheck, Phone, PhoneCall, PhoneOutgoing, Plug, ScrollText, ShieldCheck, Sparkles, Sun, User, Users, Users2, Workflow, type LucideIcon } from 'lucide-react'
+import { Banknote, Briefcase, CalendarOff, ClipboardList, IdCard, PartyPopper, Settings2, BarChart3, BadgeIndianRupee, Zap, Blocks, GraduationCap, TrendingUp, Wallet, Building2, CalendarCheck, CalendarClock, Clock3, Contact, CreditCard, Database, FileText, Handshake, HardDrive, LayoutGrid, Megaphone, MessageCircle, MessageSquareText, MessagesSquare, Network, PackageCheck, Phone, PhoneCall, PhoneOutgoing, Plug, ScrollText, ShieldCheck, Sparkles, Sun, User, Users, Users2, Workflow, UserSearch, School, type LucideIcon } from 'lucide-react'
 import { type SubBusinessType } from '@/auth/auth-context'
 
 /** `module` (+ `action`, default view): only shown to people with that permission */
@@ -34,6 +34,9 @@ export const navSections: { title: string; /** no heading shown in the side menu
       { to: '/dashboard', label: 'Dashboards', icon: LayoutGrid, area: 'dashboards' },
       { to: '/leads', label: 'Leads', icon: Users, area: 'leads' },
       { to: '/customers', label: 'Customers', icon: Contact, area: 'leads' },
+      // Pride Computer Education's ERP (pridecomputer.com), live and read only
+      { to: '/erp/enquiries', label: 'Enquiry', icon: UserSearch, area: 'leads', onlyType: 'DEFAULT' },
+      { to: '/erp/students', label: 'Student', icon: School, area: 'leads', onlyType: 'DEFAULT' },
       { to: '/follow-ups', label: 'Follow-ups', icon: CalendarClock, area: 'leads' },
       { to: '/meetings', label: 'My Calendar', icon: Handshake, module: 'calendar' },
       { to: '/bookings', label: 'Studio Schedule', icon: CalendarCheck, module: 'bookings' },
@@ -162,6 +165,8 @@ export const pageMeta: Record<string, { title: string; crumb: string; icon: Luci
   '/widgets': { title: 'Widgets', crumb: 'Overview', icon: Blocks },
   '/leads': { title: 'Leads', crumb: 'Pipeline', icon: Users },
   '/customers': { title: 'Customers', crumb: 'Closed leads & revenue', icon: Contact },
+  '/erp/enquiries': { title: 'Enquiry', crumb: 'Pride Computer Education ERP', icon: UserSearch },
+  '/erp/students': { title: 'Student', crumb: 'Pride Computer Education ERP', icon: School },
   '/invoices': { title: 'Payments', crumb: 'Invoices', icon: FileText },
   '/orders': { title: 'Orders', crumb: 'Orders, invoices & payments', icon: PackageCheck },
   '/enrolled-courses': { title: 'Enrolled Courses', crumb: 'Course purchases & payments', icon: GraduationCap },

@@ -45,6 +45,8 @@ const CeoReportPage = page(() => import('@/reports/CeoReportPage'), 'CeoReportPa
 const InvoicePaymentsPage = page(() => import('@/bookings/InvoicePaymentsPage'), 'InvoicePaymentsPage')
 const InvoicePrint = page(() => import('@/invoices/InvoicePrint'), 'InvoicePrint')
 const CustomersPage = page(() => import('@/leads/CustomersPage'), 'CustomersPage')
+const ErpEnquiryPage = page(() => import('@/erp/ErpListPage'), 'ErpEnquiryPage')
+const ErpStudentPage = page(() => import('@/erp/ErpListPage'), 'ErpStudentPage')
 const OrdersPage = page(() => import('@/orders/OrdersPage'), 'OrdersPage')
 const EnrolledCoursesPage = page(() => import('@/enrolled/EnrolledCoursesPage'), 'EnrolledCoursesPage')
 const UpsellPage = page(() => import('@/enrolled/UpsellPage'), 'UpsellPage')
@@ -131,6 +133,8 @@ export default function App() {
                 <Route path="/leads" element={<RequirePermission area="leads"><LeadsPage key="leads" /></RequirePermission>} />
                 <Route path="/leads/:id" element={<RequirePermission area="leads"><LeadPage /></RequirePermission>} />
                 <Route path="/customers" element={<RequirePermission area="leads"><CustomersPage /></RequirePermission>} />
+                <Route path="/erp/enquiries" element={<RequirePermission area="leads"><ErpEnquiryPage /></RequirePermission>} />
+                <Route path="/erp/students" element={<RequirePermission area="leads"><ErpStudentPage /></RequirePermission>} />
                 <Route path="/customers/:id" element={<RequirePermission area="leads"><LeadPage /></RequirePermission>} />
                 <Route path="/invoices" element={<RequirePermission module="bookings"><InvoicesPage /></RequirePermission>} />
                 <Route path="/reports/team" element={<RequirePermission module="team_report"><TeamReportPage /></RequirePermission>} />
