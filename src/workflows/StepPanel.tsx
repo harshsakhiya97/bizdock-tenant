@@ -1,6 +1,7 @@
 import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { db } from '@/lib/supabase'
-import { erpReportCount, listErpReports, startReportWorkflow, type ErpReport } from '@/erp/reports'
+import { listErpReports, startReportWorkflow, type ErpReport } from '@/erp/reports'
+import { ReportCountHint } from '@/erp/ReportCountHint'
 import { RefreshCw } from 'lucide-react'
 import { cn } from '@/lib/cn'
 import { ArrowUp, Braces, ExternalLink, Eye, EyeOff, GripVertical, Plus, Save, Trash2, X } from 'lucide-react'
@@ -1835,21 +1836,11 @@ function PickedLeadsStart({ workflowId, count, disabled }: { workflowId?: string
 function ErpReportFields({ reportId, workflowId, disabled, onPick }: { reportId: string; workflowId?: string; disabled: boolean; onPick: (id: string, name: string) => void }) {
   const tenant = useTenant()
   const [reports, setReports] = useState<ErpReport[] | null>(null)
-  const [n, setN] = useState<number | null>(null)
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState<{ ok?: string; error?: string }>({})
   useEffect(() => {
     listErpReports(tenant.id).then(setReports, () => setReports([]))
   }, [tenant.id])
-  useEffect(() => {
-    setN(null)
-    if (!reportId) return
-    let live = true
-    erpReportCount(tenant.id, reportId).then((r) => live && setN(r.total), () => live && setN(null))
-    return () => {
-      live = false
-    }
-  }, [tenant.id, reportId])
   async function start() {
     if (!workflowId) return
     setBusy(true)
@@ -1881,7 +1872,8 @@ function ErpReportFields({ reportId, workflowId, disabled, onPick }: { reportId:
         />
         <Hint>Default reports fill themselves from the ERP; make your own by ticking people on Enquiry / Student.</Hint>
       </div>
-      {reportId && <Hint>{n == null ? 'Counting…' : `${n.toLocaleString('en-IN')} people in this report now (those without a phone number are left out).`}</Hint>}
+      <ReportCountHint reportId={reportId} />
+      {reportId && <Hint>Those without a phone number are left out.</Hint>}
       <button type="button" className="btn btn-primary btn-sm" onClick={() => void start()} disabled={disabled || busy || !workflowId || !reportId}>
         {busy ? 'Starting…' : 'Start for this report'}
       </button>

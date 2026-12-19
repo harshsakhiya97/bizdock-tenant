@@ -45,7 +45,8 @@ async function call<T>(body: Record<string, unknown>): Promise<T> {
   return data as T
 }
 /** how many people a report has now (live from the ERP) */
-export const erpReportCount = (tenantId: string, reportId: string) => call<{ total: number }>({ tenant_id: tenantId, action: 'report_count', report_id: reportId })
+export type ReportCount = { total: number; parts: { label: string; n: number }[]; branches: { label: string; n: number }[] }
+export const erpReportCount = (tenantId: string, reportId: string) => call<ReportCount>({ tenant_id: tenantId, action: 'report_count', report_id: reportId })
 /** a "From a report" workflow: start it for everyone in its report who hasn't had it */
 export const startReportWorkflow = (tenantId: string, workflowId: string) =>
   call<{ started: number; people: number }>({ tenant_id: tenantId, action: 'start_report', workflow_id: workflowId })

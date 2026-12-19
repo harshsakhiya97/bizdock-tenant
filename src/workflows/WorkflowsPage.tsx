@@ -13,6 +13,7 @@ import { useTenant } from '@/tenant/useTenant'
 import { archiveWorkflow, createWorkflow, listWorkflows, loadRefData, setWorkflowActive, updateWorkflowMeta } from './api'
 import { SearchSelect } from '@/components/SearchSelect'
 import { listErpReports, type ErpReport } from '@/erp/reports'
+import { ReportCountHint } from '@/erp/ReportCountHint'
 import { STEP_META, TRIGGERS, flowContext, triggerLabel, triggerSummary } from './steps'
 import type { RefData, TriggerData, TriggerEvent, WorkflowRow } from './types'
 import { Flash } from '@/components/Flash'
@@ -500,6 +501,7 @@ function NewWorkflowModal({
               placeholder="Pick a report"
               options={reports.map((r) => ({ value: r.id, label: r.name, group: r.kind === 'students' ? 'Students' : r.kind === 'enquiries' ? 'Enquiries' : 'Students + Enquiries' }))}
             />
+            <ReportCountHint reportId={reportId} />
           </div>
         )}
         {funnelTrigger && (
