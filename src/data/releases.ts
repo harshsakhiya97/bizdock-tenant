@@ -13,6 +13,14 @@ export type Release = {
 // Newest first. The first entry is shown as "Current".
 export const releases: Release[] = [
   {
+    version: '0.80',
+    date: '2026-12-20',
+    title: 'Bulk WhatsApp sends faster',
+    improved: [
+      'Bulk WhatsApp: Interakt campaigns now go 5 at a time (about 5 a second, before 1 a second), and no longer wait behind another workspace’s big campaign.',
+    ],
+  },
+  {
     version: '0.79',
     date: '2026-12-18',
     title: 'TagMango test runs, course name on course events, business access per person',
