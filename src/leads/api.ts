@@ -230,9 +230,20 @@ export type LeadExtras = {
 /** last comment, follow-ups done, connected calls and meeting per lead (subId null: every lead the caller can see;
  *  funnelId: only that funnel's leads) */
 export async function listLeadExtras(tenantId: string, subId: string | null, funnelId: string | null = null): Promise<Map<string, LeadExtras>> {
-  const { data, error } = await db().rpc('lead_list_extras_v3', { p_tenant: tenantId, p_sub: subId, p_funnel: funnelId })
-  if (error) throw new Error(error.message)
-  return new Map(((data ?? []) as LeadExtras[]).map((r) => [r.lead_id, r]))
+  // in pages: the API sends at most 1,000 rows per request (a workspace with more leads lost the rest)
+  const PAGE = 1000
+  const out = new Map<string, LeadExtras>()
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await db()
+      .rpc('lead_list_extras_v3', { p_tenant: tenantId, p_sub: subId, p_funnel: funnelId })
+      .order('lead_id')
+      .range(from, from + PAGE - 1)
+    if (error) throw new Error(error.message)
+    const rows = (data ?? []) as LeadExtras[]
+    for (const r of rows) out.set(r.lead_id, r)
+    if (rows.length < PAGE) break
+  }
+  return out
 }
 
 /** Callyzer calls per lead (by the lead's number): total and connected */
