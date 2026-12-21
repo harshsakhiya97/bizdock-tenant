@@ -81,7 +81,7 @@ export function WaVideosPage() {
   const list = useMemo(
     () =>
       (rows ?? [])
-        .filter((t) => headerType(t) === 'video' && String(t.status).toUpperCase() === 'APPROVED' && changeable(t, account?.vendor))
+        .filter((t) => ['video', 'image'].includes(headerType(t)) && String(t.status).toUpperCase() === 'APPROVED' && changeable(t, account?.vendor))
         .filter((t) => !q.trim() || t.elementName.toLowerCase().includes(q.trim().toLowerCase()))
         .sort((a, b) => Number(headerType(b) === 'video') - Number(headerType(a) === 'video') || a.elementName.localeCompare(b.elementName)),
     [rows, q, account?.vendor],
@@ -140,7 +140,7 @@ export function WaVideosPage() {
             Loading templates…
           </p>
         ) : !list.length ? (
-          <Empty icon={Film}>No approved video template here whose video can be changed{account ? ` (${account.label || WA_VENDOR_LABEL[account.vendor] || 'this account'})` : ''}.{wati ? ' In WATI, make the template’s header video link the variable {{header_url}}.' : ''}</Empty>
+          <Empty icon={Film}>No approved video / image template here whose video or image can be changed{account ? ` (${account.label || WA_VENDOR_LABEL[account.vendor] || 'this account'})` : ''}.{wati ? ' In WATI, make the template’s header video / image link the variable {{header_url}}.' : ''}</Empty>
         ) : (
           <div className="table-wrap">
             <table className="table">
