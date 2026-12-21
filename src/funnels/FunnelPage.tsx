@@ -167,7 +167,7 @@ export function FunnelPage() {
     } catch {
       /* storage unavailable */
     }
-    navigate(`/leads?open=${leadId}`)
+    navigate(`/leads/${leadId}`)
   }
 
   const daysTo = event ? Math.round((new Date(`${event.event_date}T00:00:00`).getTime() - new Date(new Date().toDateString()).getTime()) / 86400000) : null

@@ -5,7 +5,8 @@ import { useTenant } from '@/tenant/useTenant'
 
 /**
  * <app>/<code>: opens the URL of a link made by a workflow's Generate link step (no login);
- * <app>/<webinar-link>: a webinar's common join link → the Zoom meeting of its current date (on now, else the next one).
+ * <app>/<webinar-link>: a webinar's common join link → the Zoom meeting of its current date (on now, else the next one);
+ * <app>/<meeting-link>: a meeting's short link → its link until it's over (a repeating one: the session on now, else the next).
  */
 export function ShortLinkPage() {
   const tenant = useTenant()
@@ -26,6 +27,11 @@ export function ShortLinkPage() {
         if (isSlug) {
           const { data } = await db().rpc('webinar_link_open', { p_tenant: tenant.id, p_slug: code })
           if (go(data)) return
+          // a meeting's short link (Create short link): its link until it's over
+          const { data: m } = await db().rpc('meeting_link_open', { p_tenant: tenant.id, p_slug: code })
+          const mt = m as { url?: string | null; ended?: boolean } | null
+          if (mt?.ended) return setMissing('This meeting is over, so its link no longer works.')
+          if (mt && go(mt.url)) return
           setMissing('This link isn’t ready yet. Please check again a little later.')
           return
         }

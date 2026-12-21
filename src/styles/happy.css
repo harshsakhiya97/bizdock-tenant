@@ -1,0 +1,245 @@
+/* ─────────────────────────────────────────────────────────────
+   "Happy" look (Parikshit Sir, workspace flag extra_pages 'happy-theme'): the navy and gold of
+   webinar.parikshitjobanputra.com ("Meet your mentor") — navy sidebar, gold accents,
+   the selected page as in Amiett's (gold fade, gold bar), cream page, Amiett's fonts (Inter, Plus Jakarta Sans). Built from the Manifest look (manifest.css).
+   Only active on <html data-theme="happy"> (branding.ts), so other workspaces are unchanged.
+   ───────────────────────────────────────────────────────────── */
+html[data-theme='happy'] {
+  --maroon: #15234f; --maroon-2: #1e3a8a; --maroon-3: #0a1838;
+  --gold: #d4af37; --gold-2: #e6c768; --gold-soft: #f3ead8;
+  --brand: #15234f;
+  --brand-2: #1e3a8a;
+  --brand-grad: linear-gradient(135deg, #15234f, #1e3a8a);
+  --brand-glow: none;
+  --brand-soft: #e8ecf6;
+  --brand-hover: #1e3a8a;
+  --ink: #15234f; --ink-hover: #1e3a8a;
+  --cream: #fbf6ec; --cream-strong: var(--gold-soft);
+
+  --bg: #fbf6ec;
+  --surface: #ffffff;
+  --surface-muted: #fdfaf3;
+  --line: #ebe2cf;
+  --line-strong: #e0d4b8;
+  --text: #2b2f3a;
+  --text-muted: #5f6472;
+  --text-faint: #9a9ea8;
+
+  --success: #2e8b57; --success-soft: #e5f4ec;
+  --danger: #c0392b;  --danger-soft: #fbe7e4;
+  --warning: #d48a1a; --warning-soft: #fcf1de;
+  --info: #3a6ea5;    --info-soft: #e6eef7;
+
+  --radius-sm: 7px; --radius: 9px; --radius-lg: 14px;
+  --shadow-card: none;
+  --shadow-float: 0 18px 48px rgba(21, 35, 79, 0.18);
+  /* same fonts as Amiett's (and Pride): Inter for text, Plus Jakarta Sans for headings and numbers */
+  --font-head: 'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', var(--font);
+  --sidebar-w: 236px;
+}
+
+/* Headings in the serif, maroon */
+html[data-theme='happy'] :is(.page-head h2, .crumbs h1, .drawer-head h3, .modal-head h3, .modal h3, .db-head h3, .card h3, .panel h3, .auth-title h1) {
+  font-family: var(--font-head); font-weight: 800; color: var(--maroon); letter-spacing: -0.01em;
+}
+html[data-theme='happy'] .page-head h2 { font-size: 26px; }
+html[data-theme='happy'] .crumbs h1 { font-size: 24px; }
+
+/* ── Sidebar: maroon, gold active bar ─────────────────────── */
+html[data-theme='happy'] .sidebar {
+  --surface: var(--maroon);
+  --surface-muted: rgba(255, 255, 255, 0.06);
+  --line: rgba(255, 255, 255, 0.08);
+  --text: #e8e3d6; --text-muted: #b8bfd3; --text-faint: #d9c58e; --ink: #e8e3d6;
+  background: var(--maroon); color: #e8e3d6; border-right: 0;
+}
+/* the name row: as tall as the top bar (72px), open or collapsed, so nothing moves when the menu is folded */
+html[data-theme='happy'] .sidebar-brand { height: 72px; min-height: 72px; padding: 0 12px 0 18px; align-items: center; }
+html[data-theme='happy'] .sidebar.is-collapsed .sidebar-brand { padding: 0; justify-content: center; }
+html[data-theme='happy'] .brand-wordmark { flex-direction: row; align-items: center; gap: 10px; }
+html[data-theme='happy'] .brand-wordmark img { width: auto; max-width: 100%; height: 38px; border-radius: 0; object-fit: contain; }
+html[data-theme='happy'] .brand-wordmark small { color: var(--gold-2); font-size: 10px; font-weight: 600; letter-spacing: .18em; text-transform: uppercase; }
+html[data-theme='happy'] .sidebar-brand .btn-icon { color: #b8bfd3; }
+html[data-theme='happy'] .sidebar-brand .btn-icon:hover { background: rgba(255, 255, 255, 0.08); color: #fff; }
+html[data-theme='happy'] .sidebar-nav { padding: 8px 0 12px; }
+html[data-theme='happy'] .sidebar .nav-section-label { color: #d9c58e; font-size: 10px; font-weight: 600; letter-spacing: .14em; padding: 14px 20px 6px; }
+html[data-theme='happy'] .sidebar .nav-item { margin: 1px 10px; padding: 0 12px; height: 38px; border-radius: 9px; color: #e8e3d6; font-weight: 500; font-size: 13.5px; }
+html[data-theme='happy'] .sidebar .nav-item:hover { background: rgba(255, 255, 255, 0.06); color: #fff; }
+/* the selected page as in Amiett's: a gold fade with a gold bar on the left, white text */
+html[data-theme='happy'] .sidebar .nav-item.active {
+  background: linear-gradient(90deg, rgba(212, 175, 55, .28), rgba(212, 175, 55, .08));
+  color: #fff; font-weight: 600; box-shadow: inset 3px 0 0 var(--gold);
+}
+html[data-theme='happy'] .sidebar .nav-group-head.is-current { color: var(--gold-2); }
+html[data-theme='happy'] .sidebar .nav-subs::before { background: rgba(255, 255, 255, 0.12); }
+html[data-theme='happy'] .sidebar .count-pill { background: var(--gold); color: var(--maroon); }
+html[data-theme='happy'] .sidebar .sidebar-user { border-top-color: rgba(255, 255, 255, 0.08); }
+html[data-theme='happy'] .sidebar .user-meta b { color: #fff; }
+html[data-theme='happy'] .sidebar .user-meta small { color: #b8bfd3; }
+html[data-theme='happy'] .sidebar .avatar { background: var(--gold) !important; color: var(--maroon) !important; }
+html[data-theme='happy'] .sidebar .sidebar-user .btn-icon { color: #b8bfd3; }
+html[data-theme='happy'] .sidebar.is-collapsed .nav-item { margin: 1px 10px; padding: 0; }
+
+/* ── Top bar: white, serif title, no crumb icon ───────────── */
+html[data-theme='happy'] .topbar { background: #fff; backdrop-filter: none; border-bottom: 1px solid var(--line); height: 72px; padding: 0 28px; }
+html[data-theme='happy'] .crumbs > svg, html[data-theme='happy'] .crumbs .sep { display: none; }
+html[data-theme='happy'] .crumbs { flex-direction: column; align-items: flex-start; gap: 0; }
+html[data-theme='happy'] .crumbs .menu-btn { display: none; }
+html[data-theme='happy'] .crumbs small { font-size: 12.5px; color: var(--text-muted); }
+@media (max-width: 820px) {
+  html[data-theme='happy'] .crumbs { flex-direction: row; align-items: center; gap: 8px; }
+  html[data-theme='happy'] .crumbs .menu-btn { display: inline-flex; }
+}
+html[data-theme='happy'] .page { padding: 24px 28px 104px; }
+/* the page's own big title repeats the top bar: keep it smaller */
+html[data-theme='happy'] .page-head h2 { font-size: 22px; }
+
+/* ── Buttons ─────────────────────────────────────────────── */
+html[data-theme='happy'] .btn { border-radius: 9px; }
+html[data-theme='happy'] .btn-primary { background: var(--maroon); box-shadow: none; }
+html[data-theme='happy'] .btn-primary:hover:not(:disabled) { background: var(--maroon-2); filter: none; }
+html[data-theme='happy'] .btn-outline { background: #fff; color: var(--maroon); border-color: var(--line); }
+html[data-theme='happy'] .btn-outline:hover:not(:disabled) { background: #fbf6ec; }
+html[data-theme='happy'] .btn-dark { background: var(--gold); color: var(--maroon); }
+html[data-theme='happy'] .btn-dark:hover:not(:disabled) { background: var(--gold-2); }
+
+/* ── Fields: white with dark text ────────────────────────── */
+html[data-theme='happy'] .input, html[data-theme='happy'] .ss-trigger { background: #fff; color: var(--text); border-color: var(--line); border-radius: 8px; }
+html[data-theme='happy'] .input:focus, html[data-theme='happy'] .ss-trigger.is-open { border-color: var(--gold); box-shadow: 0 0 0 3px rgba(212, 175, 55, .18); }
+html[data-theme='happy'] .field-label .req { color: var(--danger); }
+html[data-theme='happy'] .select-filled { background-color: var(--maroon); }
+
+/* ── Cards & stat cards: maroon on hover ────────────── */
+html[data-theme='happy'] :is(.card, .panel, .settings) { border-color: var(--line); border-radius: 14px; box-shadow: none; }
+html[data-theme='happy'] .stat { border-radius: 14px; box-shadow: none; padding: 18px 20px; }
+html[data-theme='happy'] .stat-value { font-family: var(--font); font-weight: 700; font-size: 26px; color: var(--text); }
+html[data-theme='happy'] .stat-label { font-weight: 500; }
+html[data-theme='happy'] .stat-grid > .stat.is-active,
+html[data-theme='happy'] .stat-grid > .stat.is-clickable:hover { background: linear-gradient(135deg, var(--maroon), #1e3a8a); border-color: transparent; color: #fff; box-shadow: none; }
+/* the coloured left edges of the dashboard number cards → none; maroon on hover */
+html[data-theme='happy'] .db-card { border-radius: 14px; box-shadow: none; border-left-width: 1px !important; border-left-color: var(--line) !important; }
+html[data-theme='happy'] .db-card b { font-family: var(--font); font-weight: 700; color: var(--text); }
+html[data-theme='happy'] .db-card:hover { background: linear-gradient(135deg, var(--maroon), #1e3a8a); border-color: transparent !important; }
+html[data-theme='happy'] .db-card:hover :is(b) { color: #fff; }
+html[data-theme='happy'] .db-card:hover :is(span) { color: #c9d2e8; }
+html[data-theme='happy'] .db-card:hover :is(small) { color: var(--gold-2); }
+
+/* ── Tabs: underline in gold ─────────────────────────────── */
+html[data-theme='happy'] .tab { border-radius: 20px; }
+html[data-theme='happy'] .tab.is-active { background: var(--maroon); color: #fff; border-color: var(--maroon); }
+html[data-theme='happy'] .rec-tab.is-active, html[data-theme='happy'] .pager button.is-active { background: var(--maroon); box-shadow: none; }
+html[data-theme='happy'] .rec-tab-count { background: var(--gold-soft); color: var(--maroon); }
+
+/* ── Badges ──────────────────────────────────────────────── */
+html[data-theme='happy'] .badge-brand { background: #e8ecf6; color: var(--maroon); }
+html[data-theme='happy'] .badge-ink { background: var(--maroon); }
+html[data-theme='happy'] .count-pill { background: var(--gold); color: var(--maroon); }
+
+/* ── Tables ──────────────────────────────────────────────── */
+html[data-theme='happy'] .table th { background: #fdfaf3; color: var(--text-muted); font-size: 11px; letter-spacing: .06em; border-bottom-color: var(--line); }
+html[data-theme='happy'] .table td { border-bottom-color: var(--line); }
+html[data-theme='happy'] .table tbody tr:hover { background: #fbf6ec; }
+
+/* ── Side panels & pop-ups ───────────────────────────────── */
+html[data-theme='happy'] .drawer { border-radius: 16px 0 0 16px; }
+html[data-theme='happy'] :is(.modal-backdrop, .drawer-backdrop) { background: rgba(10, 24, 56, 0.38); }
+html[data-theme='happy'] .drawer-head { background: #fdfaf3; }
+
+/* ── Login: one centred white card on the app's cream background ── */
+html[data-theme='happy'] .auth { display: flex; align-items: center; justify-content: center; padding: 32px 20px; background: var(--bg); }
+html[data-theme='happy'] .auth-art { display: none; }
+
+html[data-theme='happy'] .auth-form-side { background: transparent; padding: 0; width: 100%; max-width: 460px; }
+html[data-theme='happy'] .auth-form {
+  max-width: none; gap: 16px; padding: 40px 40px 28px; border-radius: 20px; color: var(--text);
+  background: #fff; border: 1px solid var(--line); box-shadow: 0 24px 60px rgba(21, 35, 79, 0.10);
+}
+html[data-theme='happy'] .auth-wordmark { display: flex; flex-direction: column; align-items: center; gap: 12px; margin-bottom: 4px; }
+html[data-theme='happy'] .auth-wordmark img { height: 66px; width: auto; max-width: 100%; border-radius: 0; object-fit: contain; }
+html[data-theme='happy'] .auth-wordmark small { color: #7a5c0e; font-size: 11px; font-weight: 600; letter-spacing: .22em; text-transform: uppercase; }
+html[data-theme='happy'] .auth-title h1 { color: var(--maroon); font-size: 26px; }
+html[data-theme='happy'] .auth-title p { color: var(--text-muted); }
+html[data-theme='happy'] .auth-form .field-label, html[data-theme='happy'] .auth-form label { color: var(--maroon); }
+html[data-theme='happy'] .auth-form .field-label .req { color: var(--danger); }
+html[data-theme='happy'] .auth-form .input { height: 44px; background: #fff; color: var(--text); border-color: var(--line); }
+html[data-theme='happy'] .auth-form .input:focus { border-color: var(--gold); box-shadow: 0 0 0 3px rgba(230, 199, 104, .35); }
+html[data-theme='happy'] .auth-forgot { color: #7a5c0e; }
+html[data-theme='happy'] .auth-forgot:hover { color: var(--maroon); }
+html[data-theme='happy'] .auth-form .btn-primary { height: 46px; background: var(--maroon); color: #fff; font-size: 14px; font-weight: 700; }
+html[data-theme='happy'] .auth-form .btn-primary:hover:not(:disabled) { background: var(--maroon-2); }
+html[data-theme='happy'] .auth-form .btn-primary:disabled { opacity: .55; }
+html[data-theme='happy'] .auth-switch button { color: #7a5c0e; }
+html[data-theme='happy'] .auth-version, html[data-theme='happy'] .auth-dev { color: var(--text-faint); }
+@media (max-width: 520px) { html[data-theme='happy'] .auth-form { padding: 28px 22px 20px; } }
+
+/* the AI Insights button in gold */
+html[data-theme='happy'] .ai-fab { background: var(--maroon); color: #fff; box-shadow: 0 10px 24px rgba(21, 35, 79, .3); }
+
+/* KRA pages */
+html[data-theme='happy'] .kra-bar > div { background: var(--gold); }
+
+/* ── Scrollbars in the theme: thin, maroon on cream; gold-tinted in the sidebar ── */
+html[data-theme='happy'] * { scrollbar-width: thin; scrollbar-color: #b9c2d6 transparent; }
+html[data-theme='happy'] ::-webkit-scrollbar { width: 8px; height: 8px; }
+html[data-theme='happy'] ::-webkit-scrollbar-track { background: transparent; }
+html[data-theme='happy'] ::-webkit-scrollbar-thumb { background: #c9d0de; border-radius: 8px; border: 2px solid transparent; background-clip: padding-box; }
+html[data-theme='happy'] ::-webkit-scrollbar-thumb:hover { background: #8d9abb; background-clip: padding-box; }
+html[data-theme='happy'] .sidebar, html[data-theme='happy'] .sidebar * { scrollbar-color: rgba(212, 175, 55, 0.45) transparent; }
+html[data-theme='happy'] .sidebar ::-webkit-scrollbar { width: 6px; }
+html[data-theme='happy'] .sidebar ::-webkit-scrollbar-thumb { background: rgba(212, 175, 55, 0.35); border: 0; }
+html[data-theme='happy'] .sidebar ::-webkit-scrollbar-thumb:hover { background: rgba(212, 175, 55, 0.6); }
+
+/* ── Stat cards: highlight on hover (lift, gold edge, soft shadow) ── */
+html[data-theme='happy'] .stat { transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease, background .18s ease; }
+html[data-theme='happy'] .stat:hover { transform: translateY(-3px); border-color: var(--gold); box-shadow: 0 12px 28px rgba(21, 35, 79, 0.14); }
+html[data-theme='happy'] .stat:hover .stat-icon { transform: scale(1.08); }
+html[data-theme='happy'] .stat .stat-icon { transition: transform .18s ease; }
+/* a clickable card turning maroon on hover: its text turns light too */
+html[data-theme='happy'] .stat-grid > .stat.is-clickable:hover .stat-value { color: #fff; }
+html[data-theme='happy'] .stat-grid > .stat.is-clickable:hover .stat-label { color: #c9d2e8; }
+html[data-theme='happy'] .stat-grid > .stat.is-clickable:hover .stat-hint { color: var(--gold-2); }
+@media (prefers-reduced-motion: reduce) { html[data-theme='happy'] .stat, html[data-theme='happy'] .stat .stat-icon { transition: none; } html[data-theme='happy'] .stat:hover { transform: none; } }
+
+/* ── The maroon highlight moves to the card under the mouse ── */
+html[data-theme='happy'] .stat-grid > .stat:hover {
+  background: linear-gradient(135deg, var(--maroon), #1e3a8a); border-color: transparent; color: #fff;
+}
+html[data-theme='happy'] .stat-grid > .stat:hover .stat-value, html[data-theme='happy'] .stat-grid > .stat.is-active .stat-value { color: #fff; }
+html[data-theme='happy'] .stat-grid > .stat:hover .stat-label, html[data-theme='happy'] .stat-grid > .stat.is-active .stat-label { color: #c9d2e8; }
+html[data-theme='happy'] .stat-grid > .stat:hover .stat-hint { color: var(--gold-2); }
+html[data-theme='happy'] .stat-grid > .stat:hover .stat-icon { background: rgba(255, 255, 255, .14) !important; color: var(--gold-2) !important; }
+
+/* his photo as the logo: in a cream square with a gold border (his webinar page's badge, square) */
+html[data-theme='happy'] .logo-img { border-radius: 10px; object-fit: cover; object-position: top; background: #f3ead8; border: 2px solid var(--gold); box-sizing: border-box; }
+/* the login card's logo: bigger, same square badge; the app name in navy */
+html[data-theme='happy'] .auth-logo .logo-img { border-radius: 18px; border-width: 3px; }
+html[data-theme='happy'] .auth-logo .brand-name { color: var(--maroon); }
+
+/* buttons: the webinar page's red (the rest of the theme stays navy / gold) */
+html[data-theme='happy'] { --btn-red: #b5222e; --btn-red-2: #971b26; }
+html[data-theme='happy'] .btn-primary,
+html[data-theme='happy'] .auth-form .btn-primary { background: var(--btn-red); border-color: var(--btn-red); color: #fff; }
+html[data-theme='happy'] .btn-primary:hover:not(:disabled),
+html[data-theme='happy'] .auth-form .btn-primary:hover:not(:disabled) { background: var(--btn-red-2); border-color: var(--btn-red-2); }
+html[data-theme='happy'] .btn-outline { color: var(--btn-red); }
+html[data-theme='happy'] .select-filled,
+html[data-theme='happy'] .select-filled.is-set { background-color: var(--btn-red); border-color: var(--btn-red); }
+html[data-theme='happy'] .ai-fab { background: var(--btn-red); }
+html[data-theme='happy'] .ai-fab:hover { background: var(--btn-red-2); }
+
+/* selected toggles / chips / tabs: red too */
+html[data-theme='happy'] .mg-chip.is-on,
+html[data-theme='happy'] .ceo-toggle button.is-on,
+html[data-theme='happy'] .tab.is-active,
+html[data-theme='happy'] .rec-tab.is-active,
+html[data-theme='happy'] .pager button.is-active,
+html[data-theme='happy'] .day-chip.is-on,
+html[data-theme='happy'] .exp-chip.is-on,
+html[data-theme='happy'] .wa-mode-btn.is-active,
+html[data-theme='happy'] .wa-step.is-active span { background: var(--btn-red); border-color: var(--btn-red); color: #fff; }
+html[data-theme='happy'] .multi-opt.is-on .multi-box,
+html[data-theme='happy'] .kra-tabs .seg button.is-active .kra-tab-n { background: var(--btn-red); border-color: var(--btn-red); }
+html[data-theme='happy'] .seg button.is-active { color: var(--btn-red); }
+/* a selected tab's count: readable on the red */
+html[data-theme='happy'] .tab.is-active .muted,
+html[data-theme='happy'] .tab.is-active .tab-count { color: rgba(255, 255, 255, .85); background: transparent; }

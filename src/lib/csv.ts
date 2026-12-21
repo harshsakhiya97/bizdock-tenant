@@ -83,3 +83,10 @@ export function mainTable(near: HTMLElement | null): HTMLTableElement | null {
   if (!tables.length) return null
   return tables.reduce((a, b) => ((b.tBodies[0]?.rows.length ?? 0) > (a.tBodies[0]?.rows.length ?? 0) ? b : a))
 }
+
+/** a date and time for a CSV cell (e.g. 21 Dec 2026, 11:30 am) */
+export const csvTime = (iso: string | null | undefined) =>
+  iso ? new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : ''
+
+/** the same download, called as in Pride (file name first, rows second); Sr. No. added as everywhere */
+export const downloadCsvAs = (filename: string, rows: unknown[][]) => downloadCsv(rows, filename.replace(/\.csv$/i, ''))

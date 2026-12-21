@@ -14,7 +14,11 @@ export function letterIcon(tenant: Pick<Tenant, 'app_name' | 'primary_color'>) {
 /** Puts the tenant's colour, name and icon on the page. */
 export function applyBranding(tenant: Tenant) {
   document.documentElement.style.setProperty('--brand', tenant.primary_color)
-  document.documentElement.dataset.sidebar = tenant.sidebar_style === 'dark' ? 'dark' : 'light'
+  // 'happy' is a whole look (src/styles/happy.css): navy sidebar with gold, navy buttons
+  const theme = tenant.extra_pages?.includes('happy-theme') ? 'happy' : ''
+  document.documentElement.dataset.sidebar = tenant.sidebar_style === 'dark' || theme ? 'dark' : 'light'
+  if (theme) document.documentElement.dataset.theme = theme
+  else delete document.documentElement.dataset.theme
   document.title = tenant.app_name
 
   let link = document.querySelector<HTMLLinkElement>('link[rel="icon"]')

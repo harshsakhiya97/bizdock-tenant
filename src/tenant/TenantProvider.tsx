@@ -1,3 +1,4 @@
+import happyFace from '@/assets/parikshit-face.png'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Loader2, TriangleAlert } from 'lucide-react'
 import { registry, selectTenantDatabase } from '@/lib/supabase'
@@ -41,7 +42,10 @@ export function TenantProvider({ children }: { children: ReactNode }) {
     resolveTenant()
       .then((row) => {
         if (!row) return setState({ status: 'not-found' })
-        const { supabase_url, supabase_key, ...tenant } = row
+        const { supabase_url, supabase_key, ...base } = row
+        // the "happy" look (Parikshit Sir): his photo as the logo and tab icon until one is uploaded in Admin → Clients
+        const happy = base.extra_pages?.includes('happy-theme') ?? false
+        const tenant = happy ? { ...base, logo_url: base.logo_url || happyFace, favicon_url: base.favicon_url || happyFace } : base
         selectTenantDatabase(supabase_url, supabase_key)
         applyBranding(tenant)
         setShortBase(tenant.app_url)

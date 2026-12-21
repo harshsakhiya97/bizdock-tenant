@@ -1,7 +1,7 @@
 import { useRef, useState, type ReactNode } from 'react'
 import { cn } from '@/lib/cn'
 
-export type KanbanCol = { key: string; label: string; color: string }
+export type KanbanCol = { key: string; label: string; color: string; /** a second line under the title */ sub?: string }
 
 const PAGE = 50
 
@@ -68,7 +68,14 @@ export function Kanban<T>({
             }}
           >
             <header className="board-head" style={{ ['--c' as string]: c.color }}>
-              <span className="board-title">{c.label}</span>
+              {c.sub ? (
+                <span className="board-titles">
+                  <span className="board-title cell-clip">{c.label}</span>
+                  <small className="board-sub">{c.sub}</small>
+                </span>
+              ) : (
+                <span className="board-title">{c.label}</span>
+              )}
               <span className="badge badge-muted">{list.length.toLocaleString('en-IN')}</span>
             </header>
             <div className="board-cards">
@@ -106,15 +113,17 @@ export function Kanban<T>({
 }
 
 /** List / Board switch, remembered per person (this browser) */
-export function useBoardView(key: string): ['list' | 'board', (v: 'list' | 'board') => void] {
-  const [v, setV] = useState<'list' | 'board'>(() => {
+export type BoardView = 'list' | 'board' | 'webinars'
+export function useBoardView(key: string): [BoardView, (v: BoardView) => void] {
+  const [v, setV] = useState<BoardView>(() => {
     try {
-      return localStorage.getItem(`view:${key}`) === 'board' ? 'board' : 'list'
+      const x = localStorage.getItem(`view:${key}`)
+      return x === 'board' || x === 'webinars' ? x : 'list'
     } catch {
       return 'list'
     }
   })
-  const set = (x: 'list' | 'board') => {
+  const set = (x: BoardView) => {
     setV(x)
     try {
       localStorage.setItem(`view:${key}`, x)

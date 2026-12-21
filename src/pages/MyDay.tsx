@@ -170,7 +170,7 @@ export function MyDayPage() {
                   return (
                     <div key={l.id}>
                       <div className="lr-main">
-                        <Link to={`/leads?open=${l.id}`} className="link strong">
+                        <Link to={`/leads/${l.id}`} className="link strong">
                           {fullName(l)}
                         </Link>
                         <div className="lr-meta">
@@ -209,7 +209,7 @@ export function MyDayPage() {
                         <span className="nowrap muted small">
                           {isDayOnly(f.due_at) ? 'Any time' : new Date(f.due_at).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}
                         </span>
-                        <Link to={`/leads?open=${f.lead_id}`} className="link cell-clip">
+                        <Link to={`/leads/${f.lead_id}`} className="link cell-clip">
                           {f.leads ? fullName(f.leads) : 'Lead'}
                         </Link>
                       </div>

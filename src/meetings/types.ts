@@ -55,8 +55,12 @@ export type MeetingRow = {
   zoom_registration_url: string | null
   /** made from an imported Zoom recording (Auto-import recordings): never synced to Zoom */
   zoom_import?: boolean
+  /** Create short link: <app>/<short_slug> opens it (until it's over) */
+  short_slug?: string | null
   /** the registration form's questions (sent to Zoom) */
   reg_questions: RegQuestion[]
+  /** what the meeting is for: 'studio_visit' = a Studio visit (Studio Rental, booked from a follow-up); null = an ordinary meeting */
+  purpose?: string | null
   created_by: string | null
   created_at: string
   updated_at: string

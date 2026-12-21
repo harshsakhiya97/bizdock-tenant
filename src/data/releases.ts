@@ -13,6 +13,27 @@ export type Release = {
 // Newest first. The first entry is shown as "Current".
 export const releases: Release[] = [
   {
+    version: '0.62',
+    date: '2026-12-21',
+    title: 'Leads → Webinars board, webinars as one recurring Zoom meeting, Happy OS theme',
+    new: [
+      'Leads → Webinars (Coaching): a Not registered column, then a column per webinar session for 7 days (arrows move a day). Drag a lead to a coming session: they move at once, are registered on Zoom for it (taken off their old session) and get the joining link on WhatsApp; if Zoom refuses, the card goes back with the reason.',
+      'A weekly webinar is one recurring Zoom meeting: every date is made up front (calendar, board), each its own session with its own registrations; schedule edits, a rescheduled or deleted date follow in Zoom.',
+      'Webinar participants: No participants, Select courses (their students) or Upload CSV (name, email, phone; can be added as leads).',
+      'Meetings and webinars: one date row (date, start, end), recurring with an end date and weekday chips; the dates are listed; Zoom’s 50-session limit is checked.',
+      'Meetings: Pride’s meeting, Zoom, recording and short-link screens.',
+      'Happy OS theme: navy and gold, Parikshit Sir’s photo as the logo, the webinar page’s red on buttons and selected toggles.',
+    ],
+    improved: [
+      'New webinar: WhatsApp groups and lead categories are set while creating it; editing the dates adds their WhatsApp group rows.',
+      'Callyzer: a staff number’s calls open in under a second.',
+      'Webinar link domain: pride.viralsakhiya.com/happy-os/.',
+    ],
+    fixed: [
+      'Follow-ups, My Day and Funnel: a lead’s name opens the lead.',
+    ],
+  },
+  {
     version: '0.61',
     date: '2026-12-18',
     title: 'Callyzer calls on leads, disconnected ad accounts hidden, Gmail sign-in message',

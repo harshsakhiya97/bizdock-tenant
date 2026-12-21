@@ -36,6 +36,9 @@ export type WebinarRow = {
   categories: WebinarCategory[]
   /** dates moved on their own (Reschedule → only this date): made on their own date and time (from: the date it replaced) */
   moved_dates?: MovedDate[]
+  /** participants: no one in particular (anyone who registers), the students of some courses, or an uploaded list */
+  audience?: 'anyone' | 'courses' | 'csv'
+  audience_courses?: string[]
 }
 export type MovedDate = { from: string | null; date: string; start: string; end: string }
 export type WebinarInput = Omit<WebinarRow, 'id' | 'tenant_id' | 'created_at' | 'skipped_dates' | 'moved_dates'>

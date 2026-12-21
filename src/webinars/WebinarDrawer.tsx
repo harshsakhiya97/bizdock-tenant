@@ -1,5 +1,8 @@
+import { ScheduleFields } from '@/components/ScheduleFields'
+import { db } from '@/lib/supabase'
+import { ParticipantsSection, type CsvPick } from './ParticipantsSection'
 import { useEffect, useRef, useState } from 'react'
-import { Check, Copy, Plus, X } from 'lucide-react'
+import { Check, Copy } from 'lucide-react'
 import { useAuth } from '@/auth/useAuth'
 import { Button } from '@/components/Button'
 import { Drawer } from '@/components/Drawer'
@@ -11,7 +14,7 @@ import { listMemberOptions } from '@/leads/api'
 import type { MemberOption } from '@/leads/types'
 import { useTenant } from '@/tenant/useTenant'
 import { listZoomOptions, type ZoomOption } from '@/zoom/api'
-import { DEFAULT_CATEGORIES, joinLink, saveWebinar, slugify, WEEKDAYS, type WebinarInput, type WebinarRepeat, type WebinarRow } from './api'
+import { DEFAULT_CATEGORIES, joinLink, saveWebinar, slugify, type WebinarInput, type WebinarRepeat, type WebinarRow } from './api'
 import { createWebinarWorkflows, syncCategoryPaths } from './workflows'
 import { CategoriesEditor, cleanCategories } from './CategoriesEditor'
 import { WebinarGroupsSection } from './WebinarGroupsSection'
@@ -19,10 +22,9 @@ import { useLinkCheck, type LinkCheck } from './useLinkCheck'
 
 const NEW_FUNNEL = '__new'
 const today = () => new Date().toLocaleDateString('en-CA')
-const day = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })
 
 /**
- * Add / edit a webinar: one-time, several dates or every week on some days (never stops, or until a date), its time, host,
+ * Add / edit a webinar: one-time or every week on some days until an end date, its time, host,
  * description and Zoom account, and the funnel its leads come from. Each date gets its own Zoom webinar (the next one when
  * the one before ends). A new webinar also gets its registration, reminder and after-webinar workflows.
  */
@@ -33,6 +35,7 @@ export function WebinarDrawer({
   defaults,
   defaultHostId,
   onSwitch,
+  still,
   onClose,
   onSaved,
 }: {
@@ -46,6 +49,8 @@ export function WebinarDrawer({
   defaultHostId?: string | null
   /** My Calendar → Schedule: back to a Lead / Team (internal) meeting */
   onSwitch?: (kind: 'lead' | 'team') => void
+  /** opened in place of the meeting panel (Schedule): no slide-in */
+  still?: boolean
   onClose: () => void
   onSaved: (msg: string) => void
 }) {
@@ -72,7 +77,11 @@ export function WebinarDrawer({
     end_time: webinar?.end_time ?? defaults?.end ?? '20:30',
     is_active: webinar?.is_active ?? true,
     reg_close_minutes: webinar?.reg_close_minutes ?? 15,
+    audience: webinar?.audience ?? 'anyone',
+    audience_courses: webinar?.audience_courses ?? [],
   }))
+  // Participants → Upload CSV: the file picked (saved with the webinar)
+  const [csv, setCsv] = useState<CsvPick | null>(null)
   const set = <K extends keyof WebinarInput>(k: K, v: WebinarInput[K]) => setF((d) => ({ ...d, [k]: v }))
   // the join link follows the title until it's typed in (a saved webinar keeps its link)
   const [slugTyped, setSlugTyped] = useState(!!webinar?.slug)
@@ -86,13 +95,12 @@ export function WebinarDrawer({
   const joinCheck = useLinkCheck(tenant.id, slug, webinar?.slug, webinar?.id ?? null, waSlug)
   const waCheck = useLinkCheck(tenant.id, waSlug, webinar?.wa_slug, webinar?.id ?? null, slug)
   const saveGroupsRef = useRef<((webinarId: string) => Promise<void>) | null>(null)
+  const checkGroupsRef = useRef<(() => string | null) | null>(null)
   const copy = (k: 'join' | 'wa', url: string) => {
     void navigator.clipboard.writeText(url)
     setCopied(k)
     window.setTimeout(() => setCopied(''), 1500)
   }
-  const [stops, setStops] = useState<'never' | 'on'>(webinar?.stop_date ? 'on' : 'never')
-  const [newDate, setNewDate] = useState('')
   const [hosts, setHosts] = useState<MemberOption[]>([])
   const [zooms, setZooms] = useState<ZoomOption[]>([])
   const [error, setError] = useState<string | null>(null)
@@ -124,16 +132,22 @@ export function WebinarDrawer({
       setTab('cats')
       return setError(cats)
     }
+    const badGroup = checkGroupsRef.current?.() ?? null
+    if (badGroup) {
+      setTab('wa')
+      return setError(badGroup)
+    }
     if (joinCheck === 'checking' || waCheck === 'checking') return setError('Checking the link… try again in a moment.')
     if (!f.host_member_id) return setError('Pick the host.')
     if (!f.zoom_account_id) return setError('Pick the Zoom account the webinars are made on.')
     if (!/^\d{2}:\d{2}$/.test(f.start_time) || !/^\d{2}:\d{2}$/.test(f.end_time) || f.end_time <= f.start_time) return setError('The end time must be after the start time.')
+    if (f.audience === 'courses' && !(f.audience_courses ?? []).length) return setError('Participants: pick the courses whose students it is for.')
+    if (f.audience === 'csv' && !csv && !webinar) return setError('Participants: upload the CSV of people.')
     if (f.repeat === 'once' && !f.first_date) return setError('Pick the date.')
-    if (f.repeat === 'dates' && !f.dates.length) return setError('Add at least one date.')
     if (f.repeat === 'weekly') {
       if (!f.weekdays.length) return setError('Pick the day(s) of the week.')
       if (!f.first_date) return setError('Pick the date it starts from.')
-      if (stops === 'on' && (!f.stop_date || f.stop_date < f.first_date)) return setError('Pick the day it stops (after it starts).')
+      if (!f.stop_date || f.stop_date < f.first_date) return setError('Pick the end date (on or after the start date).')
     }
     setBusy(true)
     setError(null)
@@ -151,12 +165,23 @@ export function WebinarDrawer({
         // and the registration form's webhook in it: each post adds the lead, and the registration workflow starts from it
         webhookId = await addWebhook(tenant.id, funnelId, { name: `${f.title.trim()} – registration form`, action: 'create_lead', match_by: 'phone' })
       }
-      const input = { ...f, categories: cats, slug: slugify(slug) || null, wa_slug: slugify(waSlug) || null, funnel_id: funnelId, stop_date: f.repeat === 'weekly' && stops === 'on' ? f.stop_date : null, host_id: f.host_id || null, host_member_id: f.host_member_id || null, zoom_account_id: f.zoom_account_id || null }
+      const input = { ...f, categories: cats, slug: slugify(slug) || null, wa_slug: slugify(waSlug) || null, funnel_id: funnelId, stop_date: f.repeat === 'weekly' ? f.stop_date : null, host_id: f.host_id || null, host_member_id: f.host_member_id || null, zoom_account_id: f.zoom_account_id || null }
       const id = await saveWebinar(tenant.id, membership?.id, webinar?.id ?? null, input)
+      // the uploaded people: matched to leads / students, the others added as leads when ticked
+      let csvNote = ''
+      if (f.audience === 'csv' && csv) {
+        // the webinar is saved: a problem with the list is told, not thrown (its workflows are still made)
+        const { data, error: e } = await db().rpc('webinar_audience_csv_save', { p_webinar: id, p_rows: csv.rows, p_add_leads: csv.addLeads })
+        if (e) csvNote = ` The participant list wasn’t saved: ${e.message}`
+        else {
+          const r = data as { added: number; matched: number; new_leads: number; skipped: number }
+          csvNote = ` Participants: ${r.added} added (${r.matched} already leads / students${csv.addLeads ? `, ${r.new_leads} new leads` : ''}${r.skipped ? `, ${r.skipped} skipped as already on the list or without email and phone` : ''}).`
+        }
+      }
       if (webinar && saveGroupsRef.current) await saveGroupsRef.current(id)
       // the after-webinar workflow's paths follow the categories
       if (webinar && JSON.stringify(cats) !== JSON.stringify(webinar.categories)) await syncCategoryPaths(id, cats)
-      if (webinar) return onSaved(`${input.title.trim()} saved. Its coming date follows the changes.`)
+      if (webinar) return onSaved(`${input.title.trim()} saved. Its coming date follows the changes.${csvNote}`)
       // the webinar is saved: a problem with its workflows is told, not retried (that would add the webinar twice)
       let wfError = ''
       try {
@@ -164,10 +189,19 @@ export function WebinarDrawer({
       } catch (e) {
         wfError = (e as Error).message
       }
+      // its WhatsApp groups (the links filled in for its dates)
+      let grError = ''
+      try {
+        if (saveGroupsRef.current) await saveGroupsRef.current(id)
+      } catch (e) {
+        grError = ` Its WhatsApp groups weren’t saved: ${(e as Error).message}`
+      }
       onSaved(
-        wfError
+        (wfError
           ? `${input.title.trim()} added, but its workflows couldn’t be made: ${wfError}`
-          : `${input.title.trim()} added with its funnel and workflows (registration, reminders, after webinar). Pick their WhatsApp templates and switch them on in Workflows.`,
+          : `${input.title.trim()} added with its funnel and workflows (registration, reminders, after webinar). Pick their WhatsApp templates and switch them on in Workflows.`) +
+          csvNote +
+          grError,
       )
     } catch (e) {
       setError((e as Error).message)
@@ -175,17 +209,13 @@ export function WebinarDrawer({
     }
   }
 
-  const REPEATS: [WebinarRepeat, string][] = [
-    ['once', 'One time'],
-    ['dates', 'Several dates'],
-    ['weekly', 'Every week'],
-  ]
 
   return (
     <>
       <Drawer
         open
-        width={640}
+        width={onSwitch && !webinar ? 620 : 640}
+        still={still}
         onClose={onClose}
         title={webinar ? `Webinar · ${webinar.title}` : onSwitch ? 'Schedule' : 'New webinar'}
         footer={
@@ -205,7 +235,7 @@ export function WebinarDrawer({
         }
       >
         {!webinar && onSwitch && (
-          <div style={{ marginBottom: 16 }}>
+          <div>
             <Label>Meeting with</Label>
             <div className="seg" role="radiogroup" aria-label="Meeting with">
               <button type="button" role="radio" aria-checked={false} onClick={() => onSwitch('lead')}>
@@ -221,7 +251,7 @@ export function WebinarDrawer({
             <Hint>A webinar of a Webinar business: its dates, Zoom, WhatsApp groups and lead categories.</Hint>
           </div>
         )}
-        <div className="tabs" style={{ marginBottom: 16 }}>
+        <div className="tabs">
           {(
             [
               ['details', 'Details'],
@@ -262,9 +292,22 @@ export function WebinarDrawer({
             </div>
           </FormSection>
           {webinar ? (
-            <WebinarGroupsSection webinar={webinar} canEdit={canEdit} saveRef={saveGroupsRef} />
+            // editing: the dates as set in Details now (before saving), each with its group link
+            <WebinarGroupsSection
+              webinar={{ ...webinar, ...(f as unknown as WebinarRow), id: webinar.id, tenant_id: webinar.tenant_id, skipped_dates: webinar.skipped_dates, moved_dates: webinar.moved_dates, stop_date: f.repeat === 'weekly' ? f.stop_date : null } as WebinarRow}
+              canEdit={canEdit}
+              saveRef={saveGroupsRef}
+              checkRef={checkGroupsRef}
+            />
           ) : (
-            <div className="note">Add the WhatsApp groups of its dates once the webinar is created.</div>
+            // a new webinar: the dates set in Details, each with its group link (can stay empty for now)
+            <WebinarGroupsSection
+              isNew
+              webinar={{ ...(f as unknown as WebinarRow), id: 'new', tenant_id: tenant.id, skipped_dates: [], moved_dates: [], stop_date: f.repeat === 'weekly' ? f.stop_date : null } as WebinarRow}
+              canEdit={canEdit}
+              saveRef={saveGroupsRef}
+              checkRef={checkGroupsRef}
+            />
           )}
         </div>
         <div className="stack" style={{ display: tab === 'cats' ? 'flex' : 'none' }}>
@@ -360,119 +403,32 @@ export function WebinarDrawer({
             </div>
           </FormSection>
 
-          <FormSection title="When" description="Each date gets its own Zoom webinar; the next date is made when the one before ends.">
-            <div className="seg">
-              {REPEATS.map(([v, l]) => (
-                <button key={v} type="button" className={cn(f.repeat === v && 'is-active')} disabled={!canEdit} onClick={() => set('repeat', v)}>
-                  {l}
-                </button>
-              ))}
-            </div>
-            <div className="form-grid">
-              {f.repeat === 'once' && (
-                <div className="span-2">
-                  <Label htmlFor="wb-date" required>
-                    Date
-                  </Label>
-                  <TextInput id="wb-date" type="date" value={f.first_date} disabled={!canEdit} onChange={(e) => set('first_date', e.target.value)} />
-                </div>
-              )}
-              {f.repeat === 'dates' && (
-                <div className="span-2 stack" style={{ gap: 8 }}>
-                  <Label htmlFor="wb-add-date" required>
-                    Dates
-                  </Label>
-                  {f.dates.length > 0 && (
-                    <div className="pf-chips">
-                      {[...f.dates].sort().map((d) => (
-                        <span key={d} className="pf-chip">
-                          {day(d)}
-                          {canEdit && (
-                            <button type="button" aria-label={`Remove ${d}`} onClick={() => set('dates', f.dates.filter((x) => x !== d))}>
-                              <X size={12} />
-                            </button>
-                          )}
-                        </span>
-                      ))}
-                    </div>
-                  )}
-                  {canEdit && (
-                    <div className="pf-option-add">
-                      <TextInput id="wb-add-date" type="date" value={newDate} min={today()} onChange={(e) => setNewDate(e.target.value)} />
-                      <button
-                        type="button"
-                        className="btn btn-outline btn-sm"
-                        disabled={!newDate}
-                        onClick={() => {
-                          if (newDate && !f.dates.includes(newDate)) set('dates', [...f.dates, newDate])
-                          setNewDate('')
-                        }}
-                      >
-                        <Plus size={14} /> Add date
-                      </button>
-                    </div>
-                  )}
-                </div>
-              )}
-              {f.repeat === 'weekly' && (
-                <>
-                  <div className="span-2">
-                    <span className="field-label">Every</span>
-                    <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-                      {WEEKDAYS.map((w, i) => {
-                        const on = f.weekdays.includes(i)
-                        return (
-                          <button
-                            key={w}
-                            type="button"
-                            className={cn('btn btn-sm', on ? 'btn-primary' : 'btn-outline')}
-                            disabled={!canEdit}
-                            aria-pressed={on}
-                            onClick={() => set('weekdays', on ? f.weekdays.filter((x) => x !== i) : [...f.weekdays, i])}
-                          >
-                            {w}
-                          </button>
-                        )
-                      })}
-                    </div>
-                  </div>
-                  <div>
-                    <Label htmlFor="wb-from" required>
-                      Starts from
-                    </Label>
-                    <TextInput id="wb-from" type="date" value={f.first_date} disabled={!canEdit} onChange={(e) => set('first_date', e.target.value)} />
-                  </div>
-                  <div>
-                    <Label htmlFor="wb-stops">Stops</Label>
-                    <Select id="wb-stops" value={stops} disabled={!canEdit} onChange={(e) => setStops(e.target.value as 'never' | 'on')}>
-                      <option value="never">Never</option>
-                      <option value="on">On a date</option>
-                    </Select>
-                  </div>
-                  {stops === 'on' && (
-                    <div>
-                      <Label htmlFor="wb-stop" required>
-                        Last day
-                      </Label>
-                      <TextInput id="wb-stop" type="date" value={f.stop_date ?? ''} min={f.first_date} disabled={!canEdit} onChange={(e) => set('stop_date', e.target.value || null)} />
-                    </div>
-                  )}
-                </>
-              )}
-              <div>
-                <Label htmlFor="wb-start" required>
-                  Start time
-                </Label>
-                <TextInput id="wb-start" type="time" value={f.start_time} disabled={!canEdit} onChange={(e) => set('start_time', e.target.value)} />
-              </div>
-              <div>
-                <Label htmlFor="wb-end" required>
-                  End time
-                </Label>
-                <TextInput id="wb-end" type="time" value={f.end_time} disabled={!canEdit} onChange={(e) => set('end_time', e.target.value)} />
-              </div>
-            </div>
-            <Hint>India time. Every date has the same start and end time.</Hint>
+          <FormSection
+            title="When"
+            description={
+              f.repeat === 'weekly' && (tenant.extra_pages ?? []).includes('webinar-recurring')
+                ? 'One recurring Zoom meeting: each date is one of its sessions, with its own registrations.'
+                : 'Each date gets its own Zoom webinar; the next date is made when the one before ends.'
+            }
+          >
+            <ScheduleFields
+              idPrefix="wb"
+              value={{ recurring: f.repeat === 'weekly', date: f.first_date, start: f.start_time, end: f.end_time, days: f.weekdays, until: f.stop_date ?? '' }}
+              onChange={(p) => {
+                setF((x) => ({
+                  ...x,
+                  ...(p.recurring !== undefined ? { repeat: (p.recurring ? 'weekly' : 'once') as WebinarRepeat } : {}),
+                  ...(p.date !== undefined ? { first_date: p.date } : {}),
+                  ...(p.start !== undefined ? { start_time: p.start } : {}),
+                  ...(p.end !== undefined ? { end_time: p.end } : {}),
+                  ...(p.days !== undefined ? { weekdays: p.days } : {}),
+                  ...(p.until !== undefined ? { stop_date: p.until || null } : {}),
+                }))
+              }}
+              disabled={!canEdit}
+              minDate={webinar ? undefined : today()}
+              hint="India time. Every date has the same start and end time."
+            />
             <div>
               <Label htmlFor="wb-close">Registration closes before start</Label>
               <div className="row" style={{ gap: 8, alignItems: 'center' }}>
@@ -491,6 +447,18 @@ export function WebinarDrawer({
               <Hint>From then on, new leads are registered for the next date, and the date widget and the WhatsApp group link show the next date. The join link keeps opening the date that’s on until it ends.</Hint>
             </div>
           </FormSection>
+
+          <ParticipantsSection
+            tenantId={tenant.id}
+            webinarId={webinar?.id ?? null}
+            canEdit={canEdit}
+            audience={f.audience ?? 'anyone'}
+            courses={f.audience_courses ?? []}
+            csv={csv}
+            onAudience={(v) => set('audience', v)}
+            onCourses={(v) => set('audience_courses', v)}
+            onCsv={setCsv}
+          />
 
           {webinar && (
             <div className="check-box">

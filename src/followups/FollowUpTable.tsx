@@ -78,7 +78,7 @@ export function FollowUpTable({
                 <td>
                   {l ? (
                     <>
-                      <Link to={`/leads?open=${l.id}`} className="link strong">
+                      <Link to={`/leads/${l.id}`} className="link strong">
                         {[l.first_name, l.last_name].filter(Boolean).join(' ')}
                       </Link>
                       <div className="muted small">

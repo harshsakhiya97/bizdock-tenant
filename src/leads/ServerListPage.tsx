@@ -2,9 +2,11 @@ import { BT } from '@/auth/auth-context'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { withRetry } from '@/lib/retry'
 import { useNavigate } from 'react-router'
-import { BadgeIndianRupee, CalendarClock, Download, Flame, GraduationCap, KanbanSquare, List, Plus, ShoppingBag, Upload, Users, Wallet } from 'lucide-react'
+import { BadgeIndianRupee, CalendarClock, Download, Flame, GraduationCap, KanbanSquare, List, Plus, ShoppingBag, Upload, Users, Video, Wallet } from 'lucide-react'
 import { useBoardView } from '@/components/Kanban'
 import { ServerBoard, type BoardCol } from './ServerBoard'
+import { WebinarBoard } from './WebinarBoard'
+import { activeType } from '@/business/activeType'
 import { useAuth } from '@/auth/useAuth'
 import { useBusiness } from '@/business/useBusiness'
 import { defaultRange, DateRangePicker, type Range } from '@/components/DateRange'
@@ -178,7 +180,7 @@ export function ServerListPage({ mode, fixed }: { mode: Mode; fixed?: FixedCours
   }, [data, mode])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [notice, setNotice] = useState<{ ok?: string }>({})
+  const [notice, setNotice] = useState<{ ok?: string; error?: string }>({})
   const [sources, setSources] = useState<Option[]>([])
   const [members, setMembers] = useState<MemberOption[]>([])
   const [courses, setCourses] = useState<{ id: string; name: string }[]>([])
@@ -190,7 +192,9 @@ export function ServerListPage({ mode, fixed }: { mode: Mode; fixed?: FixedCours
   // Leads: List / Board (Lead → Follow-ups → Not interested), remembered in this browser
   const [boardView, setView] = useBoardView(students ? 'srv-students' : 'srv-leads')
   const canBoard = !fixed
-  const view = canBoard ? boardView : 'list'
+  // course (Webinar) leads: a third view, Webinars (a column per webinar session)
+  const webinarBoard = canBoard && !students && activeType(selected, sub) === BT.WEBINAR
+  const view = canBoard ? (boardView === 'webinars' && !webinarBoard ? 'board' : boardView) : 'list'
   // Students → Board: one column per course level (Masters → Courses), a student under their highest one
   // each level and its courses (hover a column's title to see them)
   const [levelCourses, setLevelCourses] = useState<Map<number, string[]>>(new Map([[0, []]]))
@@ -368,6 +372,11 @@ export function ServerListPage({ mode, fixed }: { mode: Mode; fixed?: FixedCours
       />
       {error && <div className="alert alert-error">{error}</div>}
       <Flash msg={notice.ok} dep={notice} />
+      {notice.error && (
+        <div className="alert alert-error" role="alert" onClick={() => setNotice({})}>
+          {notice.error}
+        </div>
+      )}
 
       <div className="stat-grid">
         {students ? (
@@ -441,6 +450,11 @@ export function ServerListPage({ mode, fixed }: { mode: Mode; fixed?: FixedCours
               <button type="button" className={view === 'board' ? 'is-active' : undefined} onClick={() => setView('board')} title="Board">
                 <KanbanSquare size={15} /> Board
               </button>
+              {webinarBoard && (
+                <button type="button" className={view === 'webinars' ? 'is-active' : undefined} onClick={() => setView('webinars')} title="Webinars">
+                  <Video size={15} /> Webinars
+                </button>
+              )}
             </div>
           )}
           <div style={{ width: 210 }}>
@@ -454,7 +468,17 @@ export function ServerListPage({ mode, fixed }: { mode: Mode; fixed?: FixedCours
           </div>
         </div>
 
-        {view === 'board' ? (
+        {view === 'webinars' ? (
+          <WebinarBoard
+            tenantId={tenant.id}
+            businessId={selected?.id ?? null}
+            args={args}
+            canMove={can('leads', 'edit')}
+            owner={(id) => ownerName(id) || undefined}
+            onOpen={open}
+            onDone={(ok) => setNotice({ ok })}
+          />
+        ) : view === 'board' ? (
           <ServerBoard
             key={students ? `students-${levels.join('.')}` : 'leads'}
             cols={students ? levelCols : undefined}
