@@ -3,6 +3,7 @@ import { ClipboardPaste, FileUp } from 'lucide-react'
 import { Button } from '@/components/Button'
 import { Hint, Label, Select } from '@/components/Field'
 import { Modal } from '@/components/Modal'
+import { TagPicker } from '@/components/TagPicker'
 import { listLandingPages } from '@/funnels/api'
 import type { FunnelRow, LandingPage } from '@/funnels/types'
 import { useAuth } from '@/auth/useAuth'
@@ -68,6 +69,8 @@ export function ImportLeadsModal({
   const [fileName, setFileName] = useState('')
   const [mode, setMode] = useState<'file' | 'paste'>('file')
   const [pasted, setPasted] = useState('')
+  // tags every imported lead gets (besides the file's own Tags column)
+  const [allTags, setAllTags] = useState<string[]>([])
   const [head, setHead] = useState<string[]>([])
   const [body, setBody] = useState<string[][]>([])
   const [map, setMap] = useState<string[]>([])
@@ -117,9 +120,10 @@ export function ImportLeadsModal({
           // several tags in one cell: "a; b" or "a | b" → "a, b"
           if (k) o[k] = k === 'tags' ? v.replace(/[;|]/g, ',') : v
         })
+        if (allTags.length) o.tags = [o.tags, ...allTags].filter(Boolean).join(',')
         return o
       }),
-    [body, map, head],
+    [body, map, head, allTags],
   )
   const funnel = funnels.find((f) => f.id === funnelId)
 
@@ -326,6 +330,12 @@ export function ImportLeadsModal({
               <Hint>Phone and a name are required. Tags: every lead gets the row’s tags (split with ; for more than one), so a report with that tag picks them up. A phone that is already there (in the chosen funnel, or in the business when there is no funnel) updates that lead instead of adding a new one.</Hint>
             </div>
           )}
+
+          <div>
+            <span className="field-label">Tags for all these leads</span>
+            <TagPicker value={allTags} onChange={setAllTags} placeholder="Type or pick a tag, e.g. College Admin Event" />
+            <Hint>Every lead in this import gets these tags (plus the file’s own Tags column, if any). A report or workflow with this tag picks them up by itself.</Hint>
+          </div>
 
           <div className="check-box">
             <span className="field-label" style={{ margin: 0 }}>
