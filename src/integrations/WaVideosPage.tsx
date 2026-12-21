@@ -15,7 +15,13 @@ import { listWatiTemplates, type WatiTemplate } from './watiApi'
 
 type Link = { template: string; media_url: string | null; updated_at: string }
 const headerType = (t: WatiTemplate) => (t.header?.typeString ?? t.header?.headerTypeString ?? '').toLowerCase()
-const MEDIA = ['video', 'image', 'document']
+/**
+ * a template whose header can take a new link at send time: HelloRix sends any link we give (media_url);
+ * WATI only when the template's header was made with the variable {{header_url}}
+ */
+const changeable = (t: WatiTemplate, vendor: string | undefined) =>
+  vendor === 'hellorix' ||
+  (vendor === 'wati' && (/\{\{\s*header_url\s*\}\}/i.test(String(t.header?.link ?? '')) || (t.customParams ?? []).some((p) => p.paramName === 'header_url')))
 const when = (iso: string) => new Date(iso).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })
 
 /**
@@ -75,10 +81,10 @@ export function WaVideosPage() {
   const list = useMemo(
     () =>
       (rows ?? [])
-        .filter((t) => MEDIA.includes(headerType(t)) && String(t.status).toUpperCase() === 'APPROVED')
+        .filter((t) => headerType(t) === 'video' && String(t.status).toUpperCase() === 'APPROVED' && changeable(t, account?.vendor))
         .filter((t) => !q.trim() || t.elementName.toLowerCase().includes(q.trim().toLowerCase()))
         .sort((a, b) => Number(headerType(b) === 'video') - Number(headerType(a) === 'video') || a.elementName.localeCompare(b.elementName)),
-    [rows, q],
+    [rows, q, account?.vendor],
   )
 
   async function save(t: WatiTemplate, link: string) {
@@ -134,7 +140,7 @@ export function WaVideosPage() {
             Loading templates…
           </p>
         ) : !list.length ? (
-          <Empty icon={Film}>No approved template with a video / image / PDF header{account ? ` in ${account.label || WA_VENDOR_LABEL[account.vendor] || 'this account'}` : ''}.</Empty>
+          <Empty icon={Film}>No approved video template here whose video can be changed{account ? ` (${account.label || WA_VENDOR_LABEL[account.vendor] || 'this account'})` : ''}.{wati ? ' In WATI, make the template’s header video link the variable {{header_url}}.' : ''}</Empty>
         ) : (
           <div className="table-wrap">
             <table className="table">
