@@ -262,14 +262,29 @@ export const linkVarOf = (d: Record<string, unknown>) =>
 /** what a Create Zoom meeting step gives later steps */
 export const ZOOM_VARS = ['zoom_link', 'zoom_date_time', 'zoom_meeting_id', 'zoom_password', 'zoom_date', 'zoom_time', 'zoom_start']
 /** Bulk WhatsApp: what the times count from, and before or after it */
-export type BulkAnchor = 'start' | 'var'
-export const bulkAnchor = (d: Record<string, unknown>): BulkAnchor => (d.anchor === 'var' ? 'var' : 'start')
+export type BulkAnchor = 'start' | 'var' | 'weekly'
+export const bulkAnchor = (d: Record<string, unknown>): BulkAnchor => (d.anchor === 'var' ? 'var' : d.anchor === 'weekly' ? 'weekly' : 'start')
+export const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+const weekMin = (day: unknown, time: unknown) => {
+  const [h, m] = String(time || '00:00').split(':').map(Number)
+  return (Number(day) || 0) * 1440 + (h || 0) * 60 + (m || 0)
+}
+/** a weekly session's message: minutes from the session (its day & time in the week up to it; up to 12 hours after it counts as after) */
+export function weeklyRowMin(r: Pick<BulkRow, 'wday' | 'wtime'>, d: Record<string, unknown>) {
+  const off = (((weekMin(r.wday ?? d.week_day, r.wtime || d.week_time) - weekMin(d.week_day, d.week_time)) % 10080) + 10080) % 10080
+  return off <= 720 ? off : off - 10080
+}
+/** "Sunday 2:00 PM" */
+export const weekWhen = (day: unknown, time: unknown) => {
+  const [h, m] = String(time || '00:00').split(':').map(Number)
+  return `${WEEKDAYS[Number(day) || 0]} ${((h || 0) % 12) || 12}:${String(m || 0).padStart(2, '0')} ${(h || 0) < 12 ? 'AM' : 'PM'}`
+}
 export const bulkBefore = (d: Record<string, unknown>) => bulkAnchor(d) !== 'start' && d.direction === 'before'
 /** a message's own before / after (older steps: the step's one setting) */
 export const rowDir = (r: Pick<BulkRow, 'dir'>, d: Record<string, unknown>): 'before' | 'after' =>
   bulkAnchor(d) === 'start' ? 'after' : (r.dir ?? (bulkBefore(d) ? 'before' : 'after'))
 /** minutes from the moment the times count from: negative = before it */
-export const rowOffset = (r: BulkRow, d: Record<string, unknown>) => (rowDir(r, d) === 'before' ? -1 : 1) * rowMinutes(r)
+export const rowOffset = (r: BulkRow, d: Record<string, unknown>) => (bulkAnchor(d) === 'weekly' ? weeklyRowMin(r, d) : (rowDir(r, d) === 'before' ? -1 : 1) * rowMinutes(r))
 /** what a Wait for event counts from: a date-time field ("Zoom meeting start") or (older steps) the webinar / event */
 export function waitEventFrom(d: Record<string, unknown>, ctx: FlowContext) {
   if (d.anchor === 'var') return d.anchor_var ? (STEP_VAR_LABEL[String(d.anchor_var)] ?? String(d.anchor_var)) : 'a date-time (pick one)'
@@ -279,6 +294,7 @@ export function waitEventFrom(d: Record<string, unknown>, ctx: FlowContext) {
 export function anchorText(d: Record<string, unknown>, _ctx: FlowContext, label?: (k: string) => string) {
   const a = bulkAnchor(d)
   if (a === 'var') return d.anchor_var ? (label ? label(String(d.anchor_var)) : `{{${String(d.anchor_var)}}}`) : 'a field'
+  if (a === 'weekly') return `the session (every ${weekWhen(d.week_day, d.week_time)})`
   return 'the start'
 }
 /** the meeting webhooks the trigger listens to (a funnel form trigger: its picked webhooks, or all of the funnel's) */
@@ -324,7 +340,7 @@ export function messageBlocks(kind: StepKind, d: Record<string, unknown>, ctx: F
   return rowsOf(d).map((r) => ({
     to: toName(r as unknown as Record<string, unknown>, ctx),
     template: r.template || 'No template yet',
-    when: `${unitText(Number(r.amount) || 0, r.unit)} ${rowDir(r, d)} ${from}`,
+    when: bulkAnchor(d) === 'weekly' ? weekWhen(r.wday ?? d.week_day, r.wtime || d.week_time) : `${unitText(Number(r.amount) || 0, r.unit)} ${rowDir(r, d)} ${from}`,
   }))
 }
 
@@ -340,7 +356,8 @@ export function summary(kind: StepKind, d: Record<string, unknown>, ctx: FlowCon
       if (!rows.length) return 'No messages yet'
       // one line per message: template · 10 minutes before / after
       const from = anchorText(d, ctx)
-      const lines = rows.map((r) => `${r.template || 'No template'} · ${unitText(Number(r.amount) || 0, r.unit)} ${rowDir(r, d)} ${from}`)
+      const lines = rows.map((r) => `${r.template || 'No template'} · ${bulkAnchor(d) === 'weekly' ? weekWhen(r.wday ?? d.week_day, r.wtime || d.week_time) : `${unitText(Number(r.amount) || 0, r.unit)} ${rowDir(r, d)} ${from}`}`)
+      if (bulkAnchor(d) === 'weekly') lines.unshift(`Every week, for ${from.replace('the session (every ', 'the session on ').replace(/\)$/, '')}${d.week_repeat === false ? ' (one week only)' : ''}`)
       const stop = d.stop_on ? [`Stops if ${conditionText(d.stop as ConditionData, ctx).replace(/^\w/, (c) => c.toLowerCase())}`] : []
       return [...lines, ...stop].join('\n')
     }
@@ -423,6 +440,7 @@ export function problem(kind: StepKind, d: Record<string, unknown>, ctx: FlowCon
       const rows = rowsOf(d)
       if (!rows.length) return 'Add at least one message'
       if (bulkAnchor(d) === 'var' && !d.anchor_var) return 'Pick the field the times count from'
+      if (bulkAnchor(d) === 'weekly' && !d.week_time) return 'Set the session time'
       for (const [i, r] of rows.entries()) {
         if (r.to === 'team' && !r.member_id) return `Message ${i + 1}: pick the team member`
         if (r.to === 'custom' && !/^\d{10}$/.test(r.custom_phone ?? '')) return `Message ${i + 1}: enter the 10-digit number`

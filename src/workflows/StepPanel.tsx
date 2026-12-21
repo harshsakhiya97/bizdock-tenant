@@ -14,7 +14,7 @@ import { DateVarsContext, ERP_REPORT_KEYS, HasEventContext, HookLabelContext, Ho
 import { SearchSelect } from '@/components/SearchSelect'
 import { pickWaAccount, useWaAccounts, waAccountName, WaAccountSelect } from '@/whatsapp/accounts'
 import { MediaCheck, TemplateCheck, TemplateParams, needsMedia, WhatsAppFields, findTemplate, pickTemplate, sameTemplateIn, templateOptions, templateVars, useWatiTemplates, watiVars } from './WhatsAppFields'
-import { ALL_TRIGGERS, STEP_META, aiGap, aiTries, anchorText, bulkAnchor, rowDir, rowOffset, meetingHooks, TRIGGERS, casesOf, problem, rowsOf } from './steps'
+import { ALL_TRIGGERS, STEP_META, WEEKDAYS, weeklyRowMin, aiGap, aiTries, anchorText, bulkAnchor, rowDir, rowOffset, meetingHooks, TRIGGERS, casesOf, problem, rowsOf } from './steps'
 import { LEAD_FIELDS, OP_LABEL, choicesFor, fieldDef, listValues, needsValue, normalize, opsFor } from './conditions'
 import { TRIGGER_DEFAULTS, VARIABLES, newBulkRow, type BulkRow, type ConditionData, type SwitchCase, type FlowContext, type StepKind, type StepNode, type TriggerData, type TriggerEvent, type Unit, varKey } from './types'
 
@@ -611,14 +611,21 @@ function BulkFields({
           <Select
             className="input input-sm"
             aria-label="Times count from"
-            value={anchor === 'var' ? `v:${String(d.anchor_var ?? '')}` : 'start'}
+            value={anchor === 'var' ? `v:${String(d.anchor_var ?? '')}` : anchor}
             onChange={(e) => {
               const v = e.target.value
-              onChange(v === 'start' ? { ...d, anchor: 'start', anchor_var: '' } : { ...d, anchor: 'var', anchor_var: v.slice(2) })
+              onChange(
+                v === 'start'
+                  ? { ...d, anchor: 'start', anchor_var: '' }
+                  : v === 'weekly'
+                    ? { ...d, anchor: 'weekly', anchor_var: '', week_day: d.week_day ?? 0, week_time: d.week_time || '14:00', week_repeat: d.week_repeat ?? true, skip_past: true }
+                    : { ...d, anchor: 'var', anchor_var: v.slice(2) },
+              )
             }}
             disabled={disabled}
           >
             <option value="start">The start (trigger)</option>
+            <option value="weekly">A weekly session (same day & time every week)</option>
             {anchor === 'var' && !d.anchor_var && <option value="v:">— pick a field —</option>}
             {dateGroups.map((g) => (
               <optgroup key={g.label} label={g.label}>
@@ -631,6 +638,21 @@ function BulkFields({
             ))}
           </Select>
         </div>
+        {anchor === 'weekly' && (
+          <div className="bulk-anchor" style={{ flexWrap: 'wrap' }}>
+            <span className="muted small">Session every</span>
+            <Select className="input input-sm" aria-label="Session day" value={String(d.week_day ?? 0)} onChange={(e) => onChange({ ...d, week_day: Number(e.target.value) })} disabled={disabled} style={{ width: 130 }}>
+              {WEEKDAYS.map((w, i) => (
+                <option key={w} value={i}>
+                  {w}
+                </option>
+              ))}
+            </Select>
+            <span className="muted small">at</span>
+            <input className="input input-sm" type="time" aria-label="Session time" value={String(d.week_time || '')} onChange={(e) => onChange({ ...d, week_time: e.target.value })} disabled={disabled} style={{ width: 120 }} />
+            <span className="muted small">(India time)</span>
+          </div>
+        )}
         <div className="table-wrap bulk-wrap">
           <table className="table bulk-table">
             <thead>
@@ -727,6 +749,18 @@ function BulkFields({
                         )}
                       </td>
                       <td>
+                        {anchor === 'weekly' ? (
+                          <div className="bulk-when">
+                            <Select className="input input-sm" aria-label="Day" value={String(r.wday ?? d.week_day ?? 0)} onChange={(e) => setRow(r.id, { wday: Number(e.target.value) })} disabled={disabled}>
+                              {WEEKDAYS.map((w, j) => (
+                                <option key={w} value={j}>
+                                  {w}
+                                </option>
+                              ))}
+                            </Select>
+                            <input className="input input-sm" type="time" aria-label="Time" value={r.wtime || String(d.week_time || '')} onChange={(e) => setRow(r.id, { wtime: e.target.value })} disabled={disabled} style={{ width: 110 }} />
+                          </div>
+                        ) : (
                         <div className="bulk-when">
                           <input className="input input-sm" type="number" min={0} aria-label="Amount" value={r.amount} onChange={(e) => setRow(r.id, { amount: Math.max(0, Number(e.target.value) || 0) })} disabled={disabled} />
                           <Select className="input input-sm" aria-label="Unit" value={r.unit} onChange={(e) => setRow(r.id, { unit: e.target.value as Unit })} disabled={disabled}>
@@ -741,7 +775,19 @@ function BulkFields({
                             {anchor !== 'start' && <option value="before">before</option>}
                           </Select>
                         </div>
-                        <span className="bulk-when-label">{anchor === 'start' ? 'the start' : anchorName}</span>
+                        )}
+                        <span className="bulk-when-label">
+                          {anchor === 'weekly'
+                            ? (() => {
+                                const m = weeklyRowMin(r, d)
+                                const a = Math.abs(m)
+                                const t = a >= 1440 ? `${Math.floor(a / 1440)}d ${Math.round((a % 1440) / 60)}h` : a >= 60 ? `${Math.floor(a / 60)}h${a % 60 ? ` ${a % 60}m` : ''}` : `${a} min`
+                                return m === 0 ? 'at the session' : `${t} ${m < 0 ? 'before' : 'after'} the session`
+                              })()
+                            : anchor === 'start'
+                              ? 'the start'
+                              : anchorName}
+                        </span>
                       </td>
                       <td className="nowrap" style={{ textAlign: 'right' }}>
                         {vars.length > 0 && (
@@ -804,7 +850,9 @@ function BulkFields({
           </button>
         )}
         <Hint>
-          {anchor === 'start'
+          {anchor === 'weekly'
+            ? `Each message goes on its day and time before the session (e.g. Thursday 6:00 PM, then Sunday 11:00 AM for 3 hours before). Someone who joins later gets only the messages still ahead: joining on Saturday, Thursday's and Friday's are skipped.${d.week_repeat === false ? '' : ' After the session it starts again for next week’s.'}`
+            : anchor === 'start'
             ? 'Each message goes this long after the workflow started for the lead (0 = right away).'
             : 'Each message goes this long before or after (set on each row) the date-time in the picked field (e.g. 2026-11-02 16:00, India time).'}{' '}
           {d.skip_past ? 'A time already passed is skipped.' : 'If a time has already passed, it goes right away.'} After the last one the workflow carries on to the next step.
@@ -812,7 +860,13 @@ function BulkFields({
         {outOfOrder && <Hint>The list order is only for you: each message goes at its own time.</Hint>}
       </div>
 
-      {anchor !== 'start' && (
+      {anchor === 'weekly' && (
+        <label className="check-inline">
+          <input type="checkbox" checked={d.week_repeat !== false} onChange={(e) => onChange({ ...d, week_repeat: e.target.checked })} disabled={disabled} /> Repeat every week (after the session, the
+          same messages go again for next week’s session)
+        </label>
+      )}
+      {anchor === 'var' && (
         <label className="check-inline">
           <input type="checkbox" checked={!!d.skip_past} onChange={(e) => onChange({ ...d, skip_past: e.target.checked })} disabled={disabled} /> Skip messages whose time has
           already passed when the lead reaches this step (e.g. “1 day before” for someone who registers an hour before)

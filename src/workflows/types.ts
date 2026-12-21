@@ -57,6 +57,9 @@ export type BulkRow = {
   unit: Unit
   /** before / after the moment the times count from (only "after" for the start) */
   dir?: 'before' | 'after'
+  /** a weekly session: the message's own day (0 = Sunday) and time ("18:00", India time) in the week up to the session */
+  wday?: number
+  wtime?: string
 }
 export const newBulkRow = (amount = 0, unit: Unit = 'minutes'): BulkRow => ({
   id: `r${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`,
