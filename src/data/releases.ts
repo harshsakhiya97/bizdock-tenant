@@ -13,6 +13,14 @@ export type Release = {
 // Newest first. The first entry is shown as "Current".
 export const releases: Release[] = [
   {
+    version: '0.63',
+    date: '2026-12-21',
+    title: 'Webinar date: its Zoom meeting shows as soon as it is made',
+    fixed: [
+      'Calendar → a webinar date: “Being made…” turns into the Zoom meeting ID, start link and password (or Zoom’s error) by itself, without a refresh.',
+    ],
+  },
+  {
     version: '0.62',
     date: '2026-12-21',
     title: 'Leads → Webinars board, webinars as one recurring Zoom meeting, Happy OS theme',

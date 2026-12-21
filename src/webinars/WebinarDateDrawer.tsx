@@ -7,6 +7,7 @@ import { Drawer } from '@/components/Drawer'
 import { FormSection, Hint } from '@/components/Field'
 import { ConfirmModal, Empty, Paged } from '@/components/ui'
 import { cn } from '@/lib/cn'
+import { db } from '@/lib/supabase'
 import { archiveWebinar, categoryLook, dateNeighbours, deleteWebinarDate, joinLink, listRegistrations, listZoomData, plannedSlots, pullZoom, type Attendance, type Registration, type WebinarDate, type WebinarRow, type ZoomComment } from './api'
 import { EMPTY_NOTICE, NoticeFields, noticeOf, type NoticeDraft } from './NoticeFields'
 import { RescheduleDrawer } from './RescheduleDrawer'
@@ -19,7 +20,7 @@ const todayIst = () => new Date(Date.now() + 330 * 60_000).toISOString().slice(0
 
 /** One date of a webinar: its Zoom webinar, who registered (and their category after it), attendance, Q&A, chat and polls. */
 export function WebinarDateDrawer({
-  date,
+  date: given,
   webinar,
   siblings,
   onClose,
@@ -37,6 +38,29 @@ export function WebinarDateDrawer({
 }) {
   const { can, membership } = useAuth()
   const canEdit = can('webinars', 'edit')
+  // its Zoom meeting being made: checked every few seconds until it's there (or failed), no refresh needed
+  const [fresh, setFresh] = useState<Partial<WebinarDate>>({})
+  const date: WebinarDate = { ...given, ...fresh }
+  const making = !date.zoom_webinar_id && !date.zoom_error
+  useEffect(() => {
+    setFresh({})
+  }, [given.id])
+  useEffect(() => {
+    if (!making) return
+    let n = 0
+    const t = window.setInterval(() => {
+      if (++n > 60) return window.clearInterval(t)
+      void db()
+        .from('events')
+        .select('zoom_webinar_id, zoom_start_url, zoom_password, zoom_error, meeting_link')
+        .eq('id', given.id)
+        .maybeSingle()
+        .then(({ data }) => {
+          if (data && (data.zoom_webinar_id || data.zoom_error)) setFresh(data as Partial<WebinarDate>)
+        })
+    }, 3000)
+    return () => window.clearInterval(t)
+  }, [making, given.id])
   const [regs, setRegs] = useState<Registration[] | null>(null)
   const [zoom, setZoom] = useState<{ attendance: Attendance[]; comments: ZoomComment[] } | null>(null)
   const [busy, setBusy] = useState(false)
