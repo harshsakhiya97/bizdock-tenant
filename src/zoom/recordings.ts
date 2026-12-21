@@ -34,6 +34,8 @@ export type Recording = {
   drive_status?: 'waiting' | 'copying' | 'done' | 'error' | 'gone' | null
   /** moved to Zoom's trash after it was saved to Drive (Zoom account: Delete from Zoom after it is in Drive) */
   zoom_deleted_at?: string | null
+  /** the copy in BizDock Drive (admin's platform Drive), where recordings play from */
+  bz_status?: string | null
   zoom_delete_error?: string | null
   drive_folder_id?: string | null
   drive_error?: string | null
@@ -57,6 +59,17 @@ export async function recordingUrl(path: string) {
   const { data, error } = await db().storage.from(REC_BUCKET).createSignedUrl(path, 3600)
   if (error) throw new Error(error.message)
   return data.signedUrl
+}
+
+export type RecPlay = { video_url: string | null; audio_url: string | null; download_url: string | null; from: 'drive' | 'zoom' | 'storage' | null }
+
+/** where to play a recording from: BizDock Drive (workspace flag rec-drive-player), else Zoom while the Drive copy is
+ *  being saved, else our storage copy. Links last a few hours. */
+export async function recordingPlay(id: string): Promise<RecPlay> {
+  const { data, error } = await db().functions.invoke('zoom', { body: { action: 'rec_play', id } })
+  const why = data?.error ?? (error ? error.message : null)
+  if (why) throw new Error(String(why))
+  return data as RecPlay
 }
 
 /** add a recording by hand: an audio / video file (uploaded to our storage) or a link */

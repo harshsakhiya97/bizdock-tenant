@@ -1586,7 +1586,7 @@ function ConnectDrawer({
                 <span>
                   <b>Delete from Zoom after it is in Drive</b>
                   <span className="muted small" style={{ display: 'block' }}>
-                    Once every file of a recording is uploaded to Google Drive, it is moved to Zoom’s trash (Zoom keeps it there 30 days, then deletes it). Only recordings saved to Drive after you tick this; BizDock keeps its own copy, summary and transcript.
+                    Once every file of a recording is fully uploaded to BizDock Drive (and to this Google Drive, if it is saving here) and the AI summary is written, it is moved to Zoom’s trash (Zoom keeps it there 30 days, then deletes it). Only recordings saved after you tick this; it keeps playing from BizDock Drive.
                   </span>
                 </span>
               </label>
