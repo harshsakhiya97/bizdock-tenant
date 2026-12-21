@@ -57,6 +57,7 @@ const AiHistoryPage = page(() => import('@/aicalls/HistoryPage'), 'AiHistoryPage
 const AiTemplatesPage = page(() => import('@/aicalls/TemplatesPage'), 'AiTemplatesPage')
 const IntegrationsPage = page(() => import('@/integrations/IntegrationsPage'), 'IntegrationsPage')
 const WaTemplatesPage = page(() => import('@/integrations/WaTemplatesPage'), 'WaTemplatesPage')
+const WaVideosPage = page(() => import('@/integrations/WaVideosPage'), 'WaVideosPage')
 const WaTemplateNewPage = page(() => import('@/integrations/WaTemplateNewPage'), 'WaTemplateNewPage')
 const WaLogsPage = page(() => import('@/integrations/WaLogsPage'), 'WaLogsPage')
 const CampaignsPage = page(() => import('@/whatsapp/CampaignsPage'), 'CampaignsPage')
@@ -288,6 +289,14 @@ export default function App() {
                   element={
                     <RequirePermission module="whatsapp" action="templates" orModule="whatsapp" orAction="campaign">
                       <WaTemplatesPage />
+                    </RequirePermission>
+                  }
+                />
+                <Route
+                  path="/whatsapp/videos"
+                  element={
+                    <RequirePermission module="whatsapp" action="templates">
+                      <WaVideosPage />
                     </RequirePermission>
                   }
                 />
