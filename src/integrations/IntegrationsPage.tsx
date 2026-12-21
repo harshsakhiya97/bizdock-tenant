@@ -64,8 +64,12 @@ export function IntegrationsPage() {
   async function czSync() {
     setCzBusy(true)
     try {
-      await syncCallyzer(tenant.id)
-      setNotice({ ok: 'Checking Callyzer for new calls. They appear on leads in a minute.' })
+      // an account in Error is tested again first: back to Connected when Callyzer accepts its key
+      const r = await syncCallyzer(tenant.id)
+      const again = r.reconnected ? `Callyzer accepts the key again: ${r.reconnected === 1 ? 'the account is' : `${r.reconnected} accounts are`} connected. ` : ''
+      const still = r.refused?.length ? ` Still refused: ${r.refused.join(' · ')}` : ''
+      setNotice({ ok: `${again}Checking Callyzer for new calls. They appear on leads in a minute.${still}` })
+      load()
       window.setTimeout(load, 15000)
     } catch (e) {
       setNotice({ error: (e as Error).message })

@@ -12,7 +12,7 @@ async function call(body: Record<string, unknown>) {
     throw new Error(error.message)
   }
   if (data?.error) throw new Error(data.error)
-  return data as { ok: boolean; total?: number }
+  return data as { ok: boolean; total?: number; reconnected?: number; refused?: string[] }
 }
 
 /** checks a Callyzer API key: phone calls in the last 7 days */
