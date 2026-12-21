@@ -249,6 +249,7 @@ export function FollowUpsPage() {
               : undefined
           }
           leads={data.leads.map((l) => ({ id: l.id, name: `${fullName(l)} · ${l.phone}`, owner_id: l.owner_id }))}
+          leadsLoading={!data.leadsLoaded}
           members={data.members}
           defaults={schedule.f ? { mode: schedule.f.mode, purpose: schedule.f.purpose ?? '', assigned_to: schedule.f.assigned_to ?? '' } : undefined}
           onClose={() => setSchedule(null)}

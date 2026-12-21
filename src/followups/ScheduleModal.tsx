@@ -15,6 +15,7 @@ export function ScheduleModal({
   title,
   lead,
   leads,
+  leadsLoading = false,
   members,
   defaults,
   onClose,
@@ -24,6 +25,8 @@ export function ScheduleModal({
   /** fixed lead; when missing, a lead picker is shown */
   lead?: { id: string; name: string; owner_id: string | null }
   leads?: { id: string; name: string; owner_id: string | null }[]
+  /** the leads are still coming in */
+  leadsLoading?: boolean
   members: MemberOption[]
   defaults?: Partial<ScheduleInput>
   onClose: () => void
@@ -93,7 +96,7 @@ export function ScheduleModal({
                 setInput((d) => ({ ...d, lead_id: v ?? '', assigned_to: l?.owner_id ?? d.assigned_to }))
               }}
               options={(leads ?? []).map((l) => ({ value: l.id, label: l.name }))}
-              placeholder="Search leads"
+              placeholder={leadsLoading ? 'Loading leads…' : 'Search leads'}
               searchPlaceholder="Name or phone"
             />
           )}

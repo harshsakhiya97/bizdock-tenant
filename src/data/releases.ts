@@ -13,6 +13,14 @@ export type Release = {
 // Newest first. The first entry is shown as "Current".
 export const releases: Release[] = [
   {
+    version: '0.64',
+    date: '2026-12-21',
+    title: 'Follow-ups open straight away',
+    improved: [
+      'Follow-ups and My Day: the follow-ups show at once; the full lead list (only for the Add follow-up lead picker and My Day’s lead lists) comes in after, in the background. The picker says “Loading leads…” until then.',
+    ],
+  },
+  {
     version: '0.63',
     date: '2026-12-21',
     title: 'Webinar date: its Zoom meeting shows as soon as it is made',
