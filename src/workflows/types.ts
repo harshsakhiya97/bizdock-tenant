@@ -24,6 +24,8 @@ export type TriggerData = {
   /** erp_report: the Pride Computer Education ERP report it messages (a run per person in it, no lead) */
   report_id?: string
   report_name?: string
+  /** erp_report: when it starts (UTC ISO); every run starts at this time, so later waits count from it */
+  start_at?: string
   /** before_event / after_event: the webinar (every date of it, for the leads registered on each) */
   webinar_id?: string
   /** before_event / after_event (older workflows): one calendar event */

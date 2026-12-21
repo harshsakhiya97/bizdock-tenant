@@ -1,6 +1,6 @@
 import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { db } from '@/lib/supabase'
-import { listErpReports, startReportWorkflow, type ErpReport } from '@/erp/reports'
+import { listErpReports, type ErpReport } from '@/erp/reports'
 import { ReportCountHint } from '@/erp/ReportCountHint'
 import { RefreshCw } from 'lucide-react'
 import { cn } from '@/lib/cn'
@@ -1667,7 +1667,7 @@ function TriggerFields({
         </>
       )}
 
-      {t.event === 'erp_report' && <ErpReportFields reportId={t.report_id ?? ''} workflowId={ctx.selfId} disabled={disabled} onPick={(id, name) => set({ report_id: id, report_name: name })} />}
+      {t.event === 'erp_report' && <ErpReportFields reportId={t.report_id ?? ''} startAt={t.start_at} disabled={disabled} onPick={(id, name) => set({ report_id: id, report_name: name })} onStartAt={(iso) => set({ start_at: iso || undefined })} />}
       {t.event === 'existing_leads' && <PickedLeadsStart workflowId={ctx.selfId} count={t.lead_ids?.length ?? 0} disabled={disabled} />}
 
       {t.event === 'lead_added' && (
@@ -1833,25 +1833,24 @@ function PickedLeadsStart({ workflowId, count, disabled }: { workflowId?: string
 }
 
 /** "From a report" trigger: the ERP report (searchable), how many people are in it now, and Start */
-function ErpReportFields({ reportId, workflowId, disabled, onPick }: { reportId: string; workflowId?: string; disabled: boolean; onPick: (id: string, name: string) => void }) {
+/** a date-time in India time for a datetime-local box ("2026-12-21T17:00"), from a UTC ISO time */
+const istLocal = (iso?: string) => (iso ? new Date(new Date(iso).getTime() + 330 * 60000).toISOString().slice(0, 16) : '')
+/** the box's India time back to UTC ISO */
+const fromIstLocal = (v: string) => (v ? new Date(`${v}:00+05:30`).toISOString() : '')
+
+function ErpReportFields({ reportId, startAt, disabled, onPick, onStartAt }: { reportId: string; startAt?: string; disabled: boolean; onPick: (id: string, name: string) => void; onStartAt: (iso: string) => void }) {
   const tenant = useTenant()
   const [reports, setReports] = useState<ErpReport[] | null>(null)
-  const [busy, setBusy] = useState(false)
-  const [msg, setMsg] = useState<{ ok?: string; error?: string }>({})
   useEffect(() => {
     listErpReports(tenant.id).then(setReports, () => setReports([]))
   }, [tenant.id])
-  async function start() {
-    if (!workflowId) return
-    setBusy(true)
-    setMsg({})
-    try {
-      const r = await startReportWorkflow(tenant.id, workflowId)
-      setMsg({ ok: r.started ? `Started for ${r.started.toLocaleString('en-IN')} people. Follow it under Runs.` : 'Everyone in this report has had it already.' })
-    } catch (e) {
-      setMsg({ error: (e as Error).message })
-    }
-    setBusy(false)
+  const when = startAt ? new Date(startAt) : null
+  const nice = when?.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' })
+  const ahead = when ? when.getTime() - Date.now() : 0
+  const preset = (mins: number) => {
+    // the next whole 5 minutes, plus mins
+    const d = new Date(Math.ceil((Date.now() + mins * 60000) / 300000) * 300000)
+    onStartAt(d.toISOString())
   }
   return (
     <div className="stack" style={{ gap: 8 }}>
@@ -1874,12 +1873,34 @@ function ErpReportFields({ reportId, workflowId, disabled, onPick }: { reportId:
       </div>
       <ReportCountHint reportId={reportId} canEdit={!disabled} />
       {reportId && <Hint>Those without a phone number are left out.</Hint>}
-      <button type="button" className="btn btn-primary btn-sm" onClick={() => void start()} disabled={disabled || busy || !workflowId || !reportId}>
-        {busy ? 'Starting…' : 'Start for this report'}
-      </button>
-      <Hint>Add the steps, Save and turn the workflow On first. Each person gets it once. After the start, it checks every 15 minutes: new people in the report get it, and it stops for those who leave.</Hint>
-      {msg.ok && <p className="small tone-success">{msg.ok}</p>}
-      {msg.error && <p className="err-text">{msg.error}</p>}
+      <div>
+        <Label htmlFor="tr-start" required>
+          Start at (India time)
+        </Label>
+        <TextInput id="tr-start" type="datetime-local" value={istLocal(startAt)} disabled={disabled} onChange={(e) => onStartAt(fromIstLocal(e.target.value))} />
+        {!disabled && (
+          <div className="row" style={{ gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
+            <button type="button" className="btn btn-outline btn-sm" onClick={() => preset(10)}>
+              In 10 min
+            </button>
+            <button type="button" className="btn btn-outline btn-sm" onClick={() => preset(60)}>
+              In 1 hour
+            </button>
+          </div>
+        )}
+        {when && (
+          <p className={ahead > 0 ? 'small' : 'small muted'} style={{ marginTop: 6 }}>
+            {ahead > 0 ? (
+              <>
+                Starts <b>{nice}</b>. Every step after it counts from this time (a 10 min Wait sends at start + 10 min).
+              </>
+            ) : (
+              <>Start time {nice} has passed: it has started (or starts within 5 minutes if it was just saved).</>
+            )}
+          </p>
+        )}
+      </div>
+      <Hint>Add the steps, Save and turn the workflow On before the start time (set it at least 5 minutes ahead). Each person gets it once. After the start, it checks every 5 minutes: new people in the report (or with its tags) get it at once, and it stops for those who leave.</Hint>
     </div>
   )
 }
