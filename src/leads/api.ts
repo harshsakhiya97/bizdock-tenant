@@ -241,3 +241,11 @@ export async function listLeadCalls(tenantId: string, leadIds: string[]): Promis
   if (error) throw new Error(error.message)
   return new Map(((data ?? []) as { lead_id: string; total: number; connected: number }[]).map((r) => [r.lead_id, { total: r.total, connected: r.connected }]))
 }
+
+/** add and / or remove tags on many leads (only their tags change); returns how many leads changed */
+export async function changeLeadTags(ids: string[], add: string[], remove: string[]) {
+  clearLeadsCache()
+  const { data, error } = await db().rpc('leads_change_tags', { p_ids: ids, p_add: add, p_remove: remove })
+  if (error) throw new Error(error.message)
+  return Number(data ?? 0)
+}

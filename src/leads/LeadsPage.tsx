@@ -6,7 +6,7 @@ import { getFollowUp, listOutcomes, pendingFollowUpId, scheduleFollowUp } from '
 import { CompleteModal } from '@/followups/CompleteModal'
 import type { FollowUpRow } from '@/followups/types'
 import { MeetingDrawer } from '@/meetings/MeetingDrawer'
-import { BadgeIndianRupee, CalendarCheck, MessageCircle, Workflow, CalendarClock, Download, KanbanSquare, Link2, List, Phone, X, Wallet, Plus, RotateCcw, Trash2, Trophy, Upload, UserPlus, Users } from 'lucide-react'
+import { BadgeIndianRupee, CalendarCheck, MessageCircle, Workflow, CalendarClock, Download, KanbanSquare, Link2, List, Phone, X, Wallet, Plus, RotateCcw, Tag, Trash2, Trophy, Upload, UserPlus, Users } from 'lucide-react'
 import { useAuth } from '@/auth/useAuth'
 import { useBusiness } from '@/business/useBusiness'
 import { activeType } from '@/business/activeType'
@@ -22,7 +22,9 @@ import type { FunnelRow, StageRow } from '@/funnels/types'
 import { cn } from '@/lib/cn'
 import { db } from '@/lib/supabase'
 import { useTenant } from '@/tenant/useTenant'
-import { deleteLeads, listLeadExtras, listLeads, listLostReasons, listMemberOptions, listSources, logActivity, updateLeads, type LeadExtras } from './api'
+import { changeLeadTags, deleteLeads, listLeadExtras, listLeads, listLostReasons, listMemberOptions, listSources, logActivity, updateLeads, type LeadExtras } from './api'
+import { TagFilter } from './TagFilter'
+import { TagPicker } from '@/components/TagPicker'
 import { QuickAddLead } from './QuickAddLead'
 import { ImportLeadsModal } from './ImportLeadsModal'
 import { allCategories, followUp, isBuiltinCategory, useCategoriesVersion, fullName, leadSource, money, tempOf } from './labels'
@@ -37,7 +39,7 @@ import { Select } from '@/components/Field'
 import { NewCampaignDrawer } from '@/whatsapp/NewCampaignDrawer'
 import { createWorkflow } from '@/workflows/api'
 
-type Filters = { q: string; funnel: string; sheet: string; source: string; temp: string; owner: string; followUp: string; form: string; step: string; archived: boolean; sort: string; range: Range }
+type Filters = { q: string; funnel: string; sheet: string; source: string; temp: string; owner: string; followUp: string; form: string; step: string; archived: boolean; sort: string; range: Range; tags?: string[] }
 /** Paid Podcast → Leads board */
 const POD_COLS: KanbanCol[] = [
   { key: 'leads', label: 'Leads', color: '#94a3b8' },
@@ -54,7 +56,7 @@ const STUDIO_VISIT_COLS: KanbanCol[] = [
   { key: 'studio_visit', label: 'Studio Visit', color: '#f59e0b' },
   ...STUDIO_COLS.filter((c) => c.key === 'closed' || c.key === 'not_interested'),
 ]
-const EMPTY: Filters = { q: '', funnel: '', sheet: '', source: '', temp: '', owner: '', followUp: '', form: '', step: '', archived: false, sort: 'newest', range: ALL_DATES }
+const EMPTY: Filters = { q: '', funnel: '', sheet: '', source: '', temp: '', owner: '', followUp: '', form: '', step: '', archived: false, sort: 'newest', range: ALL_DATES, tags: [] }
 // the lead's creation date in the picked range
 const inRange = (iso: string, r: Range) => r.key === 'all' || ((d) => d >= r.from && d <= r.to)(isoDay(new Date(iso)))
 
@@ -131,13 +133,16 @@ export function LeadsPage({ customers = false }: { customers?: boolean }) {
   const [stageTab] = useState<string>('all')
   // kept for this tab: back from a lead, the same filters (and page)
   const keep = `${customers ? 'customers' : 'leads'}.${tenant.id}`
-  const [filters, setFilters] = useKept<Filters>(`${keep}.filters`, EMPTY, (f) => ({ ...f, range: freshRange(f.range) }))
+  const [filters, setFilters] = useKept<Filters>(`${keep}.filters`, EMPTY, (f) => ({ ...f, tags: f.tags ?? [], range: freshRange(f.range) }))
   const [picked, setPicked] = useState<Set<string>>(new Set())
   // the list: 20 a page by default
   const [page, setPage] = useKept(`${keep}.page`, 1)
   const [perPage, setPerPage] = useKept(`${keep}.perPage`, 20)
   const [pendingMove, setPendingMove] = useState<PendingMove | null>(null)
   const [bulk, setBulk] = useState({ owner: '', temp: '', followUp: '', stage: '', reason: '' })
+  // bulk bar: tags to add to / remove from the selected leads
+  const [bulkTags, setBulkTags] = useState<string[]>([])
+  const [untagging, setUntagging] = useState(false)
   const [notice, setNotice] = useState<{ ok?: string; error?: string }>({})
   const [extras, setExtras] = useState<Map<string, LeadExtras>>(new Map())
   // other businesses' lists: Callyzer calls per lead (by number)
@@ -338,6 +343,7 @@ export function LeadsPage({ customers = false }: { customers?: boolean }) {
       .filter((l) => inRange(l.created_at, filters.range))
       .filter((l) => !pp || !filters.form || formStep(l, extras.get(l.id)) === filters.form)
       .filter((l) => !filters.owner || (filters.owner === 'none' ? !l.owner_id : l.owner_id === filters.owner))
+      .filter((l) => !filters.tags?.length || l.tags.some((t) => filters.tags!.includes(t)))
       .filter((l) => {
         if (!stepped || !filters.step) return true
         const st = STEPS.find((x) => x.key === filters.step)
@@ -360,6 +366,16 @@ export function LeadsPage({ customers = false }: { customers?: boolean }) {
         return b.created_at.localeCompare(a.created_at)
       })
   }, [leads, filters, funnel, funnels, noFunnel, selected, sub, inScope, pp, extras, stepped, STEPS, factsOf, wonStages])
+
+  // Tags filter: every tag on this business's leads (archived or not, as the page shows), with how many have it
+  const tagCounts = useMemo(() => {
+    const m = new Map<string, number>()
+    for (const l of leads ?? []) {
+      if (l.is_archived !== filters.archived || (selected && l.business_id !== selected.id)) continue
+      for (const t of l.tags) m.set(t, (m.get(t) ?? 0) + 1)
+    }
+    return [...m.entries()].map(([tag, n]) => ({ tag, n })).sort((a, b) => a.tag.localeCompare(b.tag))
+  }, [leads, filters.archived, selected])
 
   // Step column: the furthest step the lead has reached (Paid Podcast / Creative Studio)
   const stepOf = useCallback(
@@ -586,7 +602,7 @@ export function LeadsPage({ customers = false }: { customers?: boolean }) {
     URL.revokeObjectURL(a.href)
   }
 
-  const setF = (k: keyof Filters, v: string | boolean | Range) => {
+  const setF = (k: keyof Filters, v: string | boolean | Range | string[]) => {
     setFilters((f) => ({ ...f, [k]: v }))
     setPicked(new Set())
   }
@@ -718,6 +734,7 @@ export function LeadsPage({ customers = false }: { customers?: boolean }) {
               <option value="none">No follow-up set</option>
             </Select>
           )}
+          <TagFilter value={filters.tags ?? []} onChange={(v) => setF('tags', v)} counts={tagCounts} />
           <Select className="input input-sm filter-select" value={filters.sort} onChange={(e) => setF('sort', e.target.value)} aria-label="Sort">
             <option value="newest">Newest</option>
             <option value="follow_up">Follow-up date</option>
@@ -793,6 +810,29 @@ export function LeadsPage({ customers = false }: { customers?: boolean }) {
                   }
                 >
                   Set
+                </button>
+              </span>
+            )}
+            {can('leads', 'edit') && (
+              <span className="bulk-group">
+                <div style={{ width: 210 }}>
+                  <TagPicker value={bulkTags} onChange={setBulkTags} placeholder="Tag…" />
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-outline btn-sm"
+                  disabled={!bulkTags.length}
+                  onClick={() =>
+                    run(async () => {
+                      await changeLeadTags(pickedIds, bulkTags, [])
+                      setBulkTags([])
+                    }, `Tag added to ${pickedIds.length} ${word}${pickedIds.length === 1 ? '' : 's'}.`)
+                  }
+                >
+                  Add tag
+                </button>
+                <button type="button" className="btn btn-outline btn-sm" disabled={!bulkTags.length} onClick={() => setUntagging(true)}>
+                  Remove tag
                 </button>
               </span>
             )}
@@ -1224,6 +1264,23 @@ export function LeadsPage({ customers = false }: { customers?: boolean }) {
               await updateLeads([l.id], { temperature: 'closed' })
               await logActivity(tenant.id, me, [l.id], { kind: 'temperature', note: tempOf('closed')?.label })
             }, `${fullName(l)} marked Closed.`)
+        }}
+      />
+      <ConfirmModal
+        open={untagging}
+        danger
+        icon={Tag}
+        title={`Remove ${bulkTags.length === 1 ? `“${bulkTags[0]}”` : `${bulkTags.length} tags`} from ${pickedIds.length} ${word}${pickedIds.length === 1 ? '' : 's'}?`}
+        message={`Only the tag${bulkTags.length === 1 ? '' : 's'} (${bulkTags.join(', ')}) come off; the ${word}s stay. Workflows and reports that use this tag stop for them.`}
+        confirmLabel="Remove tag"
+        onCancel={() => setUntagging(false)}
+        onConfirm={() => {
+          setUntagging(false)
+          const tags = bulkTags
+          void run(async () => {
+            await changeLeadTags(pickedIds, [], tags)
+            setBulkTags([])
+          }, 'Tag removed.')
         }}
       />
       <ConfirmModal
