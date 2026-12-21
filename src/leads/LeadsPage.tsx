@@ -815,9 +815,7 @@ export function LeadsPage({ customers = false }: { customers?: boolean }) {
             )}
             {can('leads', 'edit') && (
               <span className="bulk-group">
-                <div style={{ width: 210 }}>
-                  <TagPicker value={bulkTags} onChange={setBulkTags} placeholder="Tag…" />
-                </div>
+                <TagPicker value={bulkTags} onChange={setBulkTags} placeholder="Tag…" compact />
                 <button
                   type="button"
                   className="btn btn-outline btn-sm"

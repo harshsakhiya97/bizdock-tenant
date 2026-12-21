@@ -22,7 +22,7 @@ export function TagFilter({ value, onChange, counts }: { value: string[]; onChan
   const toggle = (t: string) => onChange(value.includes(t) ? value.filter((x) => x !== t) : [...value, t])
   const label = !value.length ? 'Tags' : value.length === 1 ? value[0] : `${value.length} tags`
   return (
-    <div ref={ref} className="ss bp" style={{ width: 170 }}>
+    <div ref={ref} className="ss bp tf">
       <button type="button" className={cn('input input-sm ss-trigger filter-select', open && 'is-open', value.length > 0 && 'bp-set')} onClick={() => setOpen((o) => !o)} aria-label="Tags">
         <span className="rt-value">
           <Tag size={13} />

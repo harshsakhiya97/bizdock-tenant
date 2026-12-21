@@ -5,7 +5,7 @@ import { cn } from '@/lib/cn'
 import { listLeadTags } from '@/erp/reports'
 
 /** pick lead tags: type to search the workspace's tags (with how many leads have each) or add a new one; several allowed */
-export function TagPicker({ id, value, onChange, placeholder = 'Type or pick tags' }: { id?: string; value: string[]; onChange: (v: string[]) => void; placeholder?: string }) {
+export function TagPicker({ id, value, onChange, placeholder = 'Type or pick tags', compact }: { id?: string; value: string[]; onChange: (v: string[]) => void; placeholder?: string; compact?: boolean }) {
   const tenant = useTenant()
   const [open, setOpen] = useState(false)
   const [q, setQ] = useState('')
@@ -39,15 +39,15 @@ export function TagPicker({ id, value, onChange, placeholder = 'Type or pick tag
     setQ('')
   }
   return (
-    <div ref={ref} className="ss bp rt">
+    <div ref={ref} className={cn('ss bp rt', compact && 'rt-compact')}>
       <button type="button" id={id} className={cn('input input-sm ss-trigger', open && 'is-open', value.length > 0 && 'bp-set')} onClick={() => setOpen((o) => !o)}>
         <span className="rt-value">
           <Tag size={13} />
-          <span className="rt-text">{value.length ? value.join(', ') : placeholder}</span>
+          <span className="rt-text" title={value.join(', ')}>{value.length ? (compact && value.length > 1 ? `${value.length} tags` : value.join(', ')) : placeholder}</span>
         </span>
         <ChevronDown size={15} />
       </button>
-      {value.length > 0 && (
+      {value.length > 0 && !compact && (
         <div className="row" style={{ gap: 4, flexWrap: 'wrap', marginTop: 6 }}>
           {value.map((t) => (
             <span key={t} className="tag-chip tag-chip-sm">

@@ -2754,3 +2754,10 @@ tr.is-picked td { background: var(--brand-soft); }
 .rt-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .rt .bp-menu { width: 100%; min-width: 260px; }
 .rt-all { border-bottom: 1px solid var(--line); }
+
+/* tag boxes on the Leads page: the filter sizes to its text; the bulk bar's tag box is a fixed width, text clipped */
+.tf { flex: none; }
+.tf .ss-trigger { width: auto; min-width: 120px; max-width: 220px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.rt-compact { width: 200px; flex: none; }
+.bulk-group .rt-compact .ss-trigger { width: 100%; min-width: 0; }
+.rt-compact .bp-menu { width: 280px; }
