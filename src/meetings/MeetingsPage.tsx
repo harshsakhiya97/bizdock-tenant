@@ -80,14 +80,13 @@ export function MeetingsPage() {
       .catch((e: Error) => setNotice({ error: e.message }))
     listWebinars(tenant.id).then(setWebinars, () => setWebinars([]))
     listWebinarDates(tenant.id).then(setDates, () => setDates([]))
+    // registrations per date, counted in the database (downloading every row hits the 1,000-row cap and shows 0)
     void db()
-      .from('webinar_registrations')
-      .select('event_id')
-      .eq('tenant_id', tenant.id)
-      .limit(10000)
-      .then(({ data }) => {
+      .rpc('webinar_reg_counts', { p_tenant: tenant.id })
+      .then(({ data, error }) => {
+        if (error) return setRegCount({})
         const m: Record<string, number> = {}
-        for (const r of (data ?? []) as { event_id: string }[]) m[r.event_id] = (m[r.event_id] ?? 0) + 1
+        for (const r of (data ?? []) as { event_id: string; n: number }[]) m[r.event_id] = r.n
         setRegCount(m)
       })
   }, [tenant.id])

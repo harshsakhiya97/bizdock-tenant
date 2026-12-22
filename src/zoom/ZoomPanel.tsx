@@ -9,6 +9,7 @@ import type { Recording } from './recordings'
 import { db } from '@/lib/supabase'
 import { listZoomData, pullZoom, retryZoom, startZoom, type ZoomAttendee, type ZoomComment, type ZoomTarget } from './api'
 import { RecordingPanel } from './RecordingPanel'
+import { APP_BASE } from '@/lib/base'
 import { countRegistrations, MeetingRegistrations, registrationsByEmail } from '@/meetings/MeetingRegistrations'
 
 const time = (s: string | null) => (s ? new Date(s).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' }) : '—')
@@ -396,7 +397,7 @@ function ZoomPanelInner({
                 const d = sessionData(r)
                 return { Attendees: d?.attendees.length, 'Q&A': d?.qa.length, Chat: d?.chat.length }
               }, render: meetingTab }}
-            shareUrl={zoomId ? `${window.location.origin}${import.meta.env.BASE_URL}zoom/${watchKey ?? `${zoomId}${series && inviteDay ? `-${inviteDay.slice(0, 10).replace(/-/g, '')}` : ''}`}` : undefined}
+            shareUrl={zoomId ? `${window.location.origin}${APP_BASE}zoom/${watchKey ?? `${zoomId}${series && inviteDay ? `-${inviteDay.slice(0, 10).replace(/-/g, '')}` : ''}`}` : undefined}
           />
           {/* no recording (yet): just the meeting's own tabs */}
           {recRows && !recRows.length && (
@@ -445,7 +446,7 @@ function Comments({ list, empty }: { list: ZoomComment[]; empty: string }) {
 }
 
 /** a Zoom meeting's short link: <app>/join/<meeting-id> (opens the meeting, or Zoom's registration form when it needs one) */
-export const zoomJoinLink = (zoomId: string) => `${window.location.origin}${import.meta.env.BASE_URL}join/${zoomId}`
+export const zoomJoinLink = (zoomId: string) => `${window.location.origin}${APP_BASE}join/${zoomId}`
 
 /** the invitation as Zoom words it (Copy invite; Save & copy invite) */
 export function zoomInviteText(p: {

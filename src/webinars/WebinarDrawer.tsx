@@ -58,7 +58,8 @@ export function WebinarDrawer({
   const { membership, can } = useAuth()
   const canEdit = can('webinars', 'edit')
   const [f, setF] = useState<WebinarInput>(() => ({
-    business_id: webinar?.business_id ?? defaultBusinessId ?? (businesses.length === 1 ? businesses[0].id : ''),
+    // webinars aren't tied to a business here: saved under the default one (no field)
+    business_id: webinar?.business_id ?? defaultBusinessId ?? businesses[0]?.id ?? '',
     title: webinar?.title ?? '',
     slug: webinar?.slug ?? null,
     wa_slug: webinar?.wa_slug ?? null,
@@ -120,7 +121,7 @@ export function WebinarDrawer({
 
 
   async function save() {
-    if (!f.business_id) return setError('Pick the business.')
+    if (!f.business_id) return setError('No business to save the webinar under: add one in Masters → Businesses.')
     if (!f.title.trim()) return setError('Enter the webinar’s title.')
     if (joinCheck === 'taken' || joinCheck === 'short') return setError('Pick another join link: this one is already used or too short.')
     if (waCheck === 'taken' || waCheck === 'short') {
@@ -248,7 +249,7 @@ export function WebinarDrawer({
                 Webinar
               </button>
             </div>
-            <Hint>A webinar of a Webinar business: its dates, Zoom, WhatsApp groups and lead categories.</Hint>
+            <Hint>A webinar: its dates, Zoom, WhatsApp groups and lead categories.</Hint>
           </div>
         )}
         <div className="tabs">
@@ -265,7 +266,7 @@ export function WebinarDrawer({
           ))}
         </div>
         <div className="stack" style={{ display: tab === 'wa' ? 'flex' : 'none' }}>
-          <FormSection title="WhatsApp group link">
+          <FormSection>
             <div>
               <Label htmlFor="wb-wa-slug">Short link</Label>
               <div className={cn('wb-link', (waCheck === 'taken' || waCheck === 'short') && 'is-bad')}>
@@ -314,23 +315,8 @@ export function WebinarDrawer({
           <CategoriesEditor value={f.categories} canEdit={canEdit} onChange={(v) => set('categories', v)} />
         </div>
         <div className="stack" style={{ display: tab === 'details' ? undefined : 'none' }}>
-          <FormSection title="Webinar">
+          <FormSection>
             <div className="form-grid">
-              {businesses.length > 0 && (
-                <div className="span-2">
-                  <Label htmlFor="wb-biz" required>
-                    Webinar business
-                  </Label>
-                  <Select id="wb-biz" value={f.business_id} disabled={!canEdit || !!webinar} onChange={(e) => set('business_id', e.target.value)}>
-                    <option value="">— select —</option>
-                    {businesses.map((b) => (
-                      <option key={b.id} value={b.id}>
-                        {b.name}
-                      </option>
-                    ))}
-                  </Select>
-                </div>
-              )}
               <div className="span-2">
                 <Label htmlFor="wb-title" required>
                   Title
@@ -379,7 +365,6 @@ export function WebinarDrawer({
                     </option>
                   ))}
                 </Select>
-                <Hint>A team member: the webinar shows on their My Calendar.</Hint>
               </div>
               <div>
                 <Label htmlFor="wb-zoom" required>

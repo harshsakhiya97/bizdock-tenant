@@ -13,6 +13,23 @@ export type Release = {
 // Newest first. The first entry is shown as "Current".
 export const releases: Release[] = [
   {
+    version: '0.65',
+    date: '2026-12-22',
+    title: 'Webinars as in Manifest Anything: simpler form, date tabs, counts on the calendar',
+    new: [
+      'Webinar date: Participants, Attendees, Q&A and Chat tabs (with counts; beside the recording once there is one); Participants shows how many are students (bought before) and how many are new.',
+      'Recordings play from Admin Drive (or Zoom while the Drive copy is saved), with a Download link.',
+    ],
+    improved: [
+      'Calendar: webinar registration counts worked out in the database (a date with over 1,000 no longer shows 0); a lead moved to another session counts there only.',
+      'Webinar date: every registration loads (past 1,000), with their Zoom form answers; Start as host hidden after the date ends.',
+      'Zoom form registrations: Refresh also says how many new leads it added.',
+    ],
+    removed: [
+      'Webinar form: the Business field (saved under the default business), the Webinar / WhatsApp group link / Lead categories headings, and the note under Host.',
+    ],
+  },
+  {
     version: '0.64',
     date: '2026-12-21',
     title: 'Follow-ups open straight away',
