@@ -20,7 +20,7 @@ import { shortBase } from '@/workflows/api'
 import { slugify } from '@/webinars/api'
 import { cn } from '@/lib/cn'
 import { closeMeeting, deleteMeeting, MAX_SESSIONS, meetingBusy, meetingLinkTaken, rescheduleMeeting, saveMeeting, WEEKDAYS, type Busy, type MeetingInput, type SeriesScope } from './api'
-import { afterZoomSave, InviteToCopy, zoomResultError } from './afterZoom'
+import { afterZoomSave, zoomResultError } from './afterZoom'
 import { MemberPicker } from './MemberPicker'
 import { ZoomBusyNote } from './ZoomBusyNote'
 import { RegQuestions } from './RegQuestions'
@@ -270,7 +270,6 @@ export function MeetingDrawer({
   const [zoomWait, setZoomWait] = useState(false)
   // saved, but Zoom failed / is slow, or the invite to copy by hand: only Close (with this message) is left
   const [savedMsg, setSavedMsg] = useState<string | null>(null)
-  const [inviteText, setInviteText] = useState<string | null>(null)
 
   async function save(copy = false) {
     if (!f.title.trim()) return setError('Write the meeting’s title.')
@@ -333,9 +332,10 @@ export function MeetingDrawer({
       )
       setZoomWait(false)
       const err = zoomResultError(r)
-      if (r.state === 'made' && (r.copied || !r.invite)) return onSaved(`${base} Created on Zoom.${r.copied ? ' Invite copied.' : ''}`)
-      setSavedMsg(r.state === 'made' ? `${base} Created on Zoom.` : base)
-      if (r.state === 'made') setInviteText(r.invite)
+      // made on Zoom: the panel closes (an invite the browser wouldn't copy is in the meeting's Copy invite)
+      if (r.state === 'made') return onSaved(`${base} Created on Zoom.${r.copied ? ' Invite copied.' : r.invite ? ' Open the meeting to copy its invite.' : ''}`)
+      // not made yet (still waiting, or Zoom's error): stays open to say why
+      setSavedMsg(base)
       setError(err)
       setBusy(false)
     } catch (e) {
@@ -451,7 +451,6 @@ export function MeetingDrawer({
       }
     >
       <div className="stack">
-        {inviteText && <InviteToCopy text={inviteText} />}
         {meeting?.series_id && canEdit && meeting.status === 'scheduled' && (
           <div className="alert alert-info row-between">
             <span>

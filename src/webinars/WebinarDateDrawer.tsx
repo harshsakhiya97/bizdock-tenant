@@ -89,6 +89,13 @@ export function WebinarDateDrawer({
     void listZoomData({ eventId: date.id }).then(setZoom, () => setZoom({ attendance: [], comments: [] }))
   }, [date.id])
   useEffect(load, [load])
+  // the participants follow by themselves (registrations made in the background) every 20 s while it's open
+  useEffect(() => {
+    const t = window.setInterval(() => {
+      if (document.visibilityState === 'visible') void listRegistrations({ eventId: date.id }).then(setRegs, () => undefined)
+    }, 20_000)
+    return () => window.clearInterval(t)
+  }, [date.id])
 
   const ended = Date.parse(`${date.event_date}T${(date.end_time ?? date.start_time).slice(0, 5)}:00+05:30`) < Date.now()
   const started = Date.parse(`${date.event_date}T${date.start_time.slice(0, 5)}:00+05:30`) <= Date.now()

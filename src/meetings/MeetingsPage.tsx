@@ -88,23 +88,34 @@ export function MeetingsPage({ webinars: webinarsOnly = false, consultations: co
   const [removing, setRemoving] = useState<WebinarRow | null>(null)
   const webinarBiz = useMemo(() => businesses.filter((b) => b.type === BT.WEBINAR), [businesses])
 
+  // registrations per date, counted in the database (downloading every row hits the 1,000-row cap and shows 0)
+  const loadCounts = useCallback(() => {
+    void db()
+      .rpc('webinar_reg_counts', { p_tenant: tenant.id })
+      .then(({ data, error }) => {
+        if (error) return
+        const m: Record<string, number> = {}
+        for (const r of (data ?? []) as { event_id: string; n: number }[]) m[r.event_id] = r.n
+        setRegCount(m)
+      })
+  }, [tenant.id])
   const load = useCallback(() => {
     listMeetings(tenant.id)
       .then(setMeetings)
       .catch((e: Error) => setNotice({ error: e.message }))
     listWebinars(tenant.id).then(setWebinars, () => setWebinars([]))
     listWebinarDates(tenant.id).then(setDates, () => setDates([]))
-    // registrations per date, counted in the database (downloading every row timed out and showed 0)
-    void db()
-      .rpc('webinar_reg_counts', { p_tenant: tenant.id })
-      .then(({ data, error }) => {
-        if (error) return setRegCount({})
-        const m: Record<string, number> = {}
-        for (const r of (data ?? []) as { event_id: string; n: number }[]) m[r.event_id] = r.n
-        setRegCount(m)
-      })
-  }, [tenant.id])
+    loadCounts()
+  }, [tenant.id, loadCounts])
   useEffect(load, [load])
+  // registrations come in by themselves (the uploaded list, course students, the later dates of a series): the counts
+  // follow every 20 s while the page is open and shown
+  useEffect(() => {
+    const t = window.setInterval(() => {
+      if (document.visibilityState === 'visible') loadCounts()
+    }, 20_000)
+    return () => window.clearInterval(t)
+  }, [loadCounts])
   useEffect(() => {
     void listLeads(tenant.id, undefined, { cached: true, business: scopeBiz }).then(setLeads, () => setLeads([]))
     void listMemberOptions(tenant.id).then(setMembers, () => setMembers([]))

@@ -13,6 +13,19 @@ export type Release = {
 // Newest first. The first entry is shown as "Current".
 export const releases: Release[] = [
   {
+    version: '0.87',
+    date: '2026-12-22',
+    title: 'Webinars: who joins each date, participants registered on save',
+    new: [
+      'Webinar → Who joins each date? (webinars with more than one date): Only new registrations (each date its own), Day 1’s people only (copied to every later date; registration closes after Day 1), or Day 1’s people + new registrations (whoever registers is on their date and every later one).',
+    ],
+    improved: [
+      'Saving a webinar with an uploaded list or course students makes it on Zoom and registers everyone straight away; the later dates follow within seconds.',
+      'Calendar: the “N registered” counts and an open date’s Participants update by themselves every 20 s.',
+      'New Zoom meeting: the panel closes once Zoom has made it (an invite the browser wouldn’t copy is in the meeting’s Copy invite).',
+    ],
+  },
+  {
     version: '0.86',
     date: '2026-12-22',
     title: 'Calendar: webinar registration counts fixed',
