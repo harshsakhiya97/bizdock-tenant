@@ -13,6 +13,17 @@ export type Release = {
 // Newest first. The first entry is shown as "Current".
 export const releases: Release[] = [
   {
+    version: '0.81',
+    date: '2026-12-22',
+    title: 'Reports keep working when a course is renamed, Inner Circle sheet export',
+    fixed: [
+      'Reports → Method and Vision Board: found by the course\'s TagMango id, so a rename on TagMango no longer empties them. Advanced courses and Other courses too.',
+    ],
+    improved: [
+      'Reports → Inner Circle → Export CSV: pick a year and download the Inner Circle members and payments laid out exactly like the "Inner Circle - Payments Tracker" sheet (same columns), to check the sheet against the CRM.',
+    ],
+  },
+  {
     version: '0.80',
     date: '2026-12-20',
     title: 'Bulk WhatsApp sends faster',

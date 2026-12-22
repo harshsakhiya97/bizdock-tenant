@@ -1,7 +1,8 @@
+import { useState } from 'react'
 import { CalendarClock, CalendarX2, GraduationCap, Hourglass, IndianRupee, Repeat, UserCheck, Users, Wallet } from 'lucide-react'
 import { PageHead } from '@/components/ui'
 import { earn, usePrices, CeoActions, CeoBlock, CeoNumbers, CeoHead, CeoTiles, ViewToggle, useReportView, type Health } from './ceo'
-import { downloadCsv } from '@/lib/csv'
+import { IcSheetExport } from '@/subscriptions/IcSheetExport'
 import { Bars, C, monthName, n, Num, Panel, pct, rs, ShareBar, StatCard, Story, usePeople, useRpc, type Ask, type Point } from './parts'
 
 type Month = { m: string; joined: number; active: number; ended: number; renewed: number; billed: number; paid: number; ending: number }
@@ -46,6 +47,8 @@ const SOURCES = [
 export function IcPage() {
   const { data, error } = useRpc<Data>('mgmt_ic', {}, [])
   const [view, setView] = useReportView()
+  // Export CSV: the CRM's copy of the "Inner Circle - Payments Tracker" sheet (a year's tab), to check the import
+  const [icSheet, setIcSheet] = useState(false)
   const prices = usePrices()
   const xr = useRpc<{ a1: number; a1_rs: number; a2: number; a2_rs: number; a3: number; a3_rs: number; a4: number; a4_rs: number }>('mgmt_x_ic', {}, [])
   const AGES = [
@@ -147,15 +150,11 @@ export function IcPage() {
       ]
     : []
 
-  const exportCsv = () => {
-    const out: unknown[][] = [['Month', 'Joined', 'Billed', 'Paid', 'Pending', 'Active now', 'Renewed', 'Ended', 'Memberships ending this month']]
-    for (const m of data?.months ?? []) out.push([m.m, m.joined, m.billed, m.paid, Math.max(m.billed - m.paid, 0), m.active, m.renewed, m.ended, m.ending])
-    downloadCsv(out, 'inner-circle-by-month')
-  }
 
   return (
     <>
-      <PageHead title="Inner Circle" subtitle="Yearly membership: who is in, renewals and endings, money billed / paid / pending, where members came from and who to offer it to." onExport={exportCsv} actions={<ViewToggle view={view} onChange={setView} />} />
+      {icSheet && <IcSheetExport onClose={() => setIcSheet(false)} />}
+      <PageHead title="Inner Circle" subtitle="Yearly membership: who is in, renewals and endings, money billed / paid / pending, where members came from and who to offer it to." onExport={() => setIcSheet(true)} actions={<ViewToggle view={view} onChange={setView} />} />
       {error && <div className="alert alert-error small">{error}</div>}
       {!data ? (
         <div className="card empty">Loading…</div>
