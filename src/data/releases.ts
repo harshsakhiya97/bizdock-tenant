@@ -13,6 +13,21 @@ export type Release = {
 // Newest first. The first entry is shown as "Current".
 export const releases: Release[] = [
   {
+    version: '0.82',
+    date: '2026-12-22',
+    title: 'Zoom recordings play from BizDock Drive, AI summary when Gemini fails',
+    new: [
+      'Zoom recordings play from BizDock Drive (calendar, meetings and share links), or from Zoom while the Drive copy is still being saved, with a Download link.',
+    ],
+    improved: [
+      'Meetings & webinars: schedule fields, participants section, registrations and Zoom panel updates.',
+      'Delete from Zoom after it is in Drive: waits until BizDock Drive has every file checked and the AI summary is done.',
+    ],
+    fixed: [
+      'AI Summary: when Gemini fails (for example its quota is used up), the transcript and summary are written with Claude from Zoom\'s own transcript.',
+    ],
+  },
+  {
     version: '0.81',
     date: '2026-12-22',
     title: 'Reports keep working when a course is renamed, Inner Circle sheet export',
