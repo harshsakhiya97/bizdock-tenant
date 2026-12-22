@@ -12,7 +12,7 @@ export type WebinarRow = {
   title: string
   description: string | null
   host_id: string | null
-  /** the host: a team member (the webinar shows on their My Calendar) */
+  /** the host: a team member who runs the webinar (every webinar shows on everyone's calendar) */
   host_member_id: string | null
   zoom_account_id: string | null
   funnel_id: string | null

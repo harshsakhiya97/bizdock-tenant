@@ -13,6 +13,16 @@ export type Release = {
 // Newest first. The first entry is shown as "Current".
 export const releases: Release[] = [
   {
+    version: '0.85',
+    date: '2026-12-22',
+    title: 'Webinar form: simpler, no business field',
+    removed: [
+      'Calendar → Schedule → Webinar: the Business field (a webinar is not tied to a business; it is saved under the default one).',
+      'The "Webinar", "WhatsApp group link" and "Lead categories" headings in the webinar form.',
+      'The note under Host ("the webinar shows on their My Calendar"): every webinar shows on everyone\'s My Calendar.',
+    ],
+  },
+  {
     version: '0.84',
     date: '2026-12-22',
     title: 'Report lists: search, filters, synced on opening, open a person in a new tab',
