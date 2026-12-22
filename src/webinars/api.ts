@@ -1,3 +1,4 @@
+import type { RegQuestion } from '@/meetings/types'
 import { fetchAll, rpcAll } from '@/lib/fetchAll'
 import { db } from '@/lib/supabase'
 import { shortBase } from '@/workflows/api'
@@ -39,7 +40,19 @@ export type WebinarRow = {
   /** participants: no one in particular (anyone who registers), the students of some courses, or an uploaded list */
   audience?: 'anyone' | 'courses' | 'csv'
   audience_courses?: string[]
+  /**
+   * "Who joins each date?" each = only new registrations (every date its own, the default); day1 = Day 1's people only
+   * (copied to every later date, registration closes after Day 1); carry = Day 1's people + new registrations (whoever
+   * registers is on their date and every later one).
+   */
+  reg_mode?: WebinarRegMode
+  /** "Need registration?" (default yes). No: a plain Zoom meeting (join with the link), nobody registered by BizDock,
+   *  nothing pulled back into leads or attendance */
+  needs_registration?: boolean
+  /** asked on each date's Zoom registration form (name, email and phone always); who registers there becomes a lead */
+  reg_questions?: RegQuestion[]
 }
+export type WebinarRegMode = 'each' | 'day1' | 'carry'
 export type MovedDate = { from: string | null; date: string; start: string; end: string }
 export type WebinarInput = Omit<WebinarRow, 'id' | 'tenant_id' | 'created_at' | 'skipped_dates' | 'moved_dates'>
 
@@ -86,6 +99,12 @@ export async function saveWebinar(tenantId: string, memberId: string | undefined
     slug: slugify(input.slug ?? '') || null,
     wa_slug: slugify(input.wa_slug ?? '') || null,
     reg_close_minutes: Math.max(0, Math.min(1440, Math.round(Number(input.reg_close_minutes) || 0))),
+    needs_registration: input.needs_registration !== false,
+    reg_questions: input.needs_registration === false ? (input.reg_questions ?? []) : (input.reg_questions ?? []).filter((q) => q.field !== 'phone'),
+    // no registration: no one registered (no participants list, no copying to the later dates)
+    ...(input.needs_registration === false ? { audience: 'anyone' as const } : {}),
+    reg_mode: input.repeat === 'once' || input.needs_registration === false ? 'each' : (input.reg_mode ?? 'each'),
+    day1_only: input.repeat !== 'once' && input.reg_mode === 'day1',
     description: input.description?.trim() || null,
     dates: input.repeat === 'dates' ? [...new Set(input.dates)].sort() : [],
     weekdays: input.repeat === 'weekly' ? [...new Set(input.weekdays)].sort() : [],
@@ -227,6 +246,17 @@ export async function listZoomData(filter: { eventId?: string; leadId?: string }
 }
 
 /** fetch the date's attendance / Q&A / chat / polls from Zoom now */
+/** on save: the webinar's participants (uploaded list / course students) registered on Zoom straight away */
+export async function registerAudienceNow(webinarId: string) {
+  const { data, error } = await db().functions.invoke('zoom', { body: { action: 'audience_now', webinar_id: webinarId } })
+  if (error) {
+    const ctx = (error as { context?: Response }).context
+    const body = ctx ? await ctx.json().catch(() => null) : null
+    throw new Error(body?.error ?? error.message)
+  }
+  return data as { registered: number; left?: number; errors?: string[]; note?: string }
+}
+
 export async function pullZoom(eventId: string) {
   const { data, error } = await db().functions.invoke('zoom', { body: { action: 'pull', kind: 'event', id: eventId } })
   if (error) {
