@@ -37,13 +37,28 @@ const ALWAYS = ['First Name', 'Last Name', 'Email Address']
 const kindOf = (q: RegQuestion) => q.field || (q.title.trim() ? OTHER : '')
 
 /** Registration questions of a meeting: Zoom's own fields, or your own (short text / single choice); each can be required */
-export function RegQuestions({ value, onChange, disabled }: { value: RegQuestion[]; onChange: (v: RegQuestion[]) => void; disabled?: boolean }) {
+export function RegQuestions({
+  value,
+  onChange,
+  disabled,
+  alwaysPhone,
+  optionalOnly,
+}: {
+  value: RegQuestion[]
+  onChange: (v: RegQuestion[]) => void
+  disabled?: boolean
+  /** Phone is always asked (required) too, e.g. on a webinar date's form: shown locked, not offered again */
+  alwaysPhone?: boolean
+  /** your questions are never required (e.g. a webinar: the CRM also registers people without answers) */
+  optionalOnly?: boolean
+}) {
+  const always = alwaysPhone ? [...ALWAYS, 'Phone'] : ALWAYS
   const [del, setDel] = useState<number | null>(null)
   const put = (i: number, q: Partial<RegQuestion>) => onChange(value.map((x, k) => (k === i ? { ...x, ...q } : x)))
   const used = new Set(value.map((q) => q.field).filter(Boolean))
   return (
     <div className="rq">
-      {ALWAYS.map((t) => (
+      {always.map((t) => (
         <div key={t} className="rq-row rq-fixed">
           <span className="rq-fixed-name">
             <Lock size={13} /> {t}
@@ -63,7 +78,7 @@ export function RegQuestions({ value, onChange, disabled }: { value: RegQuestion
                 disabled={disabled}
                 options={[
                   ...PRESETS.filter((p) => !value.some((x) => kindOf(x) === OTHER && x.title.trim().toLowerCase() === p.title.toLowerCase())).map((p) => ({ value: p.value, label: `${p.title} (${p.answers.length} options)` })),
-                  ...ZOOM_REG_FIELDS.filter((f) => f.value === q.field || !used.has(f.value)),
+                  ...ZOOM_REG_FIELDS.filter((f) => (f.value === q.field || !used.has(f.value)) && !(alwaysPhone && f.value === 'phone')),
                   { value: OTHER, label: 'Other (your own question)' },
                 ]}
                 onChange={(v) => {
@@ -86,9 +101,13 @@ export function RegQuestions({ value, onChange, disabled }: { value: RegQuestion
               ) : (
                 <span />
               )}
-              <label className="check-inline" title="They must answer it">
-                <input type="checkbox" checked={q.required} disabled={disabled} onChange={(e) => put(i, { required: e.target.checked })} /> Required
-              </label>
+              {optionalOnly ? (
+                <span className="muted small">Optional</span>
+              ) : (
+                <label className="check-inline" title="They must answer it">
+                  <input type="checkbox" checked={q.required} disabled={disabled} onChange={(e) => put(i, { required: e.target.checked })} /> Required
+                </label>
+              )}
               {!disabled && (
                 <button type="button" className="btn btn-ghost btn-icon btn-sm danger-text" title="Remove question" aria-label="Remove question" onClick={() => setDel(i)}>
                   <Trash2 size={15} />
@@ -122,7 +141,7 @@ export function RegQuestions({ value, onChange, disabled }: { value: RegQuestion
         )
       })}
       {!disabled && (
-        <button type="button" className="link-btn small" onClick={() => onChange([...value, { field: '', title: '', type: 'short', required: true, answers: [] }])}>
+        <button type="button" className="link-btn small" onClick={() => onChange([...value, { field: '', title: '', type: 'short', required: !optionalOnly, answers: [] }])}>
           <Plus size={13} /> Add question
         </button>
       )}

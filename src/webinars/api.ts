@@ -1,3 +1,4 @@
+import type { RegQuestion } from '@/meetings/types'
 import { fetchAll, rpcAll } from '@/lib/fetchAll'
 import { db } from '@/lib/supabase'
 import { shortBase } from '@/workflows/api'
@@ -45,6 +46,11 @@ export type WebinarRow = {
    * registers is on their date and every later one).
    */
   reg_mode?: WebinarRegMode
+  /** "Need registration?" (default yes). No: a plain Zoom meeting (join with the link), nobody registered by BizDock,
+   *  nothing pulled back into leads or attendance */
+  needs_registration?: boolean
+  /** asked on each date's Zoom registration form (name, email and phone always); who registers there becomes a lead */
+  reg_questions?: RegQuestion[]
 }
 export type WebinarRegMode = 'each' | 'day1' | 'carry'
 export type MovedDate = { from: string | null; date: string; start: string; end: string }
@@ -93,7 +99,11 @@ export async function saveWebinar(tenantId: string, memberId: string | undefined
     slug: slugify(input.slug ?? '') || null,
     wa_slug: slugify(input.wa_slug ?? '') || null,
     reg_close_minutes: Math.max(0, Math.min(1440, Math.round(Number(input.reg_close_minutes) || 0))),
-    reg_mode: input.repeat === 'once' ? 'each' : (input.reg_mode ?? 'each'),
+    needs_registration: input.needs_registration !== false,
+    reg_questions: input.needs_registration === false ? (input.reg_questions ?? []) : (input.reg_questions ?? []).filter((q) => q.field !== 'phone'),
+    // no registration: no one registered (no participants list, no copying to the later dates)
+    ...(input.needs_registration === false ? { audience: 'anyone' as const } : {}),
+    reg_mode: input.repeat === 'once' || input.needs_registration === false ? 'each' : (input.reg_mode ?? 'each'),
     day1_only: input.repeat !== 'once' && input.reg_mode === 'day1',
     description: input.description?.trim() || null,
     dates: input.repeat === 'dates' ? [...new Set(input.dates)].sort() : [],

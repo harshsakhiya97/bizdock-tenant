@@ -13,6 +13,14 @@ export type Release = {
 // Newest first. The first entry is shown as "Current".
 export const releases: Release[] = [
   {
+    version: '1.01',
+    date: '2026-12-22',
+    title: 'Webinars: Need registration? and registration questions',
+    new: [
+      'Webinar → Registration: “Need registration?” (ticked by default) with the registration questions (name, email and phone always asked) on each date’s Zoom form; who registers there becomes a lead and a registration of that date. Unticked: people join with the plain link, no leads or attendance.',
+    ],
+  },
+  {
     version: '1.00',
     date: '2026-12-22',
     title: 'Webinars: who joins each date, participants registered on save',

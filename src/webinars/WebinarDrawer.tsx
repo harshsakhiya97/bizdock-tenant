@@ -7,6 +7,7 @@ import { useAuth } from '@/auth/useAuth'
 import { Button } from '@/components/Button'
 import { Drawer } from '@/components/Drawer'
 import { Checkbox, FormSection, Hint, Label, Select, TextArea, TextInput } from '@/components/Field'
+import { RegQuestions } from '@/meetings/RegQuestions'
 import { addWebhook, saveFunnel } from '@/funnels/api'
 import { templateStages } from '@/funnels/templates'
 import { cn } from '@/lib/cn'
@@ -81,6 +82,8 @@ export function WebinarDrawer({
     audience: webinar?.audience ?? 'anyone',
     audience_courses: webinar?.audience_courses ?? [],
     reg_mode: webinar?.reg_mode ?? 'each',
+    needs_registration: webinar?.needs_registration ?? true,
+    reg_questions: webinar?.reg_questions ?? [],
   }))
   // Participants → Upload CSV: the file picked (saved with the webinar)
   const [csv, setCsv] = useState<CsvPick | null>(null)
@@ -197,7 +200,7 @@ export function WebinarDrawer({
         }
       }
       // its participants registered on Zoom now (the date's Zoom meeting is made first), not by the every-minute jobs
-      if (f.audience === 'csv' || (f.audience === 'courses' && (f.audience_courses ?? []).length)) {
+      if (f.needs_registration !== false && (f.audience === 'csv' || (f.audience === 'courses' && (f.audience_courses ?? []).length))) {
         setStage('Making it on Zoom and registering the participants…')
         try {
           const r = await registerAudienceNow(id)
@@ -419,6 +422,29 @@ export function WebinarDrawer({
           </FormSection>
 
           <FormSection
+            title="Registration"
+            description="Whether people register on Zoom for each date (their own join link) or just join with the link."
+          >
+            <Checkbox
+              id="wb-needs-reg"
+              checked={f.needs_registration !== false}
+              onChange={(v) => set('needs_registration', v)}
+              label="Need registration?"
+              description={
+                f.needs_registration !== false
+                  ? 'Yes: each date has a Zoom registration form. Whoever registers is added as a lead and registered for that date, and their attendance comes back after it.'
+                  : 'No: people join with the plain link, without registering. Nobody is added as a lead and no attendance is kept.'
+              }
+            />
+            {f.needs_registration !== false && (
+              <>
+                <RegQuestions value={(f.reg_questions ?? []).filter((q) => q.field !== 'phone')} onChange={(v) => set('reg_questions', v)} disabled={!canEdit} alwaysPhone optionalOnly />
+                <Hint>Name, email and phone are always asked. Your other questions are optional, so BizDock can always register people on Zoom (workflows, the uploaded list, course students).</Hint>
+              </>
+            )}
+          </FormSection>
+
+          <FormSection
             title="When"
             description={
               f.repeat === 'weekly' && (tenant.extra_pages ?? []).includes('webinar-recurring')
@@ -465,7 +491,7 @@ export function WebinarDrawer({
                   : 'From then on, new leads are registered for the next date, and the date widget and the WhatsApp group link show the next date. The join link keeps opening the date that’s on until it ends.'}
               </Hint>
             </div>
-            {f.repeat !== 'once' && (
+            {f.repeat !== 'once' && f.needs_registration !== false && (
               <div>
                 <Label htmlFor="wb-regmode">Who joins each date?</Label>
                 <Select id="wb-regmode" value={f.reg_mode ?? 'each'} disabled={!canEdit} onChange={(e) => set('reg_mode', e.target.value as WebinarRegMode)}>
@@ -484,6 +510,7 @@ export function WebinarDrawer({
             )}
           </FormSection>
 
+          {f.needs_registration !== false && (
           <ParticipantsSection
             tenantId={tenant.id}
             webinarId={webinar?.id ?? null}
@@ -495,6 +522,7 @@ export function WebinarDrawer({
             onCourses={(v) => set('audience_courses', v)}
             onCsv={setCsv}
           />
+          )}
 
           {webinar && (
             <div className="check-box">
