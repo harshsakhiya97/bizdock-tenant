@@ -13,6 +13,20 @@ export type Release = {
 // Newest first. The first entry is shown as "Current".
 export const releases: Release[] = [
   {
+    version: '0.84',
+    date: '2026-12-22',
+    title: 'Report lists: search, filters, synced on opening, open a person in a new tab',
+    improved: [
+      'Reports → the people behind a number: name and phone in one Lead column (as in the lists), no Email column (still in the CSV), points of the Details one a line.',
+      'Search (name, phone or email), date range, Details and Paid / free filters; Export CSV gives the people the filters leave.',
+      '"Last synced …" above the list; a list synced over 10 minutes ago opens at once and is synced again with the latest data; a list never opened shows "Syncing…". Opening one tab gets the other tabs ready.',
+      'Clicking a person opens their lead page in a new tab; the list stays open.',
+    ],
+    fixed: [
+      'Date range picker inside a popup: opens to the right when the left would be cut off.',
+    ],
+  },
+  {
     version: '0.83',
     date: '2026-12-22',
     title: 'Recordings say “Admin Drive”',
