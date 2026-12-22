@@ -76,14 +76,14 @@ export function MeetingsPage({ webinars: webinarsOnly = false, consultations: co
   const [catF, setCatF] = useKept<string[]>(`${kk}.cats`, [])
   const [status, setStatus] = useKept<MeetingStatus[]>(`${kk}.statuses`, [])
   const [instant, setInstant] = useState(false)
-  const [drawer, setDrawer] = useState<{ meeting: MeetingRow | null; date?: string; start?: string; end?: string; kind?: MeetingKind } | null>(null)
+  const [drawer, setDrawer] = useState<{ meeting: MeetingRow | null; date?: string; start?: string; end?: string; kind?: MeetingKind; still?: boolean } | null>(null)
   const [book, setBook] = useState<LeadRow | null>(null)
   const [notice, setNotice] = useState<{ ok?: string; error?: string }>({})
   // webinars
   const [webinars, setWebinars] = useState<WebinarRow[] | null>(null)
   const [dates, setDates] = useState<WebinarDate[]>([])
   const [regCount, setRegCount] = useState<Record<string, number>>({})
-  const [wDrawer, setWDrawer] = useState<{ webinar: WebinarRow | null; date?: string; start?: string; end?: string; schedule?: boolean } | null>(null)
+  const [wDrawer, setWDrawer] = useState<{ webinar: WebinarRow | null; date?: string; start?: string; end?: string; schedule?: boolean; still?: boolean } | null>(null)
   const [opened, setOpened] = useState<WebinarDate | null>(null)
   const [planned, setPlanned] = useState<{ webinar: WebinarRow; slot: PlannedSlot } | null>(null)
   const [removing, setRemoving] = useState<WebinarRow | null>(null)
@@ -669,6 +669,7 @@ export function MeetingsPage({ webinars: webinarsOnly = false, consultations: co
           key={drawer.meeting?.id ?? `${drawer.date}-${drawer.start ?? ''}-${drawer.end ?? ''}-${drawer.kind ?? ''}`}
           meeting={drawer.meeting}
           initialKind={drawer.kind}
+          still={drawer.still}
           defaults={{ date: drawer.date, start: drawer.start, end: drawer.end }}
           leads={leads}
           members={members}
@@ -690,7 +691,7 @@ export function MeetingsPage({ webinars: webinarsOnly = false, consultations: co
             canWebinar && webinarBiz.length
               ? (d) => {
                   setDrawer(null)
-                  setWDrawer({ webinar: null, ...d, schedule: true })
+                  setWDrawer({ webinar: null, ...d, schedule: true, still: true })
                 }
               : undefined
           }
@@ -701,6 +702,7 @@ export function MeetingsPage({ webinars: webinarsOnly = false, consultations: co
         <WebinarDrawer
           key={wDrawer.webinar?.id ?? `new-${wDrawer.date ?? ''}-${wDrawer.start ?? ''}`}
           webinar={wDrawer.webinar}
+          still={wDrawer.still}
           businesses={webinarBiz.map((b) => ({ id: b.id, name: b.name }))}
           defaultBusinessId={selected && webinarBiz.some((b) => b.id === selected.id) ? selected.id : null}
           defaultHostId={hostFor}
@@ -710,7 +712,7 @@ export function MeetingsPage({ webinars: webinarsOnly = false, consultations: co
               ? (kind) => {
                   const d = wDrawer
                   setWDrawer(null)
-                  setDrawer({ meeting: null, date: d.date, start: d.start, end: d.end, kind })
+                  setDrawer({ meeting: null, date: d.date, start: d.start, end: d.end, kind, still: true })
                 }
               : undefined
           }

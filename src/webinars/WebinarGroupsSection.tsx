@@ -9,14 +9,20 @@ const SHOWN = 15
 
 /**
  * A webinar's WhatsApp groups (made on the phone and added to the community): one per coming date. Saved with the webinar (saveRef).
+ * A new webinar (isNew): its dates from the Details tab as they're set, the links left empty or filled in; saved once it's made.
  */
 export function WebinarGroupsSection({
   webinar,
   canEdit,
   saveRef,
+  checkRef,
+  isNew,
 }: {
   webinar: WebinarRow
   canEdit: boolean
+  isNew?: boolean
+  /** a link that isn't a WhatsApp group invite (checked before anything is saved); null = fine */
+  checkRef?: MutableRefObject<(() => string | null) | null>
   saveRef: MutableRefObject<((webinarId: string) => Promise<void>) | null>
 }) {
   const tenant = useTenant()
@@ -26,6 +32,10 @@ export function WebinarGroupsSection({
   const today = todayIst()
 
   useEffect(() => {
+    if (isNew) {
+      setMade([])
+      return
+    }
     void listWebinarDates(tenant.id).then(
       (ds) => setMade(ds.filter((d) => d.webinar_id === webinar.id).map((d) => d.event_date)),
       () => setMade([]),
@@ -37,6 +47,7 @@ export function WebinarGroupsSection({
       },
       () => setBefore([]),
     )
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tenant.id, webinar.id])
 
   // the coming dates: the ones made (from today) and the scheduled ones, plus any later date that already has a group
@@ -47,6 +58,11 @@ export function WebinarGroupsSection({
     return [...coming, ...extra].sort()
   }, [made, today, webinar, before])
 
+  if (checkRef)
+    checkRef.current = () => {
+      const bad = dates.find((d) => (links[d] ?? '').trim() && !WA_GROUP_LINK.test((links[d] ?? '').trim()))
+      return bad ? `WhatsApp groups: the link for ${fmtDay(bad)} isn’t a WhatsApp group invite link (https://chat.whatsapp.com/…).` : null
+    }
   saveRef.current = async (webinarId: string) => {
     // only the coming dates shown are changed; past dates keep their groups
     const shown = Object.fromEntries(dates.map((d) => [d, links[d] ?? '']))
@@ -68,7 +84,7 @@ export function WebinarGroupsSection({
               <div key={d} className="wb-group-row">
                 <span className="wb-group-date">
                   {fmtDay(d)}
-                  {made.includes(d) ? '' : <span className="muted small"> · scheduled</span>}
+                  {made.includes(d) || isNew ? '' : <span className="muted small"> · scheduled</span>}
                 </span>
                 <input
                   className={bad ? 'input input-sm is-invalid' : 'input input-sm'}

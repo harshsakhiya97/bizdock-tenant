@@ -33,15 +33,15 @@ export type WebinarRow = {
   wa_slug: string | null
   /** registration closes this many minutes before a date starts: new leads, the date widget and the WhatsApp group link move to the next date */
   reg_close_minutes: number
-  /** who it's for: anyone, or the students of some courses (they're registered on each date by themselves) */
-  audience?: 'anyone' | 'courses'
-  audience_courses?: string[]
   /** registration questions on each date's Zoom form (workspaces with 'zoom-reg-leads'); last name and phone are always asked */
   reg_questions?: RegQuestion[]
   /** lead categories by minutes attended (Lead categories tab); min null = Not joined */
   categories: WebinarCategory[]
   /** dates moved on their own (Reschedule → only this date): made on their own date and time (from: the date it replaced) */
   moved_dates?: MovedDate[]
+  /** participants: no one in particular (anyone who registers), the students of some courses, or an uploaded list */
+  audience?: 'anyone' | 'courses' | 'csv'
+  audience_courses?: string[]
 }
 export type MovedDate = { from: string | null; date: string; start: string; end: string }
 export type WebinarInput = Omit<WebinarRow, 'id' | 'tenant_id' | 'created_at' | 'skipped_dates' | 'moved_dates'>

@@ -3522,3 +3522,12 @@ body:has(.gm-compose) .modal-backdrop { z-index: 160; }
 .bulk-table tr.bulk-vars > td:nth-child(2) { display: block; padding: 12px; background: var(--surface-muted, #f8f6f2); border: 1px solid var(--line); border-radius: 10px; }
 .bulk-vars .cb-params { padding: 0; background: none; }
 .bulk-vars .wa-phone { max-width: 440px; margin: 0 auto; min-height: 0; }
+
+/* When (meetings and webinars): Happens · Date + Start + End in one row · Ends · weekdays */
+.sched { display: flex; flex-direction: column; gap: 14px; }
+.sched-row { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: end; }
+.sched-row.sched-ends { grid-template-columns: auto minmax(0, 1fr); }
+@media (max-width: 640px) { .sched-row, .sched-row.sched-ends { grid-template-columns: 1fr; } }
+
+/* Schedule: switching Lead / Team ↔ Webinar swaps the panel in place (no slide-in) */
+.drawer-backdrop.is-still, .drawer-backdrop.is-still .drawer { animation: none; }
