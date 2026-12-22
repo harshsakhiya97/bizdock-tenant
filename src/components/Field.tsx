@@ -34,16 +34,19 @@ export function FormSection({
   description,
   children,
 }: {
-  title: string
+  /** empty: no heading (the section's fields only) */
+  title?: string
   description?: string
   children: ReactNode
 }) {
   return (
     <section className="form-section">
-      <div className="form-section-head">
-        <h4>{title}</h4>
-        {description && <p>{description}</p>}
-      </div>
+      {(title || description) && (
+        <div className="form-section-head">
+          {title && <h4>{title}</h4>}
+          {description && <p>{description}</p>}
+        </div>
+      )}
       {children}
     </section>
   )

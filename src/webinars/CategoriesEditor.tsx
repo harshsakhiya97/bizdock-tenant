@@ -15,7 +15,6 @@ export function CategoriesEditor({ value, canEdit, onChange }: { value: WebinarC
 
   return (
     <FormSection
-      title="Lead categories"
       description="After each date, a lead gets the highest category whose minimum minutes they attended (someone who joined for less than the lowest gets the lowest). The after-webinar workflow sends one message per category."
     >
       <div className="cat-rows">

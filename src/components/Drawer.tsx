@@ -10,6 +10,7 @@ export function Drawer({
   children,
   footer,
   width = 620,
+  still,
 }: {
   open: boolean
   onClose: () => void
@@ -17,6 +18,8 @@ export function Drawer({
   children: ReactNode
   footer?: ReactNode
   width?: number
+  /** opened in place of another panel (Schedule: Lead / Team ↔ Webinar): no slide-in, so it reads as the same panel */
+  still?: boolean
 }) {
   useEffect(() => {
     if (!open) return
@@ -30,7 +33,7 @@ export function Drawer({
 
   if (!open) return null
   return createPortal(
-    <div className="drawer-backdrop" onMouseDown={onClose}>
+    <div className={still ? 'drawer-backdrop is-still' : 'drawer-backdrop'} onMouseDown={onClose}>
       <aside
         className="drawer"
         style={{ width: `min(${width}px, 100vw)` }}

@@ -102,7 +102,7 @@ export async function saveMeeting(tenantId: string, memberId: string | undefined
       meeting_date: d,
       series_id: series,
       repeat_days: series ? input.repeat_days : null,
-      repeat_until: series ? input.repeat_until : null,
+      repeat_until: series ? input.repeat_until || null : null,
       tenant_id: tenantId,
       created_by: memberId ?? null,
     }))

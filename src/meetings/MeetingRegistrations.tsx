@@ -99,9 +99,9 @@ export function MeetingRegistrations({ meetingId, onCount, fileName }: { meeting
     setMsg({})
     const { data, error } = await db().functions.invoke('zoom-registrants', { body: { action: 'pull', meeting_id: meetingId } })
     setBusy(false)
-    const r = (data ?? {}) as { error?: string; found?: number; added?: number }
+    const r = (data ?? {}) as { error?: string; found?: number; added?: number; new_leads?: number }
     if (error || r.error) return setMsg({ error: r.error ?? error?.message ?? 'Could not read Zoom.' })
-    setMsg({ ok: `Zoom has ${r.found ?? 0} registered · ${r.added ?? 0} new here.` })
+    setMsg({ ok: `Zoom has ${r.found ?? 0} registered · ${r.added ?? 0} new here · ${r.new_leads ?? 0} new leads.` })
     load()
   }
 

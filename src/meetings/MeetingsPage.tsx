@@ -63,37 +63,48 @@ export function MeetingsPage() {
   const [catF, setCatF] = useKept(`${kk}.cat`, '')
   const [status, setStatus] = useKept<'' | MeetingStatus>(`${kk}.status`, '')
   const [instant, setInstant] = useState(false)
-  const [drawer, setDrawer] = useState<{ meeting: MeetingRow | null; date?: string; start?: string; end?: string; kind?: MeetingKind } | null>(null)
+  const [drawer, setDrawer] = useState<{ meeting: MeetingRow | null; date?: string; start?: string; end?: string; kind?: MeetingKind; still?: boolean } | null>(null)
   const [book, setBook] = useState<LeadRow | null>(null)
   const [notice, setNotice] = useState<{ ok?: string; error?: string }>({})
   // webinars
   const [webinars, setWebinars] = useState<WebinarRow[] | null>(null)
   const [dates, setDates] = useState<WebinarDate[]>([])
   const [regCount, setRegCount] = useState<Record<string, number>>({})
-  const [wDrawer, setWDrawer] = useState<{ webinar: WebinarRow | null; date?: string; start?: string; end?: string; schedule?: boolean } | null>(null)
+  const [wDrawer, setWDrawer] = useState<{ webinar: WebinarRow | null; date?: string; start?: string; end?: string; schedule?: boolean; still?: boolean } | null>(null)
   const [opened, setOpened] = useState<WebinarDate | null>(null)
   const [planned, setPlanned] = useState<{ webinar: WebinarRow; slot: PlannedSlot } | null>(null)
   const [removing, setRemoving] = useState<WebinarRow | null>(null)
-  const webinarBiz = useMemo(() => businesses.filter((b) => b.type === BT.WEBINAR), [businesses])
+  // webinars aren't tied to a business or business type: saved under the business picked on top, else the default one
+  const webinarBiz = useMemo(() => [...businesses].sort((a, b) => Number(b.type === BT.DEFAULT) - Number(a.type === BT.DEFAULT)), [businesses])
 
+  // registrations per date, counted in the database (downloading every row hits the 1,000-row cap and shows 0)
+  const loadCounts = useCallback(() => {
+    void db()
+      .rpc('webinar_reg_counts', { p_tenant: tenant.id })
+      .then(({ data, error }) => {
+        if (error) return
+        const m: Record<string, number> = {}
+        for (const r of (data ?? []) as { event_id: string; n: number }[]) m[r.event_id] = r.n
+        setRegCount(m)
+      })
+  }, [tenant.id])
   const load = useCallback(() => {
     listMeetings(tenant.id)
       .then(setMeetings)
       .catch((e: Error) => setNotice({ error: e.message }))
     listWebinars(tenant.id).then(setWebinars, () => setWebinars([]))
     listWebinarDates(tenant.id).then(setDates, () => setDates([]))
-    void db()
-      .from('webinar_registrations')
-      .select('event_id')
-      .eq('tenant_id', tenant.id)
-      .limit(10000)
-      .then(({ data }) => {
-        const m: Record<string, number> = {}
-        for (const r of (data ?? []) as { event_id: string }[]) m[r.event_id] = (m[r.event_id] ?? 0) + 1
-        setRegCount(m)
-      })
-  }, [tenant.id])
+    loadCounts()
+  }, [tenant.id, loadCounts])
   useEffect(load, [load])
+  // registrations come in by themselves (the uploaded list, course students, the later dates of a series): the counts
+  // follow every 20 s while the page is open and shown
+  useEffect(() => {
+    const t = window.setInterval(() => {
+      if (document.visibilityState === 'visible') loadCounts()
+    }, 20_000)
+    return () => window.clearInterval(t)
+  }, [loadCounts])
   useEffect(() => {
     void listLeads(tenant.id, undefined, { cached: true }).then(setLeads, () => setLeads([]))
     void listMemberOptions(tenant.id).then(setMembers, () => setMembers([]))
@@ -506,6 +517,7 @@ export function MeetingsPage() {
           defaults={{ date: drawer.date, start: drawer.start, end: drawer.end }}
           leads={leads}
           members={members}
+          still={drawer.still}
           onClose={() => setDrawer(null)}
           onSaved={(msg) => {
             setDrawer(null)
@@ -524,7 +536,7 @@ export function MeetingsPage() {
             canWebinar && webinarBiz.length
               ? (d) => {
                   setDrawer(null)
-                  setWDrawer({ webinar: null, ...d, schedule: true })
+                  setWDrawer({ webinar: null, ...d, schedule: true, still: true })
                 }
               : undefined
           }
@@ -536,7 +548,7 @@ export function MeetingsPage() {
           key={wDrawer.webinar?.id ?? `new-${wDrawer.date ?? ''}-${wDrawer.start ?? ''}`}
           webinar={wDrawer.webinar}
           businesses={webinarBiz.map((b) => ({ id: b.id, name: b.name }))}
-          defaultBusinessId={selected && webinarBiz.some((b) => b.id === selected.id) ? selected.id : null}
+          defaultBusinessId={selected?.id ?? webinarBiz[0]?.id ?? null}
           defaultHostId={hostFor}
           defaults={wDrawer.webinar ? undefined : { date: wDrawer.date, start: wDrawer.start, end: wDrawer.end }}
           onSwitch={
@@ -544,10 +556,11 @@ export function MeetingsPage() {
               ? (kind) => {
                   const d = wDrawer
                   setWDrawer(null)
-                  setDrawer({ meeting: null, date: d.date, start: d.start, end: d.end, kind })
+                  setDrawer({ meeting: null, date: d.date, start: d.start, end: d.end, kind, still: true })
                 }
               : undefined
           }
+          still={wDrawer.still}
           onClose={() => setWDrawer(null)}
           onSaved={(msg) => {
             setWDrawer(null)

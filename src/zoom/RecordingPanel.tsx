@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
-import { Copy, Download, FileAudio, FileText, HardDrive, Link2, MessageCircleQuestion, MessageSquare, NotebookPen, Plus, RefreshCw, Sparkles, Trash2, Upload, Users, ClipboardList } from 'lucide-react'
+import { ClipboardList, Copy, Download, FileAudio, FileText, HardDrive, Link2, MessageCircleQuestion, MessageSquare, NotebookPen, Plus, RefreshCw, Sparkles, Trash2, Upload, UserCheck, Users } from 'lucide-react'
 import { Md } from '@/ai/AiInsights'
 import { Button } from '@/components/Button'
 import { Drawer } from '@/components/Drawer'
@@ -18,6 +18,8 @@ export type MeetingTabs = {
   /** the recording's session: its counts and its tab */
   counts: (r: Recording) => { Attendees?: number; 'Q&A'?: number; Chat?: number }
   render: (tab: 'Attendees' | 'Q&A' | 'Chat', r: Recording) => ReactNode
+  /** a tab before them all (a webinar date: Participants, who registered) */
+  lead?: { label: string; count?: number; render: () => ReactNode }
   /** a meeting with Zoom registration: a Registrations tab first */
   registrations?: { count?: number; render: () => ReactNode }
 }
@@ -356,8 +358,8 @@ function RecordingCard({ r, onChanged, onRemove, shareUrl, meetingTabs }: { r: R
         // a Zoom meeting: Attendees, Transcript, AI Transcript, AI Summary, Q&A, Chat, Notes
         <div className="rec-section">
           <div className="tabs zp-tabs" role="tablist">
-            {[...(meetingTabs.registrations ? ([['Registrations', ClipboardList]] as const) : []), ...ZOOM_TABS].map(([t, Icon]) => {
-              const n = t === 'Attendees' || t === 'Q&A' || t === 'Chat' ? meetingTabs.counts(r)[t] : t === 'Registrations' ? meetingTabs.registrations?.count : undefined
+            {[...(meetingTabs.lead ? ([[meetingTabs.lead.label, UserCheck]] as const) : []), ...(meetingTabs.registrations ? ([['Registrations', ClipboardList]] as const) : []), ...ZOOM_TABS].map(([t, Icon]) => {
+              const n = t === meetingTabs.lead?.label ? meetingTabs.lead.count : t === 'Attendees' || t === 'Q&A' || t === 'Chat' ? meetingTabs.counts(r)[t] : t === 'Registrations' ? meetingTabs.registrations?.count : undefined
               return (
                 <button key={t} type="button" role="tab" aria-selected={tab === t} className={`tab${tab === t ? ' is-active' : ''}`} onClick={() => setTab(t)}>
                   <Icon size={14} />
@@ -367,7 +369,9 @@ function RecordingCard({ r, onChanged, onRemove, shareUrl, meetingTabs }: { r: R
               )
             })}
           </div>
-          {tab === 'Registrations' && meetingTabs.registrations ? (
+          {meetingTabs.lead && tab === meetingTabs.lead.label ? (
+            meetingTabs.lead.render()
+          ) : tab === 'Registrations' && meetingTabs.registrations ? (
             meetingTabs.registrations.render()
           ) : tab === 'Attendees' || tab === 'Q&A' || tab === 'Chat' ? (
             meetingTabs.render(tab, r)

@@ -6,7 +6,7 @@ import { getFollowUp, listOutcomes, pendingFollowUpId, scheduleFollowUp } from '
 import { CompleteModal } from '@/followups/CompleteModal'
 import type { FollowUpRow } from '@/followups/types'
 import { MeetingDrawer } from '@/meetings/MeetingDrawer'
-import { BadgeIndianRupee, CalendarCheck, MessageCircle, Workflow, CalendarClock, Download, KanbanSquare, Link2, List, Phone, X, Wallet, Plus, RotateCcw, Tag, Trash2, Trophy, Upload, UserPlus, Users } from 'lucide-react'
+import { BadgeIndianRupee, CalendarCheck, MessageCircle, Workflow, CalendarClock, Download, KanbanSquare, Link2, List, Phone, X, Wallet, Plus, RotateCcw, Tag, Trash2, Trophy, Upload, UserPlus, Users, Video } from 'lucide-react'
 import { useAuth } from '@/auth/useAuth'
 import { useBusiness } from '@/business/useBusiness'
 import { activeType } from '@/business/activeType'
@@ -24,6 +24,7 @@ import { db } from '@/lib/supabase'
 import { useTenant } from '@/tenant/useTenant'
 import { changeLeadTags, deleteLeads, listLeadExtras, listLeads, listLostReasons, listMemberOptions, listSources, logActivity, updateLeads, type LeadExtras } from './api'
 import { TagFilter } from './TagFilter'
+import { WebinarBoard } from './WebinarBoard'
 import { TagPicker } from '@/components/TagPicker'
 import { QuickAddLead } from './QuickAddLead'
 import { ImportLeadsModal } from './ImportLeadsModal'
@@ -195,6 +196,28 @@ export function LeadsPage({ customers = false }: { customers?: boolean }) {
   const [podFacts, setPodFacts] = useState<Map<string, PodFacts>>(new Map())
   // Paid Podcast: List / Board (Leads → Follow-ups → Meetings → Closed / Not Interested)
   const [view, setView] = useBoardView('pod-leads')
+  // Leads → Webinars: a column per webinar session (any business: webinars aren't tied to one)
+  const webinarBoard = !customers
+  const uuidOr = (v: string) => (/^[0-9a-f-]{36}$/i.test(v) ? [v] : null)
+  const boardArgs = useCallback(
+    (offset: number, limit: number) => ({
+      p_tenant: tenant.id,
+      p_mode: 'enquiries',
+      p_q: filters.q.trim() || null,
+      p_sources: uuidOr(filters.source),
+      p_owners: uuidOr(filters.owner),
+      p_temps: filters.temp ? [filters.temp] : null,
+      p_tags: filters.tags?.length ? filters.tags : null,
+      p_from: filters.range.from || null,
+      p_to: filters.range.to || null,
+      p_sort: 'newest',
+      p_offset: offset,
+      p_limit: limit,
+      p_business: selected?.id ?? null,
+      p_sub: sub?.id ?? null,
+    }),
+    [tenant.id, filters.q, filters.source, filters.owner, filters.temp, filters.tags, filters.range.from, filters.range.to, selected?.id, sub?.id],
+  )
   const [board, setBoard] = useState<Map<string, PodBoardFacts> | null>(null)
   const [closing, setClosing] = useState<LeadRow | null>(null)
   useEffect(() => {
@@ -742,14 +765,21 @@ export function LeadsPage({ customers = false }: { customers?: boolean }) {
             <option value="name">Name</option>
           </Select>
           <DateRangePicker value={filters.range} onChange={(r) => setF('range', r)} allDates />
-          {stepped && (
+          {(stepped || webinarBoard) && (
             <div className="seg" role="group" aria-label="View">
-              <button type="button" className={view === 'list' ? 'is-active' : undefined} onClick={() => setView('list')} title="List">
+              <button type="button" className={view === 'list' || (view === 'board' && !stepped) ? 'is-active' : undefined} onClick={() => setView('list')} title="List">
                 <List size={15} /> List
               </button>
-              <button type="button" className={view === 'board' ? 'is-active' : undefined} onClick={() => setView('board')} title="Board">
-                <KanbanSquare size={15} /> Board
-              </button>
+              {stepped && (
+                <button type="button" className={view === 'board' ? 'is-active' : undefined} onClick={() => setView('board')} title="Board">
+                  <KanbanSquare size={15} /> Board
+                </button>
+              )}
+              {webinarBoard && (
+                <button type="button" className={view === 'webinars' ? 'is-active' : undefined} onClick={() => setView('webinars')} title="Webinars">
+                  <Video size={15} /> Webinars
+                </button>
+              )}
             </div>
           )}
           {JSON.stringify({ ...filters, sort: 'newest' }) !== JSON.stringify(EMPTY) && (
@@ -915,7 +945,17 @@ export function LeadsPage({ customers = false }: { customers?: boolean }) {
           </div>
         )}
 
-        {!leads ? (
+        {webinarBoard && view === 'webinars' && scope('leads') !== 'none' ? (
+          <WebinarBoard
+            tenantId={tenant.id}
+            businessId={null}
+            args={boardArgs}
+            canMove={can('leads', 'edit')}
+            owner={(id) => ownerName(id) || undefined}
+            onOpen={(id) => navigate(`/leads/${id}`)}
+            onDone={(ok) => setNotice({ ok })}
+          />
+        ) : !leads ? (
           <div className="empty">Loading {word}s…</div>
         ) : scope('leads') === 'none' ? (
           <Empty icon={Users}>Your access doesn’t include {word}s.</Empty>

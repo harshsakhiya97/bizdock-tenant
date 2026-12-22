@@ -1,3 +1,4 @@
+import { ScheduleFields, sessionDays } from '@/components/ScheduleFields'
 import { useEffect, useMemo, useState } from 'react'
 import { Ban, CalendarCheck, CalendarClock, Check, CircleCheck, Copy, History, Trash2, UserX } from 'lucide-react'
 import { useAuth } from '@/auth/useAuth'
@@ -18,8 +19,8 @@ import { ZoomPanel, zoomInviteText, zoomJoinLink } from '@/zoom/ZoomPanel'
 import { shortBase } from '@/workflows/api'
 import { slugify } from '@/webinars/api'
 import { cn } from '@/lib/cn'
-import { closeMeeting, deleteMeeting, MAX_SESSIONS, meetingBusy, meetingLinkTaken, rescheduleMeeting, saveMeeting, sessionDates, WEEKDAYS, type Busy, type MeetingInput, type SeriesScope } from './api'
-import { afterZoomSave, InviteToCopy, zoomResultError } from './afterZoom'
+import { closeMeeting, deleteMeeting, MAX_SESSIONS, meetingBusy, meetingLinkTaken, rescheduleMeeting, saveMeeting, WEEKDAYS, type Busy, type MeetingInput, type SeriesScope } from './api'
+import { afterZoomSave, zoomResultError } from './afterZoom'
 import { MemberPicker } from './MemberPicker'
 import { ZoomBusyNote } from './ZoomBusyNote'
 import { RegQuestions } from './RegQuestions'
@@ -65,6 +66,7 @@ export function MeetingDrawer({
   onBook,
   onWebinar,
   initialKind,
+  still,
 }: {
   meeting: MeetingRow | null
   /** open with Done / Reschedule / No-show already picked */
@@ -82,6 +84,8 @@ export function MeetingDrawer({
   onBook?: (lead: LeadRow) => void
   /** My Calendar: the third option, Webinar (opens the webinar setup with the same date and time) */
   onWebinar?: (d: { date: string; start: string; end: string }) => void
+  /** opened in place of the webinar panel (Schedule): no slide-in */
+  still?: boolean
   /** a new one: Lead or Team (internal) picked first */
   initialKind?: MeetingKind
 }) {
@@ -121,7 +125,8 @@ export function MeetingDrawer({
   }))
   // a session of a recurring meeting: changes to this one, or to it and the later ones (as for a webinar series)
   const [scope, setScope] = useState<SeriesScope>('one')
-  const dates = !meeting && f.recurring ? sessionDates(f.meeting_date, f.repeat_days, f.repeat_until) : []
+  // Recurring: every picked weekday from the start date to the end date (Zoom: at most MAX_SESSIONS in one recurring meeting)
+  const dates = !meeting && f.recurring ? sessionDays(f.meeting_date, f.repeat_days, f.repeat_until) : []
   // Zoom accounts; a new meeting starts on the default one
   const [zooms, setZooms] = useState<ZoomOption[]>([])
   useEffect(() => {
@@ -265,7 +270,6 @@ export function MeetingDrawer({
   const [zoomWait, setZoomWait] = useState(false)
   // saved, but Zoom failed / is slow, or the invite to copy by hand: only Close (with this message) is left
   const [savedMsg, setSavedMsg] = useState<string | null>(null)
-  const [inviteText, setInviteText] = useState<string | null>(null)
 
   async function save(copy = false) {
     if (!f.title.trim()) return setError('Write the meeting’s title.')
@@ -283,6 +287,7 @@ export function MeetingDrawer({
     if (!meeting && f.recurring) {
       if (!f.repeat_days.length) return setError('Pick the weekdays it repeats on.')
       if (!f.repeat_until) return setError('Pick the end date.')
+      if (dates.length > MAX_SESSIONS) return setError(`Zoom allows ${MAX_SESSIONS} sessions in one recurring meeting; this makes ${dates.length}. Pick an earlier end date.`)
       if (!dates.length) return setError('No session falls on the picked weekdays between the start and end dates.')
     }
     if (!f.start_time || !f.end_time || minutesOf(f.end_time) <= minutesOf(f.start_time)) return setError('End time must be after the start time.')
@@ -327,9 +332,10 @@ export function MeetingDrawer({
       )
       setZoomWait(false)
       const err = zoomResultError(r)
-      if (r.state === 'made' && (r.copied || !r.invite)) return onSaved(`${base} Created on Zoom.${r.copied ? ' Invite copied.' : ''}`)
-      setSavedMsg(r.state === 'made' ? `${base} Created on Zoom.` : base)
-      if (r.state === 'made') setInviteText(r.invite)
+      // made on Zoom: the panel closes (an invite the browser wouldn't copy is in the meeting's Copy invite)
+      if (r.state === 'made') return onSaved(`${base} Created on Zoom.${r.copied ? ' Invite copied.' : r.invite ? ' Open the meeting to copy its invite.' : ''}`)
+      // not made yet (still waiting, or Zoom's error): stays open to say why
+      setSavedMsg(base)
       setError(err)
       setBusy(false)
     } catch (e) {
@@ -356,6 +362,7 @@ export function MeetingDrawer({
       open
       onClose={zoomWait ? () => undefined : savedMsg !== null ? () => onSaved(savedMsg) : onClose}
       width={meeting ? 760 : 620}
+      still={still}
       title={meeting ? (imported ? (meeting.title ?? 'Meeting') : meeting.kind === 'team' ? `Team meeting · ${meeting.title ?? ''}` : meetingTitle(meeting.title, guest ? fullName(guest) : '')) : onWebinar ? 'Schedule' : 'Schedule meeting'}
       footer={
         <>
@@ -444,7 +451,6 @@ export function MeetingDrawer({
       }
     >
       <div className="stack">
-        {inviteText && <InviteToCopy text={inviteText} />}
         {meeting?.series_id && canEdit && meeting.status === 'scheduled' && (
           <div className="alert alert-info row-between">
             <span>
@@ -505,7 +511,7 @@ export function MeetingDrawer({
           </div>
         )}
         {!brief && (
-        <FormSection title="Meeting" description={meeting ? KIND_LABEL[meeting.kind] : undefined}>
+        <FormSection title={meeting ? 'Meeting' : undefined} description={meeting ? KIND_LABEL[meeting.kind] : undefined}>
           <div className="form-grid">
             {!meeting && !lead && (
               <div className="span-2">
@@ -562,79 +568,30 @@ export function MeetingDrawer({
                 <Hint>Also the Zoom meeting’s name.</Hint>
               </div>
             )}
-            {!meeting && (
-              <div className="span-2">
-                <Label>Happens</Label>
-                <div className="seg" role="radiogroup" aria-label="Happens">
-                  <button type="button" role="radio" aria-checked={!f.recurring} className={!f.recurring ? 'is-active' : ''} onClick={() => set('recurring', false)}>
-                    Once
-                  </button>
-                  <button
-                    type="button"
-                    role="radio"
-                    aria-checked={f.recurring}
-                    className={f.recurring ? 'is-active' : ''}
-                    onClick={() => setF((p) => ({ ...p, recurring: true, repeat_days: p.repeat_days.length ? p.repeat_days : [new Date(`${p.meeting_date}T00:00:00`).getDay()] }))}
-                  >
-                    Recurring
-                  </button>
-                </div>
-              </div>
-            )}
             <div className="span-2">
-              <Label htmlFor="mt-date" required>
-                {!meeting && f.recurring ? 'Starts on' : 'Date'}
-              </Label>
-              <TextInput id="mt-date" type="date" min={today()} value={f.meeting_date} onChange={(e) => set('meeting_date', e.target.value)} disabled={!canEdit || !!meeting} />
+              <ScheduleFields
+                idPrefix="mt"
+                value={{ recurring: !meeting && f.recurring, date: f.meeting_date, start: f.start_time, end: f.end_time, days: f.repeat_days, until: f.repeat_until }}
+                onChange={(p) => {
+                  setF((x) => ({
+                    ...x,
+                    ...(p.recurring !== undefined ? { recurring: p.recurring } : {}),
+                    ...(p.date !== undefined ? { meeting_date: p.date } : {}),
+                    ...(p.start !== undefined ? { start_time: p.start } : {}),
+                    ...(p.end !== undefined ? { end_time: p.end } : {}),
+                    ...(p.days !== undefined ? { repeat_days: p.days } : {}),
+                    ...(p.until !== undefined ? { repeat_until: p.until } : {}),
+                  }))
+                }}
+                disabled={!canEdit}
+                lockWhen={!!meeting}
+                showHappens={!meeting}
+                minDate={today()}
+                minStart={f.meeting_date === today() ? nowHm() : undefined}
+                maxSessions={MAX_SESSIONS}
+                hint={!meeting && f.recurring ? 'One Zoom recurring meeting and one link for all the sessions.' : undefined}
+              />
             </div>
-            <div>
-              <Label htmlFor="mt-start" required>
-                Start time
-              </Label>
-              <TextInput id="mt-start" type="time" step={900} min={f.meeting_date === today() ? nowHm() : undefined} value={f.start_time} onChange={(e) => set('start_time', e.target.value)} disabled={!canEdit || !!meeting} />
-            </div>
-            <div>
-              <Label htmlFor="mt-end" required>
-                End time
-              </Label>
-              <TextInput id="mt-end" type="time" step={900} value={f.end_time} onChange={(e) => set('end_time', e.target.value)} disabled={!canEdit || !!meeting} />
-            </div>
-            {!meeting && f.recurring && (
-              <>
-                <div className="span-2">
-                  <Label required>Every week on</Label>
-                  <div className="day-chips" role="group" aria-label="Weekdays">
-                    {WEEKDAYS.map((w, d) => {
-                      const on = f.repeat_days.includes(d)
-                      return (
-                        <button
-                          key={w}
-                          type="button"
-                          aria-pressed={on}
-                          className={on ? 'day-chip is-on' : 'day-chip'}
-                          onClick={() => set('repeat_days', on ? f.repeat_days.filter((x) => x !== d) : [...f.repeat_days, d].sort())}
-                        >
-                          {w}
-                        </button>
-                      )
-                    })}
-                  </div>
-                </div>
-                <div className="span-2">
-                  <Label htmlFor="mt-until" required>
-                    Ends on
-                  </Label>
-                  <TextInput id="mt-until" type="date" min={f.meeting_date} value={f.repeat_until} onChange={(e) => set('repeat_until', e.target.value)} />
-                  {f.repeat_until && (
-                    <Hint>
-                      {dates.length} session{dates.length === 1 ? '' : 's'}
-                      {dates.length >= MAX_SESSIONS ? ` (the most at once — Zoom allows ${MAX_SESSIONS})` : ''}
-                      {dates.length ? `, ${fmtDay(dates[0], { day: 'numeric', month: 'short' })} to ${fmtDay(dates[dates.length - 1], { day: 'numeric', month: 'short' })}` : ''}. One Zoom link for all of them.
-                    </Hint>
-                  )}
-                </div>
-              </>
-            )}
             <div className="span-2">
               <Label htmlFor="mt-agenda">Agenda</Label>
               <TextArea id="mt-agenda" rows={2} placeholder="Optional — what the meeting is about, points to cover" value={f.agenda} onChange={(e) => set('agenda', e.target.value)} disabled={!canEdit} />

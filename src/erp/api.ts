@@ -66,3 +66,16 @@ export type EnquiryResult = { rows: ErpEnquiry[]; total: number; month: { enquir
 export type StudentResult = { rows: ErpStudent[]; total: number; sums: { payable: number; paid: number; balance: number } | null; month: { admissions: number } | null }
 export const erpEnquiries = (tenantId: string, q: ErpQuery) => call<EnquiryResult>({ tenant_id: tenantId, action: 'enquiries', ...q })
 export const erpStudents = (tenantId: string, q: ErpQuery) => call<StudentResult>({ tenant_id: tenantId, action: 'students', ...q })
+
+/** Webinar → Participants → Pride Student: the people of the Enquiry and / or Student lists (of some courses and branches;
+ * none = all), or of some workflow reports (then the other filters don't apply) */
+export type AudiencePick = { kinds: ('students' | 'enquiries')[]; courses: string[]; branches: string[]; reports: string[] }
+export const erpAudience = (tenantId: string, a: AudiencePick) =>
+  call<{ total: number; rows: { name: string; phone: string; email: string }[] }>({
+    tenant_id: tenantId,
+    action: 'audience',
+    kinds: a.kinds,
+    courses: a.courses,
+    branches: a.branches,
+    report_ids: a.reports,
+  })
