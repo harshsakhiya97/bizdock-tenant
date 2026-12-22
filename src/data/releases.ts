@@ -13,6 +13,14 @@ export type Release = {
 // Newest first. The first entry is shown as "Current".
 export const releases: Release[] = [
   {
+    version: '0.86',
+    date: '2026-12-22',
+    title: 'Calendar: webinar registration counts fixed',
+    fixed: [
+      'Calendar: webinar boxes showed "0 registered" even with registrations (counting every registration in the browser timed out). The numbers are now counted in the database and load at once.',
+    ],
+  },
+  {
     version: '0.85',
     date: '2026-12-22',
     title: 'Webinar form: simpler, no business field',
