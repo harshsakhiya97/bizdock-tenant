@@ -13,6 +13,16 @@ export type Release = {
 // Newest first. The first entry is shown as "Current".
 export const releases: Release[] = [
   {
+    version: '0.66',
+    date: '2026-12-22',
+    title: 'Zoom: webhook in the Add form and the prompt',
+    improved: [
+      'Connections → Zoom → Add with keys: the Webhook URL is shown before Connect, so it can be put in the Zoom app straight away.',
+      'Prompt & steps: one prompt makes the Zoom app and adds its webhook (Event Subscriptions, "All Recordings have completed"); it stops for you to copy the keys and the Secret Token, then validates. An account connected before gets a webhook-only prompt.',
+      'Zoom webhook address on this site (api/zoom-webhook.php) added, so Zoom can validate it.',
+    ],
+  },
+  {
     version: '0.65',
     date: '2026-12-22',
     title: 'Webinars as in Manifest Anything: simpler form, date tabs, counts on the calendar',

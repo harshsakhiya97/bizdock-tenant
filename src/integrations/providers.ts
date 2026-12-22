@@ -17,17 +17,37 @@ export const ZOOM_KEYS_SCOPES: { label: string; items: string[] }[] = [
 ]
 
 /** a prompt for Claude in Chrome that makes the Zoom Server-to-Server app (the person is logged in to Zoom as the owner / admin) */
-export const zoomKeysPrompt = () => `In Chrome I'm logged in at https://marketplace.zoom.us as the owner / admin of the Zoom account I want to connect to BizDock. Create a Server-to-Server OAuth app for it. Don't change or delete any other app. Never read out or copy the Client ID / Client Secret / Account ID into this chat; I'll copy them myself. If something on screen doesn't match, stop and tell me what you see.
+export const zoomKeysPrompt = (webhookUrl: string) => `In Chrome I'm logged in at https://marketplace.zoom.us as the owner / admin of the Zoom account I want to connect to BizDock. Create a Server-to-Server OAuth app for it. Don't change or delete any other app. Never read out or copy the Client ID / Client Secret / Account ID / Secret Token into this chat; I'll copy them myself. If something on screen doesn't match, stop and tell me what you see.
 
 1. Top right: Develop → Build App → choose "Server-to-Server OAuth app" → Create. Name it: BizDock
    (If it says an app named BizDock already exists, open that one instead of creating another.)
-2. Information page: Short description "Connects this Zoom account to BizDock CRM: meetings, registrants, attendance." Company name: BizDock. Developer name and email: the account owner's (use what's shown on the profile). Continue.
-3. Feature page: leave everything off. Continue.
+2. Information page: Short description "Connects this Zoom account to BizDock CRM: meetings, registrants, attendance." Company name: BizDock. Developer name: Harsh Sakhiya. Developer email: harshsakhiya97@gmail.com. Continue.
+3. Feature page: leave it for now (step 6 sets it). Continue.
 4. Scopes → Add Scopes. Search and tick each of these (pick the ":admin" one; if one doesn't exist, skip it and tell me):
 ${ZOOM_KEYS_SCOPES.flatMap((g) => g.items).join('\n')}
    Press Done, then Continue.
 5. Activation → Activate your app.
-6. Open "App Credentials" and tell me only: "Credentials page is open", plus which scopes you couldn't find, and whether activation succeeded.`
+6. Open the app's Feature page again → turn on Event Subscriptions → Add Event Subscription. Subscription name: BizDock recordings. Method: Webhook. Event notification endpoint URL: ${webhookUrl}
+   Add Events → Recording → tick "All Recordings have completed" → Done. Don't press Validate yet.
+7. Stop and tell me only: "Copy the Account ID, Client ID and Client secret (App Credentials) and the Secret Token (Feature page) into BizDock's Add Zoom form, press Connect, then tell me done." Wait until I say done.
+8. Press Validate next to the endpoint URL. If it doesn't say validated, stop and tell me the message. Then Save.
+9. Tell me only: which scopes you couldn't find, whether activation succeeded, and whether the webhook validated and is saved.`
+
+/**
+ * a second prompt for Claude in Chrome, after the keys are saved: turns on the Zoom app's Event Subscriptions so Zoom
+ * tells BizDock when a recording is ready (Auto-import recordings); url = this account's webhook address
+ */
+export const zoomWebhookPrompt = (url: string) => `In Chrome I'm logged in at https://marketplace.zoom.us as the owner / admin of the Zoom account that is connected to BizDock with its Server-to-Server app named BizDock. Turn on its Event Subscriptions so Zoom tells BizDock when a recording is ready. Don't change or delete any other app, and don't change this app's scopes. Never read out or copy the Secret Token (or any other key) into this chat; I'll copy it myself. If something on screen doesn't match, stop and tell me what you see.
+
+1. Top right: Manage → open the app named BizDock (Server-to-Server OAuth). If there is no such app, stop and tell me.
+2. Open its Feature page (left menu "Feature" / "Features").
+3. Find the Secret Token on that page. Stop and tell me only: "The Secret Token is on screen. Copy it into BizDock (System Connections → Zoom → Settings → Webhook Secret Token), press Save there, then tell me done." Wait until I say done.
+4. Turn on Event Subscriptions → Add Event Subscription. Subscription name: BizDock recordings. Method: Webhook.
+5. Event notification endpoint URL: ${url}
+6. Add Events → Recording → tick "All Recordings have completed" → Done.
+7. Press Validate next to the URL. If it doesn't say validated, stop and tell me the message.
+8. Press Save, then Continue to the end (the app stays activated).
+9. Tell me only: whether Validate succeeded, and that the subscription with the event "All Recordings have completed" is saved.`
 
 /** a prompt for Claude in Chrome that opens Razorpay's API keys (the person is logged in to the Razorpay Dashboard) */
 export const razorpayKeysPrompt = () => `In Chrome I'm logged in at https://dashboard.razorpay.com as an owner / admin of the Razorpay account I want to connect to BizDock CRM. Help me get its API keys. Never read out, copy or paste the Key Secret (or the Key ID) into this chat; I'll copy them myself. Don't change any other setting. If something on screen doesn't match, stop and tell me what you see.

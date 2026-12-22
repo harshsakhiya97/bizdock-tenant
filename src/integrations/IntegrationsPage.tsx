@@ -25,7 +25,7 @@ import { FlexiFunnelsBox, ensureFlexiHooks } from './FlexiFunnelsBox'
 import { listFunnels } from '@/funnels/api'
 import type { FunnelRow } from '@/funnels/types'
 import { EmailCard } from '@/mail/EmailCard'
-import { PROVIDERS, callyzerPrompt, facebookAdsPrompt, flexiPrompt, interaktPrompt, tagmangoPrompt, claudeKeyPrompt, geminiKeyPrompt, hellorixKeyPrompt,googleAdsPrompts, razorpayKeysPrompt, WHATSAPP_VENDORS, watiPrompt, zoomKeysPrompt, type Provider, type WhatsAppVendor } from './providers'
+import { PROVIDERS, callyzerPrompt, facebookAdsPrompt, flexiPrompt, interaktPrompt, tagmangoPrompt, zoomWebhookPrompt, claudeKeyPrompt, geminiKeyPrompt, hellorixKeyPrompt,googleAdsPrompts, razorpayKeysPrompt, WHATSAPP_VENDORS, watiPrompt, zoomKeysPrompt, type Provider, type WhatsAppVendor } from './providers'
 import { Flash } from '@/components/Flash'
 import { Modal } from '@/components/Modal'
 import { connectZoom, testZoom } from '@/zoom/api'
@@ -36,7 +36,7 @@ import { MetaTokenConnect } from '@/meta/MetaTokenConnect'
 import { SavedKey } from './SavedKey'
 import { AiOrderCard } from './AiOrder'
 import { WatchedMeetings } from '@/zoom/WatchedMeetings'
-import { ZoomWebhookBox } from '@/zoom/ZoomWebhookBox'
+import { ZoomWebhookBox, zoomWebhookUrl } from '@/zoom/ZoomWebhookBox'
 import { FundsLine, rechargeStatus } from '@/meta/FundsLine'
 import { DrivePicker } from '@/drive/DrivePicker'
 import { MembersDrawer } from '@/connections/MembersDrawer'
@@ -1237,6 +1237,9 @@ function ConnectDrawer({
     ),
   )
   const [label, setLabel] = useState(existing?.label ?? '')
+  // a new Zoom account's id, made now so its webhook address can be shown (and put in the prompt) before Connect
+  const [newId] = useState(() => crypto.randomUUID())
+  const zoomHookId = existing?.id ?? newId
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   // Zoom: "Delete from Zoom after it is in Drive" — asked in a confirm popup before it is ticked
@@ -1348,7 +1351,7 @@ function ConnectDrawer({
     if (provider.id === 'whatsapp' && !existing && !zoomCount) config.is_default = 'Yes'
     setBusy(true)
     try {
-      const id = await saveIntegration(tenant.id, membership?.id, existing ?? (replaceId ? ({ id: replaceId } as IntegrationRow) : null), provider.id, config, provider.multiple ? label.trim() : null)
+      const id = await saveIntegration(tenant.id, membership?.id, existing ?? (replaceId ? ({ id: replaceId } as IntegrationRow) : null), provider.id, config, provider.multiple ? label.trim() : null, provider.id === 'zoom' && !existing && !replaceId ? newId : undefined)
       // FlexiFunnels: make the funnel's two webhooks (opt-ins, purchases) and keep them on the connection
       if (provider.id === 'flexifunnels' && id) {
         const hooks = await ensureFlexiHooks(tenant.id, config.funnel_id, config)
@@ -1488,8 +1491,15 @@ function ConnectDrawer({
         {tabbed && tab === 'prompt' && provider.id === 'zoom' && (
           <PromptBox
             title="Let Claude in Chrome make the Zoom app"
-            note="Log in at marketplace.zoom.us as the Zoom account’s owner or admin, open Claude in Chrome, paste this, and it makes the app with every permission BizDock needs. Then copy the three keys from its App Credentials page into the Keys tab."
-            text={zoomKeysPrompt()}
+            note="Log in at marketplace.zoom.us as the Zoom account’s owner or admin, open Claude in Chrome and paste this. It makes the app with every permission BizDock needs and adds this account’s webhook (so Zoom tells BizDock when a recording is ready). It stops once for you to copy the three keys and the Secret Token into the Keys tab and press Connect; then it validates the webhook."
+            text={zoomKeysPrompt(zoomWebhookUrl(zoomHookId))}
+          />
+        )}
+        {tabbed && tab === 'prompt' && provider.id === 'zoom' && existing && existing.config.auth !== 'oauth' && (
+          <PromptBox
+            title="Already connected: add only the webhook"
+            note="For an account connected before, whose app has no webhook yet. On the same Zoom login, open Claude in Chrome and paste this. It stops once for you to copy the Secret Token into the Keys tab → Webhook Secret Token and press Save."
+            text={zoomWebhookPrompt(zoomWebhookUrl(existing.id))}
           />
         )}
         {tabbed && tab === 'prompt' && provider.id === 'google_ads' && (
@@ -1690,9 +1700,9 @@ function ConnectDrawer({
             )}
             {f.hint && <Hint>{f.hint}</Hint>}
             {/* a Zoom account with its own app: its webhook address, right under its Secret Token */}
-            {provider.id === 'zoom' && f.key === 'webhook_secret' && existing && existing.config.auth !== 'oauth' && (
+            {provider.id === 'zoom' && f.key === 'webhook_secret' && existing?.config.auth !== 'oauth' && (
               <div style={{ marginTop: 14 }}>
-                <ZoomWebhookBox integrationId={existing.id} hasSecret={!!existing.config.webhook_secret} />
+                <ZoomWebhookBox integrationId={zoomHookId} hasSecret={!!existing?.config.webhook_secret} isNew={!existing} />
               </div>
             )}
             {provider.id === 'zoom' && f.key === 'drive_id' && values.drive_id ? (
