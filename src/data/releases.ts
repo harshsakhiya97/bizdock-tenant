@@ -13,6 +13,14 @@ export type Release = {
 // Newest first. The first entry is shown as "Current".
 export const releases: Release[] = [
   {
+    version: '0.99',
+    date: '2026-12-22',
+    title: 'Recordings say “Admin Drive”',
+    improved: [
+      'Zoom recordings: the recording panel and Connections → Zoom now say “Admin Drive” where they said “BizDock Drive”.',
+    ],
+  },
+  {
     version: '0.96',
     date: '2026-12-22',
     title: 'Zoom recordings play from BizDock Drive',

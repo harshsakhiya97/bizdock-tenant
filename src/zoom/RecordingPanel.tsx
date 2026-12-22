@@ -244,7 +244,7 @@ function RecordingCard({ r, onChanged, onRemove, shareUrl, meetingTabs }: { r: R
   const [busy, setBusy] = useState(false)
   const [tab, setTab] = useState(meetingTabs?.first ?? 'AI Summary')
   const path = r.video_path ?? r.audio_path
-  // a Zoom recording can play without our copy: from BizDock Drive, or from Zoom while Drive is being saved
+  // a Zoom recording can play without our copy: from Admin Drive, or from Zoom while Drive is being saved
   const playable = !!path || (r.source === 'zoom' && r.copy_status !== 'waiting')
   useEffect(() => {
     if (!playable) return
@@ -295,7 +295,7 @@ function RecordingCard({ r, onChanged, onRemove, shareUrl, meetingTabs }: { r: R
       ) : null}
 
       {url && (isVideo ? <video className="rec-player" src={url} controls preload="metadata" /> : <audio className="rec-player" src={url} controls preload="metadata" />)}
-      {r.source === 'zoom' && !path && playable && play && !url && <div className="muted small">The recording is being saved to BizDock Drive…</div>}
+      {r.source === 'zoom' && !path && playable && play && !url && <div className="muted small">The recording is being saved to Admin Drive…</div>}
       {(hasMedia || r.link_url) && (
         <div className="rec-file small">
           {hasMedia && (
@@ -317,7 +317,7 @@ function RecordingCard({ r, onChanged, onRemove, shareUrl, meetingTabs }: { r: R
                 </>
               )}
               {mb(isVideo ? r.video_size : r.audio_size)}
-              {play?.from === 'drive' ? <span className="muted">From BizDock Drive · </span> : play?.from === 'zoom' ? <span className="muted">From Zoom · </span> : null}
+              {play?.from === 'drive' ? <span className="muted">From Admin Drive · </span> : play?.from === 'zoom' ? <span className="muted">From Zoom · </span> : null}
               {play?.download_url && (
                 <a className="link-btn" href={play.download_url} target="_blank" rel="noreferrer" download>
                   <Download size={13} /> Download
