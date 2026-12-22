@@ -27,34 +27,11 @@ export type NavItem = {
 // Same groups and names as Happy OS; pages appear here as they are built.
 export const navSections: { title: string; /** no heading shown in the side menu */ hideTitle?: boolean; items: NavItem[] }[] = [
   {
-    title: 'Workspace',
-    hideTitle: true,
+    title: 'Overview',
     items: [
       { to: '/my-day', label: 'My Day', icon: Sun },
       { to: '/dashboard', label: 'Dashboards', icon: LayoutGrid, area: 'dashboards' },
-      { to: '/leads', label: 'Leads', icon: Users, area: 'leads' },
-      { to: '/customers', label: 'Customers', icon: Contact, area: 'leads' },
-      // Pride Computer Education's ERP (pridecomputer.com), live and read only
-      { to: '/erp/enquiries', label: 'Enquiry', icon: UserSearch, area: 'leads', onlyType: 'DEFAULT' },
-      { to: '/erp/students', label: 'Student', icon: School, area: 'leads', onlyType: 'DEFAULT' },
-      { to: '/follow-ups', label: 'Follow-ups', icon: CalendarClock, area: 'leads' },
       { to: '/meetings', label: 'My Calendar', icon: Handshake, module: 'calendar' },
-      { to: '/bookings', label: 'Studio Schedule', icon: CalendarCheck, module: 'bookings' },
-      // Orders: hidden for now (the page stays at /orders)
-      { to: '/booking-list', label: 'Bookings', icon: PackageCheck, module: 'booking_list' },
-      { to: '/drive', label: 'Drive', icon: HardDrive, module: 'drive', or: { module: 'settings', action: 'edit' } },
-      { to: '/enrolled-courses', label: 'Enrolled Courses', icon: GraduationCap, area: 'leads', onlyType: 'WEBINAR', optIn: true },
-      { to: '/upsell', label: 'Upsell', icon: TrendingUp, area: 'leads', onlyType: 'WEBINAR', optIn: true },
-      {
-        to: '/billing',
-        label: 'Payments',
-        icon: CreditCard,
-        children: [
-          { to: '/invoices', label: 'Invoices', icon: FileText, module: 'bookings' },
-          { to: '/invoice-payments', label: 'Payments', icon: BadgeIndianRupee, module: 'bookings' },
-          { to: '/payments/logs', label: 'Razorpay', icon: ScrollText, module: 'payments' },
-        ],
-      },
       {
         to: '/reports',
         label: 'Reports',
@@ -65,7 +42,48 @@ export const navSections: { title: string; /** no heading shown in the side menu
           { to: '/reports/funnel', label: 'Funnel Report', icon: Workflow, module: 'funnel_report' },
         ],
       },
+    ],
+  },
+  {
+    title: 'Leads',
+    items: [
+      { to: '/leads', label: 'Leads', icon: Users, area: 'leads' },
+      { to: '/customers', label: 'Customers', icon: Contact, area: 'leads' },
+      // Pride Computer Education's ERP (pridecomputer.com), live and read only
+      { to: '/erp/enquiries', label: 'Enquiry', icon: UserSearch, area: 'leads', onlyType: 'DEFAULT' },
+      { to: '/erp/students', label: 'Student', icon: School, area: 'leads', onlyType: 'DEFAULT' },
+      { to: '/follow-ups', label: 'Follow-ups', icon: CalendarClock, area: 'leads' },
+      { to: '/enrolled-courses', label: 'Enrolled Courses', icon: GraduationCap, area: 'leads', onlyType: 'WEBINAR', optIn: true },
+      { to: '/upsell', label: 'Upsell', icon: TrendingUp, area: 'leads', onlyType: 'WEBINAR', optIn: true },
+    ],
+  },
+  {
+    title: 'Studio',
+    items: [
+      { to: '/bookings', label: 'Studio Schedule', icon: CalendarCheck, module: 'bookings' },
+      // Orders: hidden for now (the page stays at /orders)
+      { to: '/booking-list', label: 'Bookings', icon: PackageCheck, module: 'booking_list' },
+    ],
+  },
+  {
+    title: 'Billing',
+    items: [
+      {
+        to: '/billing',
+        label: 'Payments',
+        icon: CreditCard,
+        children: [
+          { to: '/invoices', label: 'Invoices', icon: FileText, module: 'bookings' },
+          { to: '/invoice-payments', label: 'Payments', icon: BadgeIndianRupee, module: 'bookings' },
+          { to: '/payments/logs', label: 'Razorpay', icon: ScrollText, module: 'payments' },
+        ],
+      },
       { to: '/expenses', label: 'Expenses', icon: Wallet, module: 'expenses', optIn: true },
+    ],
+  },
+  {
+    title: 'Growth',
+    items: [
       {
         to: '/automation',
         label: 'Automation',
@@ -110,8 +128,13 @@ export const navSections: { title: string; /** no heading shown in the side menu
     ],
   },
   {
-    title: 'Company',
-    hideTitle: true,
+    title: 'Utility',
+    items: [
+      { to: '/drive', label: 'Drive', icon: HardDrive, module: 'drive', or: { module: 'settings', action: 'edit' } },
+    ],
+  },
+  {
+    title: 'Team',
     items: [
       { to: '/attendance', label: 'Attendance', icon: Clock3, area: 'attendance' },
       {
@@ -131,7 +154,7 @@ export const navSections: { title: string; /** no heading shown in the side menu
     ],
   },
   {
-    title: 'Admin',
+    title: 'Settings',
     items: [
       { to: '/businesses', label: 'Businesses', icon: Building2, module: 'businesses' },
       { to: '/masters', label: 'Masters', icon: Database, module: 'masters', action: 'edit' },

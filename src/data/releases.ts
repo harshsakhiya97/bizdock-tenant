@@ -13,6 +13,16 @@ export type Release = {
 // Newest first. The first entry is shown as "Current".
 export const releases: Release[] = [
   {
+    version: '1.02',
+    date: '2026-12-22',
+    title: 'Side menu in sections, new look for the selected page',
+    improved: [
+      'Side menu in sections, as in Manifest Anything and Happy OS: Overview (My Day, Dashboards, My Calendar, Reports), Leads (Leads, Customers, Enquiry, Student, Follow-ups), Studio, Billing, Growth (Automation, WhatsApp, AI Calling, Callyzer), Utility (Drive), Team and Settings.',
+      'The selected page: a soft brand fade with a bar on the left (was a solid block).',
+      'Access Control: the same sections in the same order as the side menu.',
+    ],
+  },
+  {
     version: '1.01',
     date: '2026-12-22',
     title: 'Webinars: Need registration? and registration questions',

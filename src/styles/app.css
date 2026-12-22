@@ -2787,3 +2787,21 @@ tr.is-picked td { background: var(--brand-soft); }
 .ss-list .multi-opt.is-check { justify-content: flex-start; }
 .ss-list .multi-opt.is-check .cell-clip { flex: 1; min-width: 0; text-align: left; }
 .ss-float .multi-opt .cell-clip { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+
+/* side menu in sections (Overview, Leads, Studio, Billing, Growth, Utility, Team, Settings), as in Manifest Anything / Happy OS:
+   compact items, small section titles; the selected page a soft brand fade with a brand bar on the left */
+.sidebar.is-sectioned .sidebar-nav { padding: 8px 0 12px; }
+.sidebar.is-sectioned .nav-section-label { font-size: 10px; font-weight: 600; letter-spacing: .14em; color: var(--text-muted); padding: 14px 20px 6px; }
+.sidebar.is-sectioned .nav-item { margin: 1px 10px; padding: 0 12px; height: 38px; border-radius: 9px; font-size: 13.5px; }
+.sidebar.is-sectioned.is-collapsed .nav-item { margin: 1px 10px; padding: 0; }
+.sidebar.is-sectioned .nav-subs::before { left: 27px; }
+.sidebar.is-sectioned .nav-subs .nav-item.nav-sub { padding-left: 40px; height: 36px; }
+.sidebar.is-sectioned.is-collapsed .nav-subs .nav-item.nav-sub { padding: 0; }
+.sidebar.is-sectioned .nav-item.active {
+  background: linear-gradient(90deg, color-mix(in oklab, var(--brand) 20%, transparent), color-mix(in oklab, var(--brand) 5%, transparent));
+  color: var(--brand); font-weight: 600; box-shadow: inset 3px 0 0 var(--brand);
+}
+.sidebar.is-sectioned .nav-item.active svg { color: var(--brand); }
+.sidebar.is-sectioned .nav-group-head.is-current { color: var(--brand); }
+html[data-sidebar='dark'] .sidebar.is-sectioned .nav-item.active { color: #fff; }
+html[data-sidebar='dark'] .sidebar.is-sectioned .nav-item.active svg { color: #fff; }

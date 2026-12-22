@@ -37,10 +37,39 @@ export type ModuleDef = { key: string; label: string; open: OpenRule; extraScope
 /** Same sections, names and order as the side menu. */
 export const MODULE_SECTIONS: { title: string; modules: ModuleDef[] }[] = [
   {
-    title: 'Workspace',
+    title: 'Overview',
     modules: [
       { key: 'my_day', label: 'My Day', open: { kind: 'always', note: 'Everyone' }, actions: [] },
       { key: 'dashboards', label: 'Dashboards', open: { kind: 'scope', area: 'dashboards', hint: 'Whose numbers their dashboards show' }, actions: [] },
+      {
+        key: 'calendar',
+        label: 'My Calendar',
+        open: { kind: 'action', module: 'calendar', action: 'view', hint: 'Their own meetings and the webinars they host' },
+        actions: [
+          { module: 'meetings', action: 'view', label: 'See team members’ calendars', hint: 'The team member dropdown (All team members, or one), and every lead meeting on lead pages and dashboards' },
+          { module: 'meetings', action: 'edit', label: 'Edit others’ lead meetings', hint: 'Reschedule, mark done / no-show' },
+          { module: 'meetings', action: 'delete', label: 'Delete others’ meetings' },
+          { module: 'bookings', action: 'add', label: 'Add and edit webinars', hint: 'Schedule → Webinar: its setup, dates and Zoom' },
+        ],
+      },
+      {
+        key: 'ceo_report',
+        label: 'CEO Report',
+        open: { kind: 'action', module: 'ceo_report', action: 'view', hint: 'Reports → CEO Report: money in, cost per sale, funnel leaks, speed to lead, team scorecard and money stuck now' },
+        actions: [],
+      },
+      { key: 'team_report', label: 'Team Report', open: { kind: 'action', module: 'team_report', action: 'view', hint: 'Reports → Team Report: each team member’s follow-ups over the dates picked' }, actions: [] },
+      {
+        key: 'funnel_report',
+        label: 'Funnel Report',
+        open: { kind: 'action', module: 'funnel_report', action: 'view', hint: 'Reports → Funnel Report: a funnel’s Overview report (leads, ad spend, Funnel / Scorecard / Lead flow / List)' },
+        actions: [],
+      },
+    ],
+  },
+  {
+    title: 'Leads',
+    modules: [
       {
         key: 'leads',
         label: 'Leads',
@@ -60,17 +89,11 @@ export const MODULE_SECTIONS: { title: string; modules: ModuleDef[] }[] = [
         open: { kind: 'with', note: 'With Leads' },
         actions: [{ module: 'follow_ups', action: 'add', label: 'Add follow-ups', hint: 'Schedule and log follow-ups' }],
       },
-      {
-        key: 'calendar',
-        label: 'My Calendar',
-        open: { kind: 'action', module: 'calendar', action: 'view', hint: 'Their own meetings and the webinars they host' },
-        actions: [
-          { module: 'meetings', action: 'view', label: 'See team members’ calendars', hint: 'The team member dropdown (All team members, or one), and every lead meeting on lead pages and dashboards' },
-          { module: 'meetings', action: 'edit', label: 'Edit others’ lead meetings', hint: 'Reschedule, mark done / no-show' },
-          { module: 'meetings', action: 'delete', label: 'Delete others’ meetings' },
-          { module: 'bookings', action: 'add', label: 'Add and edit webinars', hint: 'Schedule → Webinar: its setup, dates and Zoom' },
-        ],
-      },
+    ],
+  },
+  {
+    title: 'Studio',
+    modules: [
       {
         key: 'bookings',
         label: 'Studio Schedule',
@@ -81,23 +104,11 @@ export const MODULE_SECTIONS: { title: string; modules: ModuleDef[] }[] = [
           { module: 'bookings', action: 'delete', label: 'Delete bookings', hint: 'Delete a booking / order / brand deal (and its own invoice)' },
         ],
       },
-
       { key: 'booking_list', label: 'Bookings', open: { kind: 'action', module: 'booking_list', action: 'view', hint: 'The list of bookings (add / edit / delete as in Studio Schedule)' }, actions: [] },
-      {
-        key: 'drive',
-        label: 'Drive',
-        open: { kind: 'action', module: 'drive', action: 'view', hint: 'The workspace’s Google Drive: browse, open and download (System Connections → Google Drive)' },
-        actions: [
-          { module: 'drive', action: 'add', label: 'Upload files and make folders' },
-          { module: 'drive', action: 'edit', label: 'Rename, star and restore' },
-          { module: 'drive', action: 'delete', label: 'Move to trash', hint: 'Into Google Drive’s Trash (restorable for 30 days)' },
-          { module: 'drive', action: 'personal', label: 'Connect their own Google Drive', hint: 'My Profile → My connections: private, only they see it (when BizDock has turned it on)' },
-        ],
-      },
     ],
   },
   {
-    title: 'Payments',
+    title: 'Billing',
     modules: [
       { key: 'invoices', label: 'Invoices', open: { kind: 'with', note: 'With Studio Schedule' }, actions: [] },
       { key: 'invoice_payments', label: 'Payments', open: { kind: 'with', note: 'With Studio Schedule' }, actions: [] },
@@ -107,29 +118,6 @@ export const MODULE_SECTIONS: { title: string; modules: ModuleDef[] }[] = [
         open: { kind: 'action', module: 'payments', action: 'view', hint: 'Payments → Razorpay: the Razorpay payments' },
         actions: [{ module: 'payments', action: 'verify', label: 'Capture payments', hint: 'Capture an authorized Razorpay payment' }],
       },
-    ],
-  },
-  {
-    title: 'Reports',
-    modules: [
-      {
-        key: 'ceo_report',
-        label: 'CEO Report',
-        open: { kind: 'action', module: 'ceo_report', action: 'view', hint: 'Reports → CEO Report: money in, cost per sale, funnel leaks, speed to lead, team scorecard and money stuck now' },
-        actions: [],
-      },
-      { key: 'team_report', label: 'Team Report', open: { kind: 'action', module: 'team_report', action: 'view', hint: 'Reports → Team Report: each team member’s follow-ups over the dates picked' }, actions: [] },
-      {
-        key: 'funnel_report',
-        label: 'Funnel Report',
-        open: { kind: 'action', module: 'funnel_report', action: 'view', hint: 'Reports → Funnel Report: a funnel’s Overview report (leads, ad spend, Funnel / Scorecard / Lead flow / List)' },
-        actions: [],
-      },
-    ],
-  },
-  {
-    title: 'Expenses',
-    modules: [
       {
         key: 'expenses',
         label: 'Expenses',
@@ -139,7 +127,7 @@ export const MODULE_SECTIONS: { title: string; modules: ModuleDef[] }[] = [
     ],
   },
   {
-    title: 'Automation',
+    title: 'Growth',
     modules: [
       {
         key: 'funnels',
@@ -161,11 +149,6 @@ export const MODULE_SECTIONS: { title: string; modules: ModuleDef[] }[] = [
           { module: 'workflows', action: 'delete', label: 'Delete workflows' },
         ],
       },
-    ],
-  },
-  {
-    title: 'WhatsApp',
-    modules: [
       {
         key: 'whatsapp',
         label: 'WhatsApp',
@@ -175,11 +158,6 @@ export const MODULE_SECTIONS: { title: string; modules: ModuleDef[] }[] = [
           { module: 'whatsapp', action: 'templates', label: 'Manage templates', hint: 'Templates menu: add, duplicate and delete templates; Change video menu: each template’s video / image link' },
         ],
       },
-    ],
-  },
-  {
-    title: 'AI Calling',
-    modules: [
       {
         key: 'ai_calling',
         label: 'AI Calling',
@@ -187,16 +165,27 @@ export const MODULE_SECTIONS: { title: string; modules: ModuleDef[] }[] = [
         extraScopes: [{ area: 'ai_calls', label: 'Call history', hint: 'Whose AI calls they see in Call history (Own: the calls they placed)' }],
         actions: [{ module: 'ai_calling', action: 'templates', label: 'Manage templates', hint: 'Make, edit and delete the call scripts (also Write with AI)' }],
       },
-    ],
-  },
-  {
-    title: 'Callyzer',
-    modules: [
       { key: 'call_logs', label: 'Callyzer', open: { kind: 'action', module: 'call_logs', action: 'view', hint: 'History logs, Team numbers and Report: the call logs of every lead (System Connections people see them too)' }, actions: [] },
     ],
   },
   {
-    title: 'Company',
+    title: 'Utility',
+    modules: [
+      {
+        key: 'drive',
+        label: 'Drive',
+        open: { kind: 'action', module: 'drive', action: 'view', hint: 'The workspace’s Google Drive: browse, open and download (System Connections → Google Drive)' },
+        actions: [
+          { module: 'drive', action: 'add', label: 'Upload files and make folders' },
+          { module: 'drive', action: 'edit', label: 'Rename, star and restore' },
+          { module: 'drive', action: 'delete', label: 'Move to trash', hint: 'Into Google Drive’s Trash (restorable for 30 days)' },
+          { module: 'drive', action: 'personal', label: 'Connect their own Google Drive', hint: 'My Profile → My connections: private, only they see it (when BizDock has turned it on)' },
+        ],
+      },
+    ],
+  },
+  {
+    title: 'Team',
     modules: [
       {
         key: 'attendance',
@@ -206,9 +195,8 @@ export const MODULE_SECTIONS: { title: string; modules: ModuleDef[] }[] = [
       },
     ],
   },
-
   {
-    title: 'Admin',
+    title: 'Settings',
     modules: [
       {
         key: 'businesses',

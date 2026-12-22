@@ -128,7 +128,7 @@ function Shell() {
 
   return (
       <div className="shell">
-        <aside className={cn('sidebar', collapsed && 'is-collapsed', mobileOpen && 'is-open')}>
+        <aside className={cn('sidebar is-sectioned', collapsed && 'is-collapsed', mobileOpen && 'is-open')}>
           <div className="sidebar-brand">
             <TenantLockup />
             <button type="button" className="btn btn-ghost btn-icon" onClick={toggle} aria-label="Toggle sidebar">
