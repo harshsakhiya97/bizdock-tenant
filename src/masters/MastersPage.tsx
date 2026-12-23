@@ -10,7 +10,6 @@ import { db } from '@/lib/supabase'
 import { useTenant } from '@/tenant/useTenant'
 import { useTerm } from '@/tenant/useTerm'
 import { listProducts } from './api'
-import { BusinessTypesTab } from './BusinessTypesTab'
 import { CompaniesTab } from './CompaniesTab'
 import { PodcastStudiosTab } from './PodcastStudiosTab'
 import { isStudioType } from '@/business/activeType'
@@ -18,12 +17,13 @@ import { BT } from '@/auth/auth-context'
 import { ProductDrawer } from './ProductDrawer'
 import { SimpleList } from './SimpleList'
 import { TemplatesTab } from './TemplatesTab'
+import { usePageOff } from '@/tenant/usePageOff'
 import { AutoCategoryPanel } from './AutoCategoryPanel'
 import { LeadCategoriesPanel } from './LeadCategoriesPanel'
 import type { ProductRow, SimpleTable } from './types'
 import { Flash } from '@/components/Flash'
 
-type Tab = 'overview' | 'companies' | 'business_types' | 'products' | 'goods' | 'podcast_studios' | 'whatsapp' | SimpleTable
+type Tab = 'overview' | 'companies' | 'products' | 'goods' | 'podcast_studios' | 'whatsapp' | SimpleTable
 
 const SIMPLE: Partial<Record<SimpleTable, { title: string; purpose: string }>> = {
   payment_modes: { title: 'Payment modes', purpose: 'How money was received.' },
@@ -35,7 +35,6 @@ const SIMPLE: Partial<Record<SimpleTable, { title: string; purpose: string }>> =
 const TABS: { id: Tab; label: string }[] = [
   { id: 'overview', label: 'Overview' },
   { id: 'companies', label: 'Company Master' },
-  { id: 'business_types', label: 'Business types' },
   { id: 'products', label: 'Services' },
   { id: 'payment_modes', label: 'Payment modes' },
   { id: 'lead_sources', label: 'Lead sources' },
@@ -59,7 +58,8 @@ export function MastersPage() {
   // Podcast Studios: only with a Paid Podcast / Studio Rental business
   const studios = businesses.some((b) => isStudioType(b.type))
   const term = useTerm()
-  const tabs = TABS.map((t) => (t.id === 'goods' ? { ...t, label: term(t.label) } : t)).filter((t) => (webinar || !WEBINAR_TABS.includes(t.id)) && (brandDeals || t.id !== 'deal_steps') && (studios || t.id !== 'podcast_studios'))
+  const off = usePageOff()
+  const tabs = TABS.map((t) => (t.id === 'goods' ? { ...t, label: term(t.label) } : t)).filter((t) => (webinar || !WEBINAR_TABS.includes(t.id)) && (brandDeals || t.id !== 'deal_steps') && (studios || t.id !== 'podcast_studios') && (t.id !== 'whatsapp' || !off('/whatsapp')))
   const tab = (tabs.find((t) => t.id === params.get('tab'))?.id ?? 'overview') as Tab
   const [notice, setNotice] = useState<{ ok?: string; error?: string }>({})
   const go = (t: Tab) => {
@@ -86,12 +86,12 @@ export function MastersPage() {
         </div>
         {tab === 'overview' && <Overview go={go} webinar={webinar} brandDeals={brandDeals} studios={studios} />}
         {tab === 'companies' && <CompaniesTab canEdit={canEdit} onNotice={onNotice} />}
-        {tab === 'business_types' && <BusinessTypesTab canEdit={canEdit} onNotice={onNotice} />}
         {tab === 'products' && <ProductsTab key="services" canEdit={canEdit} onNotice={onNotice} />}
         {tab === 'goods' && <ProductsTab key="goods" kind="product" canEdit={canEdit} onNotice={onNotice} />}
         {tab === 'podcast_studios' && <PodcastStudiosTab canEdit={canEdit} onNotice={onNotice} />}
         {tab === 'whatsapp' && <TemplatesTab canEdit={canEdit} onNotice={onNotice} />}
-        {tab === 'follow_up_outcomes' && <LeadCategoriesPanel canEdit={canEdit} onNotice={onNotice} />}
+        {/* added categories belong to a funnel */}
+        {tab === 'follow_up_outcomes' && !off('/funnels') && <LeadCategoriesPanel canEdit={canEdit} onNotice={onNotice} />}
         {tab === 'follow_up_outcomes' && <AutoCategoryPanel canEdit={canEdit} onNotice={onNotice} />}
         {tab in SIMPLE && (
           <SimpleList
@@ -112,7 +112,6 @@ export function MastersPage() {
 /** what each tab is for (Overview), with the table its count comes from */
 const ABOUT: Partial<Record<Tab, { table: string; purpose: string }>> = {
   companies: { table: 'billing_companies', purpose: 'Who invoices are issued from: address, GSTIN, state, CIN, PAN, bank details and the invoice number series.' },
-  business_types: { table: 'business_types', purpose: 'What a business or sub-business does: a name everyone sees and a fixed code the app works by.' },
   products: { table: 'products', purpose: 'Services offered on a booking: price, GST, name on the GST bill and HSN / SAC, per business.' },
   goods: { table: 'goods', purpose: 'What webinar leads buy (entered by hand on the lead): price and GST, per business.' },
   podcast_studios: { table: 'podcast_studios', purpose: 'Where Paid Podcast and Studio Rental bookings take place; one is the default.' },
@@ -123,9 +122,10 @@ const ABOUT: Partial<Record<Tab, { table: string; purpose: string }>> = {
 function Overview({ go, webinar, brandDeals, studios }: { go: (t: Tab) => void; webinar: boolean; brandDeals: boolean; studios: boolean }) {
   const tenant = useTenant()
   const term = useTerm()
+  const off = usePageOff()
   const [counts, setCounts] = useState<Record<string, number>>({})
   // the same lists, in the same order, as the tabs
-  const rows = TABS.filter((t) => t.id !== 'overview' && (webinar || !WEBINAR_TABS.includes(t.id)) && (brandDeals || t.id !== 'deal_steps') && (studios || t.id !== 'podcast_studios') && ABOUT[t.id]).map((t) => ({ tab: t.id, label: t.id === 'goods' ? term(t.label) : t.label, ...ABOUT[t.id]! }))
+  const rows = TABS.filter((t) => t.id !== 'overview' && (webinar || !WEBINAR_TABS.includes(t.id)) && (brandDeals || t.id !== 'deal_steps') && (studios || t.id !== 'podcast_studios') && (t.id !== 'whatsapp' || !off('/whatsapp')) && ABOUT[t.id]).map((t) => ({ tab: t.id, label: t.id === 'goods' ? term(t.label) : t.label, ...ABOUT[t.id]! }))
   useEffect(() => {
     void Promise.all(
       Object.values(ABOUT).map(({ table: t }) => {
@@ -166,15 +166,17 @@ function Overview({ go, webinar, brandDeals, studios }: { go: (t: Tab) => void; 
               <td className="muted">{r.purpose}</td>
             </tr>
           ))}
-          <tr>
-            <td>
-              <Link to="/funnels" className="link-btn">
-                Funnels & stages
-              </Link>
-            </td>
-            <td className="muted">—</td>
-            <td className="muted">Lead stages are set per funnel on the Funnels page.</td>
-          </tr>
+          {!off('/funnels') && (
+            <tr>
+              <td>
+                <Link to="/funnels" className="link-btn">
+                  Funnels & stages
+                </Link>
+              </td>
+              <td className="muted">—</td>
+              <td className="muted">Lead stages are set per funnel on the Funnels page.</td>
+            </tr>
+          )}
         </tbody>
       </table>
     </div>

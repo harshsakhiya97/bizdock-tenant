@@ -9,6 +9,7 @@ import type { StageRow } from '@/funnels/types'
 import { followUp as fmtDue } from '@/leads/labels'
 import type { MemberOption, Option } from '@/leads/types'
 import { cn } from '@/lib/cn'
+import { usePageOff } from '@/tenant/usePageOff'
 import { Act, Acts } from '@/components/Acts'
 import { lateBy, modeOf, telHref } from './labels'
 import type { FollowUpRow } from './types'
@@ -37,6 +38,7 @@ export function FollowUpTable({
   onReschedule: (f: FollowUpRow) => void
 }) {
   const now = Date.now()
+  const off = usePageOff()
   const { businesses } = useAuth()
   // WhatsApp icon opens the message templates (same as on the lead page)
   const [wa, setWa] = useState<FollowUpRow | null>(null)
@@ -130,7 +132,7 @@ export function FollowUpTable({
                     {l && (
                       <>
                         <Act icon={Phone} label={`Call ${l.first_name}`} href={telHref(l.phone)} />
-                        <Act icon={MessageCircle} label={`WhatsApp ${l.first_name}`} onClick={() => setWa(f)} />
+                        {!off('/whatsapp') && <Act icon={MessageCircle} label={`WhatsApp ${l.first_name}`} onClick={() => setWa(f)} />}
                       </>
                     )}
                     {canAct && f.status === 'pending' && (

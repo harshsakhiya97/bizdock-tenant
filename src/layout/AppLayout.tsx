@@ -3,6 +3,9 @@ import { Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-route
 import { LiveChatBadge } from '@/whatsapp/LiveChatBadge'
 import { ChevronDown, LayoutGrid, LogOut, Menu, PanelLeft, User } from 'lucide-react'
 import { displayName, useAuth } from '@/auth/useAuth'
+import { isStaff } from '@/auth/staff'
+import { SupportSwitch } from '@/auth/SupportSwitch'
+import { OverdueBadge } from '@/kra/OverdueBadge'
 import { BusinessProvider } from '@/business/BusinessProvider'
 import { BusinessSwitcher } from '@/business/BusinessSwitcher'
 import { useBusiness } from '@/business/useBusiness'
@@ -40,7 +43,7 @@ export function AppLayout() {
 
 function Shell() {
   const { pathname } = useLocation()
-  const { profile, user, can, scope, level } = useAuth()
+  const { profile, user, can, scope, pageOn, membership, level } = useAuth()
   const tenant = useTenant()
   const [collapsed, setCollapsed] = useState(readCollapsed)
   const [mobileOpen, setMobileOpen] = useState(false)
@@ -64,9 +67,10 @@ function Shell() {
   // onlyType: shown when that type of business is picked in the top bar, or when all businesses are shown
   const type = activeType(selected, sub)
   // a hidden page hides what's under it too ('/whatsapp' → '/whatsapp/chats')
-  const isHidden = (to: string) => hiddenPages.some((p) => to === p || to.startsWith(`${p}/`))
+  const isHidden = (to: string) => hiddenPages.some((p) => to === p || to.startsWith(`${p}/`)) || !pageOn(to)
   const shows = (i: NavItem) =>
     !isHidden(i.to) &&
+    (!i.staffOnly || isStaff(membership)) &&
     (!i.onlyType || !type || [i.onlyType].flat().includes(type)) &&
     (i.area ? scope(i.area) !== 'none' : true) &&
     (!i.module || can(i.module, i.action ?? 'view') || Boolean(i.or && can(i.or.module, i.or.action)))
@@ -172,6 +176,7 @@ function Shell() {
                     <NavLink key={to} to={to} className="nav-item" title={label} onClick={() => setMobileOpen(false)}>
                       <I size={17} strokeWidth={1.9} />
                       <span className="nav-text">{label}</span>
+                      {to === '/tasks' && <OverdueBadge />}
                     </NavLink>
                   ),
                 )}
@@ -223,6 +228,7 @@ function Shell() {
               <small>{meta.crumb}</small>
             </div>
             <div className="topbar-right">
+              <SupportSwitch />
               <BusinessSwitcher />
               <NotificationBell />
             </div>

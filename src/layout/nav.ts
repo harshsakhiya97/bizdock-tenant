@@ -1,4 +1,4 @@
-import { Banknote, Briefcase, CalendarOff, ClipboardList, IdCard, PartyPopper, Settings2, BarChart3, BadgeIndianRupee, Zap, Blocks, GraduationCap, TrendingUp, Wallet, Building2, CalendarCheck, CalendarClock, Clock3, Contact, CreditCard, Database, FileText, Film, Handshake, HardDrive, LayoutGrid, Megaphone, MessageCircle, MessageSquareText, MessagesSquare, Network, PackageCheck, Phone, PhoneCall, PhoneOutgoing, Plug, ScrollText, ShieldCheck, Sparkles, Sun, User, Users, Users2, Workflow, UserSearch, School, type LucideIcon } from 'lucide-react'
+import { Award, ClipboardCheck, FileCheck2, Gauge, Target, Banknote, Briefcase, CalendarOff, ClipboardList, IdCard, PartyPopper, Settings2, BarChart3, BadgeIndianRupee, Zap, Blocks, GraduationCap, TrendingUp, Wallet, Building2, CalendarCheck, CalendarClock, Clock3, Contact, CreditCard, Database, FileText, Film, Handshake, HardDrive, LayoutGrid, Megaphone, MessageCircle, MessageSquareText, MessagesSquare, Network, PackageCheck, Phone, PhoneCall, PhoneOutgoing, Plug, ScrollText, ShieldCheck, Sparkles, Sun, User, Users, Users2, Workflow, UserSearch, School, type LucideIcon } from 'lucide-react'
 import { type SubBusinessType } from '@/auth/auth-context'
 
 /** `module` (+ `action`, default view): only shown to people with that permission */
@@ -20,6 +20,8 @@ export type NavItem = {
   optIn?: boolean
   /** only Tech Support and the Owner see it */
   ownerOnly?: boolean
+  /** only Tech Support, the Owner and Admin / HR see it */
+  staffOnly?: boolean
   /** an accordion: these open under it (it shows when one of them does) */
   children?: NavItem[]
 }
@@ -136,19 +138,26 @@ export const navSections: { title: string; /** no heading shown in the side menu
   {
     title: 'Team',
     items: [
+      // as in Manifest Anything / Happy OS: Performance holds My performance, Team Dashboard and Scorecards;
+      // Team Members holds teams, roles, KRAs and what each team can open (Access)
+      { to: '/performance', label: 'Performance', icon: TrendingUp },
+      { to: '/team-members', label: 'Team Members', icon: Contact },
+      { to: '/tasks', label: 'Tasks', icon: ClipboardCheck },
+      { to: '/requests', label: 'Requests', icon: FileCheck2 },
       { to: '/attendance', label: 'Attendance', icon: Clock3, area: 'attendance' },
       {
+        // each page by the team's access (the Owner and support see all)
         to: '/hr',
         label: 'HR & Payroll',
         icon: Briefcase,
-        ownerOnly: true,
         children: [
-          { to: '/hr/holidays', label: 'Holidays', icon: PartyPopper },
-          { to: '/hr/leaves', label: 'Leave requests', icon: CalendarOff },
+          { to: '/hr/holidays', label: 'Holidays', icon: PartyPopper, module: 'hr', action: 'holidays_view' },
+          { to: '/hr/leaves', label: 'Leave requests', icon: CalendarOff, module: 'hr', action: 'leaves_view' },
           { to: '/hr/summary', label: 'Monthly summary', icon: ClipboardList, module: 'hr', action: 'summary' },
+          { to: '/hr/attendance-report', label: 'Attendance report', icon: ClipboardCheck, module: 'hr', action: 'attendance_report' },
           { to: '/hr/salary', label: 'Salary', icon: Banknote, module: 'hr', action: 'salary' },
           { to: '/hr/staff', label: 'Staff details', icon: IdCard, module: 'hr', action: 'staff' },
-          { to: '/hr/settings', label: 'HR settings', icon: Settings2, module: 'hr', action: 'settings', or: { module: 'attendance', action: 'edit' } },
+          { to: '/hr/settings', label: 'HR settings', icon: Settings2, module: 'hr', action: 'settings' },
         ],
       },
     ],
@@ -159,17 +168,18 @@ export const navSections: { title: string; /** no heading shown in the side menu
       { to: '/businesses', label: 'Businesses', icon: Building2, module: 'businesses' },
       { to: '/masters', label: 'Masters', icon: Database, module: 'masters', action: 'edit' },
       { to: '/widgets', label: 'Widgets', icon: Blocks, module: 'widgets' },
-      {
-        to: '/access-control',
-        label: 'Access Control',
-        icon: ShieldCheck,
-        module: 'team',
-        or: { module: 'access', action: 'edit' },
-      },
+      // Access Control is inside Team Members (a team's settings → Access)
       { to: '/integrations', label: 'System Connections', icon: Plug, module: 'settings', action: 'edit' },
     ],
   },
 ]
+
+/** the menu group a page sits in (its accordion), e.g. '/hr/salary' → '/hr' */
+export const groupOf = (to: string) => navSections.flatMap((s) => s.items).find((i) => i.children?.some((c) => c.to === to))?.to ?? null
+
+/** The side menu for a business type (the Access grid lists the same pages): items of other business types are left out. */
+export const menuFor = (type?: string | null) =>
+  navSections.map((s) => ({ ...s, items: s.items.filter((i) => !i.onlyType || !type || ([i.onlyType].flat() as string[]).includes(type)) }))
 
 /** Top bar title + breadcrumb for each page. */
 export const pageMeta: Record<string, { title: string; crumb: string; icon: LucideIcon }> = {
@@ -179,6 +189,16 @@ export const pageMeta: Record<string, { title: string; crumb: string; icon: Luci
   '/bookings': { title: 'Studio Schedule', crumb: 'Slots & bookings', icon: CalendarCheck },
   '/meetings': { title: 'My Calendar', crumb: 'Meetings & webinars', icon: Handshake },
   '/attendance': { title: 'Attendance', crumb: 'Check in & discipline', icon: Clock3 },
+  '/team-dashboard': { title: 'Team Dashboard', crumb: 'Tasks, KPI scores & escalations', icon: Gauge },
+  '/tasks': { title: 'Tasks', crumb: 'KRA & add-on tasks', icon: ClipboardCheck },
+  '/requests': { title: 'Requests', crumb: 'Purchases, refunds & approvals', icon: FileCheck2 },
+  '/scorecards': { title: 'Scorecards', crumb: 'Monthly KPI scores', icon: Award },
+  '/kra-setup': { title: 'Roles & KRAs', crumb: 'Roles, KRAs, weights & versions', icon: Target },
+  '/performance': { title: 'Performance', crumb: 'My work, my team and scorecards', icon: TrendingUp },
+  '/teams-roles': { title: 'Teams & Roles', crumb: 'Teams, roles & KRAs', icon: Users2 },
+  '/team-members': { title: 'Team Members', crumb: 'People, teams & access', icon: Contact },
+  '/teams': { title: 'Teams', crumb: 'Departments & leads', icon: Users2 },
+  '/hr/attendance-report': { title: 'HR & Payroll', crumb: 'Attendance report', icon: ClipboardCheck },
   '/hr/staff': { title: 'HR & Payroll', crumb: 'Staff details', icon: IdCard },
   '/hr/holidays': { title: 'HR & Payroll', crumb: 'Holidays', icon: PartyPopper },
   '/hr/leaves': { title: 'HR & Payroll', crumb: 'Leave requests', icon: CalendarOff },
@@ -231,6 +251,6 @@ export const tabNames: Record<string, string> = {
   '/dashboard': 'Dashboards',
   '/follow-ups': 'Follow-ups',
   '/leads': 'Leads',
-  '/access-control': 'Team',
+  '/tasks': 'Tasks',
   '/profile': 'Profile',
 }

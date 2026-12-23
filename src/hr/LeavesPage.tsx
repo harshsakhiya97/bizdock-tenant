@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Check, ChevronLeft, ChevronRight, Plus, X } from 'lucide-react'
+import { Check, Plus, X } from 'lucide-react'
 import { useAuth } from '@/auth/useAuth'
 import { Button } from '@/components/Button'
 import { Drawer } from '@/components/Drawer'
@@ -11,7 +11,7 @@ import { listMemberOptions } from '@/leads/api'
 import type { MemberOption } from '@/leads/types'
 import { useTenant } from '@/tenant/useTenant'
 import { cancelLeave, decideLeave, LEAVE_STATUS, listLeaves, requestLeave, type Leave, type LeaveStatus } from './api'
-import { monthDays, monthLabel, shiftYm } from './calc'
+import { DateRangePicker, defaultRange, type Range } from '@/components/DateRange'
 
 const fmt = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })
 const fmtAt = (iso: string) => new Date(iso).toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' })
@@ -28,7 +28,8 @@ export function LeavesPage() {
   const { can, membership } = useAuth()
   const isHr = can('hr', 'leaves')
   const me = membership?.id ?? ''
-  const [ym, setYm] = useState(new Date().toISOString().slice(0, 7))
+  // any dates (this month to start); All dates = every request
+  const [range, setRange] = useState<Range>(defaultRange)
   const [rows, setRows] = useState<Leave[] | null>(null)
   const [members, setMembers] = useState<MemberOption[]>([])
   const [who, setWho] = useState<string | null>(null)
@@ -40,11 +41,10 @@ export function LeavesPage() {
   const [notice, setNotice] = useState<{ ok?: string; error?: string }>({})
 
   const load = useCallback(() => {
-    const d = monthDays(ym)
-    listLeaves(tenant.id, d[0], d[d.length - 1])
+    listLeaves(tenant.id, range.from || '1900-01-01', range.to || '2999-12-31')
       .then(setRows)
       .catch((e: Error) => setNotice({ error: e.message }))
-  }, [tenant.id, ym])
+  }, [tenant.id, range.from, range.to])
   useEffect(load, [load])
   useEffect(() => {
     void listMemberOptions(tenant.id).then(setMembers)
@@ -86,15 +86,7 @@ export function LeavesPage() {
       <div className="panel">
         <div className="panel-bar">
           <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-            <div className="att-month">
-              <button type="button" onClick={() => setYm(shiftYm(ym, -1))} aria-label="Previous month">
-                <ChevronLeft size={16} />
-              </button>
-              <span>{monthLabel(ym)}</span>
-              <button type="button" onClick={() => setYm(shiftYm(ym, 1))} aria-label="Next month">
-                <ChevronRight size={16} />
-              </button>
-            </div>
+            <DateRangePicker value={range} onChange={setRange} allDates future />
             {isHr && (
               <div style={{ width: 200 }}>
                 <SearchSelect value={who} placeholder="All staff" searchPlaceholder="Search staff…" options={[{ value: '', label: 'All staff' }, ...members.map((m) => ({ value: m.id, label: m.name }))]} onChange={(v) => setWho(v || null)} />
@@ -176,7 +168,7 @@ export function LeavesPage() {
                   {rows && !list.length && (
                     <tr>
                       <td colSpan={8} className="muted center">
-                        No leave requests in {monthLabel(ym)}.
+                        No leave requests in these dates.
                       </td>
                     </tr>
                   )}

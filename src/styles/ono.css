@@ -57,3 +57,7 @@ html[data-theme='ono'] .sidebar .brand-name {
 html[data-theme='ono'] .auth-art { background: linear-gradient(135deg, #06281c 0%, #000 50%, #1a2a08 100%); }
 
 html[data-theme='ono'] :is(.modal-backdrop, .drawer-backdrop) { background: rgba(5, 8, 5, 0.42); }
+
+/* Selected tab: the theme's green, same as the main buttons (lead page tabs already use it) */
+html[data-theme='ono'] .tab.is-active { background: var(--brand-grad); border-color: transparent; color: #fff; }
+html[data-theme='ono'] .tab.is-active .tab-count { background: rgba(255, 255, 255, 0.25); color: #fff; }

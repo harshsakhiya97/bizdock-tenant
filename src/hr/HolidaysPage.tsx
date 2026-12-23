@@ -8,7 +8,8 @@ import { FormSection, Label, TextInput } from '@/components/Field'
 import { SearchSelect } from '@/components/SearchSelect'
 import { ConfirmModal, PageHead, SearchInput } from '@/components/ui'
 import { useTenant } from '@/tenant/useTenant'
-import { deleteHoliday, listHolidays, saveHoliday, type Holiday } from './api'
+import { DateRangePicker, type Range } from '@/components/DateRange'
+import { deleteHoliday, listHolidaysBetween, saveHoliday, type Holiday } from './api'
 
 const fmt = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })
 const weekday = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString('en-IN', { weekday: 'short' })
@@ -23,8 +24,9 @@ export function HolidaysPage() {
   const tenant = useTenant()
   const { can, membership } = useAuth()
   const canEdit = can('hr', 'holidays')
+  // a date range (starts on this year); All dates = every holiday
   const thisYear = new Date().getFullYear()
-  const [year, setYear] = useState(thisYear)
+  const [range, setRange] = useState<Range>({ key: 'custom', from: `${thisYear}-01-01`, to: `${thisYear}-12-31` })
   const [rows, setRows] = useState<Holiday[] | null>(null)
   const [q, setQ] = useState('')
   const [open, setOpen] = useState<Holiday | 'new' | null>(null)
@@ -33,10 +35,10 @@ export function HolidaysPage() {
   const [notice, setNotice] = useState<{ ok?: string; error?: string }>({})
 
   const load = useCallback(() => {
-    listHolidays(tenant.id, year)
+    listHolidaysBetween(tenant.id, range.from, range.to)
       .then(setRows)
       .catch((e: Error) => setNotice({ error: e.message }))
-  }, [tenant.id, year])
+  }, [tenant.id, range.from, range.to])
   useEffect(load, [load])
 
   const list = useMemo(() => (rows ?? []).filter((h) => !q.trim() || h.name.toLowerCase().includes(q.trim().toLowerCase())), [rows, q])
@@ -76,16 +78,10 @@ export function HolidaysPage() {
       <div className="panel">
         <div className="panel-bar">
           <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-            <div style={{ width: 130 }}>
-              <SearchSelect
-                value={String(year)}
-                options={[thisYear - 1, thisYear, thisYear + 1].map((y) => ({ value: String(y), label: String(y) }))}
-                onChange={(v) => v && setYear(Number(v))}
-              />
-            </div>
+            <DateRangePicker value={range} onChange={setRange} allDates future />
             <SearchInput placeholder="Search holidays" value={q} onChange={setQ} width={220} />
           </div>
-          <span className="muted small">{rows ? `${rows.length} holiday${rows.length === 1 ? '' : 's'} in ${year}` : 'Loading…'}</span>
+          <span className="muted small">{rows ? `${rows.length} holiday${rows.length === 1 ? '' : 's'}` : 'Loading…'}</span>
         </div>
         <div className="table-wrap">
           <table className="table">
@@ -130,7 +126,7 @@ export function HolidaysPage() {
               {rows && !list.length && (
                 <tr>
                   <td colSpan={canEdit ? 7 : 6} className="muted center">
-                    No holidays in {year}.
+                    No holidays in these dates.
                   </td>
                 </tr>
               )}

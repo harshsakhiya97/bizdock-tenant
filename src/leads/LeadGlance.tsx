@@ -1,3 +1,4 @@
+import { usePageOff } from '@/tenant/usePageOff'
 import { useEffect, useState, type ReactNode } from 'react'
 import { CalendarClock, ChartColumnBig, ChevronRight, Handshake, MessageCircle, PhoneCall, Receipt, Tag, UserRound, Wallet } from 'lucide-react'
 import { cn } from '@/lib/cn'
@@ -56,6 +57,7 @@ export function LeadGlance({
   onTab?: (tab: 'followups' | 'meetings') => void
   refreshKey?: number
 }) {
+  const off = usePageOff()
   const [g, setG] = useState<Glance | null>(null)
   useEffect(() => {
     getLeadGlance(leadId).then(setG, () => setG(null))
@@ -161,16 +163,18 @@ export function LeadGlance({
           <span className="muted">Billing details not added</span>
         )}
       </Item>
-      <Item icon={MessageCircle} label="WhatsApp" onClick={onTab && (() => onTab('followups'))}>
-        {g?.whatsapp ? (
-          <>
-            {g.whatsapp.direction === 'in' ? 'Received' : cap(g.whatsapp.status) || 'Sent'} · {at(g.whatsapp.at)}
-            {g.whatsapp.template && <div className="muted small">{g.whatsapp.template}</div>}
-          </>
-        ) : (
-          <span className="muted">No messages</span>
-        )}
-      </Item>
+      {!off('/whatsapp') && (
+        <Item icon={MessageCircle} label="WhatsApp" onClick={onTab && (() => onTab('followups'))}>
+          {g?.whatsapp ? (
+            <>
+              {g.whatsapp.direction === 'in' ? 'Received' : cap(g.whatsapp.status) || 'Sent'} · {at(g.whatsapp.at)}
+              {g.whatsapp.template && <div className="muted small">{g.whatsapp.template}</div>}
+            </>
+          ) : (
+            <span className="muted">No messages</span>
+          )}
+        </Item>
+      )}
       <Item icon={UserRound} label="Age · Owner">
         {ago(createdAt).replace(' ago', '')} · {owner ?? <span className="muted">Unassigned</span>}
       </Item>

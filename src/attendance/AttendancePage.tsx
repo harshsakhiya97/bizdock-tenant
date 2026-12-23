@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
-import { Link } from 'react-router'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { useSearchParams } from 'react-router'
 import { useAuth } from '@/auth/useAuth'
 import { Button } from '@/components/Button'
 import { Select } from '@/components/Field'
 import { Modal } from '@/components/Modal'
-import { PageHead, Paged } from '@/components/ui'
+import { PageHead } from '@/components/ui'
 import { cn } from '@/lib/cn'
 import { useTenant } from '@/tenant/useTenant'
 import {
@@ -38,19 +38,21 @@ const monthDays = (ym: string) => {
 export function AttendancePage() {
   const tenant = useTenant()
   const { can, membership, level } = useAuth()
-  // the Owner and Tech Support can open any staff member's calendar
-  const canAll = level <= 1
+  // the Owner, Tech Support and anyone with HR & Payroll access can open any staff member's calendar (view only)
+  const canAll = level <= 1 || ['holidays_view', 'leaves_view', 'summary', 'attendance_report', 'salary', 'staff', 'settings'].some((a) => can('hr', a))
   const me = membership?.id ?? ''
   const canEdit = can('attendance', 'edit')
   const today = isoDay(new Date())
-  const [month, setMonth] = useState(today.slice(0, 7))
+  // ?member=<id>&month=YYYY-MM (e.g. from HR → Monthly summary) opens that person's calendar
+  const [params] = useSearchParams()
+  const askMonth = params.get('month')
+  const [month, setMonth] = useState(askMonth && /^\d{4}-\d{2}$/.test(askMonth) ? askMonth : today.slice(0, 7))
   const [settings, setSettings] = useState<AttSettings | null>(null)
   const [people, setPeople] = useState<Person[]>([])
   const [rows, setRows] = useState<AttRow[]>([])
   const [offs, setOffs] = useState<DayOff[]>([])
-  const [logPerson, setLogPerson] = useState(me)
+  const [logPerson, setLogPerson] = useState(params.get('member') || me)
   const [notice, setNotice] = useState<{ ok?: string; error?: string }>({})
-  const [weeklyFor, setWeeklyFor] = useState<Person | null>(null)
 
   const load = useCallback(() => {
     const days = monthDays(month)
@@ -97,14 +99,11 @@ export function AttendancePage() {
   const stats = useMemo(() => {
     if (!settings) return []
     return people.map((p) => {
-      let working = 0, present = 0, late = 0, lateMin = 0, half = 0, leave = 0, absent = 0, breaksBad = 0, holidays = 0, extra = 0
+      let working = 0, present = 0, late = 0, lateMin = 0, half = 0, leave = 0, absent = 0, breaksBad = 0
       for (const d of days) {
+        if (d > today) break
         const r = rowOf(p.id, d)
         const st = dayStatus(d, today, p, r, offs, settings)
-        if (st === 'holiday') holidays++
-        // worked on a holiday or the weekly off
-        if (r?.check_in && (st === 'holiday' || p.weekly_off.includes(new Date(`${d}T00:00:00`).getDay()))) extra++
-        if (d > today) continue
         if (st === 'holiday' || st === 'off') continue
         working++
         if (st === 'leave') leave++
@@ -121,7 +120,7 @@ export function AttendancePage() {
       }
       const base = working - leave
       const score = base > 0 ? Math.max(0, Math.round(((present - late / 2 - breaksBad / 4 - half / 2) / base) * 100)) : null
-      return { p, working, present, late, lateMin, half, leave, absent, breaksBad, holidays, extra, score }
+      return { p, working, present, late, lateMin, half, leave, absent, breaksBad, score }
     })
   }, [people, days, today, rowOf, offs, settings])
 
@@ -139,11 +138,10 @@ export function AttendancePage() {
     setMonth(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`)
   }
   const monthLabel = new Date(`${month}-01T00:00:00`).toLocaleDateString('en-IN', { month: 'long', year: 'numeric' })
-  const upcomingHolidays = offs.filter((o) => o.kind === 'holiday' && o.to >= today).slice(0, 6)
 
   return (
     <>
-      <PageHead title="Attendance" subtitle="Check in and out, breaks, late marks and the monthly discipline report." />
+      <PageHead title="Attendance" subtitle="Check in and out, breaks, late marks and your monthly calendar." />
       {notice.error && <div className="alert alert-error">{notice.error}</div>}
       <Flash msg={notice.ok} dep={notice} />
 
@@ -194,8 +192,6 @@ export function AttendancePage() {
                 ['Half day', myStats.half, 'half'],
                 ['Leave', myStats.leave, 'leave'],
                 ['Absent', myStats.absent, 'absent'],
-                ['Extra days', myStats.extra, 'extra'],
-                ['Holidays', myStats.holidays, 'holiday'],
               ] as const
             ).map(([label, n, k]) => (
               <div key={label} className="att-stat">
@@ -268,175 +264,10 @@ export function AttendancePage() {
         </div>
       </div>
 
-      <div className="att-grid">
-        <div className="stack">
-          {people.length > 1 && (
-            <div className="panel">
-              <div className="panel-bar">
-                <b>Monthly discipline · {monthLabel}</b>
-              </div>
-              <Paged rows={stats}>
-{(paged) => (
-<div className="table-wrap">
-                <table className="table disc-table">
-                  <thead>
-                    <tr>
-                      <th>Member</th>
-                      <th className="right">Working days</th>
-                      <th className="right">Present</th>
-                      <th className="right">On time</th>
-                      <th className="right">Late</th>
-                      <th className="right">Late min</th>
-                      <th className="right">Half days</th>
-                      <th className="right">Leave</th>
-                      <th className="right">Absent</th>
-                      <th className="right">Break issues</th>
-                      <th className="right">Score</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {paged.map((x) => (
-                      <tr key={x.p.id}>
-                        <td>
-                          <button type="button" className="link-btn" onClick={() => setLogPerson(x.p.id)}>
-                            {x.p.name}
-                          </button>
-                          <div className="muted small">
-                            Off: {x.p.weekly_off.map((d) => WEEKDAY_SHORT[d]).join(', ') || 'none'}
-                            {canEdit && (
-                              <button type="button" className="link-btn small" style={{ marginLeft: 6 }} onClick={() => setWeeklyFor(x.p)}>
-                                change
-                              </button>
-                            )}
-                          </div>
-                        </td>
-                        <td className="right">{x.working}</td>
-                        <td className="right">{x.present}</td>
-                        <td className="right">{x.present - x.late}</td>
-                        <td className={cn('right', x.late > 0 && 'text-warning')}>{x.late}</td>
-                        <td className="right">{x.lateMin || '—'}</td>
-                        <td className="right">{x.half || '—'}</td>
-                        <td className="right">{x.leave || '—'}</td>
-                        <td className={cn('right', x.absent > 0 && 'text-danger')}>{x.absent || '—'}</td>
-                        <td className="right">{x.breaksBad || '—'}</td>
-                        <td className="right">
-                          <b className={x.score == null ? 'muted' : x.score >= 90 ? 'text-success' : x.score >= 75 ? 'text-warning' : 'text-danger'}>
-                            {x.score == null ? '—' : `${x.score}%`}
-                          </b>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-)}
-</Paged>
-              <p className="muted small att-foot">
-                Working days skip each person’s weekly off and holidays. Half day = worked under {settings.half_day_hours} h. Break issue = a tea break over{' '}
-                {settings.tea_break_min + 5} min or lunch over {settings.lunch_break_min + 5} min. Score = (present − ½ late − ¼ break issues − ½ half days) ÷ working
-                days excluding leave.
-              </p>
-            </div>
-          )}
+      {canEdit && (
+        <div style={{ maxWidth: 420, marginTop: 16 }}>
+          <CorrectCard people={people} onDone={done} onError={(m) => setNotice({ error: m })} />
         </div>
-
-        <aside className="stack">
-          {people.length > 1 && (
-            <div className="panel">
-              <div className="panel-bar">
-                <b>Team today</b>
-                <span className="muted small">
-                  {people.filter((p) => rowOf(p.id, today)?.check_in).length} of {people.length} in ·{' '}
-                  {people.filter((p) => rowOf(p.id, today)?.is_late).length} late
-                </span>
-              </div>
-              <Paged rows={people}>
-{(paged) => (
-<table className="table table-split">
-                <thead>
-                  <tr>
-                    <th>Member</th>
-                    <th>In</th>
-                    <th>Out</th>
-                    <th>Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {paged.map((p) => {
-                    const r = rowOf(p.id, today)
-                    const st = dayStatus(today, today, p, r, offs, settings)
-                    const onBreak = r?.attendance_breaks.some((b) => !b.ended_at)
-                    return (
-                      <tr key={p.id}>
-                        <td>{p.name}</td>
-                        <td className={cn('nowrap', r?.is_late && 'text-danger')}>{clock(r?.check_in ?? null)}</td>
-                        <td className="nowrap">{clock(r?.check_out ?? null)}</td>
-                        <td>
-                          {onBreak ? (
-                            <span className="badge badge-warning">On break</span>
-                          ) : st === 'absent' ? (
-                            <span className="badge badge-muted">Not in</span>
-                          ) : (
-                            <span className={cn('badge', st === 'in' && r?.is_late ? 'badge-warning' : STATUS_LABEL[st].tone)}>
-                              {st === 'in' ? (r?.is_late ? 'In · late' : 'In') : r?.check_out ? 'Out' : STATUS_LABEL[st].label}
-                            </span>
-                          )}
-                        </td>
-                      </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
-)}
-</Paged>
-            </div>
-          )}
-
-          {canEdit && <CorrectCard people={people} onDone={done} onError={(m) => setNotice({ error: m })} />}
-          {(canEdit || can('hr', 'settings')) && (
-            <div className="card card-pad stack" style={{ gap: 6 }}>
-              <b>Rules</b>
-              <span className="muted small">
-                Check-in {settings.checkin_start} · late after {settings.checkin_end} · out {settings.office_out} · half day under {settings.half_day_hours} h
-              </span>
-              {level <= 1 && (
-                <Link className="link small" to="/hr/settings">
-                  Change in HR & Payroll → HR settings
-                </Link>
-              )}
-            </div>
-          )}
-
-          <div className="card card-pad stack" style={{ gap: 8 }}>
-            <b>Holidays</b>
-            {upcomingHolidays.length === 0 ? (
-              <span className="muted small">No upcoming holidays.</span>
-            ) : (
-              upcomingHolidays.map((h) => (
-                <div key={`${h.from}-${h.title}`} className="row-between small">
-                  <span>{h.title}</span>
-                  <span className="muted">{new Date(`${h.from}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</span>
-                </div>
-              ))
-            )}
-            <span className="muted small">
-              Nobody is marked absent on holidays and leaves.
-            </span>
-          </div>
-        </aside>
-      </div>
-
-      {weeklyFor && (
-        <WeeklyOffModal
-          person={weeklyFor}
-          fallback={settings.weekly_off}
-          onClose={() => setWeeklyFor(null)}
-          onSaved={(msg) => {
-            setWeeklyFor(null)
-            done(msg)
-          }}
-          onError={(m) => setNotice({ error: m })}
-        />
       )}
     </>
   )
@@ -501,7 +332,7 @@ export function WeekdayPicks({ value, onChange }: { value: number[]; onChange: (
   )
 }
 
-function WeeklyOffModal({
+export function WeeklyOffModal({
   person,
   fallback,
   onClose,

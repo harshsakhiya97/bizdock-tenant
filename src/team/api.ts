@@ -6,6 +6,8 @@ export async function listRoles(tenantId: string): Promise<RoleRow[]> {
     .from('roles')
     .select('id, name, description, level, is_system, permissions')
     .eq('tenant_id', tenantId)
+    // a team deleted in Team Members is only hidden
+    .is('archived_at', null)
     .order('level')
     .order('name')
   if (error) throw error
@@ -17,7 +19,7 @@ export async function listMembers(tenantId: string): Promise<MemberRow[]> {
   const { data, error } = await db()
     .from('tenant_members')
     .select(
-      'id, user_id, role_id, status, is_support, all_businesses, reports_to, department, designation, joined_on, permissions, created_at, member_businesses(business_id, branch_id, sub_business_ids)',
+      'id, user_id, role_id, status, is_support, all_businesses, reports_to, department, designation, joined_on, permissions, is_team_lead, created_at, member_businesses(business_id, branch_id, sub_business_ids)',
     )
     .eq('tenant_id', tenantId)
     .order('created_at')
@@ -85,13 +87,15 @@ export async function addMember(tenantId: string, input: MemberInput) {
 }
 
 export async function updateMember(tenantId: string, member: MemberRow, input: MemberInput) {
-  if (input.full_name.trim() !== member.name || (input.phone.trim() || null) !== member.phone) {
+  const newEmail = input.email && input.email.trim().toLowerCase() !== (member.email ?? '').toLowerCase() ? input.email.trim().toLowerCase() : undefined
+  if (input.full_name.trim() !== member.name || (input.phone.trim() || null) !== member.phone || newEmail) {
     await callTeamFunction({
       action: 'update_profile',
       tenant_id: tenantId,
       member_id: member.id,
       full_name: input.full_name,
       phone: input.phone,
+      ...(newEmail ? { email: newEmail } : {}),
     })
   }
   const { error } = await db()

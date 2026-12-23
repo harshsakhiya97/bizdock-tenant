@@ -22,6 +22,7 @@ import type { FunnelRow, StageRow } from '@/funnels/types'
 import { cn } from '@/lib/cn'
 import { db } from '@/lib/supabase'
 import { useTenant } from '@/tenant/useTenant'
+import { usePageOff } from '@/tenant/usePageOff'
 import { changeLeadTags, deleteLeads, listLeadExtras, listLeads, listLostReasons, listMemberOptions, listSources, logActivity, updateLeads, type LeadExtras } from './api'
 import { TagFilter } from './TagFilter'
 import { WebinarBoard } from './WebinarBoard'
@@ -98,6 +99,7 @@ const formStep = (l: LeadRow, x: LeadExtras | undefined): 'optin' | 'vsl' | 'mee
 /** Leads, or (customers) leads with a confirmed / completed booking and their revenue. */
 export function LeadsPage({ customers = false }: { customers?: boolean }) {
   const tenant = useTenant()
+  const off = usePageOff()
   // the workspace's added lead categories: counts and filters include them
   const catVersion = useCategoriesVersion()
   const { can, scope, membership, businesses } = useAuth()
@@ -602,15 +604,14 @@ export function LeadsPage({ customers = false }: { customers?: boolean }) {
 
   function exportCsv() {
     const rows = [
-      ['Name', 'Phone', 'WhatsApp', 'Email', 'City', 'Funnel', 'Stage', 'Category', 'Source', 'Owner', 'Estimated amount', 'Next follow-up', 'Tags', 'Created'],
+      ['Name', 'Phone', 'WhatsApp', 'Email', 'City', ...(off('/funnels') ? [] : ['Funnel', 'Stage']), 'Category', 'Source', 'Owner', 'Estimated amount', 'Next follow-up', 'Tags', 'Created'],
       ...visible.map((l) => [
         fullName(l),
         l.phone,
         l.whatsapp ?? '',
         l.email ?? '',
         l.city ?? '',
-        funnelName(l.funnel_id),
-        stageById.get(l.stage_id ?? '')?.name ?? '',
+        ...(off('/funnels') ? [] : [funnelName(l.funnel_id), stageById.get(l.stage_id ?? '')?.name ?? '']),
         tempOf(l.temperature)?.label ?? '',
         sourceOf(l) ?? '',
         ownerName(l.owner_id) ?? '',
@@ -691,15 +692,17 @@ export function LeadsPage({ customers = false }: { customers?: boolean }) {
       <div className="panel">
         <div className="panel-filters">
           <SearchInput placeholder="Name, phone, email or city" value={filters.q} onChange={(v) => setF('q', v)} width={230} />
-          <div className="filter-ss">
-            <SearchSelect
-              value={filters.funnel || null}
-              onChange={(v) => setF('funnel', v ?? '')}
-              options={[{ value: '', label: 'All funnels' }, ...scopedFunnels.map((f) => ({ value: f.id, label: f.name })), { value: 'none', label: 'No funnel' }]}
-              placeholder="Funnel"
-              searchPlaceholder="Search funnels…"
-            />
-          </div>
+          {!off('/funnels') && (
+            <div className="filter-ss">
+              <SearchSelect
+                value={filters.funnel || null}
+                onChange={(v) => setF('funnel', v ?? '')}
+                options={[{ value: '', label: 'All funnels' }, ...scopedFunnels.map((f) => ({ value: f.id, label: f.name })), { value: 'none', label: 'No funnel' }]}
+                placeholder="Funnel"
+                searchPlaceholder="Search funnels…"
+              />
+            </div>
+          )}
           {sheetOpts.length > 0 && (
             <div className="filter-ss">
               <SearchSelect
@@ -916,12 +919,12 @@ export function LeadsPage({ customers = false }: { customers?: boolean }) {
                 </button>
               </span>
             )}
-            {can('workflows', 'add') && !filters.archived && (
+            {!off('/workflows') && can('workflows', 'add') && !filters.archived && (
               <button type="button" className="btn btn-outline btn-sm" disabled={makingFlow} onClick={() => void workflowForPicked(pickedIds)}>
                 <Workflow size={14} /> {makingFlow ? 'Creating…' : 'Create workflow'}
               </button>
             )}
-            {can('whatsapp', 'campaign') && !filters.archived && (
+            {!off('/whatsapp') && can('whatsapp', 'campaign') && !filters.archived && (
               <button type="button" className="btn btn-outline btn-sm" onClick={() => setCampaignFor(pickedIds)}>
                 <MessageCircle size={14} /> Send WhatsApp
               </button>
@@ -1098,7 +1101,7 @@ export function LeadsPage({ customers = false }: { customers?: boolean }) {
                       <th>City</th>
                       <th>Category</th>
                       <th>Source</th>
-                      <th>Funnel</th>
+                      {!off('/funnels') && <th>Funnel</th>}
                       <th>{stepped ? 'Step' : 'Owner'}</th>
                       {pp && <th>Form</th>}
                       {studio && (
@@ -1116,7 +1119,7 @@ export function LeadsPage({ customers = false }: { customers?: boolean }) {
                   ) : (
                   <>
                   <th>Source</th>
-                  {!funnel && !studio && <th>Funnel</th>}
+                  {!funnel && !studio && !off('/funnels') && <th>Funnel</th>}
                   <th>Owner</th>
                   <th>Next follow-up</th>
                   <th style={{ textAlign: 'right' }}>Bookings</th>
@@ -1157,7 +1160,7 @@ export function LeadsPage({ customers = false }: { customers?: boolean }) {
                           l={l}
                           x={extras.get(l.id)}
                           source={sourceOf(l)}
-                          funnel={funnelName(l.funnel_id)}
+                          funnel={off('/funnels') ? undefined : funnelName(l.funnel_id)}
                           owner={ownerName(l.owner_id)}
                           funnelStep={stepped ? stepOf(l) : undefined}
                           stage={stageById.get(l.stage_id ?? '') ?? null}
@@ -1175,7 +1178,7 @@ export function LeadsPage({ customers = false }: { customers?: boolean }) {
                       ) : (
                       <>
                       <td>{sourceOf(l) ?? <span className="muted">—</span>}</td>
-                      {!funnel && !studio && <td className="muted">{funnelName(l.funnel_id)}</td>}
+                      {!funnel && !studio && !off('/funnels') && <td className="muted">{funnelName(l.funnel_id)}</td>}
                       <td className="nowrap">{ownerName(l.owner_id) ?? <span className="muted">Unassigned</span>}</td>
                       <td className={cn('nowrap', `fu-${fu.state}`)}>{fu.text}</td>
                       <td className="num" style={{ textAlign: 'right' }}>

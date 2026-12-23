@@ -1,3 +1,4 @@
+import { usePageOff } from '@/tenant/usePageOff'
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { AlertTriangle, ArrowDown, ArrowUp, Bell, CalendarClock, CheckCircle2, ChevronRight, CalendarDays, CircleAlert, IndianRupee, Lightbulb, PhoneCall, TrendingUp, Users, Video } from 'lucide-react'
@@ -114,6 +115,7 @@ function useWidth() {
  */
 export function OwnerDashboard({ toggle }: { toggle?: React.ReactNode }) {
   const tenant = useTenant()
+  const off = usePageOff()
   const { selected, select: selectBiz } = useBusiness()
   const [range, setRange] = useKept<Range>(`owner-dash.${tenant.id}.range`, () => presetRange('thisMonth'), freshRange)
   const [data, setData] = useState<Data | null>(null)
@@ -151,7 +153,7 @@ export function OwnerDashboard({ toggle }: { toggle?: React.ReactNode }) {
         p_step: q.p_step ?? null,
       })
       if (e) return setError(e.message)
-      setShow({ title, rows: (d ?? []) as LeadItem[], cols: LEAD_COLS })
+      setShow({ title, rows: (d ?? []) as LeadItem[], cols: off('/funnels') ? LEAD_COLS.filter((c) => c.label !== 'Funnel' && c.label !== 'Stage') : LEAD_COLS })
     },
     [tenant.id, range.from, range.to, selected?.id],
   )
@@ -396,22 +398,24 @@ export function OwnerDashboard({ toggle }: { toggle?: React.ReactNode }) {
           {!selected && (
             <Card title="Profit by business" icon={CalendarDays}>
               <div className="od-biz">{data.businesses.map((b) => bizCard(b))}</div>
-              <div className="muted small">Ad spend counts for the business of the funnel its campaign is linked to.</div>
+              {!off('/funnels') && <div className="muted small">Ad spend counts for the business of the funnel its campaign is linked to.</div>}
             </Card>
           )}
 
           {/* 3. funnels + sources */}
-          <div className="od-grid">
+          <div className={off('/funnels') ? 'stack' : 'od-grid'}>
+            {!off('/funnels') && (
             <Card title="Funnels" icon={Users}>
               {data.funnels.length ? <FunnelBars rows={data.funnels} onOpen={(f, step, label) => void openLeads(`${label} · ${f.name}`, { p_funnel: f.id, p_step: step })} /> : <div className="muted small">No leads in these dates.</div>}
             </Card>
+            )}
             <Card title="Leads by source" icon={Users}>
               <Share rows={data.sources.map((s) => ({ name: s.name, v: num(s.n) }))} onOpen={(name) => void openLeads(`Leads · ${name}`, { p_source: name })} />
             </Card>
           </div>
 
           {/* lead touchpoints: message, AI call, human call within 3 hours, 5 connected calls */}
-          <TouchpointsCard tenantId={tenant.id} from={range.from} to={range.to} />
+          {!(off('/whatsapp') && off('/ai-calling')) && <TouchpointsCard tenantId={tenant.id} from={range.from} to={range.to} />}
 
           {/* 4. campaigns */}
           <Card title="Top campaigns by spend" icon={IndianRupee}>
@@ -487,7 +491,7 @@ export function OwnerDashboard({ toggle }: { toggle?: React.ReactNode }) {
           </Card>
 
           {/* 5. team + callers */}
-          <div className="od-grid od-grid-even">
+          <div className={off('/callyzer') ? 'stack' : 'od-grid od-grid-even'}>
             <Card title="Team" icon={Users} link={{ to: '/reports/team', label: 'Team Report' }}>
               <div className="table-wrap">
                 <table className="table table-compact">
@@ -529,6 +533,7 @@ export function OwnerDashboard({ toggle }: { toggle?: React.ReactNode }) {
                 </table>
               </div>
             </Card>
+            {!off('/callyzer') && (
             <Card title="Calls (Callyzer)" icon={PhoneCall} link={{ to: '/callyzer/report', label: 'Callyzer report' }}>
               {data.callers.length ? (
                 <div className="table-wrap">
@@ -568,6 +573,7 @@ export function OwnerDashboard({ toggle }: { toggle?: React.ReactNode }) {
                 <div className="muted small">No calls in these dates.</div>
               )}
             </Card>
+            )}
           </div>
 
           {/* 6. what's next */}
@@ -584,6 +590,7 @@ export function OwnerDashboard({ toggle }: { toggle?: React.ReactNode }) {
                 }))}
               />
             </Card>
+            {!off('/bookings') && (
             <Card title="Studio bookings" icon={CalendarClock} link={{ to: '/bookings', label: 'Schedule' }}>
               <NextList
                 empty="No bookings coming up."
@@ -595,6 +602,7 @@ export function OwnerDashboard({ toggle }: { toggle?: React.ReactNode }) {
                 }))}
               />
             </Card>
+            )}
             <Card title="Payments due (7 days)" icon={IndianRupee} link={{ to: '/invoices', label: 'Invoices' }}>
               <NextList
                 empty="Nothing due this week."

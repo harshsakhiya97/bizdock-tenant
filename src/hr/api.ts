@@ -20,7 +20,53 @@ export type HrSettings = {
   slip_signatory_title: string
   /** data: URL of the signature */
   slip_signature: string | null
+  /** data: URL of the company stamp (slips and letters) */
+  slip_stamp: string | null
+  /** printed at the foot of slips and letters */
+  slip_email: string | null
+  /** line under the company name, e.g. "Private Limited" */
+  slip_tagline: string | null
+  /** null = one monthly amount (as before); else gross is split into Basic / HRA / Conveyance / Bonus with PF / ESIC / PT taken off */
+  pay_structure: PayStructure | null
+  /** letter templates: {name}, {designation}, ... ; **bold**; blank line = new paragraph */
+  offer_letter: string | null
+  experience_letter: string | null
 }
+
+/** how a month's gross is split (HR settings) */
+export type PayStructure = {
+  /** Basic = % of gross */
+  basic_pct: number
+  /** HRA = % of basic */
+  hra_pct: number
+  /** Conveyance / Travel = % of basic */
+  conveyance_pct: number
+  /** Employee PF = % of basic */
+  pf_pct: number
+  /** Employee ESIC = % of basic or gross */
+  esic_pct: number
+  esic_on: 'basic' | 'gross'
+  /** Professional Tax (₹ a month) */
+  pt: number
+}
+export const PAY_STRUCTURE_DEFAULT: PayStructure = { basic_pct: 52.5, hra_pct: 40, conveyance_pct: 33, pf_pct: 12, esic_pct: 0.75, esic_on: 'basic', pt: 0 }
+
+/** a month's salary in parts (kept on the salary as it was when worked out) */
+export type SalaryParts = { basic: number; hra: number; conveyance: number; bonus: number; pf: number; esic: number; pt: number; tds: number; gross: number; ctc: number | null }
+
+const rup = (n: number) => Math.round(n)
+/** the month's earned gross split by the HR settings' %; the Statutory Bonus is what is left of the gross */
+export function partsOf(earned: number, ps: PayStructure, staff: Pick<HrStaff, 'tds' | 'monthly_ctc'> | null, fullGross: number): SalaryParts {
+  const e = Math.max(0, earned)
+  const basic = rup((e * ps.basic_pct) / 100)
+  const hra = rup((basic * ps.hra_pct) / 100)
+  const conveyance = rup((basic * ps.conveyance_pct) / 100)
+  const bonus = Math.max(0, Math.round((e - basic - hra - conveyance) * 100) / 100)
+  const pf = rup((basic * ps.pf_pct) / 100)
+  const esic = rup(((ps.esic_on === 'gross' ? e : basic) * ps.esic_pct) / 100)
+  return { basic, hra, conveyance, bonus, pf, esic, pt: e > 0 ? ps.pt || 0 : 0, tds: e > 0 ? staff?.tds || 0 : 0, gross: fullGross, ctc: staff?.monthly_ctc ?? null }
+}
+export const statutoryOf = (p: SalaryParts | null) => (p ? p.pf + p.esic + p.pt + p.tds : 0)
 
 export const HR_DEFAULTS: Omit<HrSettings, 'tenant_id'> = {
   late_marks_per_half_day: null,
@@ -35,7 +81,55 @@ export const HR_DEFAULTS: Omit<HrSettings, 'tenant_id'> = {
   slip_signatory: null,
   slip_signatory_title: 'Managing Director',
   slip_signature: null,
+  slip_stamp: null,
+  slip_email: null,
+  slip_tagline: null,
+  pay_structure: null,
+  offer_letter: null,
+  experience_letter: null,
 }
+
+/** the fill-ins a letter template can use */
+export const LETTER_FIELDS: [string, string][] = [
+  ['{salutation}', 'Mr. / Ms. / Mrs.'],
+  ['{name}', 'Full name'],
+  ['{designation}', 'Designation'],
+  ['{department}', 'Department'],
+  ['{employee_id}', 'Employee ID'],
+  ['{joining_date}', 'Joining date (10th March 2026)'],
+  ['{joining_date_short}', "Joining date (10th March'26)"],
+  ['{relieving_date}', 'Relieving date (10th December 2026)'],
+  ['{relieving_date_short}', "Relieving date (10th December'26)"],
+  ['{ctc_lpa}', 'CTC in lakhs a year (5.10)'],
+  ['{ctc_monthly}', 'Monthly CTC (₹42,508)'],
+  ['{company}', 'Company name'],
+  ['{he_she} {him_her} {his_her}', 'he / she ... (from the salutation)'],
+  ['{date}', 'Today (10th December 2026)'],
+]
+
+export const OFFER_LETTER_DEFAULT = `Dear **{name}**,
+
+On behalf of **{company}**, we are pleased to extend this offer of employment and appoint you as **{designation}**.
+
+As discussed, your appointment will be effective from **{joining_date}**. You will be entitled to a **Cost to Company (CTC) of ₹{ctc_lpa} LPA (Lakhs Per Annum)**.
+
+In your role as {designation}, your primary responsibilities will include ...
+
+Your working schedule will be **Monday to Saturday from 9:00 AM to 6:00 PM**, or as required by the company based on operational needs.
+
+Your initial 3 months of employment will be treated as a probation period. Upon successful completion of the probation, your employment will be confirmed, subject to satisfactory performance. You will be entitled to 1 earned leave per month. Any leave taken beyond the allotted earned leave will be subject to salary deduction as per company policy.
+
+Your employment will be governed by the policies, rules, and guidelines of the company, which will be shared with you at the time of joining and may be amended from time to time at the discretion of the management.
+
+We warmly welcome you to the **{company} family** and look forward to a mutually rewarding professional association.`
+
+export const EXPERIENCE_LETTER_DEFAULT = `**To Whomsoever It May Concern**
+
+This is to certify that **{salutation} {name}** was employed with {company} as a **{designation}** from **{joining_date_short}** to **{relieving_date_short}**.
+
+During {his_her} tenure, {he_she} demonstrated dedication, professionalism and a growth-oriented approach to {his_her} responsibilities. {His_Her} performance was satisfactory, and {his_her} contributions to the organisation were appreciated.
+
+{He_She} was relieved of {his_her} duties with effect from {relieving_date_short}. We thank {him_her} for {his_her} contributions and wish {him_her} continued success in {his_her} future endeavours.`
 
 export const PER_DAY_LABEL: Record<HrSettings['per_day_basis'], string> = {
   working_days: 'Basic ÷ working days in the month',
@@ -46,7 +140,7 @@ export const PER_DAY_LABEL: Record<HrSettings['per_day_basis'], string> = {
 export async function getHrSettings(tenantId: string): Promise<HrSettings> {
   const { data, error } = await db().from('hr_settings').select('*').eq('tenant_id', tenantId).maybeSingle()
   if (error) throw error
-  const s = (data ?? { tenant_id: tenantId, ...HR_DEFAULTS }) as HrSettings
+  const s = { ...HR_DEFAULTS, ...((data ?? { tenant_id: tenantId }) as HrSettings) } as HrSettings
   return { ...s, paid_leaves_per_month: Number(s.paid_leaves_per_month) }
 }
 
@@ -67,12 +161,20 @@ export type HrStaff = {
   bank_name: string | null
   bank_account: string | null
   bank_ifsc: string | null
+  salutation: string | null
+  /** monthly CTC (₹): on the slip; the offer letter shows it a year in lakhs */
+  monthly_ctc: number | null
+  esic_ip: string | null
+  /** monthly TDS (₹), taken off when the salary is split */
+  tds: number | null
+  relieving_date: string | null
 }
 
 export async function listHrStaff(tenantId: string): Promise<HrStaff[]> {
   const { data, error } = await db().from('hr_staff').select('*').eq('tenant_id', tenantId)
   if (error) throw error
-  return ((data ?? []) as HrStaff[]).map((r) => ({ ...r, basic_salary: r.basic_salary == null ? null : Number(r.basic_salary) }))
+  const n = (v: number | null) => (v == null ? null : Number(v))
+  return ((data ?? []) as HrStaff[]).map((r) => ({ ...r, basic_salary: n(r.basic_salary), monthly_ctc: n(r.monthly_ctc), tds: n(r.tds) }))
 }
 
 export async function saveHrStaff(r: HrStaff) {
@@ -126,6 +228,16 @@ export type Holiday = { id: string; tenant_id: string; name: string; holiday_dat
 
 export async function listHolidays(tenantId: string, year: number): Promise<Holiday[]> {
   const { data, error } = await db().from('hr_holidays').select('id, tenant_id, name, holiday_date, kind, start_time, end_time').eq('tenant_id', tenantId).gte('holiday_date', `${year}-01-01`).lte('holiday_date', `${year}-12-31`).order('holiday_date')
+  if (error) throw error
+  return (data ?? []) as Holiday[]
+}
+
+/** holidays between two dates (empty = no limit on that side) */
+export async function listHolidaysBetween(tenantId: string, from: string, to: string): Promise<Holiday[]> {
+  let q = db().from('hr_holidays').select('id, tenant_id, name, holiday_date, kind, start_time, end_time').eq('tenant_id', tenantId)
+  if (from) q = q.gte('holiday_date', from)
+  if (to) q = q.lte('holiday_date', to)
+  const { data, error } = await q.order('holiday_date')
   if (error) throw error
   return (data ?? []) as Holiday[]
 }
@@ -210,6 +322,10 @@ export type Salary = {
   other_allowances: number
   incentives: number
   deduction: number
+  /** PF + ESIC + PT + TDS taken off (split salaries; 0 otherwise) */
+  statutory: number
+  /** the split (Basic, HRA, ...) when the HR settings split salaries */
+  parts: SalaryParts | null
   net: number
   remark: string | null
   status: 'pending' | 'paid'
@@ -217,7 +333,7 @@ export type Salary = {
   payment_remark: string | null
   paid_at: string | null
 }
-const NUM: (keyof Salary)[] = ['basic', 'per_day', 'total_days', 'paid_days', 'present', 'absent', 'half_days', 'late_marks', 'extra_days', 'holidays', 'leaves_taken', 'paid_leaves_used', 'leave_left', 'absent_amt', 'extra_amt', 'other_allowances', 'incentives', 'deduction', 'net']
+const NUM: (keyof Salary)[] = ['basic', 'per_day', 'total_days', 'paid_days', 'present', 'absent', 'half_days', 'late_marks', 'extra_days', 'holidays', 'leaves_taken', 'paid_leaves_used', 'leave_left', 'absent_amt', 'extra_amt', 'other_allowances', 'incentives', 'deduction', 'statutory', 'net']
 
 export async function listSalaries(tenantId: string, months: string[]): Promise<Salary[]> {
   const { data, error } = await db().from('hr_salaries').select('*').eq('tenant_id', tenantId).in('month', months)
@@ -227,6 +343,15 @@ export async function listSalaries(tenantId: string, months: string[]): Promise<
     for (const k of NUM) o[k] = Number(o[k] ?? 0)
     return o as unknown as Salary
   })
+}
+
+export async function getSalary(id: string): Promise<Salary | null> {
+  const { data, error } = await db().from('hr_salaries').select('*').eq('id', id).maybeSingle()
+  if (error) throw error
+  if (!data) return null
+  const o = { ...data } as Record<string, unknown>
+  for (const k of NUM) o[k] = Number(o[k] ?? 0)
+  return o as unknown as Salary
 }
 
 export async function insertSalaries(rows: Omit<Salary, 'id'>[], by: string | undefined) {

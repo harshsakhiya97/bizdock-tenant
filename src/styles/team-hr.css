@@ -1,0 +1,74 @@
+/* Team Members, HR & Payroll and support login: the styles these pages use on top of app.css (same as in the other client apps) */
+/* header: support → switch user / back to support */
+.support-switch { display: inline-flex; align-items: center; gap: 6px; width: 230px; }
+.support-switch .ss { flex: 1; min-width: 0; }
+.support-as { display: inline-flex; align-items: center; gap: 8px; padding: 4px 6px 4px 12px; border-radius: 999px; background: var(--warning-soft, #fef3c7); color: var(--warning-ink, #92400e); }
+/* HR letters, pay slips, access grid */
+.slip-paid { color: #1d7a3a; font-weight: 600; }
+/* Access Control grid (side panel): Page + View · Add · Edit · Delete all fit without scrolling */
+.access-grid .am-col { min-width: 0; width: 76px; padding-left: 4px; padding-right: 4px; }
+.access-grid th:first-child { min-width: 0 !important; }
+/* HR settings → Letters: the fill-ins */
+.hr-fields { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 12px; }
+.hr-fields code { background: var(--surface-muted); border-radius: 5px; padding: 1px 5px; font-size: 12px; }
+.hrdoc { --hd-maroon: #0b0f0b; --hd-gold: #84cc16; position: relative; overflow: hidden; width: 210mm; min-height: 297mm; margin: 12px auto 0; background: #fff; color: #111;
+  padding: 26px 56px 70px; font: 12.5px/1.55 Arial, Helvetica, sans-serif; box-shadow: 0 2px 14px rgba(0, 0, 0, .08); }
+.hrdoc-corner-top { position: absolute; left: 0; top: 0; width: 16px; height: 120px; background: var(--hd-maroon); border-bottom-right-radius: 16px; }
+.hrdoc-corner-foot { position: absolute; left: 0; bottom: 0; width: 55%; height: 14px; background: var(--hd-maroon); border-top-right-radius: 14px; }
+.hrdoc-head { position: relative; display: flex; align-items: center; gap: 0; margin-right: -56px; }
+.hrdoc-brand { display: flex; flex-direction: column; align-items: center; min-width: 150px; line-height: 1.25; }
+.hrdoc-brand img { max-height: 74px; max-width: 170px; object-fit: contain; }
+.hrdoc-brand b { font-size: 11.5px; letter-spacing: .02em; margin-top: 2px; }
+.hrdoc-brand span { font-size: 11px; }
+.hrdoc-line { flex: 1; height: 6px; margin-left: 28px; margin-top: -26px; background: var(--hd-gold); border-radius: 6px 0 0 6px; }
+.hrdoc-body { position: relative; }
+.hrdoc-title { text-align: center; font-size: 19px; font-weight: 700; margin: 26px 0 18px; letter-spacing: .01em; }
+.hrdoc-title-slip { font-size: 24px; margin: 20px 0 16px; }
+.hrdoc-title-slip span { display: block; font-size: 13px; font-weight: 400; margin-top: 2px; }
+.hrdoc-date { text-align: right; margin: 26px 0 0; }
+.hrdoc-text p { margin: 0 0 11px; }
+.hrdoc-for { margin: 18px 0 0; }
+.hrdoc-sign-imgs { position: relative; display: flex; align-items: center; min-height: 64px; margin: 2px 0; }
+.hrdoc-sig { max-height: 60px; max-width: 180px; object-fit: contain; }
+.hrdoc-stamp { max-height: 78px; max-width: 90px; object-fit: contain; }
+.hrdoc-sig + .hrdoc-stamp { margin-left: -30px; }
+.hrdoc-sign-space { height: 50px; }
+.hrdoc-signer { margin: 0; }
+.hrdoc-foot { position: absolute; left: 56px; bottom: 28px; display: flex; align-items: center; gap: 6px; font-size: 12px; }
+.pslip-info, .pslip-pay { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+.pslip-info th, .pslip-info td, .pslip-pay th, .pslip-pay td { border: 1px solid #cfcfcf; padding: 8px 9px; text-align: left; }
+.pslip-info th { width: 20%; background: #f1f1f1; font-weight: 700; }
+.pslip-info td { width: 30%; }
+.pslip-pay { margin-top: 18px; }
+.pslip-pay .r { text-align: right; white-space: nowrap; }
+.pslip-pay thead th { background: #f1f1f1; font-weight: 700; }
+.pslip-pay thead .pslip-ctc th { background: #e9e9e9; font-size: 12.5px; padding: 10px 9px; }
+.pslip-total td { font-weight: 700; background: #f1f1f1; }
+.pslip-net { display: flex; justify-content: space-between; align-items: center; margin-top: 18px; padding: 12px 12px; border: 1px solid #cfcfcf; background: #f1f1f1; }
+.pslip-net span { font-weight: 700; font-size: 13.5px; }
+.pslip-net b { font-size: 18px; }
+.pslip-words { margin: 8px 0 0; font-size: 11.5px; }
+.pslip-gen { text-align: center; margin: 34px 0 0; font-size: 11.5px; }
+/* HR settings: two cards stacked in one column (they keep their own height) */
+.hr-set-col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.hr-set-col > .card { padding: 20px 22px; }
+/* HR → Salary: the row's Edit / Status / Slip buttons in one even row */
+.hr-sal-acts { display: inline-flex; align-items: center; justify-content: flex-end; gap: 6px; }
+.hr-sal-acts .btn { margin: 0; height: 32px; }
+.hr-sal-acts .btn-icon { width: 32px; padding: 0; justify-content: center; }
+/* "+ Owner" on the dark Owner card: white, and still readable on hover */
+.btn.oc-owner-add, .btn.oc-owner-add:hover:not(:disabled) { color: #fff; }
+.btn.oc-owner-add:hover:not(:disabled) { background: rgba(255, 255, 255, 0.14); }
+@media print {
+  .hrdoc { width: auto; min-height: 0; height: 296mm; margin: 0; box-shadow: none; }
+  .hrdoc, .hrdoc * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .hrdoc { page: hrdoc; }
+}
+/* sortable column headings */
+.table thead th.is-sorted[data-dir='asc']::after { content: '▲'; width: auto; margin-left: 5px; font-size: 9px; vertical-align: 1px; }
+.table thead th.is-sorted[data-dir='desc']::after { content: '▼'; width: auto; margin-left: 5px; font-size: 9px; vertical-align: 1px; }
+.table thead th.sort-th { cursor: pointer; user-select: none; }
+.table thead th.sort-th:hover { color: var(--text); }
+/* the Owner card with nobody in it yet: full colour, "Vacant" readable on it, no dashed edge */
+.oc-card.is-top.is-open { opacity: 1; border-style: solid; }
+.oc-card.is-top .oc-people .muted { color: rgba(255, 255, 255, 0.85); }

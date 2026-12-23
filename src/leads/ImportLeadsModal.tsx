@@ -1,3 +1,4 @@
+import { usePageOff } from '@/tenant/usePageOff'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ClipboardPaste, FileUp } from 'lucide-react'
 import { Button } from '@/components/Button'
@@ -74,11 +75,13 @@ export function ImportLeadsModal({
   const [head, setHead] = useState<string[]>([])
   const [body, setBody] = useState<string[][]>([])
   const [map, setMap] = useState<string[]>([])
-  const [fromFunnel, setFromFunnel] = useState<boolean | null>(null)
+  // no funnels in this workspace: the leads just go into a business
+  const noFunnels = usePageOff()('/funnels')
+  const [fromFunnel, setFromFunnel] = useState<boolean | null>(noFunnels ? false : null)
   const { businesses } = useAuth()
   const [funnelId, setFunnelId] = useState(defaultFunnelId ?? '')
   // only when the list is not from a funnel: put them in a funnel anyway?
-  const [addToFunnel, setAddToFunnel] = useState<boolean | null>(null)
+  const [addToFunnel, setAddToFunnel] = useState<boolean | null>(noFunnels ? false : null)
   const [businessId, setBusinessId] = useState(defaultBusinessId ?? (businesses.length === 1 ? businesses[0].id : ''))
   const [pages, setPages] = useState<LandingPage[]>([])
   const [pageId, setPageId] = useState('')
@@ -338,18 +341,22 @@ export function ImportLeadsModal({
           </div>
 
           <div className="check-box">
-            <span className="field-label" style={{ margin: 0 }}>
-              Are these leads from a funnel?
-            </span>
-            <div className="seg seg-sm">
-              <button type="button" className={cn(fromFunnel === true && 'is-active')} onClick={() => setFromFunnel(true)}>
-                Yes
-              </button>
-              <button type="button" className={cn(fromFunnel === false && 'is-active')} onClick={() => setFromFunnel(false)}>
-                No
-              </button>
-            </div>
-            {fromFunnel === false && (
+            {!noFunnels && (
+              <>
+                <span className="field-label" style={{ margin: 0 }}>
+                  Are these leads from a funnel?
+                </span>
+                <div className="seg seg-sm">
+                  <button type="button" className={cn(fromFunnel === true && 'is-active')} onClick={() => setFromFunnel(true)}>
+                    Yes
+                  </button>
+                  <button type="button" className={cn(fromFunnel === false && 'is-active')} onClick={() => setFromFunnel(false)}>
+                    No
+                  </button>
+                </div>
+              </>
+            )}
+            {!noFunnels && fromFunnel === false && (
               <>
                 <span className="field-label" style={{ margin: '4px 0 0' }}>
                   Do you want to add them to a funnel?
@@ -416,9 +423,11 @@ export function ImportLeadsModal({
                     ))}
                   </Select>
                 </div>
-                <div className="span-2">
-                  <Hint>They are saved without a funnel (no stage). Find them under Leads → “No funnel” and move them into a funnel any time.</Hint>
-                </div>
+                {!noFunnels && (
+                  <div className="span-2">
+                    <Hint>They are saved without a funnel (no stage). Find them under Leads → “No funnel” and move them into a funnel any time.</Hint>
+                  </div>
+                )}
               </div>
             )}
           </div>

@@ -1,11 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { ImageUp, Trash2 } from 'lucide-react'
 import { BT, typeCode } from '@/auth/auth-context'
-import { useAuth } from '@/auth/useAuth'
 import { Button } from '@/components/Button'
 import { Drawer } from '@/components/Drawer'
 import { AddressFields } from '@/components/AddressFields'
-import { FormSection, Hint, Label, Select, TextInput } from '@/components/Field'
+import { FormSection, Hint, Label, TextInput } from '@/components/Field'
 import { useTenant } from '@/tenant/useTenant'
 import { saveBusiness } from './api'
 import { CompanyPick } from './CompanyPick'
@@ -41,9 +40,6 @@ export function BusinessDrawer({
   onSaved: () => void
 }) {
   const tenant = useTenant()
-  const { businessTypes } = useAuth()
-  // the active types, plus the one already set (even if it's switched off since)
-  const typeOptions = (current: string | null | undefined) => businessTypes.filter((t) => t.is_active || t.code === current)
   const [input, setInput] = useState<BusinessInput>(() =>
     business
       ? {
@@ -158,20 +154,6 @@ export function BusinessDrawer({
           </div>
         </FormSection>
 
-        <FormSection title="Business type" description="What this business does; the app works according to it.">
-            <div>
-              <Label htmlFor="bz-type" required>
-                Type
-              </Label>
-              <Select id="bz-type" value={input.type ?? ''} onChange={(e) => setInput((d) => ({ ...d, type: e.target.value }))}>
-                {typeOptions(input.type).map((t) => (
-                  <option key={t.code} value={t.code}>
-                    {t.name}
-                  </option>
-                ))}
-              </Select>
-            </div>
-        </FormSection>
 
         <FormSection title="Invoices" description="The company invoices are issued from (Masters → Company Master); invoice numbers come from the company.">
           {companies.length ? (

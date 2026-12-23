@@ -1,3 +1,4 @@
+import { usePageOff } from '@/tenant/usePageOff'
 import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { AlarmClock, CalendarCheck, CalendarX, Sparkles } from 'lucide-react'
@@ -24,6 +25,7 @@ function greeting() {
 
 /** The day's work: overdue and today's follow-ups, the week ahead, leads with no next step, pipeline. */
 export function MyDayPage() {
+  const off = usePageOff()
   const { profile, user, membership, can } = useAuth()
   const data = useFollowUpData()
   const navigate = useNavigate()
@@ -224,25 +226,27 @@ export function MyDayPage() {
           </div>
 
 
-          <div className="card card-pad stack" style={{ gap: 12 }}>
-            <b>Pipeline</b>
-            {data.funnels.length === 0 && <span className="muted small">No funnels yet.</span>}
-            {data.funnels.map((f) => (
-              <div key={f.id} className="stack" style={{ gap: 8 }}>
-                <button type="button" className="link-btn" style={{ justifyContent: 'flex-start' }} onClick={() => openFunnel(f.id)}>
-                  {f.name} →
-                </button>
-                <div className="pipe-tiles">
-                  {f.funnel_stages.map((s) => (
-                    <div key={s.id} className="pipe-tile" style={{ ['--c' as string]: s.color }}>
-                      <small>{s.name}</small>
-                      <b>{myLeads.filter((l) => l.stage_id === s.id).length}</b>
-                    </div>
-                  ))}
+          {!off('/funnels') && (
+            <div className="card card-pad stack" style={{ gap: 12 }}>
+              <b>Pipeline</b>
+              {data.funnels.length === 0 && <span className="muted small">No funnels yet.</span>}
+              {data.funnels.map((f) => (
+                <div key={f.id} className="stack" style={{ gap: 8 }}>
+                  <button type="button" className="link-btn" style={{ justifyContent: 'flex-start' }} onClick={() => openFunnel(f.id)}>
+                    {f.name} →
+                  </button>
+                  <div className="pipe-tiles">
+                    {f.funnel_stages.map((s) => (
+                      <div key={s.id} className="pipe-tile" style={{ ['--c' as string]: s.color }}>
+                        <small>{s.name}</small>
+                        <b>{myLeads.filter((l) => l.stage_id === s.id).length}</b>
+                      </div>
+                    ))}
+                  </div>
                 </div>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
         </div>
       </div>
 

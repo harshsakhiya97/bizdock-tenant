@@ -1,3 +1,4 @@
+import { withSrNo } from '../lib/csv'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Download, KeyRound, Pencil, Plus, Power, ShieldCheck } from 'lucide-react'
 import { PersonAccessDrawer } from '@/access/PersonAccessDrawer'
@@ -215,7 +216,7 @@ export function TeamPanel() {
         m.joined_on ?? '',
       ]),
     ]
-    const csv = rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n')
+    const csv = withSrNo(rows).map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n')
     const a = document.createElement('a')
     a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }))
     a.download = `${tenant.app_name} team.csv`

@@ -196,6 +196,28 @@ export const MODULE_SECTIONS: { title: string; modules: ModuleDef[] }[] = [
     ],
   },
   {
+    title: 'HR & Payroll',
+    modules: [
+      {
+        key: 'hr_holidays',
+        label: 'Holidays',
+        open: { kind: 'action', module: 'hr', action: 'holidays_view', hint: 'The company’s holidays' },
+        actions: [{ module: 'hr', action: 'holidays', label: 'Manage holidays', hint: 'Add, edit and delete holidays' }],
+      },
+      {
+        key: 'hr_leaves',
+        label: 'Leave requests',
+        open: { kind: 'action', module: 'hr', action: 'leaves_view', hint: 'Their own leave requests' },
+        actions: [{ module: 'hr', action: 'leaves', label: 'Approve / reject leave', hint: 'Everyone’s leave requests' }],
+      },
+      { key: 'hr_summary', label: 'Monthly summary', open: { kind: 'action', module: 'hr', action: 'summary', hint: 'Each staff member’s working days, present, absent, late marks, leave' }, actions: [] },
+      { key: 'hr_att_report', label: 'Attendance report', open: { kind: 'action', module: 'hr', action: 'attendance_report', hint: 'Everyone’s discipline (late, breaks, score) and who is in today' }, actions: [] },
+      { key: 'hr_salary', label: 'Salary', open: { kind: 'action', module: 'hr', action: 'salary', hint: 'Work out, save, adjust, mark paid and print salary slips' }, actions: [] },
+      { key: 'hr_staff', label: 'Staff details', open: { kind: 'action', module: 'hr', action: 'staff', hint: 'Employee ID, basic salary, UAN / PF and bank details (view and edit)' }, actions: [] },
+      { key: 'hr_settings', label: 'HR settings', open: { kind: 'action', module: 'hr', action: 'settings', hint: 'Office timings, late marks, extra days, leaves, salary and the pay slip' }, actions: [] },
+    ],
+  },
+  {
     title: 'Settings',
     modules: [
       {
@@ -226,6 +248,7 @@ export const MODULE_SECTIONS: { title: string; modules: ModuleDef[] }[] = [
         actions: [
           { module: 'team', action: 'add', label: 'Add team members' },
           { module: 'team', action: 'edit', label: 'Edit team members', hint: 'Role, businesses, reset password, deactivate' },
+          { module: 'team', action: 'delete', label: 'Delete team members', hint: 'Login off and out of their teams; their tasks and history stay' },
           { module: 'access', action: 'edit', label: 'Change roles & access', hint: 'Also opens Access Control on its own' },
         ],
       },

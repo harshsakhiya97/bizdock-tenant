@@ -10,7 +10,7 @@ import type { BusinessListRow, BusinessRow } from './types'
 
 export function BusinessesPage() {
   const tenant = useTenant()
-  const { can, refreshProfile, typeName } = useAuth()
+  const { can, refreshProfile } = useAuth()
   const [rows, setRows] = useState<BusinessListRow[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [query, setQuery] = useState('')
@@ -90,11 +90,6 @@ export function BusinessesPage() {
           {b.email && <div className="muted small">{b.email}</div>}
         </>
       ),
-    },
-    {
-      key: 'type',
-      label: 'Type',
-      render: (b) => (b.type ? typeName(b.type) : '—'),
     },
     {
       key: 'actions',

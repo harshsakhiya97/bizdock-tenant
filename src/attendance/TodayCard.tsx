@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Coffee, LogIn, LogOut, Utensils } from 'lucide-react'
 import { ConfirmModal } from '@/components/ui'
 import { useTenant } from '@/tenant/useTenant'
-import { breakAction, checkIn, checkOut, clock, hm, mins, workedMinutes, type AttRow, type AttSettings } from './api'
+import { breakAction, checkIn, checkOut, clock, hm, mins, shiftPlan, workedMinutes, type AttRow, type AttSettings } from './api'
 
 /** Check in / breaks / check out for the person using the app, today. */
 export function TodayCard({
@@ -33,6 +33,7 @@ export function TodayCard({
 
   const now = new Date().toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })
   const openBreak = row?.attendance_breaks.find((b) => !b.ended_at)
+  const plan = shiftPlan(row, settings)
   async function run(fn: () => Promise<void>, msg: string) {
     setBusy(true)
     try {
@@ -54,7 +55,15 @@ export function TodayCard({
         </b>
       )}
       <p className="muted small">
-        Check-in window: <b>{settings.checkin_start} – {settings.checkin_end}</b>. Check-ins after it are marked <span className="text-danger">late</span>.
+        Check-in window: <b>{settings.checkin_start} – {settings.checkin_end}</b>. Check-ins after it are marked <span className="text-danger">late</span>
+        {settings.shift_hours ? (
+          <>
+            {' '}
+            and their shift gets <b>+{settings.late_extra_min} min</b>. Your shift is <b>{hm(Math.round(settings.shift_hours * 60))}</b> from your check-in, breaks included.
+          </>
+        ) : (
+          '.'
+        )}
         {dayNote ? ` ${dayNote}` : ''}
       </p>
 
@@ -80,6 +89,29 @@ export function TodayCard({
             <span>
               Worked <b>{hm(workedMinutes(row))}</b>
             </span>
+            {plan && (
+              <>
+                <span>
+                  Shift <b>{hm(plan.need)}</b>
+                  {plan.extra > 0 && <span className="muted small"> (+{plan.extra} min late)</span>}
+                </span>
+                <span>
+                  Done <b>{hm(plan.done)}</b>
+                </span>
+                {!row.check_out && (
+                  <span className={plan.left ? undefined : 'text-success'}>
+                    {plan.left ? (
+                      <>
+                        Left <b>{hm(plan.left)}</b> · leave at <b>{clock(plan.leaveAt)}</b>
+                      </>
+                    ) : (
+                      <b>Shift complete</b>
+                    )}
+                  </span>
+                )}
+                {row.check_out && plan.short > 0 && <span className="text-danger">Short by {hm(plan.short)}</span>}
+              </>
+            )}
             {openBreak && (
               <span className="text-warning">
                 On {openBreak.kind} break · {mins(openBreak.started_at, null)} min
@@ -129,6 +161,14 @@ export function TodayCard({
             ) : (
               <>
                 You've worked <b>{row ? hm(workedMinutes(row)) : '—'}</b> today{openBreak ? ` and your ${openBreak.kind} break will end` : ''}.
+                {plan && plan.left > 0 && (
+                  <>
+                    {' '}
+                    <span className="text-danger">
+                      Your shift isn’t complete: <b>{hm(plan.left)}</b> left (until <b>{clock(plan.leaveAt)}</b>).
+                    </span>
+                  </>
+                )}
               </>
             )}
           </>

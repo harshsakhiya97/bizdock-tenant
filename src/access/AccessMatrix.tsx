@@ -1,6 +1,36 @@
 import { Fragment, type ReactNode } from 'react'
 import { FULL_ACCESS, MODE_ROW, MODULE_SECTIONS, SCOPES, getAction, getScope, setAction, setScope, type ActionRow, type ModuleDef, type Permissions, type Scope } from './catalog'
 import { Select } from '@/components/Field'
+import { usePageOff } from '@/tenant/usePageOff'
+
+/** the menu page of a module, when a workspace can turn it off (hidden_pages): its rows go with it */
+const PAGE: Record<string, string> = {
+  ceo_report: '/reports/ceo',
+  team_report: '/reports/team',
+  funnel_report: '/reports/funnel',
+  bookings: '/bookings',
+  booking_list: '/booking-list',
+  payments: '/payments/logs',
+  funnels: '/funnels',
+  workflows: '/workflows',
+  whatsapp: '/whatsapp',
+  ai_calling: '/ai-calling',
+  call_logs: '/callyzer',
+  drive: '/drive',
+  attendance: '/attendance',
+  widgets: '/widgets',
+}
+/** with Studio Schedule off, its permissions (which invoices and payments also use) are set on the Invoices row */
+const INVOICES_ALONE: ModuleDef = {
+  key: 'invoices',
+  label: 'Invoices',
+  open: { kind: 'action', module: 'bookings', action: 'view', hint: 'Invoices and payments of the businesses they work in' },
+  actions: [
+    { module: 'bookings', action: 'add', label: 'Add invoices and deals' },
+    { module: 'bookings', action: 'edit', label: 'Edit invoices and deals', hint: 'Change, cancel, mark payment parts paid' },
+    { module: 'bookings', action: 'delete', label: 'Delete deals', hint: 'Delete a deal (and its own invoice)' },
+  ],
+}
 
 export type MatrixColumn = {
   id: string
@@ -20,6 +50,13 @@ export function AccessMatrix({
   onChange: (id: string, perms: Permissions) => void
 }) {
   const span = columns.length + 1
+  const off = usePageOff()
+  const sections = MODULE_SECTIONS.map((sec) => ({
+    ...sec,
+    modules: sec.modules
+      .filter((m) => !PAGE[m.key] || !off(PAGE[m.key]))
+      .map((m) => (!off('/bookings') ? m : m.key === 'invoices' ? INVOICES_ALONE : m.key === 'invoice_payments' ? { ...m, open: { kind: 'with' as const, note: 'With Invoices' } } : m)),
+  })).filter((sec) => sec.modules.length > 0)
   return (
     <div className="table-wrap">
       <table className="table access-matrix">
@@ -34,7 +71,7 @@ export function AccessMatrix({
           </tr>
         </thead>
         <tbody>
-          {MODULE_SECTIONS.map((sec) => (
+          {sections.map((sec) => (
             <Fragment key={sec.title}>
               <tr className="am-section">
                 <td colSpan={span}>{sec.title}</td>
@@ -101,7 +138,7 @@ function ModuleRows({ mod, columns, onChange }: { mod: ModuleDef } & RowProps) {
       <tr className="am-module">
         <td>
           <b>{mod.label}</b>
-          <small>{o.kind === 'scope' ? `${o.hint} · None hides it` : o.kind === 'action' ? (o.hint ?? 'Can open this page') : o.note === 'Everyone' ? 'Everyone can open it' : 'Opens for people who can see Leads'}</small>
+          <small>{o.kind === 'scope' ? `${o.hint} · None hides it` : o.kind === 'action' ? (o.hint ?? 'Can open this page') : o.note === 'Everyone' ? 'Everyone can open it' : `Opens ${o.note.charAt(0).toLowerCase()}${o.note.slice(1)}`}</small>
         </td>
         {columns.map((c) =>
           o.kind === 'scope' ? (

@@ -39,3 +39,6 @@ export function downloadCsv(filename: string, rows: (string | number | null | un
 /** a date and time for a CSV cell: 15 Dec 2026, 8:46 pm */
 export const csvTime = (iso: string | null | undefined) =>
   iso ? new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : ''
+
+/** a "Sr. No." column in front: the heading row gets the label, every row after it 1, 2, 3… */
+export const withSrNo = <T>(rows: T[][]): (T | string | number)[][] => rows.map((r, i) => [i === 0 ? 'Sr. No.' : i, ...r])

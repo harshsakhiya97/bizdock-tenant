@@ -15,9 +15,13 @@ export type Membership = {
   id: string
   all_businesses: boolean
   is_support: boolean
+  /** may add a purchase on a lead (a switch per person, Dr. Amiett Kumar) */
+  can_add_purchases?: boolean
   /** custom access for this person; null = follows the role */
   permissions: Permissions | null
-  role: { name: string; permissions: Permissions; is_system: boolean; level: number }
+  /** leads a team (team chart "Lead", the member's lead switch, or a lead role) */
+  is_lead?: boolean
+  role: { name: string; permissions: Permissions; is_system: boolean; level: number; is_admin?: boolean | null; /** access per business { business_id: permissions } (the app uses the picked business's) */ biz_permissions?: Record<string, Permissions> | null }
 }
 
 /** a business type's code (Masters → Business types): set once, never changed; the app's rules go by it */
@@ -58,6 +62,10 @@ export type AuthState = {
   can: (module: string, action: PermissionAction) => boolean
   /** whose records this user sees in an area (leads, customers, ...): all / team / own / none */
   scope: (area: string) => 'all' | 'team' | 'own' | 'none'
+  /** a menu page without its own module: on unless its team's access turned it off (pages: { '/tasks': false }) */
+  pageOn: (to: string) => boolean
+  /** the business picked in the top bar (set by the business switcher): access follows that business's set */
+  setActiveBusiness: (id: string | null) => void
   /** this user's role level in the tenant (0 Tech Support, 1 Owner, ...). They manage levels above it. */
   level: number
   signOut: () => Promise<void>

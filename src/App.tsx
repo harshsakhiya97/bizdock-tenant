@@ -6,7 +6,6 @@ import { RequireAuth } from '@/auth/RequireAuth'
 import { RequirePermission } from '@/auth/RequirePermission'
 import { AppLayout } from '@/layout/AppLayout'
 import { LoginPage } from '@/pages/Login'
-import { OwnerOnly } from '@/hr/OwnerOnly'
 
 /** each page is its own file, loaded when it's first opened (the main file stays small: faster first load and deploys) */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -79,6 +78,18 @@ const HolidaysPage = page(() => import('@/hr/HolidaysPage'), 'HolidaysPage')
 const LeavesPage = page(() => import('@/hr/LeavesPage'), 'LeavesPage')
 const SummaryPage = page(() => import('@/hr/SummaryPage'), 'SummaryPage')
 const SalaryPage = page(() => import('@/hr/SalaryPage'), 'SalaryPage')
+const TeamDashboardPage = page(() => import('@/kra/TeamDashboardPage'), 'TeamDashboardPage')
+const TasksPage = page(() => import('@/kra/TasksPage'), 'TasksPage')
+const RequestsPage = page(() => import('@/kra/RequestsPage'), 'RequestsPage')
+const ScorecardsPage = page(() => import('@/kra/ScorecardsPage'), 'ScorecardsPage')
+const KraSetupPage = page(() => import('@/kra/KraSetupPage'), 'KraSetupPage')
+const TeamsPage = page(() => import('@/kra/TeamsPage'), 'TeamsPage')
+const TeamsRolesPage = page(() => import('@/kra/TeamsRolesPage'), 'TeamsRolesPage')
+const TeamMembersPage = page(() => import('@/kra/TeamMembersPage'), 'TeamMembersPage')
+const PerformancePage = page(() => import('@/kra/PerformancePage'), 'PerformancePage')
+const AttendanceReportPage = page(() => import('@/hr/AttendanceReportPage'), 'AttendanceReportPage')
+const SalarySlipPage = page(() => import('@/hr/SalarySlipPage'), 'SalarySlipPage')
+const LetterPage = page(() => import('@/hr/LetterPage'), 'LetterPage')
 const ZoomWatchPage = page(() => import('@/pages/ZoomWatch'), 'ZoomWatchPage')
 const ZoomJoinPage = page(() => import('@/pages/ZoomJoin'), 'ZoomJoinPage')
 
@@ -104,6 +115,8 @@ export default function App() {
             <Route path="/join/:id" element={<ZoomJoinPage />} />
             <Route path="/:code" element={<ShortLinkPage />} />
             <Route element={<RequireAuth />}>
+              <Route path="/hr/salary/:id/slip" element={<RequirePermission module="hr" action="salary"><SalarySlipPage /></RequirePermission>} />
+              <Route path="/hr/letter/:memberId/:kind" element={<RequirePermission module="hr" action="staff"><LetterPage /></RequirePermission>} />
               <Route
                 path="/invoices/:id/print"
                 element={
@@ -160,12 +173,22 @@ export default function App() {
                 <Route path="/meetings" element={<RequirePermission module="calendar"><MeetingsPage /></RequirePermission>} />
                 <Route path="/drive" element={<RequirePermission module="drive" orModule="settings" orAction="edit"><DrivePage /></RequirePermission>} />
                 <Route path="/attendance" element={<RequirePermission area="attendance"><AttendancePage /></RequirePermission>} />
-                <Route path="/hr/holidays" element={<OwnerOnly><HolidaysPage /></OwnerOnly>} />
-                <Route path="/hr/leaves" element={<OwnerOnly><LeavesPage /></OwnerOnly>} />
-                <Route path="/hr/summary" element={<OwnerOnly><RequirePermission module="hr" action="summary"><SummaryPage /></RequirePermission></OwnerOnly>} />
-                <Route path="/hr/salary" element={<OwnerOnly><RequirePermission module="hr" action="salary"><SalaryPage /></RequirePermission></OwnerOnly>} />
-                <Route path="/hr/staff" element={<OwnerOnly><RequirePermission module="hr" action="staff"><HrStaffPage /></RequirePermission></OwnerOnly>} />
-                <Route path="/hr/settings" element={<OwnerOnly><RequirePermission module="hr" action="settings" orModule="attendance" orAction="edit"><HrSettingsPage /></RequirePermission></OwnerOnly>} />
+                <Route path="/hr/holidays" element={<RequirePermission module="hr" action="holidays_view"><HolidaysPage /></RequirePermission>} />
+                <Route path="/hr/leaves" element={<RequirePermission module="hr" action="leaves_view"><LeavesPage /></RequirePermission>} />
+                <Route path="/hr/summary" element={<RequirePermission module="hr" action="summary"><SummaryPage /></RequirePermission>} />
+                <Route path="/hr/attendance-report" element={<RequirePermission module="hr" action="attendance_report"><AttendanceReportPage /></RequirePermission>} />
+                <Route path="/hr/salary" element={<RequirePermission module="hr" action="salary"><SalaryPage /></RequirePermission>} />
+                <Route path="/hr/staff" element={<RequirePermission module="hr" action="staff"><HrStaffPage /></RequirePermission>} />
+                <Route path="/hr/settings" element={<RequirePermission module="hr" action="settings"><HrSettingsPage /></RequirePermission>} />
+                <Route path="/team-dashboard" element={<TeamDashboardPage />} />
+                <Route path="/tasks" element={<TasksPage />} />
+                <Route path="/requests" element={<RequestsPage />} />
+                <Route path="/scorecards" element={<ScorecardsPage />} />
+                <Route path="/kra-setup" element={<KraSetupPage />} />
+                <Route path="/teams" element={<TeamsPage />} />
+                <Route path="/teams-roles" element={<TeamsRolesPage />} />
+                <Route path="/team-members" element={<TeamMembersPage />} />
+                <Route path="/performance" element={<PerformancePage />} />
                 <Route
                   path="/funnels"
                   element={
@@ -311,7 +334,7 @@ export default function App() {
                 <Route path="/integrations/whatsapp/logs" element={<Navigate to="/whatsapp/logs" replace />} />
                 <Route path="/integrations/whatsapp/templates" element={<Navigate to="/whatsapp/templates" replace />} />
                 <Route path="/integrations/whatsapp/templates/new" element={<Navigate to="/whatsapp/templates/new" replace />} />
-                <Route path="/team" element={<Navigate to="/access-control" replace />} />
+                <Route path="/team" element={<Navigate to="/team-members" replace />} />
                 <Route
                   path="/access-control"
                   element={

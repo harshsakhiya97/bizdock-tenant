@@ -8,6 +8,8 @@
 @import "./styles/app.css" layer(components);
 /* the "Soft Indigo" look on top */
 @import "./styles/soft.css" layer(components);
+@import "./styles/kra.css" layer(components);
+@import "./styles/team-hr.css" layer(components);
 /* ONO's look, only on <html data-theme="ono"> */
 @import "./styles/ono.css" layer(components);
 

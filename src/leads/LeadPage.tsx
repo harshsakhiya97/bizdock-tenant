@@ -19,6 +19,7 @@ import { ConfirmModal, Empty } from '@/components/ui'
 import { cn } from '@/lib/cn'
 import { ago } from '@/team/time'
 import { useTenant } from '@/tenant/useTenant'
+import { usePageOff } from '@/tenant/usePageOff'
 import { ActivityLog } from './ActivityLog'
 import { CategorySelect } from './CategorySelect'
 import { LeadDescription } from './LeadDescription'
@@ -57,6 +58,7 @@ export const fmtDay = (d: string | null) =>
 export function LeadPage() {
   const { id = '' } = useParams()
   const tenant = useTenant()
+  const off = usePageOff()
   const navigate = useNavigate()
   const { can, businesses, membership } = useAuth()
   const refs = useBookingRefs()
@@ -471,7 +473,7 @@ export function LeadPage() {
             onWhatsApp={() => setWa(true)}
             onChanged={done}
             refreshKey={refresh}
-            ai={can('ai_calling', 'view') || aiCount ? { count: aiCount, onCall: can('ai_calling', 'view') ? () => setAiCall(true) : undefined, node: <LeadAiCalls leadId={lead.id} members={members} refreshKey={refresh} onCount={setAiCount} /> } : undefined}
+            ai={!off('/ai-calling') && (can('ai_calling', 'view') || aiCount) ? { count: aiCount, onCall: can('ai_calling', 'view') ? () => setAiCall(true) : undefined, node: <LeadAiCalls leadId={lead.id} members={members} refreshKey={refresh} onCount={setAiCount} /> } : undefined}
             openAi={openAi}
           />
         )}

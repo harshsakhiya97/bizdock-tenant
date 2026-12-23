@@ -13,6 +13,29 @@ export type Release = {
 // Newest first. The first entry is shown as "Current".
 export const releases: Release[] = [
   {
+    version: '1.06',
+    date: '2026-12-23',
+    title: 'OnO Creators: first release',
+    summary: 'The OnO Creators workspace: Leads → Follow-ups → Customers, with the full Team and HR section.',
+    new: [
+      'The OnO look: black side menu, lime to emerald green, their logo.',
+      'Two businesses: Influencer Marketing and Social Media Management.',
+      'Team: Performance (My performance, Team Dashboard, Scorecards), Team Members, Tasks and Requests.',
+      'HR & Payroll: Holidays, Leave requests, Monthly summary, Attendance report, Salary, Staff details and HR settings, with Attendance.',
+      'Team Members: the Owner card always shows, and Owner can be picked when adding a person.',
+      'Support can log in as another user of the workspace (Switch user in the header).',
+    ],
+    improved: [
+      'Access is set inside Team Members (a team’s settings → Access), listed like the side menu.',
+      'Selected tabs in the theme’s green; two-column forms keep equal columns.',
+      'Add member warns when no default password is set.',
+    ],
+    removed: [
+      'WhatsApp, AI Calling, Callyzer, Funnels, Workflows, Funnel Report and CEO Report: the menus and their buttons, tabs and columns inside other pages.',
+      'Business types (Masters, the business form and the Businesses list).',
+    ],
+  },
+  {
     version: '1.05',
     date: '2026-12-23',
     title: 'Leads: Webinars board removed',

@@ -1,3 +1,4 @@
+import { usePageOff } from '@/tenant/usePageOff'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { DateRangePicker, presetRange, rangeLabel, type Range } from '@/components/DateRange'
@@ -99,6 +100,7 @@ const COLS: Record<'done' | 'pending' | 'leads', StatCol<Item>[]> = {
 /** Reports → Team Report: the follow-up work of a date range (this month by default), a card per team member; click any number for its records */
 export function TeamReportPage() {
   const tenant = useTenant()
+  const off = usePageOff()
   const navigate = useNavigate()
   // kept for this tab: back from a lead, the same dates, funnel and view
   const [range, setRange] = useKept<Range>(`team-report.${tenant.id}.range`, () => presetRange('thisMonth'), freshRange)
@@ -186,23 +188,27 @@ export function TeamReportPage() {
           {busy && <span className="muted"> · Loading…</span>}
         </div>
         <div className="tr-date">
-          <div className="seg seg-sm" role="group" aria-label="View">
-            <button type="button" className={!byFunnel ? 'is-active' : undefined} onClick={() => setByFunnel(false)}>
-              Members
-            </button>
-            <button type="button" className={byFunnel ? 'is-active' : undefined} onClick={() => setByFunnel(true)}>
-              Funnels
-            </button>
-          </div>
-          <SearchSelect
-            value={funnel ?? ''}
-            onChange={(v) => setFunnel(v || null)}
-            options={funnelOpts}
-            className="input-sm filter-select"
-            style={{ minWidth: 180 }}
-            ariaLabel="Funnel"
-            searchPlaceholder="Search funnels…"
-          />
+          {!off('/funnels') && (
+            <>
+              <div className="seg seg-sm" role="group" aria-label="View">
+                <button type="button" className={!byFunnel ? 'is-active' : undefined} onClick={() => setByFunnel(false)}>
+                  Members
+                </button>
+                <button type="button" className={byFunnel ? 'is-active' : undefined} onClick={() => setByFunnel(true)}>
+                  Funnels
+                </button>
+              </div>
+              <SearchSelect
+                value={funnel ?? ''}
+                onChange={(v) => setFunnel(v || null)}
+                options={funnelOpts}
+                className="input-sm filter-select"
+                style={{ minWidth: 180 }}
+                ariaLabel="Funnel"
+                searchPlaceholder="Search funnels…"
+              />
+            </>
+          )}
           <DateRangePicker value={range} onChange={setRange} />
         </div>
       </div>

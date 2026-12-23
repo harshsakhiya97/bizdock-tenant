@@ -15,6 +15,7 @@ import { cn } from '@/lib/cn'
 import { createStudioVisit, STUDIO_VISIT_MINUTES } from '@/meetings/api'
 import { isStudioVisitFunnel } from '@/funnels/podSteps'
 import { useTenant } from '@/tenant/useTenant'
+import { usePageOff } from '@/tenant/usePageOff'
 import { Conversation } from '@/integrations/WaLogsPage'
 import { listLeadMessages } from './api'
 import type { LeadMessage } from './types'
@@ -79,6 +80,7 @@ export function FollowUpsTab({
   openAi?: number
 }) {
   const tenant = useTenant()
+  const off = usePageOff()
   const { membership, can } = useAuth()
   const me = membership?.id
   const [tab, setTab] = useState<'calls' | 'callyzer' | 'whatsapp' | 'ai'>(() => (openAi && ai ? 'ai' : 'calls'))
@@ -224,12 +226,16 @@ export function FollowUpsTab({
           <button type="button" className={cn(tab === 'calls' && 'is-active')} onClick={() => setTab('calls')}>
             <PhoneCall size={14} /> Calls <span className="muted small">{done.length + pending.length}</span>
           </button>
-          <button type="button" className={cn(tab === 'callyzer' && 'is-active')} onClick={() => setTab('callyzer')}>
-            <PhoneIncoming size={14} /> Callyzer <span className="muted small">{phoneCalls?.length ?? 0}</span>
-          </button>
-          <button type="button" className={cn(tab === 'whatsapp' && 'is-active')} onClick={() => setTab('whatsapp')}>
-            <MessageCircle size={14} /> WhatsApp <span className="muted small">{ownMsgs.length + wati.length}</span>
-          </button>
+          {!off('/callyzer') && (
+            <button type="button" className={cn(tab === 'callyzer' && 'is-active')} onClick={() => setTab('callyzer')}>
+              <PhoneIncoming size={14} /> Callyzer <span className="muted small">{phoneCalls?.length ?? 0}</span>
+            </button>
+          )}
+          {!off('/whatsapp') && (
+            <button type="button" className={cn(tab === 'whatsapp' && 'is-active')} onClick={() => setTab('whatsapp')}>
+              <MessageCircle size={14} /> WhatsApp <span className="muted small">{ownMsgs.length + wati.length}</span>
+            </button>
+          )}
           {ai && (
             <button type="button" className={cn(tab === 'ai' && 'is-active')} onClick={() => setTab('ai')}>
               <Bot size={14} /> AI Calls <span className="muted small">{ai.count ?? 0}</span>
