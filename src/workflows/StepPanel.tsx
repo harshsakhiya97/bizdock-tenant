@@ -106,6 +106,13 @@ export function StepPanel({
             minutes. This step waits until it’s in, then carries on. If Zoom has nothing 2 hours after the end, it carries on without it.
           </Hint>
         )}
+        {kind === 'wait_recording' && (
+          <Hint>
+            After the webinar date ends, Zoom finishes its cloud recording (usually 30–60 minutes). This step waits until it’s in, then gives{' '}
+            {'{{webinar_recording_link}}'}: a link anyone can open to watch it (it plays from Admin Drive, or from Zoom while it’s being copied). If
+            there’s no recording 6 hours after the end, it carries on with the link empty.
+          </Hint>
+        )}
         {kind === 'webinar_analytics' && (
           <Hint>
             The lead’s minutes in the webinar (and % of it), their questions, chat messages and poll answers, and their category: Super Hot, Hot, Warm or

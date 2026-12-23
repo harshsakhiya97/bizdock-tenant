@@ -13,6 +13,25 @@ export type Release = {
 // Newest first. The first entry is shown as "Current".
 export const releases: Release[] = [
   {
+    version: '0.68',
+    date: '2026-12-23',
+    title: 'Webinars: step by step, Workflow config, WhatsApp group / channel',
+    new: [
+      'New webinar, step by step: ① Details → ② Workflow config → ③ WhatsApp, with Next / Back; a step opens once the ones before it are complete, and a complete step gets a tick.',
+      'Webinar → Workflow config: the funnel (new or existing) and its lead owner (one person / round robin), the registration webhook (its URL shown before saving), and which workflows are made: Registration, Before webinar reminders, After webinar by category (configure them in Workflows). Leads registered for a webinar are tagged with its name.',
+      'Webinar → WhatsApp: a “WhatsApp group / channel” checkbox; WA Group (a link per date, or one link when the same people are on every date) or WA Channel (always one link), opened with the short link.',
+      'Workflows: Get recording link step and {{webinar_recording_link}} (the recording to watch, once it’s in).',
+    ],
+    improved: [
+      '“Who joins each date?”: Everyday new registrations (was “Only new registrations”).',
+      'Participants: “Only who registers” (was “No participants”), with its own “Add them as leads”.',
+      'Schedule: switching between Lead, Team and Webinar keeps what was filled in, until the panel is closed or saved.',
+    ],
+    fixed: [
+      'The Zoom account note no longer lists the dates of deleted webinars.',
+    ],
+  },
+  {
     version: '0.67',
     date: '2026-12-22',
     title: 'Webinars: who joins each date, Need registration?, registration on save',

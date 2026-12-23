@@ -47,6 +47,8 @@ export function ParticipantsSection({
   onAudience,
   onCourses,
   onCsv,
+  regAddLeads = true,
+  onRegAddLeads,
 }: {
   tenantId: string
   webinarId: string | null
@@ -57,6 +59,9 @@ export function ParticipantsSection({
   onAudience: (v: Audience) => void
   onCourses: (v: string[]) => void
   onCsv: (v: CsvPick | null) => void
+  /** Only who registers: people who register on the Zoom form are added as leads (unticked: only registered on Zoom) */
+  regAddLeads?: boolean
+  onRegAddLeads?: (v: boolean) => void
 }) {
   const [options, setOptions] = useState<{ id: string; name: string }[]>([])
   useEffect(() => {
@@ -104,11 +109,11 @@ export function ParticipantsSection({
   }
 
   return (
-    <FormSection title="Participants" description="Who is registered on each date by BizDock, each with their own Zoom link.">
+    <FormSection title="Participants" description="People registered on each date automatically, each with their own Zoom link.">
       <div className="seg" role="radiogroup" aria-label="Participants">
         {(
           [
-            ['anyone', 'No participants'],
+            ['anyone', 'Only who registers'],
             ['courses', 'Select courses'],
             ['csv', 'Upload CSV'],
           ] as const
@@ -118,7 +123,22 @@ export function ParticipantsSection({
           </button>
         ))}
       </div>
-      {audience === 'anyone' && <Hint>No one is registered by BizDock: anyone who registers through its form or a workflow joins.</Hint>}
+      {audience === 'anyone' && (
+        <>
+          <Hint>No list added in advance: everyone who registers through its form or a workflow joins.</Hint>
+          {onRegAddLeads && (
+            <div className="check-box">
+              <Checkbox
+                id="wb-reg-leads"
+                checked={regAddLeads}
+                onChange={(v) => canEdit && onRegAddLeads(v)}
+                label="Add them as leads"
+                description="People who register on the webinar’s Zoom form and aren’t among your leads and students (by email or phone) are added as leads, so they get the webinar's WhatsApp reminders. Unticked: they are only registered on Zoom."
+              />
+            </div>
+          )}
+        </>
+      )}
       {audience === 'courses' && (
         <div>
           <MultiSelect value={courses} onChange={onCourses} placeholder="Pick the courses" noun="courses" ariaLabel="Courses" options={options.map((c) => ({ value: c.id, label: c.name }))} />

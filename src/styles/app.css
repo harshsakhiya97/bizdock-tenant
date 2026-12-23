@@ -3277,3 +3277,19 @@ th.num .drive-sort { margin-left: auto; }
 .sched-date { font-size: 12.5px; padding: 3px 10px; border-radius: 999px; background: var(--surface-muted); border: 1px solid var(--line); color: var(--text); }
 .wb-pending { color: var(--brand); font-weight: 600; font-size: 11.5px; }
 .wb-err { margin: 10px 16px 0; display: flex; align-items: center; gap: 10px; justify-content: space-between; }
+
+/* Webinar → Workflow config: reminder times as chips, and the "add a time" row */
+.wfc-times { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.wfc-chip { display: inline-flex; align-items: center; gap: 4px; height: 32px; padding: 0 6px 0 12px; border-radius: 999px; background: var(--brand-soft); color: var(--brand); font-size: 13px; font-weight: 600; white-space: nowrap; }
+.wfc-chip-x { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: inherit; cursor: pointer; }
+.wfc-chip-x:hover { background: rgba(0, 0, 0, 0.08); }
+.wfc-add { display: inline-flex; align-items: center; gap: 6px; flex-wrap: nowrap; }
+.wfc-add .wfc-add-n { width: 64px; height: 32px; padding: 0 8px; }
+.wfc-add .wfc-add-unit, .wfc-add .wfc-add-unit + * { width: 120px; }
+.wfc-add .btn { height: 32px; white-space: nowrap; }
+.wfc-add .input-wrap { width: auto; flex: none; }
+.wfc-add .wfc-add-unit { height: 32px; min-height: 32px; }
+
+/* a new webinar's tabs as numbered steps */
+.wb-step-no { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; margin-right: 8px; border-radius: 50%; background: var(--border, #e5e7eb); color: var(--text-muted, #6b7280); font-size: 12px; font-weight: 700; vertical-align: middle; }
+.wb-step-no.is-on { background: var(--brand); color: #fff; }
