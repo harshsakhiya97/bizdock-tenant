@@ -196,8 +196,11 @@ export function LeadsPage({ customers = false }: { customers?: boolean }) {
   const [podFacts, setPodFacts] = useState<Map<string, PodFacts>>(new Map())
   // Paid Podcast: List / Board (Leads → Follow-ups → Meetings → Closed / Not Interested)
   const [view, setView] = useBoardView('pod-leads')
-  // Leads → Webinars: a column per webinar session (any business: webinars aren't tied to one)
-  const webinarBoard = !customers
+  // Leads → Webinars board: Parikshit only (not in Pride); a saved Webinars view opens as the list
+  const webinarBoard = false
+  useEffect(() => {
+    if (view === 'webinars') setView('list')
+  }, [view, setView])
   const uuidOr = (v: string) => (/^[0-9a-f-]{36}$/i.test(v) ? [v] : null)
   const boardArgs = useCallback(
     (offset: number, limit: number) => ({

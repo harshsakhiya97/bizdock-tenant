@@ -13,6 +13,14 @@ export type Release = {
 // Newest first. The first entry is shown as "Current".
 export const releases: Release[] = [
   {
+    version: '1.05',
+    date: '2026-12-23',
+    title: 'Leads: Webinars board removed',
+    removed: [
+      'Leads → Webinars board view (List and Board stay). A saved Webinars view opens as the list.',
+    ],
+  },
+  {
     version: '1.04',
     date: '2026-12-23',
     title: 'Webinars: funnel optional, lead owner always',
