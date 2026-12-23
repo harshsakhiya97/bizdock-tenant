@@ -8,6 +8,8 @@
 @import "./styles/app.css" layer(components);
 /* the "Soft Indigo" look on top */
 @import "./styles/soft.css" layer(components);
+/* ONO's look, only on <html data-theme="ono"> */
+@import "./styles/ono.css" layer(components);
 
 /* Tailwind utilities read the same tokens */
 @theme inline {

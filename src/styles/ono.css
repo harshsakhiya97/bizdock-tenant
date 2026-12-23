@@ -1,0 +1,59 @@
+/* ─────────────────────────────────────────────────────────────
+   ONO look (workspace flag extra_pages 'ono-theme'), from onocreators.com: near-black, lime (#a3e635 / #bef264) and
+   emerald (#6ee7b7 / #34d399), buttons in the site's lime → emerald gradient (a step deeper, so white text reads well).
+   The side menu and the login's right side are black as on the site; the pages stay light for tables and forms.
+   Only active on <html data-theme="ono"> (branding.ts).
+   ───────────────────────────────────────────────────────────── */
+html[data-theme='ono'] {
+  --brand: #4d7c0f;
+  --brand-2: #047857;
+  --brand-hover: #3f6212;
+  --brand-grad: linear-gradient(90deg, #4d7c0f, #047857);
+  --brand-glow: 0 8px 18px rgba(77, 124, 15, 0.22);
+  --brand-soft: #ecfccb;
+  --ink: #0b0f0b; --ink-hover: #1c241c;
+  --cream: #f4fbe6; --cream-strong: #e3f5c0;
+  --ono-lime: #a3e635; --ono-mint: #34d399;
+
+  --bg: #f4f6f1;
+  --surface-muted: #f8faf5;
+  --line: #e5e9df;
+  --line-strong: #d3dac9;
+  --text: #14180f;
+  --text-muted: #5f6858;
+  --text-faint: #979f90;
+  --shadow-card: 0 1px 2px rgba(16, 24, 16, 0.04), 0 4px 16px rgba(16, 24, 16, 0.05);
+  --shadow-float: 0 18px 48px rgba(5, 10, 5, 0.18);
+}
+
+/* Side menu: the site's black with a hint of emerald, lime for the open page */
+html[data-theme='ono'] .sidebar {
+  --surface: #050805;
+  --surface-muted: rgba(255, 255, 255, 0.06);
+  --bg: rgba(163, 230, 53, 0.08);
+  --line: rgba(163, 230, 53, 0.14);
+  --text: #f3f6ef; --text-muted: #9ca596; --text-faint: #7d8677; --ink: #f3f6ef;
+  background: linear-gradient(160deg, #07150f 0%, #050805 38%, #050805 72%, #0d1505 100%);
+}
+html[data-theme='ono'] .sidebar .nav-item { color: #d1d5db; }
+html[data-theme='ono'] .sidebar .nav-item:hover { background: rgba(163, 230, 53, 0.08); color: #fff; }
+html[data-theme='ono'] .sidebar.is-sectioned .nav-item.active {
+  background: linear-gradient(90deg, rgba(163, 230, 53, 0.24), rgba(52, 211, 153, 0.08));
+  color: #fff; box-shadow: inset 3px 0 0 var(--ono-lime);
+}
+html[data-theme='ono'] .sidebar.is-sectioned .nav-item.active svg,
+html[data-theme='ono'] .sidebar.is-sectioned .nav-group-head.is-current { color: var(--ono-lime); }
+html[data-theme='ono'] .sidebar .count-pill { background: var(--ono-lime); color: #0b0f0b; }
+
+/* The name as on the site: round logo, lime → mint wordmark, not in capitals */
+html[data-theme='ono'] .brand-name { text-transform: none; letter-spacing: 0; }
+html[data-theme='ono'] :is(.brand-lockup, .auth-logo) img.logo-img,
+html[data-theme='ono'] :is(.auth-art-logo, .splash-logo).logo-img { border-radius: 50%; }
+html[data-theme='ono'] .sidebar .brand-name {
+  background: linear-gradient(90deg, #bef264, #6ee7b7); -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+
+/* Login: the right side in the site's hero colours */
+html[data-theme='ono'] .auth-art { background: linear-gradient(135deg, #06281c 0%, #000 50%, #1a2a08 100%); }
+
+html[data-theme='ono'] :is(.modal-backdrop, .drawer-backdrop) { background: rgba(5, 8, 5, 0.42); }
