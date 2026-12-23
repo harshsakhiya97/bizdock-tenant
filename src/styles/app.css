@@ -3293,3 +3293,7 @@ th.num .drive-sort { margin-left: auto; }
 /* a new webinar's tabs as numbered steps */
 .wb-step-no { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; margin-right: 8px; border-radius: 50%; background: var(--border, #e5e7eb); color: var(--text-muted, #6b7280); font-size: 12px; font-weight: 700; vertical-align: middle; }
 .wb-step-no.is-on { background: var(--brand); color: #fff; }
+
+/* "+ Owner" on the dark Owner card: white, and still readable on hover */
+.btn.oc-owner-add, .btn.oc-owner-add:hover:not(:disabled) { color: #fff; }
+.btn.oc-owner-add:hover:not(:disabled) { background: rgba(255, 255, 255, 0.14); }

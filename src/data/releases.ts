@@ -13,6 +13,18 @@ export type Release = {
 // Newest first. The first entry is shown as "Current".
 export const releases: Release[] = [
   {
+    version: '0.72',
+    date: '2026-12-23',
+    title: 'Owners: no team, several Owners, only Owners and support edit them',
+    new: [
+      'Team Members → Organisation chart: “+ Owner” on the Owner card adds another Owner (Owners and support only).',
+    ],
+    improved: [
+      'Editing an Owner: no Teams section and no team asked for; saving keeps the Owner role (before, saving needed a team and turned the Owner into that team’s role).',
+      'Only Owners and support can edit an Owner, reset their password or turn off their login; the buttons don’t show for anyone else.',
+    ],
+  },
+  {
     version: '0.71',
     date: '2026-12-23',
     title: 'The CRM opens on crm.joinpj.com (pages)',
