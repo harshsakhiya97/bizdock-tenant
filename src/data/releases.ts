@@ -13,6 +13,14 @@ export type Release = {
 // Newest first. The first entry is shown as "Current".
 export const releases: Release[] = [
   {
+    version: '1.07',
+    date: '2026-12-23',
+    title: 'WhatsApp chats load fast again',
+    fixed: [
+      'WhatsApp logs → Chats no longer fails with “canceling statement due to statement timeout”: the chat list opens in a fraction of a second, with the same chats and counts.',
+    ],
+  },
+  {
     version: '1.06',
     date: '2026-12-23',
     title: 'Webinars for every team member',
