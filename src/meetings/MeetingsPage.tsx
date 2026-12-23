@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { clearDrafts } from '@/lib/drafts'
 import { useKept } from '@/lib/useKept'
 import { Link } from 'react-router'
 import { CalendarClock, CircleCheck, Handshake, Pencil, Plus, Presentation, Trash2, UserX, Zap } from 'lucide-react'
@@ -74,6 +75,10 @@ export function MeetingsPage() {
   const [opened, setOpened] = useState<WebinarDate | null>(null)
   const [planned, setPlanned] = useState<{ webinar: WebinarRow; slot: PlannedSlot } | null>(null)
   const [removing, setRemoving] = useState<WebinarRow | null>(null)
+  // the Schedule panel's drafts (Lead / Team / Webinar) last until it's closed or saved
+  useEffect(() => {
+    if (!drawer && !wDrawer) clearDrafts('schedule:')
+  }, [drawer, wDrawer])
   // webinars aren't tied to a business or business type: saved under the business picked on top, else the default one
   const webinarBiz = useMemo(() => [...businesses].sort((a, b) => Number(b.type === BT.DEFAULT) - Number(a.type === BT.DEFAULT)), [businesses])
 

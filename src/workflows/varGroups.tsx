@@ -32,6 +32,7 @@ export const STEP_VAR_LABEL: Record<string, string> = {
   webinar_short_link_code: 'Webinar joining short link code',
   webinar_join_link: 'Webinar joining link (Zoom)',
   webinar_group_link: 'WhatsApp group joining link',
+  webinar_recording_link: 'Webinar recording link (after it ends)',
   // the webinar's next date (Before / After webinar workflows)
   next_webinar_title: 'Next webinar title',
   next_webinar_start: 'Next webinar start',
@@ -115,6 +116,7 @@ function stepExample(st: UpstreamStep, k: string): string {
   }
   if (k === 'zoom_short_link') return `${shortBase()}/UCTPZW46`
   if (k === 'webinar_short_link') return `${shortBase()}/K7M2QX9P`
+  if (k === 'webinar_recording_link') return `${shortBase()}/zoom/r1a2b3c4d5e6f7a8`
   if (k === 'webinar_group_link') return `${shortBase()}/ai-income-wa`
   return ZOOM_EXAMPLE[k] ?? ''
 }
