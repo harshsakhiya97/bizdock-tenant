@@ -17,7 +17,13 @@ export function WebinarGroupsSection({
   saveRef,
   checkRef,
   isNew,
+  single,
+  kind = 'group',
 }: {
+  /** one WhatsApp link for the whole webinar (set above it): no list of dates, nothing saved here */
+  single?: boolean
+  /** a WhatsApp group or channel (the placeholder and the message) */
+  kind?: 'group' | 'channel'
   webinar: WebinarRow
   canEdit: boolean
   isNew?: boolean
@@ -60,15 +66,18 @@ export function WebinarGroupsSection({
 
   if (checkRef)
     checkRef.current = () => {
+      if (single) return null
       const bad = dates.find((d) => (links[d] ?? '').trim() && !WA_GROUP_LINK.test((links[d] ?? '').trim()))
-      return bad ? `WhatsApp groups: the link for ${fmtDay(bad)} isn’t a WhatsApp group invite link (https://chat.whatsapp.com/…).` : null
+      return bad ? `WhatsApp: the link for ${fmtDay(bad)} isn’t a WhatsApp group or channel link (https://chat.whatsapp.com/… or https://whatsapp.com/channel/…).` : null
     }
   saveRef.current = async (webinarId: string) => {
+    if (single) return
     // only the coming dates shown are changed; past dates keep their groups
     const shown = Object.fromEntries(dates.map((d) => [d, links[d] ?? '']))
     await saveGroups(tenant.id, webinarId, before.filter((g) => dates.includes(g.group_date)), shown)
   }
 
+  if (single) return null
   return (
     <div className="stack" style={{ gap: 12 }}>
       {!made ? (
@@ -90,7 +99,7 @@ export function WebinarGroupsSection({
                   className={bad ? 'input input-sm is-invalid' : 'input input-sm'}
                   value={v}
                   disabled={!canEdit}
-                  placeholder="https://chat.whatsapp.com/…"
+                  placeholder={kind === 'channel' ? 'https://whatsapp.com/channel/…' : 'https://chat.whatsapp.com/…'}
                   onChange={(e) => setLinks((x) => ({ ...x, [d]: e.target.value }))}
                 />
               </div>

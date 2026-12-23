@@ -1,5 +1,6 @@
 import { ScheduleFields, sessionDays } from '@/components/ScheduleFields'
 import { useEffect, useMemo, useState } from 'react'
+import { setDraft, withDraft } from '@/lib/drafts'
 import { Ban, CalendarCheck, CalendarClock, Check, CircleCheck, Copy, History, Trash2, UserX } from 'lucide-react'
 import { useAuth } from '@/auth/useAuth'
 import { useBusiness } from '@/business/useBusiness'
@@ -98,7 +99,9 @@ export function MeetingDrawer({
   // anyone can add one; a meeting can be changed by its members and who added it (or with the Meetings permissions)
   const canEdit = meeting ? mine || (meeting.kind === 'lead' && can('meetings', 'edit')) : true
   const canDelete = !!meeting && ((!!me && meeting.created_by === me) || can('meetings', 'delete'))
-  const [f, setF] = useState<MeetingInput>(() => ({
+  // Schedule (new, with Webinar beside it): switching to Webinar and back keeps what was filled in
+  const draftKey = onWebinar && !meeting ? 'schedule:meeting' : null
+  const [f, setF] = useState<MeetingInput>(() => withDraft(draftKey, {
     kind: meeting?.kind ?? initialKind ?? 'lead',
     // a lead meeting starts as "Meeting with <lead>" (changeable)
     title: meeting?.title ?? (meeting?.kind !== 'team' && (initialKind ?? 'lead') !== 'team' && lead ? `Meeting with ${fullName(lead)}` : ''),
@@ -123,7 +126,8 @@ export function MeetingDrawer({
     repeat_until: meeting?.repeat_until ?? '',
     short_link: !!meeting?.short_slug,
     short_slug: meeting?.short_slug ?? '',
-  }))
+  }, ['kind', 'meeting_date', 'start_time', 'end_time']))
+  useEffect(() => setDraft(draftKey, f), [draftKey, f])
   // a session of a recurring meeting: changes to this one, or to it and the later ones (as for a webinar series)
   const [scope, setScope] = useState<SeriesScope>('one')
   // Recurring: every picked weekday from the start date to the end date (Zoom: at most MAX_SESSIONS in one recurring meeting)
@@ -225,7 +229,7 @@ export function MeetingDrawer({
 
   const guest = leads.find((l) => l.id === f.lead_id) ?? lead ?? null
   // Create short link: <app>/<name>; the name follows the title until it's typed
-  const [slugTyped, setSlugTyped] = useState(!!meeting?.short_slug)
+  const [slugTyped, setSlugTyped] = useState(!!meeting?.short_slug || !!f.short_slug)
   const slug = slugify(slugTyped ? f.short_slug : f.title.trim() || (guest ? `meeting-with-${fullName(guest)}` : ''))
   const [slugCheck, setSlugCheck] = useState<{ v: string; s: 'ok' | 'taken' } | null>(null)
   const slugSaved = !!meeting?.short_slug && slug === meeting.short_slug

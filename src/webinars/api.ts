@@ -48,6 +48,17 @@ export type WebinarRow = {
    * registers is on their date and every later one).
    */
   reg_mode?: WebinarRegMode
+  /** WhatsApp: a group or a channel (to BizDock both are a link the WhatsApp short link opens) */
+  wa_kind?: 'group' | 'channel'
+  /** the one WhatsApp link of a webinar whose people are the same on every date (Day 1's people only / + new registrations) */
+  wa_link?: string | null
+  /** Workflow config (funnel, webhook, workflows, templates): what was picked, so another webinar can copy it */
+  wf_config?: unknown
+  /** "Need registration?" (default yes). No: a plain Zoom meeting (join with the link), nobody registered automatically,
+   *  nothing pulled back into leads or attendance */
+  needs_registration?: boolean
+  /** Only who registers: people who register on the Zoom form become leads (default yes) */
+  reg_add_leads?: boolean
 }
 export type WebinarRegMode = 'each' | 'day1' | 'carry'
 export type MovedDate = { from: string | null; date: string; start: string; end: string }
@@ -96,7 +107,12 @@ export async function saveWebinar(tenantId: string, memberId: string | undefined
     slug: slugify(input.slug ?? '') || null,
     wa_slug: slugify(input.wa_slug ?? '') || null,
     reg_close_minutes: Math.max(0, Math.min(1440, Math.round(Number(input.reg_close_minutes) || 0))),
-    reg_mode: input.repeat === 'once' ? 'each' : (input.reg_mode ?? 'each'),
+    wa_kind: input.wa_kind === 'channel' ? 'channel' : 'group',
+    wa_link: (input.wa_link ?? '').trim() || null,
+    needs_registration: input.needs_registration !== false,
+    // no registration: no one registered (no participants list, no copying to the later dates)
+    ...(input.needs_registration === false ? { audience: 'anyone' as const } : {}),
+    reg_mode: input.repeat === 'once' || input.needs_registration === false ? 'each' : (input.reg_mode ?? 'each'),
     day1_only: input.repeat !== 'once' && input.reg_mode === 'day1',
     description: input.description?.trim() || null,
     dates: input.repeat === 'dates' ? [...new Set(input.dates)].sort() : [],
@@ -526,7 +542,8 @@ export const joinLink = (slug: string) => `${shortBase()}/${slug}`
 
 // ---------------- WhatsApp groups (one per date) ----------------
 export type WebinarGroup = { id: string; webinar_id: string; group_date: string; invite_link: string }
-export const WA_GROUP_LINK = /^https:\/\/chat\.whatsapp\.com\/[A-Za-z0-9]+/i
+/** a WhatsApp group invite (https://chat.whatsapp.com/…) or channel (https://whatsapp.com/channel/…) link */
+export const WA_GROUP_LINK = /^https:\/\/(chat\.whatsapp\.com\/[A-Za-z0-9]+|(www\.)?whatsapp\.com\/channel\/[A-Za-z0-9]+)/i
 
 export async function listGroups(webinarId: string): Promise<WebinarGroup[]> {
   const { data, error } = await db().from('webinar_groups').select('id, webinar_id, group_date, invite_link').eq('webinar_id', webinarId).order('group_date')
@@ -539,7 +556,7 @@ export async function saveGroups(tenantId: string, webinarId: string, before: We
   const clean = Object.entries(links).map(([d, l]) => [d, l.trim()] as const)
   const keep = clean.filter(([, l]) => l)
   const bad = keep.find(([, l]) => !WA_GROUP_LINK.test(l))
-  if (bad) throw new Error(`Not a WhatsApp group invite link (https://chat.whatsapp.com/…): ${bad[1].slice(0, 60)}`)
+  if (bad) throw new Error(`Not a WhatsApp group or channel link (https://chat.whatsapp.com/… or https://whatsapp.com/channel/…): ${bad[1].slice(0, 60)}`)
   const gone = before.filter((g) => !keep.some(([d]) => d === g.group_date))
   if (gone.length) {
     const { error } = await db().from('webinar_groups').delete().in('id', gone.map((g) => g.id))
