@@ -106,9 +106,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (membership.is_support || membership.role.is_system || membership.role.level <= 1) return true
       const p = membership.permissions ?? membership.role.permissions
       if (action !== 'view' && p?.mode?.view_only) return false
+      // workspace flag webinars-all: every team member may view, add and edit webinars
+      if (module === 'webinars' && tenant?.extra_pages?.includes('webinars-all')) return true
       return Boolean(p?.[module]?.[action])
     },
-    [membership],
+    [membership, tenant],
   )
 
   const scope = useCallback(
