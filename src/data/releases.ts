@@ -13,6 +13,17 @@ export type Release = {
 // Newest first. The first entry is shown as "Current".
 export const releases: Release[] = [
   {
+    version: '0.73',
+    date: '2026-12-23',
+    title: 'Webinars for every team member',
+    new: [
+      'Every team member can see, create and edit webinars (Schedule → Webinar), whatever their role. A view-only account still only sees them.',
+    ],
+    removed: [
+      'Access Control → My Calendar: the “Add and edit webinars” switch (webinars are for everyone now; it had changed “Book slots”, which keeps its own switch under Bookings).',
+    ],
+  },
+  {
     version: '0.72',
     date: '2026-12-23',
     title: 'Owners: no team, several Owners, only Owners and support edit them',
