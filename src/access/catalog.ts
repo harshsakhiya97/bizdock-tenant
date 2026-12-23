@@ -77,7 +77,6 @@ export const MODULE_SECTIONS: { title: string; modules: ModuleDef[] }[] = [
           { module: 'meetings', action: 'view', label: 'See team members’ calendars', hint: 'The team member dropdown (All team members, or one), and every lead meeting on lead pages and dashboards' },
           { module: 'meetings', action: 'edit', label: 'Edit others’ lead meetings', hint: 'Reschedule, mark done / no-show' },
           { module: 'meetings', action: 'delete', label: 'Delete others’ meetings' },
-          { module: 'bookings', action: 'add', label: 'Add and edit webinars', hint: 'Schedule → Webinar: its setup, dates and Zoom' },
         ],
       },
       {
