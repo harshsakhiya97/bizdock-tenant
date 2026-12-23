@@ -1,4 +1,5 @@
 import { db } from '@/lib/supabase'
+import { APP_BASE } from '@/lib/base'
 
 /** an edge function's error text (its JSON { error }) */
 async function errText(error: unknown, data: { error?: string } | null) {
@@ -42,7 +43,7 @@ export function connectMeta(tenantId: string, integrationId?: string | null) {
     window.addEventListener('message', onMsg)
     db()
       .functions.invoke('meta-oauth', {
-        body: { action: 'start', tenant_id: tenantId, integration_id: integrationId ?? null, back: `${window.location.origin}${import.meta.env.BASE_URL.replace(/\/$/, '')}/meta-connect` },
+        body: { action: 'start', tenant_id: tenantId, integration_id: integrationId ?? null, back: `${window.location.origin}${APP_BASE.replace(/\/$/, '')}/meta-connect` },
       })
       .then(async ({ data, error }) => {
         if (error || data?.error) throw new Error(await errText(error, data))

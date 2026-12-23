@@ -1,5 +1,6 @@
 import { db } from '@/lib/supabase'
 import { every } from '@/meta/api'
+import { APP_BASE } from '@/lib/base'
 
 /** an edge function's error text (its JSON { error }) */
 async function errText(error: unknown, data: { error?: string } | null) {
@@ -205,7 +206,7 @@ export function connectGoogle(tenantId: string, kind: 'ads' | 'drive' | 'gmail' 
     window.addEventListener('message', onMsg)
     db()
       .functions.invoke('google-oauth', {
-        body: { action: 'start', kind, personal, integration_id: integrationId ?? null, tenant_id: tenantId, back: `${window.location.origin}${import.meta.env.BASE_URL.replace(/\/$/, '')}/google-connect` },
+        body: { action: 'start', kind, personal, integration_id: integrationId ?? null, tenant_id: tenantId, back: `${window.location.origin}${APP_BASE.replace(/\/$/, '')}/google-connect` },
       })
       .then(async ({ data, error }) => {
         if (error || data?.error) throw new Error(await errText(error, data))

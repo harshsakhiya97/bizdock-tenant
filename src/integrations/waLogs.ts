@@ -1,4 +1,5 @@
 import { db } from '@/lib/supabase'
+import { APP_BASE } from '@/lib/base'
 
 export type WaLogStatus = 'sent' | 'delivered' | 'read' | 'failed' | 'received'
 export type WaLog = {
@@ -91,7 +92,7 @@ export async function waAccountHook(accountId: string): Promise<{ key: string; l
  * wati-webhook by api/wa-webhook.php); on a local copy, the live site's address (deploy.config SITE_URL) */
 export function waHookUrl(key: string) {
   const local = /^(localhost|127\.|0\.0\.0\.0)/.test(window.location.hostname)
-  const site = local && __SITE_URL__ ? __SITE_URL__ : `${window.location.origin}${import.meta.env.BASE_URL}`
+  const site = local && __SITE_URL__ ? __SITE_URL__ : `${window.location.origin}${APP_BASE}`
   return `${site.replace(/\/?$/, '/')}webhook/?key=${key}`
 }
 

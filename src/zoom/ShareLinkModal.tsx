@@ -5,6 +5,7 @@ import { Checkbox, Hint, Label, Select, TextInput } from '@/components/Field'
 import { Modal } from '@/components/Modal'
 import { db } from '@/lib/supabase'
 import { useTenant } from '@/tenant/useTenant'
+import { APP_BASE } from '@/lib/base'
 
 const EXPIRY: { value: string; label: string; ms: number | null }[] = [
   { value: 'all', label: 'All time (never expires)', ms: null },
@@ -88,7 +89,7 @@ export function ShareLinkModal({ open, onClose, recordingId, title }: { open: bo
       .single()
     setBusy(false)
     if (e || !data) return setError(e?.message ?? 'Couldn’t make the link.')
-    const u = `${window.location.origin}${import.meta.env.BASE_URL}zoom/${data.token}`
+    const u = `${window.location.origin}${APP_BASE}zoom/${data.token}`
     setUrl(u)
     void copy(u)
   }

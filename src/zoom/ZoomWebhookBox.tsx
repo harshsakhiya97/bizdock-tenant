@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Check, Copy } from 'lucide-react'
 import { Hint } from '@/components/Field'
+import { APP_BASE } from '@/lib/base'
 
 /**
  * A Zoom account connected with keys (its own Server-to-Server app): the address to put in that app's Event Subscriptions,
@@ -13,7 +14,7 @@ import { Hint } from '@/components/Field'
  */
 export function zoomWebhookUrl(integrationId: string) {
   const local = /^(localhost|127\.|0\.0\.0\.0)/.test(window.location.hostname)
-  const site = `${window.location.origin}${import.meta.env.BASE_URL.replace(/\/?$/, '/')}`
+  const site = `${window.location.origin}${APP_BASE.replace(/\/?$/, '/')}`
   return local ? `https://bizdock.in/api/zoom-webhook.php?account=${integrationId}` : `${site}api/zoom-webhook.php?account=${integrationId}`
 }
 

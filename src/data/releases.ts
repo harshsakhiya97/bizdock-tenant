@@ -13,6 +13,14 @@ export type Release = {
 // Newest first. The first entry is shown as "Current".
 export const releases: Release[] = [
   {
+    version: '0.71',
+    date: '2026-12-23',
+    title: 'The CRM opens on crm.joinpj.com (pages)',
+    fixed: [
+      'On the own address (crm.joinpj.com) the pages open (they waited for /happy-os/ in the address and showed a blank screen); links the app makes (invoices, webhooks, connect pages, password reset) use the address it’s opened on.',
+    ],
+  },
+  {
     version: '0.70',
     date: '2026-12-23',
     title: 'The CRM opens on crm.joinpj.com',
