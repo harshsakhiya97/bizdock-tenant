@@ -13,6 +13,18 @@ export type Release = {
 // Newest first. The first entry is shown as "Current".
 export const releases: Release[] = [
   {
+    version: '0.89',
+    date: '2026-12-23',
+    title: 'Webinars: funnel optional, lead owner always',
+    new: [
+      'Webinar → Workflow config: a “Connect to a funnel” checkbox (unticked by default). Unticked: no funnel and no webhook; ticked: the funnel (new or existing) and the registration webhook as before.',
+      'Webinar → Workflow config → Lead owner shows with or without a funnel. Without one, leads who register for the webinar and have no owner yet get it (one person / round robin).',
+    ],
+    improved: [
+      'Webinars saved with a funnel open with “Connect to a funnel” ticked, so saving them keeps their funnel.',
+    ],
+  },
+  {
     version: '0.88',
     date: '2026-12-23',
     title: 'Webinars: step by step, Workflow config, Need registration?, WhatsApp group / channel',

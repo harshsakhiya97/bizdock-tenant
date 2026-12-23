@@ -119,7 +119,10 @@ export function WebinarDrawer({
     const d = getDraft<WfConfig>(draftKey ? `${draftKey}:cfg` : null)
     if (d) return d
     const c = readWfConfig(webinar?.wf_config)
+    // a saved webinar whose config is from before "Connect to a funnel": connected when it has a funnel
+    if (webinar && (webinar.wf_config as { funnel_on?: boolean } | null)?.funnel_on === undefined) c.funnel_on = !!webinar.funnel_id
     if (webinar && !webinar.wf_config) {
+      c.funnel_on = !!webinar.funnel_id
       c.funnel_mode = webinar.funnel_id ? 'existing' : 'new'
       c.funnel_id = webinar.funnel_id ?? ''
       c.webhook = false
@@ -267,7 +270,11 @@ export function WebinarDrawer({
       // Workflow config: the funnel (an existing one, or a new one with the Webinar stages), its lead owner, the webhook
       let funnelId: string | null = webinar?.funnel_id ?? null
       let webhookId: string | null = made?.hookId ?? null
-      if (cfg.funnel_mode === 'existing' && cfg.funnel_id) {
+      // not connected to a funnel: none (its workflows aren't linked to one), and no webhook
+      if (cfg.funnel_on !== true) {
+        funnelId = null
+        webhookId = null
+      } else if (cfg.funnel_mode === 'existing' && cfg.funnel_id) {
         funnelId = cfg.funnel_id
         const { error: fe } = await db().from('funnels').update({ assign_mode: cfg.assign_mode, assign_members: cfg.assign_members }).eq('id', funnelId)
         if (fe) throw new Error(fe.message)
@@ -280,7 +287,7 @@ export function WebinarDrawer({
         )
       }
       // the registration form's webhook in it (its URL was shown before saving): each post adds the lead
-      if (cfg.webhook && !webhookId && funnelId)
+      if (cfg.funnel_on === true && cfg.webhook && !webhookId && funnelId)
         webhookId = await addWebhook(tenant.id, funnelId, { name: `${f.title.trim()} – registration form`, action: 'create_lead', match_by: 'phone', webhook_key: cfg.webhook_key } as Parameters<typeof addWebhook>[2])
       // saved as made: editing it later doesn't make the funnel again
       const savedCfg: WfConfig = { ...cfg, funnel_mode: funnelId ? 'existing' : cfg.funnel_mode, funnel_id: funnelId ?? '', funnel_name: '' }

@@ -19,6 +19,8 @@ export type ReminderTime = { amount: number; unit: 'days' | 'hours' | 'minutes' 
  * tpl keys: 'joining' (Registration), 'reminder' (every reminder time), 'cat:<category key>' (After webinar).
  */
 export type WfConfig = {
+  /** connect the webinar to a funnel at all (no: no funnel, no webhook; its workflows aren't linked to one) */
+  funnel_on: boolean
   funnel_mode: 'new' | 'existing'
   funnel_id: string
   funnel_name: string
@@ -39,6 +41,7 @@ export type WfConfig = {
 
 export const newHookKey = () => crypto.randomUUID().replace(/-/g, '')
 export const defaultWfConfig = (): WfConfig => ({
+  funnel_on: false,
   funnel_mode: 'new',
   funnel_id: '',
   funnel_name: '',
@@ -144,7 +147,16 @@ export function WorkflowConfig({
 
   return (
     <div className="stack">
-      <FormSection title="Funnel" description="The funnel the webinar’s leads go into.">
+      <FormSection title="Funnel" description="The funnel the webinar’s leads go into, and their lead owner.">
+        <Checkbox
+          id="wfc-funnel-on"
+          checked={c.funnel_on === true}
+          onChange={(v) => set('funnel_on', v)}
+          label="Connect to a funnel"
+          description="The webinar’s leads go into a funnel (a new one or one you have), with its stages."
+        />
+        {c.funnel_on === true && (
+        <>
         <div className="seg" role="radiogroup" aria-label="Funnel">
           {(
             [
@@ -184,6 +196,8 @@ export function WorkflowConfig({
             </Select>
           </div>
         )}
+        </>
+        )}
         <div className="form-grid">
           <div>
             <Label htmlFor="wfc-owner">Lead owner</Label>
@@ -213,9 +227,10 @@ export function WorkflowConfig({
             </div>
           )}
         </div>
-        <Hint>The funnel’s own setting: new leads of this funnel get this owner.</Hint>
+        <Hint>{c.funnel_on === true ? 'The funnel’s own setting: new leads of this funnel get this owner.' : 'Leads who register for this webinar and have no owner yet get this owner.'}</Hint>
       </FormSection>
 
+      {c.funnel_on === true && (
       <FormSection title="Webhook" description="Your registration form posts here.">
         <Checkbox
           id="wfc-webhook"
@@ -242,6 +257,7 @@ export function WorkflowConfig({
         )}
         {c.webhook && !hookKey && <Hint>It works once the webinar is saved.</Hint>}
       </FormSection>
+      )}
 
       <FormSection title="Workflows" description="Which workflows are made with the webinar (linked to its funnel, switched off). Configure each one in the Workflows tab (its WhatsApp templates, timings and messages), then switch it on there. Unticking one that’s made switches it off (nothing is deleted).">
 
@@ -279,7 +295,7 @@ export function WorkflowConfig({
 
 /** what's missing before saving: an existing funnel to pick, a template for a workflow switched on now */
 export function checkWfConfig(c: WfConfig, _categories: WebinarCategory[], _made: WfMade | null): string | null {
-  if (c.funnel_mode === 'existing' && !c.funnel_id) return 'Workflow config: pick the funnel.'
+  if (c.funnel_on === true && c.funnel_mode === 'existing' && !c.funnel_id) return 'Workflow config: pick the funnel.'
   if (c.assign_mode === 'single' && !c.assign_members.length) return 'Workflow config: pick the lead owner.'
   if (c.assign_mode === 'round_robin' && !c.assign_members.length) return 'Workflow config: pick the team members for round robin.'
   return null
