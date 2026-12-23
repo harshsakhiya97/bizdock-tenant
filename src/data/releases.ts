@@ -13,6 +13,14 @@ export type Release = {
 // Newest first. The first entry is shown as "Current".
 export const releases: Release[] = [
   {
+    version: '0.90',
+    date: '2026-12-23',
+    title: 'Recurring dates as chips',
+    fixed: [
+      'A recurring meeting or webinar shows its dates as chips, not run together on one line.',
+    ],
+  },
+  {
     version: '0.89',
     date: '2026-12-23',
     title: 'Webinars: funnel optional, lead owner always',
