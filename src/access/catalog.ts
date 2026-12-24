@@ -68,7 +68,7 @@ export const MODULE_SECTIONS: { title: string; modules: ModuleDef[] }[] = [
     ],
   },
   {
-    title: 'Leads',
+    title: 'Sales',
     modules: [
       {
         key: 'leads',
@@ -89,29 +89,50 @@ export const MODULE_SECTIONS: { title: string; modules: ModuleDef[] }[] = [
         open: { kind: 'with', note: 'With Leads' },
         actions: [{ module: 'follow_ups', action: 'add', label: 'Add follow-ups', hint: 'Schedule and log follow-ups' }],
       },
+      {
+        key: 'bookings',
+        label: 'Closed Deals',
+        open: { kind: 'action', module: 'bookings', action: 'view', hint: 'Brand deals, orders, invoices and payments of the businesses they work in' },
+        actions: [
+          { module: 'bookings', action: 'add', label: 'Add deals', hint: 'New deals / orders, payment entries and invoices' },
+          { module: 'bookings', action: 'edit', label: 'Edit deals', hint: 'Change a deal / order, its invoice and payments' },
+          { module: 'bookings', action: 'delete', label: 'Delete deals', hint: 'Delete a deal / order (and its own invoice)' },
+        ],
+      },
+      {
+        key: 'deal_payments',
+        label: 'Payment Approvals',
+        open: { kind: 'action', module: 'deal_payments', action: 'approve', hint: 'The accountant: approve or reject payment entries (give Closed Deals: View and Edit too)' },
+        actions: [],
+      },
+    ],
+  },
+  {
+    title: 'Operations',
+    modules: [
+      {
+        key: 'creators',
+        label: 'Creators',
+        open: { kind: 'action', module: 'creators', action: 'view', hint: 'Creators, Creator Roster and Creator Deals; also gets the monthly “no deal” reminder' },
+        actions: [
+          { module: 'creators', action: 'add', label: 'Add creators' },
+          { module: 'creators', action: 'edit', label: 'Edit creators' },
+          { module: 'creators', action: 'delete', label: 'Delete creators', hint: 'Only creators with no deals' },
+        ],
+      },
     ],
   },
   {
     title: 'Studio',
     modules: [
-      {
-        key: 'bookings',
-        label: 'Studio Schedule',
-        open: { kind: 'action', module: 'bookings', action: 'view', hint: 'Bookings of the businesses they work in' },
-        actions: [
-          { module: 'bookings', action: 'add', label: 'Book slots', hint: 'New bookings, services and payment plan' },
-          { module: 'bookings', action: 'edit', label: 'Edit bookings', hint: 'Change, cancel, mark payment parts paid' },
-          { module: 'bookings', action: 'delete', label: 'Delete bookings', hint: 'Delete a booking / order / brand deal (and its own invoice)' },
-        ],
-      },
-      { key: 'booking_list', label: 'Bookings', open: { kind: 'action', module: 'booking_list', action: 'view', hint: 'The list of bookings (add / edit / delete as in Studio Schedule)' }, actions: [] },
+      { key: 'booking_list', label: 'Bookings', open: { kind: 'action', module: 'booking_list', action: 'view', hint: 'The list of bookings (add / edit / delete as in Closed Deals)' }, actions: [] },
     ],
   },
   {
     title: 'Billing',
     modules: [
-      { key: 'invoices', label: 'Invoices', open: { kind: 'with', note: 'With Studio Schedule' }, actions: [] },
-      { key: 'invoice_payments', label: 'Payments', open: { kind: 'with', note: 'With Studio Schedule' }, actions: [] },
+      { key: 'invoices', label: 'Invoices', open: { kind: 'with', note: 'With Closed Deals' }, actions: [] },
+      { key: 'invoice_payments', label: 'Payments', open: { kind: 'with', note: 'With Closed Deals' }, actions: [] },
       {
         key: 'payments',
         label: 'Razorpay',

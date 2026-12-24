@@ -11,6 +11,8 @@ import { listBookings } from '@/bookings/api'
 import { listInvoices, withInvoicePayments } from '@/invoices/api'
 import { BookingDrawer } from '@/bookings/BookingDrawer'
 import { BookingsTab, slotText } from '@/bookings/BookingsTab'
+import { DealDrawer } from '@/deals/DealDrawer'
+import { DealPanel } from '@/deals/DealPanel'
 import { FollowUpsTab } from '@/bookings/FollowUpsTab'
 import { useBookingRefs } from '@/bookings/useBookingRefs'
 import { WhatsAppModal } from '@/bookings/WhatsAppModal'
@@ -206,6 +208,8 @@ export function LeadPage() {
   const isWebinar = leadType === BT.WEBINAR
   // Default lead: Services (service bookings, each with its invoice) instead of the calendar bookings
   const isDefault = isOrderType(leadType)
+  // Brand Deals lead: its deals open in the deal panel (brand, agency, creators, payment entries)
+  const isBrand = leadType === BT.BRAND_DEALS
   // a confirmed / completed booking makes the lead a customer (Paid Podcast: any payment received)
   const podcastBk = podcastCheck(businesses)
   const won = (bookings ?? []).filter((b) => makesCustomer(b, podcastBk))
@@ -540,7 +544,7 @@ export function LeadPage() {
             canAdd={canBook}
             onAdd={() => setBk({ booking: null })}
             onOpen={(b) => setBk({ booking: b })}
-            onRepeat={(b) => setBk({ booking: null, copy: b })}
+            onRepeat={isBrand ? undefined : (b) => setBk({ booking: null, copy: b })}
           />
         )}
       </section>
@@ -620,7 +624,19 @@ export function LeadPage() {
           }}
         />
       )}
-      {bk && (
+      {bk && isBrand && !bk.booking && (
+        <DealDrawer
+          deal={null}
+          lead={{ id: lead.id, name, owner_id: lead.owner_id }}
+          onClose={() => setBk(null)}
+          onSaved={(msg) => {
+            setBk(null)
+            done(msg)
+          }}
+        />
+      )}
+      {bk && isBrand && bk.booking && <DealPanel key={bk.booking.id} dealId={bk.booking.id} refs={refs} onClose={() => setBk(null)} onChanged={done} />}
+      {bk && !isBrand && (
         <BookingDrawer
           key={bk.booking?.id ?? bk.copy?.id ?? 'new'}
           booking={bk.booking}

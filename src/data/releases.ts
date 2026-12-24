@@ -13,6 +13,21 @@ export type Release = {
 // Newest first. The first entry is shown as "Current".
 export const releases: Release[] = [
   {
+    version: '1.09',
+    date: '2026-12-24',
+    title: 'Creators and brand deals',
+    summary: 'Influencer Marketing: the creator list, won brand deals with their payments, and the accountant’s approvals.',
+    new: [
+      'Sales → Closed Deals: every won deal with its agency, money received and due, GST kept separate, the “won, but invoice not made yet” list and an Excel download. A deal can also be added from a lead or a customer; the lead then moves to Customers.',
+      'Sales → Payment Approvals: the team adds a payment with its screenshot; the accountant approves it (it counts as received and the invoice is made) or rejects it with a reason.',
+      'Operations → Creators: numbers, revenue and campaigns of each creator, top creators by revenue, and a media kit to send on WhatsApp or as a PDF.',
+      'Operations → Creator Roster: pick creators and copy the list for WhatsApp, or download it as a PDF or Excel.',
+      'Operations → Creator Deals: who has no deal this month, with “Notify sales team now” and an automatic reminder on the 12th.',
+      'The bell in the header shows notifications.',
+    ],
+    improved: ['The Leads section of the menu is now called Sales. Access has rows for the new pages.'],
+  },
+  {
     version: '1.08',
     date: '2026-12-24',
     title: 'Razorpay History logs load without timing out',

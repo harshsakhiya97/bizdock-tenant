@@ -12,6 +12,8 @@ import { StatRecords, type StatShow, type StatCol } from '@/components/StatRecor
 import { ALL_DATES, DateRangePicker, isoDay, type Range } from '@/components/DateRange'
 import { listBookings } from '@/bookings/api'
 import { BookingDrawer } from '@/bookings/BookingDrawer'
+import { DealDrawer } from '@/deals/DealDrawer'
+import { DealPanel } from '@/deals/DealPanel'
 import { useBookingRefs } from '@/bookings/useBookingRefs'
 import type { BookingRow } from '@/bookings/types'
 import { useTenant } from '@/tenant/useTenant'
@@ -400,7 +402,31 @@ export function CustomersPage() {
         )}
       </div>
 
-      {payOn && (
+      {payOn && typeOf(payOn.lead) === BT.BRAND_DEALS && (
+        <DealPanel
+          key={payOn.booking.id}
+          dealId={payOn.booking.id}
+          refs={refs}
+          onClose={() => {
+            setPayOn(null)
+            load()
+          }}
+          onChanged={(msg) => setNotice(msg)}
+        />
+      )}
+      {book && typeOf(book.lead) === BT.BRAND_DEALS && (
+        <DealDrawer
+          deal={null}
+          lead={{ id: book.lead.id, name: fullName(book.lead), owner_id: book.lead.owner_id }}
+          onClose={() => setBook(null)}
+          onSaved={(msg) => {
+            setBook(null)
+            setNotice(msg)
+            load()
+          }}
+        />
+      )}
+      {payOn && typeOf(payOn.lead) !== BT.BRAND_DEALS && (
         <BookingDrawer
           key={payOn.booking.id}
           booking={payOn.booking}
@@ -418,7 +444,7 @@ export function CustomersPage() {
           }}
         />
       )}
-      {book && (
+      {book && typeOf(book.lead) !== BT.BRAND_DEALS && (
         <BookingDrawer
           key={book.lead.id}
           booking={null}

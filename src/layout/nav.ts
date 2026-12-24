@@ -1,5 +1,5 @@
-import { Award, ClipboardCheck, FileCheck2, Gauge, Target, Banknote, Briefcase, CalendarOff, ClipboardList, IdCard, PartyPopper, Settings2, BarChart3, BadgeIndianRupee, Zap, Blocks, GraduationCap, TrendingUp, Wallet, Building2, CalendarCheck, CalendarClock, Clock3, Contact, CreditCard, Database, FileText, Film, Handshake, HardDrive, LayoutGrid, Megaphone, MessageCircle, MessageSquareText, MessagesSquare, Network, PackageCheck, Phone, PhoneCall, PhoneOutgoing, Plug, ScrollText, ShieldCheck, Sparkles, Sun, User, Users, Users2, Workflow, UserSearch, School, type LucideIcon } from 'lucide-react'
-import { type SubBusinessType } from '@/auth/auth-context'
+import { Star, ListChecks, CalendarHeart, Trophy, BadgeCheck, Award, ClipboardCheck, FileCheck2, Gauge, Target, Banknote, Briefcase, CalendarOff, ClipboardList, IdCard, PartyPopper, Settings2, BarChart3, BadgeIndianRupee, Zap, Blocks, GraduationCap, TrendingUp, Wallet, Building2, CalendarCheck, CalendarClock, Clock3, Contact, CreditCard, Database, FileText, Film, Handshake, HardDrive, LayoutGrid, Megaphone, MessageCircle, MessageSquareText, MessagesSquare, Network, PackageCheck, Phone, PhoneCall, PhoneOutgoing, Plug, ScrollText, ShieldCheck, Sparkles, Sun, User, Users, Users2, Workflow, UserSearch, School, type LucideIcon } from 'lucide-react'
+import { BT, type SubBusinessType } from '@/auth/auth-context'
 
 /** `module` (+ `action`, default view): only shown to people with that permission */
 export type NavItem = {
@@ -47,7 +47,7 @@ export const navSections: { title: string; /** no heading shown in the side menu
     ],
   },
   {
-    title: 'Leads',
+    title: 'Sales',
     items: [
       { to: '/leads', label: 'Leads', icon: Users, area: 'leads' },
       { to: '/customers', label: 'Customers', icon: Contact, area: 'leads' },
@@ -55,8 +55,19 @@ export const navSections: { title: string; /** no heading shown in the side menu
       { to: '/erp/enquiries', label: 'Enquiry', icon: UserSearch, area: 'leads', onlyType: 'DEFAULT' },
       { to: '/erp/students', label: 'Student', icon: School, area: 'leads', onlyType: 'DEFAULT' },
       { to: '/follow-ups', label: 'Follow-ups', icon: CalendarClock, area: 'leads' },
+      // Influencer Marketing: won brand deals and their payments
+      { to: '/closed-deals', label: 'Closed Deals', icon: Trophy, module: 'bookings', onlyType: BT.BRAND_DEALS },
+      { to: '/payment-approvals', label: 'Payment Approvals', icon: BadgeCheck, module: 'deal_payments', action: 'approve', onlyType: BT.BRAND_DEALS },
       { to: '/enrolled-courses', label: 'Enrolled Courses', icon: GraduationCap, area: 'leads', onlyType: 'WEBINAR', optIn: true },
       { to: '/upsell', label: 'Upsell', icon: TrendingUp, area: 'leads', onlyType: 'WEBINAR', optIn: true },
+    ],
+  },
+  {
+    title: 'Operations',
+    items: [
+      { to: '/creators', label: 'Creators', icon: Star, module: 'creators', onlyType: BT.BRAND_DEALS },
+      { to: '/creator-roster', label: 'Creator Roster', icon: ListChecks, module: 'creators', onlyType: BT.BRAND_DEALS },
+      { to: '/creator-deals', label: 'Creator Deals', icon: CalendarHeart, module: 'creators', onlyType: BT.BRAND_DEALS },
     ],
   },
   {
@@ -208,6 +219,11 @@ export const pageMeta: Record<string, { title: string; crumb: string; icon: Luci
   '/masters': { title: 'Masters', crumb: 'Lists & settings', icon: Database },
   '/widgets': { title: 'Widgets', crumb: 'Overview', icon: Blocks },
   '/leads': { title: 'Leads', crumb: 'Pipeline', icon: Users },
+  '/closed-deals': { title: 'Closed Deals', crumb: 'Won deals, payments & GST', icon: Trophy },
+  '/payment-approvals': { title: 'Payment Approvals', crumb: 'Match with the bank statement', icon: BadgeCheck },
+  '/creator-roster': { title: 'Creator Roster', crumb: 'A clean list for the brand', icon: ListChecks },
+  '/creator-deals': { title: 'Creator Deals', crumb: 'Deals this month', icon: CalendarHeart },
+  '/creators': { title: 'Creators', crumb: 'Performance & revenue', icon: Star },
   '/customers': { title: 'Customers', crumb: 'Closed leads & revenue', icon: Contact },
   '/erp/enquiries': { title: 'Enquiry', crumb: 'Pride Computer Education ERP', icon: UserSearch },
   '/erp/students': { title: 'Student', crumb: 'Pride Computer Education ERP', icon: School },

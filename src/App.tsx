@@ -44,6 +44,11 @@ const CeoReportPage = page(() => import('@/reports/CeoReportPage'), 'CeoReportPa
 const InvoicePaymentsPage = page(() => import('@/bookings/InvoicePaymentsPage'), 'InvoicePaymentsPage')
 const InvoicePrint = page(() => import('@/invoices/InvoicePrint'), 'InvoicePrint')
 const CustomersPage = page(() => import('@/leads/CustomersPage'), 'CustomersPage')
+const ClosedDealsPage = page(() => import('@/deals/ClosedDealsPage'), 'ClosedDealsPage')
+const PaymentApprovalsPage = page(() => import('@/deals/PaymentApprovalsPage'), 'PaymentApprovalsPage')
+const CreatorsPage = page(() => import('@/creators/CreatorsPage'), 'CreatorsPage')
+const RosterPage = page(() => import('@/creators/RosterPage'), 'RosterPage')
+const CreatorDealsPage = page(() => import('@/creators/CreatorDealsPage'), 'CreatorDealsPage')
 const ErpEnquiryPage = page(() => import('@/erp/ErpListPage'), 'ErpEnquiryPage')
 const ErpStudentPage = page(() => import('@/erp/ErpListPage'), 'ErpStudentPage')
 const OrdersPage = page(() => import('@/orders/OrdersPage'), 'OrdersPage')
@@ -147,6 +152,11 @@ export default function App() {
                 <Route path="/leads" element={<RequirePermission area="leads"><LeadsPage key="leads" /></RequirePermission>} />
                 <Route path="/leads/:id" element={<RequirePermission area="leads"><LeadPage /></RequirePermission>} />
                 <Route path="/customers" element={<RequirePermission area="leads"><CustomersPage /></RequirePermission>} />
+                <Route path="/closed-deals" element={<RequirePermission module="bookings"><ClosedDealsPage /></RequirePermission>} />
+                <Route path="/payment-approvals" element={<RequirePermission module="deal_payments" action="approve"><PaymentApprovalsPage /></RequirePermission>} />
+                <Route path="/creators" element={<RequirePermission module="creators"><CreatorsPage /></RequirePermission>} />
+                <Route path="/creator-roster" element={<RequirePermission module="creators"><RosterPage /></RequirePermission>} />
+                <Route path="/creator-deals" element={<RequirePermission module="creators"><CreatorDealsPage /></RequirePermission>} />
                 <Route path="/erp/enquiries" element={<RequirePermission area="leads"><ErpEnquiryPage /></RequirePermission>} />
                 <Route path="/erp/students" element={<RequirePermission area="leads"><ErpStudentPage /></RequirePermission>} />
                 <Route path="/customers/:id" element={<RequirePermission area="leads"><LeadPage /></RequirePermission>} />
