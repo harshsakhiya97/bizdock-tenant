@@ -34,6 +34,7 @@ import { ProductPageByTm } from '@/mgmt/ProductPage'
 import { CoursePage, ReportBack } from '@/mgmt/CoursePage'
 import { CourseMenuPage } from '@/mgmt/courseMenus'
 import { SocialRoute } from '@/mgmt/SocialPage'
+import { PostCalendarPage } from '@/socialposts/PostCalendarPage'
 import { SocialConnectPage } from '@/pages/SocialConnect'
 import { ConnectPage } from '@/pages/ConnectPage'
 import { LeadsPage as MgmtLeadsPage } from '@/mgmt/LeadsPage'
@@ -192,6 +193,7 @@ export default function App() {
                 <Route path="/mgmt/leads" element={<RequirePermission module="mgmt_reports"><MgmtLeadsPage /></RequirePermission>} />
                 {/* one page for every platform tab (/social, /social/youtube …): switching tabs keeps what is loaded */}
                 <Route path="/social/:platform?" element={<RequirePermission module="social_media"><SocialRoute /></RequirePermission>} />
+                <Route path="/social-posts" element={<RequirePermission module="social_posts" orModule="social_posts" orAction="edit"><PostCalendarPage /></RequirePermission>} />
                 <Route path="/mgmt/social" element={<Navigate to="/social" replace />} />
                 <Route path="/mgmt/course" element={<RequirePermission module="mgmt_reports"><CoursePage /></RequirePermission>} />
                 <Route path="/mgmt/advance/:slug?" element={<RequirePermission module="mgmt_reports"><CourseMenuPage group="advance" /></RequirePermission>} />

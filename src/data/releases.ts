@@ -13,6 +13,18 @@ export type Release = {
 // Newest first. The first entry is shown as "Current".
 export const releases: Release[] = [
   {
+    version: '0.98',
+    date: '2026-12-24',
+    title: 'Post Calendar: the social media posts plan',
+    new: [
+      'Post Calendar (Overview, after Social Media Tracker): the posts planned for each account (Dr AK, RBC, Dr Aadhyaa, AKP, Sampann Sadhana, Amiett Kumar Live …) with platform, type, title, date-time, status and remark. List, Day, Week and Month views, as on the Calendar; filters by account, platform, type and status.',
+      'A post still Scheduled after its time shows as Missed; cards count planned, published, missed, scheduled and content NA for the period on screen.',
+      'Add / edit in the side panel: one post to several platforms at once (one row each). Status can be changed in the list.',
+      'The client’s Post Tracker sheet (12 Nov – 19 Dec 2026, 1,899 posts) is brought in.',
+      'Access Control → Social Media Tracker → Post Calendar: view, and add / edit / delete.',
+    ],
+  },
+  {
     version: '0.97',
     date: '2026-12-24',
     title: 'Tasks by team: leads see the teams under them',

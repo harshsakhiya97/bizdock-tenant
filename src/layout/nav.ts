@@ -169,6 +169,8 @@ export const navSections: { title: string; /** no heading shown in the side menu
       },
       // Social Media Tracker (Amiett): one page; its platforms are tabs at the top (each its own tick in Access Control)
       { to: '/social', label: 'Social Media Tracker', icon: ThumbsUp, module: 'social_media', action: 'view', optIn: true },
+      // Post Calendar (Amiett): the social media team's plan of posts per account, with Missed shown
+      { to: '/social-posts', label: 'Post Calendar', icon: CalendarCheck, module: 'social_posts', action: 'view', optIn: true },
       { to: '/subscriptions', label: 'Subscriptions', icon: Repeat, area: 'leads', optIn: true },
       { to: '/access-review', label: 'Rectify Data', icon: ShieldCheck, optIn: true, staffOnly: true },
       { to: '/webinars', label: 'Webinars', icon: Presentation, module: 'calendar', optIn: true },
@@ -239,7 +241,7 @@ export const groupOf = (to: string) => navSections.flatMap((s) => s.items).find(
 export type LayoutItem = string | { to: string; label?: string; icon?: LucideIcon }
 export const menuLayouts: Record<string, { title: string; items: LayoutItem[] }[]> = {
   manifest: [
-    { title: 'Overview', items: ['/dashboard', '/my-day', { to: '/meetings', label: 'Calendar' }, '/mgmt', '/social'] },
+    { title: 'Overview', items: ['/dashboard', '/my-day', { to: '/meetings', label: 'Calendar' }, '/mgmt', '/social', '/social-posts'] },
     { title: 'Students', items: ['/leads', '/customers', '/inner-circle', '/subscriptions', '/access-review', '/course-reports', '/webinars', '/consultations', '/follow-ups'] },
     { title: 'Billing', items: [{ to: '/tm-payments', label: 'Invoices', icon: FileText }, '/tm-payment-rows', '/all-purchases', '/affiliate-links', { to: '/payments/logs', label: 'Razorpay' }, { to: '/expenses', label: 'Expense Tracker' }, '/gst-reconciliation'] },
     { title: 'Utility', items: ['/drive', '/email'] },
@@ -252,7 +254,7 @@ export const menuLayouts: Record<string, { title: string; items: LayoutItem[] }[
   ],
   // All businesses (Manifest Anything + Personal Branding): Manifest Anything's menu, and Personal Branding's podcasts
   'manifest:all': [
-    { title: 'Overview', items: ['/dashboard', '/my-day', { to: '/meetings', label: 'Calendar' }, '/mgmt', '/social'] },
+    { title: 'Overview', items: ['/dashboard', '/my-day', { to: '/meetings', label: 'Calendar' }, '/mgmt', '/social', '/social-posts'] },
     { title: 'Students', items: ['/leads', '/customers', '/inner-circle', '/subscriptions', '/access-review', '/course-reports', '/webinars', '/consultations', '/follow-ups'] },
     { title: 'Billing', items: [{ to: '/tm-payments', label: 'Invoices', icon: FileText }, '/tm-payment-rows', '/all-purchases', '/affiliate-links', { to: '/payments/logs', label: 'Razorpay' }, { to: '/expenses', label: 'Expense Tracker' }, '/gst-reconciliation'] },
     { title: 'Utility', items: ['/drive', '/email'] },
@@ -334,6 +336,7 @@ export const pageMeta: Record<string, { title: string; crumb: string; icon: Luci
   '/mgmt/other-courses': { title: 'Reports', crumb: 'Other courses', icon: Library },
   '/mgmt/course': { title: 'Reports', crumb: 'Course report', icon: Library },
   '/social': { title: 'Social Media Tracker', crumb: 'Every account together', icon: ThumbsUp },
+  '/social-posts': { title: 'Post Calendar', crumb: 'Posts planned per account', icon: CalendarCheck },
   '/social/youtube': { title: 'Social Media Tracker', crumb: 'YouTube', icon: Video },
   '/social/instagram': { title: 'Social Media Tracker', crumb: 'Instagram', icon: Camera },
   '/social/facebook': { title: 'Social Media Tracker', crumb: 'Facebook', icon: ThumbsUp },

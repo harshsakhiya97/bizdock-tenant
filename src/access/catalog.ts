@@ -158,6 +158,12 @@ export const MODULE_SECTIONS: { title: string; modules: ModuleDef[] }[] = [
           { module: 'social_media', action: 'x', label: 'Twitter (X) tab' },
         ],
       },
+      {
+        key: 'social_posts',
+        label: 'Post Calendar',
+        open: { kind: 'action', module: 'social_posts', action: 'view', hint: 'The posts planned for each account: platform, type, title, date-time and status (Missed when not posted on time)' },
+        actions: [{ module: 'social_posts', action: 'edit', label: 'Add / edit / delete posts and change their status' }],
+      },
       { key: 'team_report', label: 'Team Report', open: { kind: 'action', module: 'team_report', action: 'view', hint: 'Reports → Team Report: each team member’s follow-ups over the dates picked' }, actions: [] },
       {
         key: 'funnel_report',
@@ -382,7 +388,7 @@ export const scopeTone: Record<Scope, string> = {
 const LOOK_SECTIONS: Record<string, { title: string; modules: [key: string, label?: string][] }[]> = {
   manifest: [
     { title: 'Overview', modules: [['dashboards', 'Dashboard'], ['my_day'], ['calendar', 'Calendar'], ['mgmt_reports', 'Reports (Sampann Sadhana (with 21 Days, Batches 1 to 19), Method, Academy, Inner Circle, Advanced courses, Other courses (with Vision Board, Magic of Gratitude, Dark Meditation, Aadhyaa Shakti and a report for any course), Advance Courses, Prime Courses, Expired & Renewals, New vs Repeat, Leads → Customers)']] },
-    { title: 'Social Media Tracker', modules: [['social_media']] },
+    { title: 'Social Media Tracker', modules: [['social_media'], ['social_posts']] },
     { title: 'Students', modules: [['leads', 'Leads'], ['customers', 'Students & Subscriptions, and Growth → Courses (Services & Courses)'], ['follow_ups']] },
     { title: 'Billing', modules: [['invoices', 'Invoices & Purchases'], ['invoice_payments', 'Payments'], ['affiliates', 'Affiliate links'], ['payments', 'Razorpay'], ['expenses', 'Expense Tracker'], ['gst_reconciliation']] },
     { title: 'Utility', modules: [['drive'], ['email']] },
