@@ -250,7 +250,7 @@ function ApifySetup({ base, a, done }) {
   const save = async (e) => { e.preventDefault(); setMsg(''); try { await api(`${base}/listen/setup`, { method: 'PUT', body: { apify: v } }); setMsg('Saved. New watchlists get these posts at their next collection, then once a day.'); done(); } catch (x) { setMsg(x.message); } };
   const tick = (k, t) => <label className="check"><input type="checkbox" checked={!!v[k]} onChange={(e) => setV({ ...v, [k]: e.target.checked })} />{t}</label>;
   return <form className="card ol-form" onSubmit={save}><h3>X, Facebook and Instagram through Apify</h3>
-    {!a.on ? <div className="alert warn">Apify is not connected. Add the Apify API token in System Connections → Creator site, then come back here. Listening uses only the token.</div>
+    {!a.on ? <div className="alert warn">Apify is not connected. Add the Apify API token in System Connections, then come back here. Listening uses only the token.</div>
       : <p className="muted">Apify reads public posts by keyword. It is paid by result: about $0.40 for 1,000 X posts, $2 for 1,000 Facebook posts and $2.30 for 1,000 Instagram posts. Today {a.usedToday} of {a.runs} runs are used.</p>}
     {tick('listen', 'Use Apify for listening')}
     <fieldset><legend>Platforms</legend>{tick('x', 'X (Twitter)')}{tick('fb', 'Facebook')}{tick('ig', 'Instagram hashtags')}</fieldset>

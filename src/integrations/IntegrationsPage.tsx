@@ -35,7 +35,7 @@ import { SavedKey } from './SavedKey'
 import { AiOrderCard } from './AiOrder'
 import { WatchedMeetings } from '@/zoom/WatchedMeetings'
 import { ZoomWebhookBox } from '@/zoom/ZoomWebhookBox'
-import { SiteKeysCard } from '@/ono/SiteKeysCard'
+import { SiteConnections } from '@/ono/SiteConnections'
 import { FundsLine, rechargeStatus } from '@/meta/FundsLine'
 import { DrivePicker } from '@/drive/DrivePicker'
 import { MembersDrawer } from '@/connections/MembersDrawer'
@@ -80,6 +80,9 @@ export function IntegrationsPage() {
     }
   }
   const [notice, setNotice] = useState<{ ok?: string; error?: string }>({})
+  // the creator site's own services (their cards count in the line under the title)
+  const [site, setSite] = useState({ on: 0, all: 0 })
+  const countSite = useCallback((on: number, all: number) => setSite({ on, all }), [])
   // what BizDock (admin) allows this workspace: { whatsapp: { allowed, provider } }
   const [allow, setAllow] = useState<({ whatsapp?: { allowed: boolean; provider: WhatsAppVendor | null } } & Record<string, { allowed?: boolean } | undefined>) | null>(null)
   useEffect(() => {
@@ -311,7 +314,7 @@ export function IntegrationsPage() {
     <>
       <PageHead
         title="System Connections"
-        subtitle={`Connect the third-party services BizDock works with. ${rows && allow ? `${connected} of ${visible.length} connected.` : ''}`}
+        subtitle={`Connect the third-party services BizDock works with. ${rows && allow ? `${connected + site.on} of ${visible.length + site.all} connected.` : ''}`}
       />
       {notice.error && <div className="alert alert-error">{notice.error}</div>}
       <Flash msg={notice.ok} dep={notice} />
@@ -1029,7 +1032,7 @@ export function IntegrationsPage() {
             </section>
           )
         })}
-        <SiteKeysCard />
+        <SiteConnections onCount={countSite} />
         {allow && (byProvider.get('gemini') || byProvider.get('claude')) && (
           <AiOrderCard conns={{ gemini: byProvider.get('gemini'), claude: byProvider.get('claude') }} canEdit={can('settings', 'edit')} />
         )}

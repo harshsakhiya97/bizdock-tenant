@@ -21,7 +21,7 @@ async function fetchKey(integrationId: string, key: string, password: string): P
  * A saved key / secret / token: shown masked (AB••••••••YZ, as the server sends it) with Copy. Copy asks for the
  * person's own password, then the key goes straight to the clipboard; it is never shown on screen.
  */
-export function SavedKey({ integrationId, field, masked }: { integrationId: string; field: string; masked: string | null | undefined }) {
+export function SavedKey({ integrationId, field, masked, load }: { integrationId: string; field: string; masked: string | null | undefined; /** where the key comes from, when it isn't a connection of `integrations` (the creator site's keys) */ load?: (password: string) => Promise<string> }) {
   const [asking, setAsking] = useState(false)
   const [done, setDone] = useState(false)
   if (!masked) return null
@@ -38,6 +38,7 @@ export function SavedKey({ integrationId, field, masked }: { integrationId: stri
         <CopyKeyModal
           integrationId={integrationId}
           field={field}
+          load={load}
           onClose={() => setAsking(false)}
           onCopied={() => {
             setAsking(false)
@@ -50,7 +51,7 @@ export function SavedKey({ integrationId, field, masked }: { integrationId: stri
   )
 }
 
-function CopyKeyModal({ integrationId, field, onClose, onCopied }: { integrationId: string; field: string; onClose: () => void; onCopied: () => void }) {
+function CopyKeyModal({ integrationId, field, load, onClose, onCopied }: { integrationId: string; field: string; load?: (password: string) => Promise<string>; onClose: () => void; onCopied: () => void }) {
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -59,7 +60,7 @@ function CopyKeyModal({ integrationId, field, onClose, onCopied }: { integration
     if (!password) return setError('Enter your password.')
     setBusy(true)
     setError(null)
-    const got = fetchKey(integrationId, field, password)
+    const got = load ? load(password) : fetchKey(integrationId, field, password)
     try {
       // Safari only allows the clipboard inside the click, so the key is handed over as a promise
       if (typeof ClipboardItem !== 'undefined' && navigator.clipboard?.write) {

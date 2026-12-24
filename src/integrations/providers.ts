@@ -236,8 +236,8 @@ export const PROVIDERS: Provider[] = [
     name: 'Gemini AI',
     icon: Sparkles,
     color: '#1a73e8',
-    description: 'Your Google Gemini API key and the model BizDock’s AI features (AI Insights) use.',
-    usedFor: 'AI Insights (the AI button on every page), Lead AI Insights (each lead’s summary), Write with AI in AI Calling templates',
+    description: 'Your Google Gemini API key: one key for the whole panel and the creator site.',
+    usedFor: 'AI Insights (the AI button on every page), Lead AI Insights, the creator site (smart search, categories) and Listening',
     guide: [
       'Open Google AI Studio → Get API key (aistudio.google.com/apikey) → Create API key (in a project, e.g. “BizDock AI”). Copy the key.',
       'Free tier: no bill, but daily limits, and Google may use the data to improve its models. Paid tier: billed by Google Cloud for what you use.',
@@ -245,8 +245,8 @@ export const PROVIDERS: Provider[] = [
     ],
     fields: [
       { key: 'api_key', label: 'API key', secret: true, required: true, hint: 'Google AI Studio → Get API key.' },
-      { key: 'model', label: 'Model', required: true, hint: 'The models this key can use (Flash: fast and cheap · Pro: smarter, costs more).' },
-      { key: 'monthly_limit', label: 'Monthly AI limit (₹)', placeholder: 'e.g. 500', hint: 'AI Insights stops for the month once the estimated cost reaches this. Empty: no limit.' },
+      { key: 'model', label: 'Model', required: true, hint: 'For AI Insights (Flash: fast and cheap · Pro: smarter, costs more). The creator site picks its own low-cost model.' },
+      { key: 'monthly_limit', label: 'Monthly AI limit (₹)', placeholder: 'e.g. 500', hint: 'AI Insights stops for the month once the estimated cost reaches this. Empty: no limit. The creator site’s use isn’t counted here.' },
       { key: 'price_in', label: 'Price per 1M input tokens (₹)', placeholder: '26', hint: 'Google’s price for your model (ai.google.dev/pricing) in ₹, for the estimate. Free tier: 0.' },
       { key: 'price_out', label: 'Price per 1M output tokens (₹)', placeholder: '215', hint: 'Output includes the model’s thinking.' },
     ],

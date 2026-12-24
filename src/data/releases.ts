@@ -13,6 +13,17 @@ export type Release = {
 // Newest first. The first entry is shown as "Current".
 export const releases: Release[] = [
   {
+    version: '1.11',
+    date: '2026-12-24',
+    title: 'A connection card for each service of the creator site',
+    improved: [
+      'System Connections: “Creator site” is now one card for each service: Instagram (Meta), YouTube, Apify, Influencers.club, Reddit, NewsData.io and GNews, each with Connected / Not connected, Settings, Copy key (with your password), Test connection and its own steps.',
+      'A new key is checked with its service before it is saved.',
+      'Gemini AI: one key for the whole panel, the creator site and Listening.',
+    ],
+    new: ['Instagram (Meta): the Creator Marketplace token can be changed here.'],
+  },
+  {
     version: '1.10',
     date: '2026-12-24',
     title: 'The creator site and its pages',

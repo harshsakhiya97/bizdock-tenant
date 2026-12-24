@@ -14,7 +14,7 @@ export default function Iclub({ adm }) {
   useEffect(() => { load(); }, []);
   useEffect(() => { if (d?.ready && !niches.length) api(`${adm}/iclub/dict/niches`).then((x) => setNiches(x.items.map(nameOf))).catch(() => {}); }, [d?.ready]);
   if (!d) return err ? <section className="card"><h3>Influencers.club</h3><div className="alert error">{err}</div></section> : null;
-  if (!d.ready) return <section className="card"><h3>Influencers.club</h3><p className="muted">Not connected. Add OnO's key in System Connections → Creator site (dashboard.influencers.club &gt; API &gt; Your API key). The key stays on the server.</p></section>;
+  if (!d.ready) return <section className="card"><h3>Influencers.club</h3><p className="muted">Not connected. Add OnO's key in System Connections (dashboard.influencers.club &gt; API &gt; Your API key). The key stays on the server.</p></section>;
   const find = async (e) => {
     e.preventDefault(); setBusy('find'); setMsg(''); setErr('');
     try { const r = await api(`${adm}/iclub/discover`, { method: 'POST', body: { ...f, min: Number(f.min) || 10000, max: Number(f.max) || null, pages: Number(f.pages) || 1 } });

@@ -21,7 +21,7 @@ export function Data({ adm, isAdmin, boss }) {
   return <>
     {msg && <div className="alert info">{msg}</div>}
     {!d.connections.search && <div className="alert warn">Instagram creator search is off. Add the Meta Creator Discovery token and brand account ID in the database settings. Until then new Instagram creators are not found.</div>}
-    {!d.connections.reels && <div className="alert warn">The Meta (Instagram) token is missing in System Connections → Creator site, so Instagram posts cannot be read.</div>}
+    {!d.connections.reels && <div className="alert warn">The Meta (Instagram) token is missing in System Connections, so Instagram posts cannot be read.</div>}
     {d.limitUntil > 0 && <div className="alert info">Meta's hourly limit is used up. Reading starts again by itself at about {new Date(d.limitUntil * 1000).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}. Nothing to do here.</div>}
     {Object.entries({ Instagram: d.errors.ig, 'Creator gender': d.errors.gender, YouTube: d.errors.yt, Audience: d.errors.audience, 'Instagram creator marketplace': d.errors.marketplace }).filter(([, v]) => v).map(([k, v]) => <div key={k} className="alert error"><b>{k}:</b> {v}</div>)}
     <div className="stat-grid four">{[['Live on the site', total], ['Instagram', live('ig')], ...(d.youtube ? [['YouTube', live('yt')]] : []), ['With audience data', sum('audience')], ...(d.unread != null ? [['Waiting to be read', d.unread], ['Too few reels to list', d.few]] : [])].map(([k, v]) => <div key={k} className="card stat"><div className="stat-label">{k}</div><div className="stat-value">{v.toLocaleString('en-IN')}</div></div>)}</div>
