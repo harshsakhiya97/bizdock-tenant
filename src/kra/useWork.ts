@@ -141,10 +141,23 @@ export function useWork() {
   const scope = useMemo(() => {
     const all = (members ?? []).filter((m) => !m.is_support)
     if (isOwner || inHr) return all
-    const ids = new Set(shownLinks.filter((l) => myLed.includes(l.team_id)).map((l) => l.member_id))
+    // the teams they lead and every team below them in the chart (a team's role sits under the led team's role)
+    const led = new Set(myLed)
+    for (let grew = true; grew; ) {
+      grew = false
+      for (const t of shownTeams) {
+        if (led.has(t.id)) continue
+        const parentRole = roles.find((r) => r.id === t.role_id)?.parent_role_id
+        if (parentRole && shownTeams.some((p) => led.has(p.id) && p.role_id === parentRole)) {
+          led.add(t.id)
+          grew = true
+        }
+      }
+    }
+    const ids = new Set(shownLinks.filter((l) => led.has(l.team_id)).map((l) => l.member_id))
     if (me) ids.add(me)
     return all.filter((m) => ids.has(m.id))
-  }, [members, isOwner, inHr, shownLinks, myLed, me])
+  }, [members, isOwner, inHr, shownLinks, shownTeams, roles, myLed, me])
 
   /** in an Admin / HR team (their main team or any other team they're in) */
   const inAdminTeam = useMemo(() => {

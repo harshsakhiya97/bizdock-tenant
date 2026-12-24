@@ -4,7 +4,7 @@ import { ConfirmModal } from '@/components/ui'
 import { useTenant } from '@/tenant/useTenant'
 import { breakAction, checkIn, checkOut, clock, hm, mins, shiftPlan, workedMinutes, type AttRow, type AttSettings } from './api'
 
-/** Check in / breaks / check out for the person using the app, today. */
+/** Login / breaks / logout for the person using the app, today. */
 export function TodayCard({
   row,
   settings,
@@ -55,11 +55,11 @@ export function TodayCard({
         </b>
       )}
       <p className="muted small">
-        Check-in window: <b>{settings.checkin_start} – {settings.checkin_end}</b>. Check-ins after it are marked <span className="text-danger">late</span>
+        Login window: <b>{settings.checkin_start} – {settings.checkin_end}</b>. Logins after it are marked <span className="text-danger">late</span>
         {settings.shift_hours ? (
           <>
             {' '}
-            and their shift gets <b>+{settings.late_extra_min} min</b>. Your shift is <b>{hm(Math.round(settings.shift_hours * 60))}</b> from your check-in, breaks included.
+            and their shift gets <b>+{settings.late_extra_min} min</b>. Your shift is <b>{hm(Math.round(settings.shift_hours * 60))}</b> from your login, breaks included.
           </>
         ) : (
           '.'
@@ -69,9 +69,9 @@ export function TodayCard({
 
       {!row?.check_in ? (
         <div className="row att-actions">
-          <input className="input input-sm" placeholder="Note (optional)" value={note} onChange={(e) => setNote(e.target.value)} aria-label="Check-in note" />
-          <button type="button" className="btn btn-success" disabled={busy} onClick={() => run(() => checkIn(tenant.id, note), 'Checked in.')}>
-            <LogIn size={16} /> Check in · {now}
+          <input className="input input-sm" placeholder="Note (optional)" value={note} onChange={(e) => setNote(e.target.value)} aria-label="Login note" />
+          <button type="button" className="btn btn-success" disabled={busy} onClick={() => run(() => checkIn(tenant.id, note), 'Logged in.')}>
+            <LogIn size={16} /> Login · {now}
           </button>
         </div>
       ) : (
@@ -121,7 +121,7 @@ export function TodayCard({
           {row.check_out ? (
             <div className="row att-actions">
               <button type="button" className="btn btn-dark" disabled={busy} onClick={() => setAskOut(true)}>
-                <LogOut size={15} /> Check out · {now}
+                <LogOut size={15} /> Logout · {now}
               </button>
             </div>
           ) : (
@@ -141,7 +141,7 @@ export function TodayCard({
                 </>
               )}
               <button type="button" className="btn btn-dark" disabled={busy} onClick={() => setAskOut(true)}>
-                <LogOut size={15} /> Check out · {now}
+                <LogOut size={15} /> Logout · {now}
               </button>
             </div>
           )}
@@ -151,12 +151,12 @@ export function TodayCard({
       <ConfirmModal
         open={askOut}
         icon={LogOut}
-        title={row?.check_out ? 'Check out again?' : 'Check out for today?'}
+        title={row?.check_out ? 'Logout again?' : 'Logout for today?'}
         message={
           <>
             {row?.check_out ? (
               <>
-                You checked out at <b>{clock(row.check_out)}</b>. Your check-out time will change to <b>{now}</b>.
+                You logged out at <b>{clock(row.check_out)}</b>. Your logout time will change to <b>{now}</b>.
               </>
             ) : (
               <>
@@ -173,12 +173,12 @@ export function TodayCard({
             )}
           </>
         }
-        confirmLabel={`Check out · ${now}`}
+        confirmLabel={`Logout · ${now}`}
         busy={busy}
         onCancel={() => setAskOut(false)}
         onConfirm={() => {
           setAskOut(false)
-          run(() => checkOut(tenant.id), row?.check_out ? 'Check-out time updated.' : 'Checked out. See you tomorrow!')
+          run(() => checkOut(tenant.id), row?.check_out ? 'Logout time updated.' : 'Logged out. See you tomorrow!')
         }}
       />
     </div>

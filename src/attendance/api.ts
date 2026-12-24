@@ -11,7 +11,7 @@ export type AttSettings = {
   tea_break_min: number
   lunch_break_min: number
   weekly_off: number[]
-  /** the minimum shift from each person's own check-in, in hours (null = no shift rule) */
+  /** the minimum shift from each person's own login, in hours (null = no shift rule) */
   shift_hours?: number | null
   /** added to the shift when someone checks in after the "Late after" time */
   late_extra_min?: number
@@ -120,7 +120,7 @@ const rpc = async (fn: string, args: Record<string, unknown>) => {
   if (error) throw new Error(error.message)
 }
 export const checkIn = (tenantId: string, note: string) => rpc('attendance_check_in', { p_tenant: tenantId, p_note: note })
-/** check out, then WhatsApp the day's task summary to the team lead (a lead's to the Owner); a failed message never blocks the check-out */
+/** log out, then WhatsApp the day's task summary to the team lead (a lead's to the Owner); a failed message never blocks the logout */
 export const checkOut = async (tenantId: string) => {
   await rpc('attendance_check_out', { p_tenant: tenantId })
   await db()
@@ -151,9 +151,9 @@ export function workedMinutes(r: AttRow) {
   return Math.max(0, mins(r.check_in, r.check_out) - breakMinutes(r))
 }
 /**
- * The day's shift for someone who has checked in: whenever they check in, they stay the shift (e.g. 9 h, breaks included,
- * like 9 am – 6 pm), plus the late extra (e.g. 30 min) when they checked in after the "Late after" time.
- * done = check-in → check-out (or now); left = what's still to do; leaveAt = the check-in + the shift.
+ * The day's shift for someone who has logged in: whenever they log in, they stay the shift (e.g. 9 h, breaks included,
+ * like 9 am – 6 pm), plus the late extra (e.g. 30 min) when they logged in after the "Late after" time.
+ * done = login → logout (or now); left = what's still to do; leaveAt = the login + the shift.
  */
 export function shiftPlan(r: AttRow | undefined, s: AttSettings) {
   if (!r?.check_in || !s.shift_hours) return null

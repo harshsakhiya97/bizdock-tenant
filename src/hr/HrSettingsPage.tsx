@@ -51,8 +51,8 @@ export function HrSettingsPage() {
 
   async function save() {
     if (!att || !hr) return
-    if (att.checkin_end < att.checkin_start) return setNotice({ error: 'Late after must be after the check-in window opens.' })
-    if (att.office_out <= att.checkin_end) return setNotice({ error: 'Office out must be after the check-in time.' })
+    if (att.checkin_end < att.checkin_start) return setNotice({ error: 'Late after must be after the login window opens.' })
+    if (att.office_out <= att.checkin_end) return setNotice({ error: 'Office out must be after the login time.' })
     setBusy(true)
     setNotice({})
     try {
@@ -186,7 +186,7 @@ export function HrSettingsPage() {
             <FormSection title="Office timings" description="Everyone’s day. Weekly off can also be set per person on the Attendance page.">
               <div className="form-grid">
                 <div>
-                  <Label htmlFor="hs-in">Check-in from</Label>
+                  <Label htmlFor="hs-in">Login from</Label>
                   <TextInput id="hs-in" type="time" value={att.checkin_start} disabled={ro} onChange={(e) => setA('checkin_start', e.target.value)} />
                 </div>
                 <div>

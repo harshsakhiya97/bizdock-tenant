@@ -5,7 +5,7 @@ import { useTenant } from '@/tenant/useTenant'
 import { getSettings, isoDay, listAttendance, type AttRow, type AttSettings } from './api'
 import { TodayCard } from './TodayCard'
 
-/** My Day: the check-in / out bar. */
+/** My Day: the login / logout bar. */
 export function MyDayCheckIn({ onNotice }: { onNotice: (msg: string) => void }) {
   const tenant = useTenant()
   const { membership } = useAuth()

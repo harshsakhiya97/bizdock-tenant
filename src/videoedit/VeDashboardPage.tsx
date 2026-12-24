@@ -1,10 +1,10 @@
 import { useMemo } from 'react'
-import { CalendarDays, CalendarRange, Film, Minus, Target, TrendingDown, TrendingUp } from 'lucide-react'
+import { CalendarDays, CalendarRange, Film, List, Minus, Target, TrendingDown, TrendingUp } from 'lucide-react'
 import { MultiSelect } from '@/components/MultiSelect'
 import { Empty, PageHead, StatCard } from '@/components/ui'
 import { useKept } from '@/lib/useKept'
 import { useTenant } from '@/tenant/useTenant'
-import { APPR, EDIT, expected, fmtShort, isWeekend, midOf, monthOf, PRIO, pts, targetOn, todayIso, weekOf, type VeVideo } from './api'
+import { APPR, EDIT, expected, pastSum, whoList, yearTarget, fmtShort, isWeekend, midOf, monthOf, PRIO, pts, targetOn, todayIso, weekOf, type VeVideo } from './api'
 import { useVe } from './useVe'
 
 type Status = 'ok' | 'below' | 'off'
@@ -25,12 +25,15 @@ const FILTERS = { editors: [] as string[], types: [] as string[], projects: [] a
  * Video Editing dashboard: every editor's points for the day, its week (Mon–Fri), the 1st–15th and its month, against the
  * targets (less for holidays and approved leave), red / green. Filters change every figure and the team total.
  */
+/** Month view cell: points / target and the up / down arrow (no colours on the numbers) */
 export function VeDashboardPage() {
   const tenant = useTenant()
   const ve = useVe()
   // one date (default today, never in the future): the day, week and month columns are those of this date
   const [picked, setPicked] = useKept<string>(`ve.${tenant.id}.day`, () => todayIso())
   const [f, setF] = useKept(`ve.${tenant.id}.dashf`, FILTERS)
+  // List (the chosen day, week, month and year) or Month view (each month of that year side by side)
+  const [view, setView] = useKept<'list' | 'months'>(`ve.${tenant.id}.dashview`, 'list')
   const set = <K extends keyof typeof FILTERS>(k: K, v: string[]) => setF((x) => ({ ...x, [k]: v }))
   const d = ve.data
   const today = todayIso()
@@ -39,6 +42,7 @@ export function VeDashboardPage() {
   const week = weekOf(day)
   const mid = midOf(day)
   const month = monthOf(day)
+  const year = { from: `${day.slice(0, 4)}-01-01`, to: `${day.slice(0, 4)}-12-31` }
   const target = d ? targetOn(d.targets, day) : null
 
   // the videos the filters keep (points count on the day the work was done)
@@ -58,27 +62,77 @@ export function VeDashboardPage() {
 
   const rows = useMemo(() => {
     if (!d || !target) return []
-    return ve.editors
-      .map((e) => {
-        const dayExp = isWeekend(day) ? 0 : expected(target.daily, day, day, e.id, d.off)
+    // the sheet's months count only with no video filter (they have no videos behind them)
+    const useOld = !f.types.length && !f.projects.length && !f.priority.length && !f.edit.length && !f.appr.length
+    // a day / week / 1st–15th wholly before tracking started has no target (the sheet has month totals only)
+    const tracked = (to: string) => !d.startedOn || to >= d.startedOn
+    return whoList(ve.editors, d.past)
+      .map((w) => {
+        const mem = w.id ?? ''
+        const got = (from: string, to: string) => (w.id ? sum(w.id, from, to) : 0) + (useOld ? pastSum(d.past, w, from, to) : 0)
+        const exp = (t: number, from: string, to: string) => expected(t, from, to, mem, d.off, w.start, w.end)
         const r = {
-          id: e.id,
-          name: e.name,
-          day: sum(e.id, day, day),
-          dayExp,
-          week: sum(e.id, week.from, week.to),
-          weekExp: expected(target.weekly, week.from, week.to, e.id, d.off),
-          mid: sum(e.id, mid.from, mid.to),
-          midExp: expected(target.mid_month, mid.from, mid.to, e.id, d.off),
-          month: sum(e.id, month.from, month.to),
-          monthExp: expected(target.monthly, month.from, month.to, e.id, d.off),
+          id: w.key,
+          name: w.name,
+          left: w.left,
+          day: got(day, day),
+          dayExp: isWeekend(day) || !tracked(day) ? 0 : exp(target.daily, day, day),
+          week: got(week.from, week.to),
+          weekExp: tracked(week.to) ? exp(target.weekly, week.from, week.to) : 0,
+          mid: got(mid.from, mid.to),
+          midExp: tracked(mid.to) ? exp(target.mid_month, mid.from, mid.to) : 0,
+          month: got(month.from, month.to),
+          monthExp: exp(target.monthly, month.from, month.to),
+          year: got(year.from, year.to),
+          yearExp: yearTarget(target.yearly ?? 0, day.slice(0, 4), w),
         }
         return { ...r, sDay: statusOf(r.day, r.dayExp), sWeek: statusOf(r.week, r.weekExp), sMid: statusOf(r.mid, r.midExp), sMonth: statusOf(r.month, r.monthExp) }
       })
+      // someone who left shows only in a period they have points in (or a target, i.e. they were still here)
+      .filter((r) => !r.left || r.month > 0 || r.monthExp > 0 || ((target.yearly ?? 0) > 0 && (r.year > 0 || r.yearExp > 0)))
       .filter((r) => !f.perf.length || f.perf.includes(r.sMonth === 'ok' ? 'ok' : 'below'))
   }, [d, target, ve.editors, f, day, kept]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const tot = (k: 'day' | 'dayExp' | 'week' | 'weekExp' | 'mid' | 'midExp' | 'month' | 'monthExp') => rows.reduce((s, r) => s + r[k], 0)
+  // Month view: every month of the chosen date's year, like the client's sheet
+  const yearGrid = useMemo(() => {
+    if (!d) return { months: [] as string[], rows: [] as { id: string; name: string; left: boolean; cells: { got: number; exp: number }[]; total: number; totalExp: number; avg: number | null }[] }
+    const y = day.slice(0, 4)
+    const months = Array.from({ length: 12 }, (_, i) => `${y}-${String(i + 1).padStart(2, '0')}-01`)
+    const useOld = !f.types.length && !f.projects.length && !f.priority.length && !f.edit.length && !f.appr.length
+    const list = whoList(ve.editors, d.past).map((w) => {
+      const cells = months.map((m) => {
+        const mo = monthOf(m)
+        const t = targetOn(d.targets, mo.to)
+        const got = (w.id ? sum(w.id, mo.from, mo.to) : 0) + (useOld ? pastSum(d.past, w, mo.from, mo.to) : 0)
+        // no target for a month still to come, or before they joined / after they left
+        const exp = !t || mo.from > today ? 0 : expected(t.monthly, mo.from, mo.to, w.id ?? '', d.off, w.start, w.end)
+        return { got, exp }
+      })
+      const counted = cells.filter((c) => c.exp > 0 || c.got > 0)
+      const total = cells.reduce((s2, c) => s2 + c.got, 0)
+      const ty = targetOn(d.targets, `${y}-12-31`)
+      const totalExp = ty && (ty.yearly ?? 0) > 0 ? yearTarget(ty.yearly, y, w) : 0
+      return { id: w.key, name: w.name, left: w.left, cells, total, totalExp, avg: counted.length ? Math.round((total / counted.length) * 10) / 10 : null }
+    })
+    return { months, rows: list.filter((r) => !r.left || r.total > 0) }
+  }, [d, ve.editors, f, day, kept, today]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  type Col = { got: 'day' | 'week' | 'mid' | 'month' | 'year'; exp: 'dayExp' | 'weekExp' | 'midExp' | 'monthExp' | 'yearExp'; label: string; dates: string }
+  // one column per target in Settings: a target set to 0 (not used) has no column
+  const cols: Col[] = !target
+    ? []
+    : (
+        [
+          [target.daily, { got: 'day', exp: 'dayExp', label: day === today ? 'Today’s points' : 'Day’s points', dates: fmtShort(day) }],
+          [target.weekly, { got: 'week', exp: 'weekExp', label: 'Weekly points', dates: `${fmtShort(week.from)} – ${fmtShort(week.to)}` }],
+          [target.mid_month, { got: 'mid', exp: 'midExp', label: 'Mid-month points', dates: `${fmtShort(mid.from)} – ${fmtShort(mid.to)}` }],
+          [target.monthly, { got: 'month', exp: 'monthExp', label: 'Monthly points', dates: `${fmtShort(month.from)} – ${fmtShort(month.to)}` }],
+          [target.yearly ?? 0, { got: 'year', exp: 'yearExp', label: 'Yearly points', dates: day.slice(0, 4) }],
+        ] as [number, Col][]
+      )
+        .filter(([t]) => t > 0)
+        .map(([, c]) => c)
+  const tot = (k: Col['got'] | Col['exp']) => rows.reduce((s, r) => s + r[k], 0)
   const projects = useMemo(() => [...new Set((d?.videos ?? []).map((v) => v.project).filter((p): p is string => !!p))].sort(), [d])
   const anyFilter = Object.values(f).some((x) => x.length) || day !== today
   const pct = (a: number, b: number) => (b > 0 ? `${Math.round((a / b) * 100)}%` : '—')
@@ -89,6 +143,7 @@ export function VeDashboardPage() {
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
           <b className={st === 'ok' ? 'success-text' : st === 'below' ? 'danger-text' : undefined}>{pts(got)}</b>
           <span className="muted">/ {pts(exp)}</span>
+          {exp > 0 && <span className={st === 'ok' ? 'success-text' : st === 'below' ? 'danger-text' : 'muted'}>({pct(got, exp)})</span>}
           <Trend s={st} />
         </span>
         {exp > got && <div className="small muted">{pts(exp - got)} to go</div>}
@@ -147,6 +202,14 @@ export function VeDashboardPage() {
                   ]}
                 />
               </div>
+              <div className="seg" role="group" aria-label="View">
+                <button type="button" className={view === 'list' ? 'is-active' : undefined} onClick={() => setView('list')} title="List">
+                  <List size={15} /> List
+                </button>
+                <button type="button" className={view === 'months' ? 'is-active' : undefined} onClick={() => setView('months')} title="Month view">
+                  <CalendarRange size={15} /> Month view
+                </button>
+              </div>
               {anyFilter && (
                 <button
                   type="button"
@@ -160,7 +223,61 @@ export function VeDashboardPage() {
                 </button>
               )}
             </div>
-            {!rows.length ? (
+            {view === 'months' ? (
+              !yearGrid.rows.length ? (
+                <Empty icon={Film}>No editor for these filters.</Empty>
+              ) : (
+                <div className="table-wrap">
+                  <table className="table ve-year">
+                    <thead>
+                      <tr>
+                        <th>Editor</th>
+                        {yearGrid.months.map((m) => (
+                          <th key={m}>
+                            {new Date(`${m}T00:00:00`).toLocaleDateString('en-IN', { month: 'short' })}
+                          </th>
+                        ))}
+                        <th>Avg</th>
+                        <th>Total {day.slice(0, 4)}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {yearGrid.rows.map((r) => (
+                        <tr key={r.id}>
+                          <td>
+                            <b>{r.name}</b>
+                            {r.left && <span className="badge badge-muted" style={{ marginLeft: 6 }}>Left</span>}
+                          </td>
+                          {r.cells.map((c, i) => (
+                            <td key={i}>
+                              {c.exp <= 0 && c.got <= 0 ? <span className="muted">—</span> : cell(c.got, c.exp)}
+                            </td>
+                          ))}
+                          <td>{r.avg == null ? '—' : pts(r.avg)}</td>
+                          <td>{cell(r.total, r.totalExp)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                    {yearGrid.rows.length > 1 && (
+                      <tfoot>
+                        <tr>
+                          <td>
+                            <b>Total team points</b>
+                          </td>
+                          {yearGrid.months.map((m, i) => {
+                            const got = yearGrid.rows.reduce((s2, r) => s2 + r.cells[i].got, 0)
+                            const exp = yearGrid.rows.reduce((s2, r) => s2 + r.cells[i].exp, 0)
+                            return <td key={m}>{exp <= 0 && got <= 0 ? <span className="muted">—</span> : cell(got, exp)}</td>
+                          })}
+                          <td />
+                          <td>{cell(yearGrid.rows.reduce((s2, r) => s2 + r.total, 0), yearGrid.rows.reduce((s2, r) => s2 + r.totalExp, 0))}</td>
+                        </tr>
+                      </tfoot>
+                    )}
+                  </table>
+                </div>
+              )
+            ) : !rows.length ? (
               <Empty icon={Film}>{ve.editors.length ? 'No editor for these filters.' : 'You’re not a tracked editor. A team lead adds editors in Video Editing → Settings.'}</Empty>
             ) : (
               <div className="table-wrap">
@@ -168,23 +285,12 @@ export function VeDashboardPage() {
                   <thead>
                     <tr>
                       <th>Editor</th>
-                      <th>
-                        {day === today ? 'Today’s points' : 'Day’s points'}
-                        <span className="ve-th-date">{fmtShort(day)}</span>
-                      </th>
-                      <th>
-                        Weekly points
-                        <span className="ve-th-date">{fmtShort(week.from)} – {fmtShort(week.to)}</span>
-                      </th>
-                      <th>
-                        Mid-month points
-                        <span className="ve-th-date">{fmtShort(mid.from)} – {fmtShort(mid.to)}</span>
-                      </th>
-                      <th>
-                        Monthly points
-                        <span className="ve-th-date">{fmtShort(month.from)} – {fmtShort(month.to)}</span>
-                      </th>
-                      <th>Month done</th>
+                      {cols.map((c) => (
+                        <th key={c.got}>
+                          {c.label}
+                          <span className="ve-th-date">{c.dates}</span>
+                        </th>
+                      ))}
                     </tr>
                   </thead>
                   <tbody>
@@ -192,12 +298,11 @@ export function VeDashboardPage() {
                       <tr key={r.id}>
                         <td>
                           <b>{r.name}</b>
+                          {r.left && <span className="badge badge-muted" style={{ marginLeft: 6 }}>Left</span>}
                         </td>
-                        <td>{cell(r.day, r.dayExp)}</td>
-                        <td>{cell(r.week, r.weekExp)}</td>
-                        <td>{cell(r.mid, r.midExp)}</td>
-                        <td>{cell(r.month, r.monthExp)}</td>
-                        <td>{pct(r.month, r.monthExp)}</td>
+                        {cols.map((c) => (
+                          <td key={c.got}>{cell(r[c.got], r[c.exp])}</td>
+                        ))}
                       </tr>
                     ))}
                   </tbody>
@@ -207,11 +312,9 @@ export function VeDashboardPage() {
                         <td>
                           <b>Total team points</b>
                         </td>
-                        <td>{cell(tot('day'), tot('dayExp'))}</td>
-                        <td>{cell(tot('week'), tot('weekExp'))}</td>
-                        <td>{cell(tot('mid'), tot('midExp'))}</td>
-                        <td>{cell(tot('month'), tot('monthExp'))}</td>
-                        <td>{pct(tot('month'), tot('monthExp'))}</td>
+                        {cols.map((c) => (
+                          <td key={c.got}>{cell(tot(c.got), tot(c.exp))}</td>
+                        ))}
                       </tr>
                     </tfoot>
                   )}

@@ -190,8 +190,8 @@ export function AttendanceReportPage() {
                     <thead>
                       <tr>
                         <th>Member</th>
-                        <th>In</th>
-                        <th>Out</th>
+                        <th>Login</th>
+                        <th>Logout</th>
                         {!!settings.shift_hours && <th>Leave at</th>}
                         <th>Status</th>
                       </tr>
@@ -233,7 +233,7 @@ export function AttendanceReportPage() {
                                 <span className="badge badge-muted">{day === today ? 'Not in' : 'Absent'}</span>
                               ) : (
                                 <span className={cn('badge', st === 'in' && r?.is_late ? 'badge-warning' : STATUS_LABEL[st].tone)}>
-                                  {st === 'in' ? (r?.is_late ? 'In · late' : 'In') : r?.check_out ? 'Out' : STATUS_LABEL[st].label}
+                                  {st === 'in' ? (r?.is_late ? 'Logged in · late' : 'Logged in') : r?.check_out ? 'Logged out' : STATUS_LABEL[st].label}
                                 </span>
                               )}
                             </td>

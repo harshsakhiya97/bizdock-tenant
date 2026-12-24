@@ -355,7 +355,7 @@ export const pageMeta: Record<string, { title: string; crumb: string; icon: Luci
   '/meetings': { title: 'My Calendar', crumb: 'Meetings & webinars', icon: Handshake },
   '/drive': { title: 'Drive', crumb: 'Google Drive', icon: HardDrive },
   '/email': { title: 'Email', crumb: 'Inbox, replies and new emails', icon: Mail },
-  '/attendance': { title: 'Attendance', crumb: 'Check in & discipline', icon: Clock3 },
+  '/attendance': { title: 'Attendance', crumb: 'Login & discipline', icon: Clock3 },
   '/hr/staff': { title: 'HR & Payroll', crumb: 'Staff details', icon: IdCard },
   '/hr/holidays': { title: 'HR & Payroll', crumb: 'Holidays', icon: PartyPopper },
   '/hr/leaves': { title: 'HR & Payroll', crumb: 'Leave requests', icon: CalendarOff },

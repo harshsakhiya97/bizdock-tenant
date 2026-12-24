@@ -13,6 +13,23 @@ export type Release = {
 // Newest first. The first entry is shown as "Current".
 export const releases: Release[] = [
   {
+    version: '0.96',
+    date: '2026-12-24',
+    title: 'Video Editing: month view and the old points; Login / Logout',
+    new: [
+      'Video Editing Dashboard: List / Month view. Month view is the year month by month (Jan–Dec, average, year total), each month as points / target (%) with an up / down arrow.',
+      'The points from before the app (Jan–Nov 2026, from the editors’ sheet) count in Monthly, Yearly and Performance; people who have left show marked “Left” where they have points.',
+      'Yearly target (Settings → Targets): each target is a column on the Dashboard; set one to 0 to take its column away. The yearly target counts the months someone was with the team.',
+      'Videos: a Submitted column; Assigned, Deadline and Submitted show the date and time.',
+    ],
+    improved: [
+      'Add / Edit video: Video type, Editor and Priority in one row; Assigned (date and time, now by default), Deadline (date and time) and the exported length (hh : mm : ss) in one row; no estimated or raw length.',
+      'Dashboard: points / target (%) in every column; the Month done column is gone. Wider Video, Editor and Type columns in Videos.',
+      'Check in / Check out is now Login / Logout everywhere (My Day, Attendance, HR).',
+      'A team lead now also sees the tasks and people of the teams under their team.',
+    ],
+  },
+  {
     version: '0.95',
     date: '2026-12-24',
     title: 'Video Editing: simpler pages',

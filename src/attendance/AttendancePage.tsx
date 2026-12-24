@@ -34,7 +34,7 @@ const monthDays = (ym: string) => {
   return Array.from({ length: new Date(y, m, 0).getDate() }, (_, i) => `${ym}-${String(i + 1).padStart(2, '0')}`)
 }
 
-/** Attendance: my day (check in / breaks / out), my log, monthly discipline, team today, corrections and rules. */
+/** Attendance: my day (login / breaks / logout), my log, monthly discipline, team today, corrections and rules. */
 export function AttendancePage() {
   const tenant = useTenant()
   const { can, membership, level } = useAuth()
@@ -141,7 +141,7 @@ export function AttendancePage() {
 
   return (
     <>
-      <PageHead title="Attendance" subtitle="Check in and out, breaks, late marks and your monthly calendar." />
+      <PageHead title="Attendance" subtitle="Login and logout, breaks, late marks and your monthly calendar." />
       {notice.error && <div className="alert alert-error">{notice.error}</div>}
       <Flash msg={notice.ok} dep={notice} />
 
@@ -230,7 +230,7 @@ export function AttendancePage() {
                   {r?.check_in ? (
                     <>
                       <div>
-                        <span className="lbl-long">Check In:</span>
+                        <span className="lbl-long">Login:</span>
                         <span className="lbl-short">In</span> {clock(r.check_in)}
                         {r.is_late ? <span className="text-danger"> +{r.late_minutes}m</span> : null}
                       </div>
@@ -242,7 +242,7 @@ export function AttendancePage() {
                       ))}
                       {r.check_out && (
                         <div>
-                          <span className="lbl-long">Check Out:</span>
+                          <span className="lbl-long">Logout:</span>
                           <span className="lbl-short">Out</span> {clock(r.check_out)}
                         </div>
                       )}
@@ -305,8 +305,8 @@ function CorrectCard({ people, onDone, onError }: { people: Person[]; onDone: (m
       </Select>
       <input type="date" className="input input-sm" max={isoDay(new Date())} value={f.date} onChange={(e) => setF((d) => ({ ...d, date: e.target.value }))} aria-label="Date" />
       <div className="row" style={{ gap: 8 }}>
-        <input type="time" className="input input-sm" value={f.in} onChange={(e) => setF((d) => ({ ...d, in: e.target.value }))} aria-label="Check-in" title="Check-in" />
-        <input type="time" className="input input-sm" value={f.out} onChange={(e) => setF((d) => ({ ...d, out: e.target.value }))} aria-label="Check-out" title="Check-out" />
+        <input type="time" className="input input-sm" value={f.in} onChange={(e) => setF((d) => ({ ...d, in: e.target.value }))} aria-label="Login" title="Login" />
+        <input type="time" className="input input-sm" value={f.out} onChange={(e) => setF((d) => ({ ...d, out: e.target.value }))} aria-label="Logout" title="Logout" />
       </div>
       <input className="input input-sm" placeholder="Reason" value={f.reason} onChange={(e) => setF((d) => ({ ...d, reason: e.target.value }))} aria-label="Reason" />
       <span className="muted small">Leave both times empty to clear the day.</span>

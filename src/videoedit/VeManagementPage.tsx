@@ -6,7 +6,7 @@ import { Empty, PageHead, Paged, StatCard } from '@/components/ui'
 import { db } from '@/lib/supabase'
 import { useKept } from '@/lib/useKept'
 import { useTenant } from '@/tenant/useTenant'
-import { expected, FIELD_LABEL, isOverdue, monthOf, prevMonth, pts, targetOn, todayIso, type VeChange } from './api'
+import { expected, FIELD_LABEL, pastSum, whoList, isOverdue, monthOf, prevMonth, pts, targetOn, todayIso, type VeChange } from './api'
 import { ChangeValue } from './parts'
 import { useVe } from './useVe'
 
@@ -36,14 +36,17 @@ export function VeManagementPage() {
     const sum = (m: string, from: string, to: string) => d.videos.filter((v) => v.assigned_to === m && v.editing_status === 'completed' && v.done_on && v.done_on >= from && v.done_on <= to).reduce((s, v) => s + (v.points ?? 0), 0)
     const tCur = targetOn(d.targets, cur.to)
     const tPrev = targetOn(d.targets, prev.to)
-    return ve.editors.map((e) => {
-      const now = sum(e.id, cur.from, cur.to)
-      const before = sum(e.id, prev.from, prev.to)
-      const expNow = tCur ? expected(tCur.monthly, cur.from, cur.to, e.id, d.off) : 0
-      const expBefore = tPrev ? expected(tPrev.monthly, prev.from, prev.to, e.id, d.off) : 0
-      const given = d.videos.filter((v) => v.assigned_to === e.id && v.assigned_on >= cur.from && v.assigned_on <= cur.to)
+    // current editors, plus anyone who left who has points (from the sheet) in this month or the one before
+    return whoList(ve.editors, d.past).map((w) => {
+      const mem = w.id ?? ''
+      const got = (from: string, to: string) => (w.id ? sum(w.id, from, to) : 0) + pastSum(d.past, w, from, to)
+      const now = got(cur.from, cur.to)
+      const before = got(prev.from, prev.to)
+      const expNow = tCur ? expected(tCur.monthly, cur.from, cur.to, mem, d.off, w.start, w.end) : 0
+      const expBefore = tPrev ? expected(tPrev.monthly, prev.from, prev.to, mem, d.off, w.start, w.end) : 0
+      const given = d.videos.filter((v) => v.assigned_to === mem && v.assigned_on >= cur.from && v.assigned_on <= cur.to)
       return {
-        e,
+        e: { id: w.key, name: w.name, left: w.left },
         now,
         before,
         expNow,
@@ -52,9 +55,9 @@ export function VeManagementPage() {
         pctBefore: expBefore > 0 ? Math.round((before / expBefore) * 100) : null,
         given: given.length,
         done: given.filter((v) => v.editing_status === 'completed').length,
-        active: d.videos.filter((v) => v.assigned_to === e.id && v.editing_status !== 'completed').length,
+        active: d.videos.filter((v) => v.assigned_to === mem && v.editing_status !== 'completed').length,
       }
-    })
+    }).filter((r) => !r.e.left || r.now > 0 || r.before > 0 || r.expNow > 0)
   }, [d, ve.editors, cur.from, cur.to, prev.from, prev.to])
 
   if (d && !ve.isLead)
@@ -122,6 +125,7 @@ export function VeManagementPage() {
                           <td>{i + 1}</td>
                           <td>
                             <b>{r.e.name}</b>
+                            {r.e.left && <span className="badge badge-muted" style={{ marginLeft: 6 }}>Left</span>}
                           </td>
                           <td>{pts(r.now)} points</td>
                           <td>{r.pctNow != null ? `${r.pctNow}% of target` : '—'}</td>
@@ -173,6 +177,7 @@ export function VeManagementPage() {
                     <tr key={r.e.id}>
                       <td>
                         <b>{r.e.name}</b>
+                            {r.e.left && <span className="badge badge-muted" style={{ marginLeft: 6 }}>Left</span>}
                       </td>
                       <td>
                         {pts(r.now)} <span className="muted">/ {pts(r.expNow)}</span>

@@ -14,7 +14,9 @@ export function useVe() {
     const t = todayIso()
     // the last 13 months (this month vs last month, and back), plus every open video
     const since = monthOf(addDays(monthOf(t).from, -380)).from
-    loadVe(tenant.id, since, since, addDays(monthOf(t).to, 45))
+    // holidays up to the end of the year too (the yearly target)
+    const offTo = [addDays(monthOf(t).to, 45), `${t.slice(0, 4)}-12-31`].sort()[1]
+    loadVe(tenant.id, since, since, offTo)
       .then((d) => live && (setData(d), setError(null)))
       .catch((e: Error) => live && setError(e.message))
     return () => {

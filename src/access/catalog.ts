@@ -270,7 +270,7 @@ export const MODULE_SECTIONS: { title: string; modules: ModuleDef[] }[] = [
         key: 'attendance',
         label: 'Attendance',
         open: { kind: 'scope', area: 'attendance', hint: 'Whose attendance they can see' },
-        actions: [{ module: 'attendance', action: 'edit', label: 'Correct attendance', hint: 'Fix check-in / out, weekly offs and attendance rules' }],
+        actions: [{ module: 'attendance', action: 'edit', label: 'Correct attendance', hint: 'Fix login / logout, weekly offs and attendance rules' }],
       },
     ],
   },

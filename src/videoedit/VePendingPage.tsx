@@ -4,7 +4,7 @@ import { DateRangePicker, presetRange, type Range } from '@/components/DateRange
 import { Empty, PageHead, StatCard } from '@/components/ui'
 import { useKept } from '@/lib/useKept'
 import { useTenant } from '@/tenant/useTenant'
-import { addDays, fmtDay, isOverdue, PRIO, todayIso, type VeVideo } from './api'
+import { addDays, fmtDay, isOverdue, PRIO, todayIso, type VeVideo, fmtTime } from './api'
 import { useVe } from './useVe'
 
 /**
@@ -155,7 +155,10 @@ function DeadlineList({ title, rows, ve, empty, danger }: { title: string; rows:
                   <td>
                     <span className={`badge ${PRIO[v.priority].badge}`}>{PRIO[v.priority].label}</span>
                   </td>
-                  <td className={danger ? 'danger-text' : undefined}>{fmtDay(v.deadline)}</td>
+                  <td className={danger ? 'danger-text' : undefined}>
+                    {fmtDay(v.deadline)}
+                    {v.deadline_at && <span className="small"> · {fmtTime(v.deadline_at)}</span>}
+                  </td>
                 </tr>
               ))}
             </tbody>

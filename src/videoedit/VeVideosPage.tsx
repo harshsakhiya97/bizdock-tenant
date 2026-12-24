@@ -10,7 +10,7 @@ import { ConfirmModal, Empty, PageHead, Paged, SearchInput, StatCard } from '@/c
 import { db } from '@/lib/supabase'
 import { useKept } from '@/lib/useKept'
 import { useTenant } from '@/tenant/useTenant'
-import { APPR, EDIT, fmtDay, fmtDur, isOverdue, PRIO, pts, SUB, todayIso, type VeVideo } from './api'
+import { APPR, EDIT, fmtDay, fmtDur, isOverdue, PRIO, pts, SUB, todayIso, type VeVideo, fmtTime } from './api'
 import { useVe } from './useVe'
 import { VideoDrawer } from './VideoDrawer'
 
@@ -175,12 +175,13 @@ export function VeVideosPage() {
                       <thead>
                         <tr>
                           <th>Task ID</th>
-                          <th>Video</th>
-                          <th>Editor</th>
-                          <th>Type</th>
+                          <th style={{ minWidth: 220 }}>Video</th>
+                          <th style={{ minWidth: 160 }}>Editor</th>
+                          <th style={{ minWidth: 190 }}>Type</th>
                           <th>Priority</th>
                           <th>Assigned</th>
                           <th>Deadline</th>
+                          <th>Submitted</th>
                           <th>Final length</th>
                           <th>Points</th>
                           <th>Editing</th>
@@ -202,15 +203,23 @@ export function VeVideosPage() {
                             <td>
                               <span className={`badge ${PRIO[v.priority].badge}`}>{PRIO[v.priority].label}</span>
                             </td>
-                            <td>{fmtDay(v.assigned_on)}</td>
                             <td>
-                              <span className={isOverdue(v, today) ? 'danger-text' : undefined}>{fmtDay(v.deadline)}</span>
+                              <span className="nowrap">{fmtDay(v.assigned_on)}</span>
+                              {v.assigned_at && <div className="small muted">{fmtTime(v.assigned_at)}</div>}
+                            </td>
+                            <td>
+                              <span className={isOverdue(v, today) ? 'danger-text nowrap' : 'nowrap'}>{fmtDay(v.deadline)}</span>
+                              {v.deadline_at && <div className="small muted">{fmtTime(v.deadline_at)}</div>}
                               {isOverdue(v, today) && (
                                 <>
                                   {' '}
                                   <span className="badge badge-danger">Overdue</span>
                                 </>
                               )}
+                            </td>
+                            <td>
+                              <span className="nowrap">{fmtDay(v.submitted_on)}</span>
+                              {v.submitted_at && <div className="small muted">{fmtTime(v.submitted_at)}</div>}
                             </td>
                             <td>{fmtDur(v.final_sec)}</td>
                             <td>

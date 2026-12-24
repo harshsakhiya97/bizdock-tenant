@@ -111,7 +111,7 @@ export function SummaryPage() {
           )}
         </Paged>
         <p className="muted small att-foot">
-          Working days leave out the weekly off and holidays. Absent = a working day without check-in or approved leave (“leave asked” = a request was made but not approved). Half day = checked out under the half-day hours.
+          Working days leave out the weekly off and holidays. Absent = a working day without login or approved leave (“leave asked” = a request was made but not approved). Half day = logged out under the half-day hours.
         </p>
       </div>
     </>

@@ -279,12 +279,13 @@ function SlabRowDrawer({ type, slab, rows, ve, onClose, onSaved }: { type: VeTyp
   )
 }
 
-type TKey = 'daily' | 'weekly' | 'mid_month' | 'monthly'
+type TKey = 'daily' | 'weekly' | 'mid_month' | 'monthly' | 'yearly'
 const TROWS: [TKey, string][] = [
   ['daily', 'Daily'],
   ['weekly', 'Weekly (Mon–Fri)'],
   ['mid_month', 'Mid-month (1st–15th)'],
   ['monthly', 'Monthly'],
+  ['yearly', 'Yearly'],
 ]
 
 /** the targets per editor, each row edited on its own (pencil); a change from a later date starts a new version */
@@ -314,7 +315,7 @@ function Targets({ ve, onDone }: { ve: Ve; onDone: (m: string) => void }) {
     const { error: e } = await db()
       .from('ve_targets')
       .upsert(
-        { tenant_id: tenant.id, effective_from: from, daily: base.daily, weekly: base.weekly, mid_month: base.mid_month, monthly: base.monthly, [edit.key]: n, created_by: ve.me },
+        { tenant_id: tenant.id, effective_from: from, daily: base.daily, weekly: base.weekly, mid_month: base.mid_month, monthly: base.monthly, yearly: base.yearly, [edit.key]: n, created_by: ve.me },
         { onConflict: 'tenant_id,effective_from' },
       )
     setBusy(false)
@@ -348,7 +349,7 @@ function Targets({ ve, onDone }: { ve: Ve; onDone: (m: string) => void }) {
                 {TROWS.map(([k, l]) => (
                   <tr key={k}>
                     <td>{l}</td>
-                    <td>{pts(t[k])}</td>
+                    <td>{t[k] > 0 ? pts(t[k]) : <span className="muted">Not used</span>}</td>
                     {cur?.id === t.id && (
                       <td className="right">
                         <Acts>
@@ -362,7 +363,7 @@ function Targets({ ve, onDone }: { ve: Ve; onDone: (m: string) => void }) {
             </table>
           </div>
         ))}
-        <p className="muted small" style={{ margin: 0 }}>Weekends don’t count; holidays and approved leave lower an editor’s target for that day, week and month.</p>
+        <p className="muted small" style={{ margin: 0 }}>Each target here is a column on the Dashboard; set one to 0 to take its column away. Weekends don’t count; holidays and approved leave lower an editor’s targets.</p>
       </div>
       {edit && (
         <Drawer
