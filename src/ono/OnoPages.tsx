@@ -3,6 +3,7 @@ import { useAuth } from '@/auth/useAuth'
 import { PageHead } from '@/components/ui'
 import { Data, Listen, Rates, Setup } from './pages/index.js'
 import { Shadow } from './Shadow'
+import './login'
 
 const API = '/oi-panel'
 const SiteLink = () => (

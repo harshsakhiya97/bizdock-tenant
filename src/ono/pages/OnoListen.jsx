@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import Dash, { PersonPage, Present } from './OnoListenDash.jsx';
 import { PostCard, PostsModal, Stories } from './OnoListenParts.jsx';
 import { FaceOff, Spread, TvMode } from './OnoListenViz.jsx';
-import { api } from '../api.js';
+import { api, mode } from '../api.js';
 
 export const n0 = (v) => Number(v || 0).toLocaleString('en-IN');
 export const short = (v) => (v == null ? '-' : v >= 1e7 ? `${+(v / 1e7).toFixed(1)} Cr` : v >= 1e5 ? `${+(v / 1e5).toFixed(1)} L` : v >= 1e3 ? `${+(v / 1e3).toFixed(1)}K` : String(v));
@@ -55,7 +55,7 @@ function Posts({ id, base, period, first }) {
       <select value={f.sort} onChange={(e) => set({ sort: e.target.value })} aria-label="Order"><option value="">Newest first</option><option value="reach">Most seen first</option></select>
       <label className="check"><input type="checkbox" checked={!!f.risk} onChange={(e) => set({ risk: e.target.checked ? '1' : '' })} />Only risks</label>
       {['person', 'topic', 'story', 'state', 'lang'].filter((k) => f[k]).map((k) => <button key={k} type="button" className="chip active" onClick={() => set({ [k]: '' })}>{f[k]} ×</button>)}</div></section>
-    {!d ? <Wait err={err} /> : <section className="ld-card ld-pad"><div className="ld-row"><b>{n0(d.total)} post{d.total === 1 ? '' : 's'}</b><span className="small muted">Click "Check or correct" if the AI read a post wrong</span></div>
+    {!d ? <Wait err={err} /> : <section className="ld-card ld-pad"><div className="ld-row"><b>{n0(d.total)} post{d.total === 1 ? '' : 's'}</b>{!mode.readOnly && <span className="small muted">Click "Check or correct" if the AI read a post wrong</span>}</div>
       {d.posts.map((p) => <PostCard key={p.id} p={p} base={base} reload={load} />)}
       {d.total > 40 && <p className="pm-pages"><button className="btn btn-sm" disabled={!off} onClick={() => setOff(off - 40)}>Previous</button><span className="small muted">{off + 1} to {Math.min(off + 40, d.total)} of {n0(d.total)}</span><button className="btn btn-sm" disabled={off + 40 >= d.total} onClick={() => setOff(off + 40)}>Next</button></p>}</section>}
   </div>;
@@ -167,7 +167,7 @@ function Watch({ w, home, base, admin, reload, picker }) {
   const see = (k) => (v) => { setFirst({ [k]: v }); setTab('posts'); }, act = async (path, method, body, ok) => { try { await api(`${base}/listen/${path}`, { method, body }); setMsg(ok); setTimeout(() => { load(); reload(); }, 4000); reload(); } catch (e) { setMsg(e.message); } };
   if (tab === 'edit') return <WatchForm w={w} home={home} base={base} cancel={() => setTab('sum')} done={() => { setTab('sum'); reload(); }} />;
   const alerts = Number(w.alerts) || 0; // unseen alerts of this watchlist only
-  const TABS = [['sum', 'Overview'], ['ceo', 'CEO report'], ...((w.rules?.subjects || []).length >= 2 ? [['vs', 'Leader vs leader']] : []), ['trend', 'Stories and topics'], ['posts', 'Posts'], ['alerts', `Alerts${alerts ? ` (${alerts})` : ''}`], ['reports', 'Reports'], ['camp', 'Campaigns'], ['media', 'Photo and video'], ['setup', 'Settings']];
+  const TABS = [['sum', 'Overview'], ['ceo', 'CEO report'], ...((w.rules?.subjects || []).length >= 2 ? [['vs', 'Leader vs leader']] : []), ['trend', 'Stories and topics'], ['posts', 'Posts'], ['alerts', `Alerts${alerts ? ` (${alerts})` : ''}`], ['reports', 'Reports'], ['camp', 'Campaigns'], ['media', 'Photo and video'], ['setup', 'Settings']].filter(([k]) => !mode.readOnly || !['camp', 'media', 'setup'].includes(k));
   const more = [
     ['Collect now', () => act(`watch/${w.id}/run`, 'POST', {}, 'Collecting now. New posts show in a few minutes.')],
     ['Add posts by hand', () => setTab('add')],
@@ -181,7 +181,7 @@ function Watch({ w, home, base, admin, reload, picker }) {
     <div className="lt-top">
       <div className="lt-left">{picker}<p className="lt-facts small muted">{facts.map((f, i) => <span key={i}>{f}</span>)}</p></div>
       <div className="lt-right"><select value={days} onChange={(e) => setDays(e.target.value)} aria-label="Period"><option value="1">Last 24 hours</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option><option value="own">Choose dates</option></select>{days === 'own' && <><input type="date" value={from} onChange={(e) => setFrom(e.target.value)} aria-label="From" /><input type="date" value={to} onChange={(e) => setTo(e.target.value)} aria-label="To" /></>}
-        {d?.n > 0 && <><button className="btn btn-sm" onClick={() => setTv(true)} title="For a TV or big screen: turns by itself">TV mode</button><button className="btn btn-primary btn-sm" onClick={() => setShow(true)}>Present</button></>}<More items={more} /></div>
+        {d?.n > 0 && <><button className="btn btn-sm" onClick={() => setTv(true)} title="For a TV or big screen: turns by itself">TV mode</button><button className="btn btn-primary btn-sm" onClick={() => setShow(true)}>Present</button></>}{!mode.readOnly && <More items={more} />}</div>
     </div>
     <nav className="lt-tabs" aria-label="Listening">{TABS.map(([k, t]) => <button key={k} type="button" className={tab === k ? 'on' : ''} aria-current={tab === k ? 'page' : undefined} onClick={() => { setFirst({}); setPerson(''); setSure(false); setTab(k); }}>{t}</button>)}</nav>
     {w.note && <div className="alert warn">{w.note}</div>}{msg && <div className="alert info" role="status">{msg}</div>}
@@ -200,7 +200,7 @@ function Watch({ w, home, base, admin, reload, picker }) {
 function Alerts({ base, reload, w }) {
   const { d, err, load } = useData(`${base}/listen/alerts?watch=${w.id}`, 60000), seen = async (id) => { await api(`${base}/listen/alerts/seen`, { method: 'POST', body: { id, watch: w.id } }).catch(() => {}); load(); reload(); };
   if (!d) return <Wait err={err} />;
-  return <section className="card"><div className="page-head"><h3>Alerts</h3>{d.alerts.some((a) => !a.seen_by) && <button className="btn btn-sm" onClick={() => seen()}>Mark all as seen</button>}</div>{d.alerts.length ? d.alerts.map((a) => <article key={a.id} className={`ol-post${a.seen_by ? ' seen' : ''}`}><p><span className={`badge ${LEVEL[a.level] || ''}`}>{a.kind}</span> <b>{a.title}</b></p><p>{a.body}</p><p className="small muted">{a.watch}, {day(a.created_at)}{a.seen_by && `, seen by ${a.seen_by}`} {a.url && <a href={a.url} target="_blank" rel="noreferrer">Open the post</a>} {!a.seen_by && <button className="btn btn-sm" onClick={() => seen(a.id)}>Seen</button>}</p></article>) : <p className="muted">No alerts yet. They come when a watchlist crosses one of its limits.</p>}</section>;
+  return <section className="card"><div className="page-head"><h3>Alerts</h3>{!mode.readOnly && d.alerts.some((a) => !a.seen_by) && <button className="btn btn-sm" onClick={() => seen()}>Mark all as seen</button>}</div>{d.alerts.length ? d.alerts.map((a) => <article key={a.id} className={`ol-post${a.seen_by ? ' seen' : ''}`}><p><span className={`badge ${LEVEL[a.level] || ''}`}>{a.kind}</span> <b>{a.title}</b></p><p>{a.body}</p><p className="small muted">{a.watch}, {day(a.created_at)}{a.seen_by && `, seen by ${a.seen_by}`} {a.url && <a href={a.url} target="_blank" rel="noreferrer">Open the post</a>} {!mode.readOnly && !a.seen_by && <button className="btn btn-sm" onClick={() => seen(a.id)}>Seen</button>}</p></article>) : <p className="muted">No alerts yet. They come when a watchlist crosses one of its limits.</p>}</section>;
 }
 const PARTS = [['summary', 'Summary'], ['good', 'What people like'], ['concerns', 'Worries'], ['content', 'Content ideas'], ['engagement', 'What to do now'], ['narrative', 'How to answer the main story']];
 function Report({ base, id, back }) {
@@ -217,7 +217,7 @@ function Reports({ base, w }) {
   const { d, err, load } = useData(`${base}/listen/reports?watch=${w.id}`, 20000), [id, setId] = useState(0);
   if (id) return <Report base={base} id={id} back={() => { setId(0); load(); }} />;
   if (!d) return <Wait err={err} />;
-  return <section className="card"><h3>Reports</h3>{d.reports.length ? <table className="table"><thead><tr><th>Report</th><th>Period</th><th>Written</th></tr></thead><tbody>{d.reports.map((r) => <tr key={r.id}><td><button type="button" className="ol-link" onClick={() => setId(r.id)}>{r.title}</button></td><td>{r.day_from ? `${day(r.day_from)} to ${day(r.day_to)}` : ''}</td><td>{day(r.created_at)}</td></tr>)}</tbody></table> : <p className="muted">No report yet. Open a watchlist and press "Write a report", or tick automatic reports in it.</p>}</section>;
+  return <section className="card"><h3>Reports</h3>{d.reports.length ? <table className="table"><thead><tr><th>Report</th><th>Period</th><th>Written</th></tr></thead><tbody>{d.reports.map((r) => <tr key={r.id}><td><button type="button" className="ol-link" onClick={() => setId(r.id)}>{r.title}</button></td><td>{r.day_from ? `${day(r.day_from)} to ${day(r.day_to)}` : ''}</td><td>{day(r.created_at)}</td></tr>)}</tbody></table> : <p className="muted">{mode.readOnly ? 'No report yet.' : 'No report yet. Open a watchlist and press "Write a report", or tick automatic reports in it.'}</p>}</section>;
 }
 function Campaigns({ base }) {
   const { d, err, load } = useData(`${base}/listen/campaigns`, 30000), [msg, setMsg] = useState(''), [add, setAdd] = useState(null);
@@ -277,7 +277,7 @@ function Picker({ d, w, pick, add }) {
   useEffect(() => { if (!open) return undefined; const k = (e) => { if (e.key === 'Escape' || (e.type === 'mousedown' && !e.composedPath().includes(ref.current))) setOpen(false); }; window.addEventListener('keydown', k); window.addEventListener('mousedown', k); return () => { window.removeEventListener('keydown', k); window.removeEventListener('mousedown', k); }; }, [open]);
   return <div className="lt-pick" ref={ref}><button type="button" className="lt-pick-btn" aria-haspopup="listbox" aria-expanded={open} onClick={() => setOpen(!open)}><span>{w.name}</span><i aria-hidden="true">▾</i></button>
     {open && <div className="lt-menu" role="listbox" aria-label="Watchlists">{d.watch.map((x) => <button key={x.id} type="button" role="option" aria-selected={x.id === w.id} className={x.id === w.id ? 'on' : ''} onClick={() => { pick(x.id); setOpen(false); }}><b>{x.name}</b><span className="small muted">{x.active ? `${n0(x.items)} posts` : 'Paused'}{x.rules?.subjects?.length ? `, ${x.rules.subjects.length} compared` : ''}</span>{x.alerts > 0 && <span className="badge hot">{x.alerts} new</span>}</button>)}
-      <button type="button" className="lt-new" onClick={() => { add(); setOpen(false); }}>+ New watchlist</button></div>}</div>;
+      {!mode.readOnly && <button type="button" className="lt-new" onClick={() => { add(); setOpen(false); }}>+ New watchlist</button>}</div>}</div>;
 }
 function More({ items }) {
   const [open, setOpen] = useState(false), ref = useRef(null);
@@ -289,6 +289,7 @@ function More({ items }) {
 export default function OnoListen({ base, admin }) {
   const { d, err, load } = useData(`${base}/listen`, 30000), [id, setId] = useState(0), [add, setAdd] = useState(false);
   if (!d) return <Wait err={err} />;
+  if (mode.readOnly && !d.watch.length) return <p className="muted">Nothing is being listened to yet.</p>;
   const w = d.watch.find((x) => x.id === id) || d.watch[0];
   if (add || !d.watch.length) return <div className="ol">{!d.watch.length && <p className="muted">Make the first watchlist to start listening.</p>}<WatchForm home={d} base={base} cancel={() => setAdd(false)} done={(x) => { setAdd(false); setId(x); load(); }} /></div>;
   return <div className="ol"><Watch key={w.id} w={w} home={d} base={base} admin={admin} reload={load} picker={<Picker d={d} w={w} pick={setId} add={() => setAdd(true)} />} /></div>;

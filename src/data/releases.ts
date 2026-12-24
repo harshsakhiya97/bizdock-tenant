@@ -13,6 +13,15 @@ export type Release = {
 // Newest first. The first entry is shown as "Current".
 export const releases: Release[] = [
   {
+    version: '1.12',
+    date: '2026-12-24',
+    title: 'Listening page with a PIN',
+    new: [
+      'The creator site has a Listening page at /ono-social (discovery.onocreators.com/ono-social): it opens with a PIN, without a login.',
+      'It is only for reading: Overview, CEO report, Leader vs leader, Stories and topics, Posts, Alerts and Reports. Campaigns, Photo and video, Settings and every change stay in the CRM.',
+    ],
+  },
+  {
     version: '1.11',
     date: '2026-12-24',
     title: 'A connection card for each service of the creator site',

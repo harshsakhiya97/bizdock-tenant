@@ -1,0 +1,28 @@
+/* /ono-social: the PIN page and the frame around Listening. The Listening pages bring their own styles (src/ono/panel.css, in a shadow root). */
+.ons { --ink: #10261b; --soft: #4c6156; --line: #d3dfd7; --green: #0a7a4b; min-height: 100vh; background: #fff; color: var(--ink); font: 400 16px/1.5 'Instrument Sans', system-ui, sans-serif;
+  --brand: #0a7a4b; --brand-hover: #075f3a; --brand-soft: #e4f1e7; --surface: #fff; --font: 'Instrument Sans', system-ui, sans-serif; }
+.ons a { color: inherit; text-decoration: none; }
+.ons :is(h1, p) { margin: 0; }
+.ons h1 { font: 800 34px/1.1 Gabarito, system-ui, sans-serif; letter-spacing: -.03em; }
+.ons button { font: inherit; font-weight: 600; cursor: pointer; }
+.ons :is(button, input, a):focus-visible { outline: 3px solid #65a30d; outline-offset: 2px; }
+.ons-gate { min-height: 100vh; display: grid; place-items: center; padding: 24px 16px; background: #e4f1e7; }
+.ons-gate form { width: min(420px, 100%); background: #fff; border-radius: 28px; padding: 36px 32px; display: grid; gap: 12px; }
+.ons-gate h1 { margin-top: 16px; }
+.ons-gate p { color: var(--soft); }
+.ons-gate label { font-weight: 600; margin-top: 12px; }
+.ons-in { position: relative; }
+.ons-in input { width: 100%; box-sizing: border-box; min-height: 52px; padding: 0 76px 0 16px; border: 1.5px solid #a9beb2; border-radius: 14px; font: 500 18px/1 'Instrument Sans', system-ui, sans-serif; color: var(--ink); background: #fff; }
+.ons-in input[aria-invalid='true'] { border-color: #b3261e; }
+.ons-in button { position: absolute; right: 6px; top: 6px; height: 40px; padding: 0 12px; border: 0; border-radius: 10px; background: none; color: var(--green); }
+.ons-gate .ons-err { color: #b3261e; font-weight: 500; }
+.ons-go { min-height: 52px; border: 0; border-radius: 999px; background: var(--green); color: #fff; margin-top: 6px; }
+.ons-go:disabled { opacity: .55; cursor: not-allowed; }
+.ons-top { display: flex; align-items: center; justify-content: space-between; min-height: 54px; padding: 0 clamp(16px, 3vw, 36px); border-bottom: 1px solid var(--line); }
+.ons-top button { min-height: 36px; padding: 0 18px; border: 1.5px solid var(--line); border-radius: 999px; background: #fff; color: var(--ink); }
+.ons-page { padding: 12px clamp(16px, 3vw, 36px) 80px; }
+.ons-page > :is(h1, p) { display: inline-block; margin: 0 12px 10px 0; }
+.ons-page > h1 { font-size: 24px; }
+.ons-page > p { color: var(--soft); font-size: 14.5px; }
+@media (max-width: 700px) { .ons-page > h1 { margin-bottom: 0; } .ons-gate form { padding: 28px 20px; } }
+@media print { .ons-top, .ons-page > :is(h1, p) { display: none; } }

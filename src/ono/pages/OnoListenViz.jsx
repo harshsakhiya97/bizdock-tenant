@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { portalRoot } from '../portal.js';
-import { api } from '../api.js';
+import { api, mode } from '../api.js';
 import { n0, short, day, share, From, stat, Wait, useData, PERIOD } from './OnoListen.jsx';
 import { PEOPLE_COLORS, PLATS, PostRow, Trend, summaryLines } from './OnoListenDash.jsx';
 
@@ -31,7 +31,7 @@ export function Brief({ base, w, d, days }) {
   const copy = async () => { try { await navigator.clipboard.writeText(text); setMsg('Copied. Paste it in WhatsApp or mail.'); } catch { setMsg('Could not copy here. Select the text and copy it.'); } };
   const send = async () => { setMsg(''); try { const r = await api(`${base}/listen/watch/${w.id}/brief`, { method: 'POST', body: { days: Number(days), send: true } }); setMsg(r.sent?.length ? r.sent.join('. ') : 'No WhatsApp numbers or mail are set. Add them in Settings, under Who gets alerts.'); } catch (e) { setMsg(e.message); } };
   return <section className="ld-card vz-brief" aria-live="polite">
-    <div className="vz-brief-head"><span className="vz-tag">AI briefing</span><span className="small muted">{has ? `Written ${clock(b.at)} from ${n0(b.posts)} posts` : !ok ? 'For chosen dates the AI briefing is not written. These lines are counted.' : writing ? 'The AI is reading the posts. This takes about a minute. Meanwhile, these lines are counted.' : busy ? 'The AI is busy right now. These lines are counted; press Write again later.' : ''}</span></div>
+    <div className="vz-brief-head"><span className="vz-tag">AI briefing</span><span className="small muted">{has ? `Written ${clock(b.at)} from ${n0(b.posts)} posts` : !ok ? 'For chosen dates the AI briefing is not written. These lines are counted.' : writing ? 'The AI is reading the posts. This takes about a minute. Meanwhile, these lines are counted.' : busy ? 'The AI is busy right now. These lines are counted.' : ''}</span></div>
     {has ? <>
       <p className="vz-headline">{b.headline}</p>
       <ul className="vz-points">{b.points.map((l) => <li key={l}>{l}</li>)}</ul>
@@ -42,9 +42,9 @@ export function Brief({ base, w, d, days }) {
     {ok && <div className="vz-acts">
       {has && <><button type="button" className="btn btn-sm" onClick={copy}>Copy for WhatsApp</button>
         <a className="btn btn-sm" href={`https://wa.me/?text=${encodeURIComponent(text)}`} target="_blank" rel="noreferrer">Open in WhatsApp</a>
-        <button type="button" className="btn btn-sm" onClick={send}>Send to team now</button>
+        {!mode.readOnly && <button type="button" className="btn btn-sm" onClick={send}>Send to team now</button>}
         <button type="button" className="btn btn-sm" onClick={() => saveImage(w, d, b, days)}>Save as image</button></>}
-      <button type="button" className="btn btn-sm" disabled={writing} onClick={again}>{writing ? 'Writing' : 'Write again'}</button>
+      {!mode.readOnly && <button type="button" className="btn btn-sm" disabled={writing} onClick={again}>{writing ? 'Writing' : 'Write again'}</button>}
     </div>}
     <p className="small muted vz-fine">The AI only uses the posts and numbers on this page. It may be wrong: open the posts before you act.</p>
   </section>;

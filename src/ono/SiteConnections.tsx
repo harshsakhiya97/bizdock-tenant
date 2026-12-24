@@ -9,6 +9,7 @@ import { FormPromptTabs, PromptBox } from '@/integrations/PromptBox'
 import { SavedKey as SavedKeyBox } from '@/integrations/SavedKey'
 import { cn } from '@/lib/cn'
 import { api } from './api.js'
+import './login'
 
 /** a key as the site's server sends it: never in full, only masked */
 type SavedKey = { key: string; text: boolean; set: boolean; shown: string; fallback: boolean }

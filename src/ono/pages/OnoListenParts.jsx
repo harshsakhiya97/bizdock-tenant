@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { portalRoot } from '../portal.js';
-import { api } from '../api.js';
+import { api, mode } from '../api.js';
 import { n0, short, day, share, Feel, From, OpenAt, useData, Wait, PLAT, linkOf } from './OnoListen.jsx';
 import { StoryMap } from './OnoListenViz.jsx';
 
@@ -21,7 +21,7 @@ export function PostCard({ p, base, reload, compact }) {
     {p.parent && <p className="small muted">Comment on: {p.parent}</p>}
     {p.risk && <p className="ol-risk"><b>Possible {p.risk}</b>{p.risk_note && `: ${p.risk_note}`}</p>}
     <div className="pc-tags">{p.level === 1 ? <><Feel p={p} />{p.stance !== 'neutral' && p.stance && <span className="badge">{p.stance}s</span>}{[p.topic, p.state, p.lang].filter(Boolean).map((x) => <span key={x} className="badge">{x}</span>)}</> : <span className="badge">{p.level === 0 ? 'Waiting to be read by AI' : 'Could not be read'}</span>}{p.review && <span className="badge blue">{p.review}, {p.review_by}</span>}</div>
-    <footer className="pc-foot"><span className="small muted">{stats(p).join(', ') || 'No numbers shared'}</span><span className="pc-acts"><OpenAt p={p} />{base && <button type="button" className="btn btn-sm" onClick={() => setOpen(!open)}>{open ? 'Close' : 'Check or correct'}</button>}</span></footer>
+    <footer className="pc-foot"><span className="small muted">{stats(p).join(', ') || 'No numbers shared'}</span><span className="pc-acts"><OpenAt p={p} />{base && !mode.readOnly && <button type="button" className="btn btn-sm" onClick={() => setOpen(!open)}>{open ? 'Close' : 'Check or correct'}</button>}</span></footer>
     {open && <div className="ol-check"><label>Feeling <select defaultValue={p.sentiment || 'neutral'} onChange={(e) => put({ sentiment: e.target.value })}>{['positive', 'neutral', 'negative'].map((x) => <option key={x}>{x}</option>)}</select></label><label>Side <select defaultValue={p.stance || 'neutral'} onChange={(e) => put({ stance: e.target.value })}>{['support', 'oppose', 'neutral'].map((x) => <option key={x}>{x}</option>)}</select></label><label>Note <input value={note} onChange={(e) => setNote(e.target.value)} /></label><div>{['Real risk', 'Not a risk', 'Answered'].map((x) => <button type="button" key={x} className="btn btn-sm" onClick={() => put({ review: x })}>{x}</button>)}</div>{err && <p className="alert error">{err}</p>}</div>}
   </article>;
 }
