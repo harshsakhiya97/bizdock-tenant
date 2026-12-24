@@ -14,12 +14,12 @@ import { pickWaAccount, useWaAccounts, WaAccountSelect, WA_VENDOR_LABEL } from '
 import { listWatiTemplates, type WatiTemplate } from './watiApi'
 
 type Link = { template: string; media_url: string | null; updated_at: string }
-const headerType = (t: WatiTemplate) => (t.header?.typeString ?? t.header?.headerTypeString ?? '').toLowerCase()
+export const headerType = (t: WatiTemplate) => (t.header?.typeString ?? t.header?.headerTypeString ?? '').toLowerCase()
 /**
  * a template whose header can take a new link at send time: HelloRix sends any link we give (media_url);
  * WATI only when the template's header was made with the variable {{header_url}}
  */
-const changeable = (t: WatiTemplate, vendor: string | undefined) =>
+export const changeable = (t: WatiTemplate, vendor: string | undefined) =>
   vendor === 'hellorix' ||
   (vendor === 'wati' && (/\{\{\s*header_url\s*\}\}/i.test(String(t.header?.link ?? '')) || (t.customParams ?? []).some((p) => p.paramName === 'header_url')))
 const when = (iso: string) => new Date(iso).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })
@@ -42,9 +42,6 @@ export function WaVideosPage() {
   const [loading, setLoading] = useState(false)
   const [q, setQ] = useState('')
   const [edit, setEdit] = useState<WatiTemplate | null>(null)
-  const [url, setUrl] = useState('')
-  const [saving, setSaving] = useState(false)
-  const [formErr, setFormErr] = useState<string | null>(null)
   const [clearing, setClearing] = useState<WatiTemplate | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
 
@@ -87,28 +84,7 @@ export function WaVideosPage() {
     [rows, q, account?.vendor],
   )
 
-  async function save(t: WatiTemplate, link: string) {
-    await db().rpc('wa_media_link_set', { p_account: accountId, p_template: t.elementName, p_url: link }).then(({ error: e }) => {
-      if (e) throw new Error(e.message)
-    })
-  }
-  async function submit() {
-    if (!edit) return
-    const v = url.trim()
-    if (!/^https:\/\//i.test(v)) return setFormErr('Paste the file’s https:// link (a direct link to the MP4 / image / PDF).')
-    setSaving(true)
-    setFormErr(null)
-    try {
-      await save(edit, v)
-      setNotice(`“${edit.elementName}” now sends the new ${headerType(edit)}.`)
-      setEdit(null)
-      load()
-    } catch (e) {
-      setFormErr((e as Error).message)
-    }
-    setSaving(false)
-  }
-
+  const save = (t: WatiTemplate, link: string) => saveMediaLink(accountId, t, link)
   const wati = account?.vendor === 'wati'
   return (
     <>
@@ -182,11 +158,9 @@ export function WaVideosPage() {
                               className="btn btn-outline btn-sm"
                               onClick={() => {
                                 setEdit(t)
-                                setUrl(l?.media_url ?? '')
-                                setFormErr(null)
                               }}
                             >
-                              <Video size={14} /> Change {headerType(t)}
+                              {headerType(t) === 'video' ? <><Video size={14} /> Replace Video</> : <><Video size={14} /> Replace Image</>}
                             </button>{' '}
                             {l?.media_url && (
                               <button type="button" className="btn btn-ghost btn-sm" onClick={() => setClearing(t)}>
@@ -205,49 +179,18 @@ export function WaVideosPage() {
         )}
       </div>
 
-      <Drawer
-        open={!!edit}
+      <MediaLinkDrawer
+        template={edit}
+        accountId={accountId}
+        accountName={account?.label || WA_VENDOR_LABEL[account?.vendor ?? ''] || 'this account'}
+        current={edit ? (links.get(edit.elementName)?.media_url ?? '') : ''}
         onClose={() => setEdit(null)}
-        title={edit ? `Change ${headerType(edit)}: ${edit.elementName}` : ''}
-        width={520}
-        footer={
-          <>
-            <Button variant="outline" onClick={() => setEdit(null)}>
-              Cancel
-            </Button>
-            <div className="foot-end">
-              {formErr && <p className="err-text">{formErr}</p>}
-              <Button onClick={() => void submit()} disabled={saving}>
-                {saving ? 'Saving…' : 'Save'}
-              </Button>
-            </div>
-          </>
-        }
-      >
-        {edit && (
-          <div className="stack">
-            <div>
-              <Label htmlFor="wv-url" required>
-                {headerType(edit) === 'video' ? 'Video link (MP4)' : headerType(edit) === 'image' ? 'Image link (JPG / PNG)' : 'PDF link'}
-              </Label>
-              <TextInput id="wv-url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://…/sunday-thursday.mp4" autoFocus />
-              <Hint>
-                A direct https link to the file (opens the file itself, not a page). Video: MP4, up to 16 MB. Use a new link each time (a changed file at the same link may still show the old one). Every
-                workflow message with this template on {account?.label || WA_VENDOR_LABEL[account?.vendor ?? ''] || 'this account'} sends it from now on.
-              </Hint>
-            </div>
-            {/^https:\/\//i.test(url.trim()) && headerType(edit) === 'video' && (
-              <video key={url.trim()} src={url.trim()} controls style={{ width: '100%', maxHeight: 280, borderRadius: 8, background: '#000' }} />
-            )}
-            {/^https:\/\//i.test(url.trim()) && headerType(edit) === 'image' && <img src={url.trim()} alt="" style={{ width: '100%', borderRadius: 8 }} />}
-            {/^https:\/\//i.test(url.trim()) && (
-              <a href={url.trim()} target="_blank" rel="noreferrer" className="link-btn small">
-                <ExternalLink size={13} /> Open the link
-              </a>
-            )}
-          </div>
-        )}
-      </Drawer>
+        onSaved={(t) => {
+          setNotice(`“${t.elementName}” now sends the new ${headerType(t)}.`)
+          setEdit(null)
+          load()
+        }}
+      />
 
       <ConfirmModal
         open={!!clearing}
@@ -268,5 +211,113 @@ export function WaVideosPage() {
         }}
       />
     </>
+  )
+}
+
+/** set (or clear with '') the header link a template sends on one WhatsApp account */
+export async function saveMediaLink(accountId: string | null, t: WatiTemplate, link: string) {
+  const { error: e } = await db().rpc('wa_media_link_set', { p_account: accountId, p_template: t.elementName, p_url: link })
+  if (e) throw new Error(e.message)
+}
+
+/**
+ * Right-side panel to replace a template's video / image link (used on Change video and on Templates).
+ * current: the link set now; undefined = read it here.
+ */
+export function MediaLinkDrawer({
+  template,
+  accountId,
+  accountName,
+  current,
+  onClose,
+  onSaved,
+}: {
+  template: WatiTemplate | null
+  accountId: string | null
+  accountName: string
+  current?: string
+  onClose: () => void
+  onSaved: (t: WatiTemplate) => void
+}) {
+  const [url, setUrl] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [formErr, setFormErr] = useState<string | null>(null)
+  useEffect(() => {
+    if (!template) return
+    setFormErr(null)
+    setUrl(current ?? '')
+    if (current !== undefined || !accountId) return
+    let live = true
+    void db()
+      .from('wa_template_media_links')
+      .select('media_url')
+      .eq('account_id', accountId)
+      .eq('template', template.elementName)
+      .maybeSingle()
+      .then(({ data }) => live && setUrl((data as { media_url: string | null } | null)?.media_url ?? ''))
+    return () => {
+      live = false
+    }
+  }, [template, accountId, current])
+
+  async function submit() {
+    if (!template) return
+    const v = url.trim()
+    if (!/^https:\/\//i.test(v)) return setFormErr('Paste the file’s https:// link (a direct link to the MP4 / image / PDF).')
+    setSaving(true)
+    setFormErr(null)
+    try {
+      await saveMediaLink(accountId, template, v)
+      onSaved(template)
+    } catch (e) {
+      setFormErr((e as Error).message)
+    }
+    setSaving(false)
+  }
+
+  const kind = template ? headerType(template) : ''
+  const ok = /^https:\/\//i.test(url.trim())
+  return (
+    <Drawer
+      open={!!template}
+      onClose={onClose}
+      title={template ? `Replace ${kind === 'image' ? 'image' : kind === 'video' ? 'video' : kind}: ${template.elementName}` : ''}
+      width={520}
+      footer={
+        <>
+          <Button variant="outline" onClick={onClose}>
+            Cancel
+          </Button>
+          <div className="foot-end">
+            {formErr && <p className="err-text">{formErr}</p>}
+            <Button onClick={() => void submit()} disabled={saving}>
+              {saving ? 'Saving…' : 'Save'}
+            </Button>
+          </div>
+        </>
+      }
+    >
+      {template && (
+        <div className="stack">
+          <div>
+            <Label htmlFor="wv-url" required>
+              {kind === 'video' ? 'Video link (MP4)' : kind === 'image' ? 'Image link (JPG / PNG)' : 'PDF link'}
+            </Label>
+            <TextInput id="wv-url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder={kind === 'image' ? 'https://…/we-are-live.jpg' : 'https://…/sunday-thursday.mp4'} autoFocus />
+            <Hint>
+              A direct https link to the file (opens the file itself, not a page). Video: MP4, up to 16 MB. Use a new link each time (a changed file at the same link may still show the old one). Every
+              workflow message with this template on {accountName} sends it from now on.
+            </Hint>
+          </div>
+          {ok && kind === 'video' && <video key={url.trim()} src={url.trim()} controls style={{ width: '100%', maxHeight: 280, borderRadius: 8, background: '#000' }} />}
+          {ok && kind === 'image' && <img src={url.trim()} alt="" style={{ width: '100%', borderRadius: 8 }} />}
+          {ok && (
+            <a href={url.trim()} target="_blank" rel="noreferrer" className="link-btn small">
+              <ExternalLink size={13} /> Open the link
+            </a>
+          )}
+        </div>
+      )}
+    </Drawer>
   )
 }

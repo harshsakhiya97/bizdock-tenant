@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
-import { Copy, Plus, RefreshCw, Trash2 } from 'lucide-react'
+import { Copy, Image as ImageIcon, Plus, RefreshCw, Trash2, Video } from 'lucide-react'
 import { Modal } from '@/components/Modal'
 import { ConfirmModal, Empty, PageHead, SearchInput } from '@/components/ui'
 import { cn } from '@/lib/cn'
@@ -10,6 +10,7 @@ import { WaBubble } from './WaBubble'
 import { deleteWatiTemplate, listWatiTemplates, type WatiTemplate } from './watiApi'
 import { Flash } from '@/components/Flash'
 import { Select } from '@/components/Field'
+import { changeable, headerType, MediaLinkDrawer } from './WaVideosPage'
 import { pickWaAccount, useWaAccounts, WaAccountSelect, WA_VENDOR_LABEL } from '@/whatsapp/accounts'
 
 const STATUS: Record<string, { label: string; tone: string }> = {
@@ -53,6 +54,10 @@ export function WaTemplatesPage() {
   const [removing, setRemoving] = useState<WatiTemplate | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
+  // Replace image / video: the header link this template sends (same as WhatsApp → Change video)
+  const [replacing, setReplacing] = useState<WatiTemplate | null>(null)
+  const canReplace = (t: WatiTemplate) =>
+    ['video', 'image'].includes(headerType(t)) && String(t.status).toUpperCase() === 'APPROVED' && changeable(t, account?.vendor)
 
   const load = useCallback(() => {
     setLoading(true)
@@ -170,17 +175,34 @@ export function WaTemplatesPage() {
                     <span className="muted small">
                       {cap(t.category)} · {t.language?.text ?? t.language?.value ?? '—'}
                     </span>
-                    {manage && <button
-                      type="button"
-                      className="btn btn-ghost btn-sm"
-                      title="Start a new template from this one"
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        duplicate(t)
-                      }}
-                    >
-                      <Copy size={14} /> Duplicate
-                    </button>}
+                    {manage && (
+                      <span className="nowrap">
+                        {canReplace(t) && (
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-sm"
+                            title={`Change the ${headerType(t)} every message with this template sends`}
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              setReplacing(t)
+                            }}
+                          >
+                            {headerType(t) === 'video' ? <Video size={14} /> : <ImageIcon size={14} />} {headerType(t) === 'video' ? 'Replace Video' : 'Replace Image'}
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-sm"
+                          title="Start a new template from this one"
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            duplicate(t)
+                          }}
+                        >
+                          <Copy size={14} /> Duplicate
+                        </button>
+                      </span>
+                    )}
                   </div>
                   <div className="tpl-preview">
                     <WaBubble {...bubbleOf(t)} />
@@ -191,6 +213,17 @@ export function WaTemplatesPage() {
           </div>
         )}
       </div>
+
+      <MediaLinkDrawer
+        template={replacing}
+        accountId={accountId}
+        accountName={account?.label || WA_VENDOR_LABEL[account?.vendor ?? ''] || 'this account'}
+        onClose={() => setReplacing(null)}
+        onSaved={(t) => {
+          setNotice(`“${t.elementName}” now sends the new ${headerType(t)}.`)
+          setReplacing(null)
+        }}
+      />
 
       {open && (
         <Modal
