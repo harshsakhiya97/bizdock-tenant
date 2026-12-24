@@ -3572,8 +3572,11 @@ body:has(.gm-compose) .modal-backdrop { z-index: 160; }
 .ve-th-date { margin-left: 6px; font-weight: 400; text-transform: none; letter-spacing: 0; font-size: 11px; opacity: .8; }
 
 /* Reports → Advance Courses / Prime Courses: a group inside a menu group */
-.sidebar .nav-subs-inner .nav-item.nav-sub-inner { padding-left: 40px; font-size: 12.5px; }
-html[data-sidebar='dark'] .sidebar .nav-subs-inner .nav-item.nav-sub-inner { padding-left: 40px; }
+.sidebar .nav-subs-inner .nav-item.nav-sub-inner,
+html[data-sidebar='dark'] .sidebar .nav-subs-inner .nav-item.nav-sub-inner { padding-left: 44px; padding-right: 8px; margin-right: 6px; gap: 8px; font-size: 12.5px; }
+/* every icon in the inner list the same size, however long the course name */
+.sidebar .nav-subs-inner .nav-item.nav-sub-inner svg,
+.sidebar .nav-group-inner > .nav-group-head svg { flex-shrink: 0; }
 .sidebar .nav-subs-inner::before { display: none; }
 .sidebar .nav-group-inner > .nav-group-head .nav-chevron { transition: transform .15s; }
 .sidebar .nav-group-inner.is-open > .nav-group-head .nav-chevron { transform: rotate(180deg); }
