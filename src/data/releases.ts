@@ -13,6 +13,16 @@ export type Release = {
 // Newest first. The first entry is shown as "Current".
 export const releases: Release[] = [
   {
+    version: '0.97',
+    date: '2026-12-24',
+    title: 'Tasks by team: leads see the teams under them',
+    improved: [
+      'Tasks: everyone except the Owner sees their own tasks and those of the teams they lead, with every team under them in the organisation chart (Admin / HR too). The Owner sees all.',
+      'Team Dashboard: a lead’s team list includes the teams under their team.',
+      'Admin / HR no longer sees the Owner’s name or tasks (only an Owner sees an Owner).',
+    ],
+  },
+  {
     version: '0.96',
     date: '2026-12-24',
     title: 'Video Editing: month view and the old points; Login / Logout',

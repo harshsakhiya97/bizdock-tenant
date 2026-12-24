@@ -87,10 +87,10 @@ export function TasksPage() {
 
   // no automatic daily KRA tasks (Amiett): tasks are the ones people give
 
-  const scopeIds = useMemo(() => new Set(w.scope.map((m) => m.id)), [w.scope])
+  const scopeIds = useMemo(() => new Set(w.taskScope.map((m) => m.id)), [w.taskScope])
   // (with Assigned by me on, the default is everyone you gave tasks to)
   const who = useMemo(() => whoPicked ?? (w.me && !byMe ? [w.me] : []), [whoPicked, w.me, byMe])
-  const mineOnly = !w.isOwner && !w.isLead && !w.inHr && !byMe
+  const mineOnly = !w.isOwner && !w.isLead && !byMe
   const visible = useMemo(
     () => (rows ?? []).filter((t) => (byMe ? !!w.me && t.assigned_by === w.me : scopeIds.has(t.assigned_to))),
     [rows, scopeIds, byMe, w.me],
@@ -199,14 +199,14 @@ export function TasksPage() {
   return (
     <>
       <PageHead
-        title={w.isOwner || w.inHr ? 'Tasks' : w.isLead ? 'Team Tasks' : 'My Tasks'}
+        title={w.isOwner ? 'Tasks' : w.isLead ? 'Team Tasks' : 'My Tasks'}
         subtitle={
           byMe
             ? 'Tasks you gave, to anyone.'
-            : w.isOwner || w.inHr
+            : w.isOwner
               ? 'Every task across all teams, given by people.'
               : w.isLead
-                ? 'Tasks of everyone in your team.'
+                ? 'Tasks of everyone in your team and the teams under it.'
                 : 'Your tasks. Change the status as you go: New → In process → Done.'
         }
         actions={
@@ -265,7 +265,7 @@ export function TasksPage() {
                 onChange={setWho}
                 placeholder="Everyone"
                 noun="people"
-                options={(byMe ? (w.members ?? []).filter((m) => visible.some((t) => t.assigned_to === m.id)) : w.scope).map((m) => ({ value: m.id, label: m.name }))}
+                options={(byMe ? (w.members ?? []).filter((m) => visible.some((t) => t.assigned_to === m.id)) : w.taskScope).map((m) => ({ value: m.id, label: m.name }))}
               />
             </div>
           )}

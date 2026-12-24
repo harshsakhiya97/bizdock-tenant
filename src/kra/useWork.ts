@@ -137,11 +137,9 @@ export function useWork() {
   /** 'flat-levels' workspaces: anyone with the access can change every team below the Owner, whatever their own level */
   const flatLevels = !!tenant.extra_pages?.includes('flat-levels')
 
-  /** members this user can see */
-  const scope = useMemo(() => {
-    const all = (members ?? []).filter((m) => !m.is_support)
-    if (isOwner || inHr) return all
-    // the teams they lead and every team below them in the chart (a team's role sits under the led team's role)
+  /** the teams they lead and every team below them in the chart (a team's role sits under the led team's role) */
+  const myLedKey = myLed.join(',')
+  const ledAll = useMemo(() => {
     const led = new Set(myLed)
     for (let grew = true; grew; ) {
       grew = false
@@ -154,10 +152,30 @@ export function useWork() {
         }
       }
     }
+    return [...led]
+  }, [myLedKey, shownTeams, roles]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  /** Tasks: the Owner sees everyone; anyone else their own and the teams they lead, with the teams below (Admin / HR too) */
+  const taskScope = useMemo(() => {
+    const all = (members ?? []).filter((m) => !m.is_support)
+    if (isOwner) return all
+    const led = new Set(ledAll)
     const ids = new Set(shownLinks.filter((l) => led.has(l.team_id)).map((l) => l.member_id))
     if (me) ids.add(me)
     return all.filter((m) => ids.has(m.id))
-  }, [members, isOwner, inHr, shownLinks, shownTeams, roles, myLed, me])
+  }, [members, isOwner, shownLinks, ledAll, me])
+
+  /** members this user can see */
+  const scope = useMemo(() => {
+    const all = (members ?? []).filter((m) => !m.is_support)
+    if (isOwner) return all
+    // Admin / HR sees every team, but not the Owner(s): only another Owner sees an Owner
+    if (inHr) return all.filter((m) => m.id === me || (roleOf(m.id)?.level ?? 3) > 1)
+    const led = new Set(ledAll)
+    const ids = new Set(shownLinks.filter((l) => led.has(l.team_id)).map((l) => l.member_id))
+    if (me) ids.add(me)
+    return all.filter((m) => ids.has(m.id))
+  }, [members, isOwner, inHr, shownLinks, ledAll, me, roleOf])
 
   /** in an Admin / HR team (their main team or any other team they're in) */
   const inAdminTeam = useMemo(() => {
@@ -195,6 +213,8 @@ export function useWork() {
     me,
     isOwner,
     isLead,
+    ledAll,
+    taskScope,
     myLed,
     isLeadPerson,
     isTeamLead,

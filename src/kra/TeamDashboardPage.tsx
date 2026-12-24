@@ -37,7 +37,7 @@ export function TeamDashboardPage({ embedded }: { embedded?: boolean } = {}) {
   }, [tenant.id, from, to])
 
   const all = w.isOwner || w.inHr
-  const teams = all ? w.teams : w.teams.filter((t) => w.myLed.includes(t.id))
+  const teams = all ? w.teams : w.teams.filter((t) => w.ledAll.includes(t.id))
   const people = useMemo(
     () => w.scope.filter((m) => (w.roleOf(m.id)?.level ?? 3) >= 2 && (!team || w.teamsOf(m.id).includes(team)) && (!who || m.id === who)),
     [w, team, who],
