@@ -1,3 +1,4 @@
+import { fetchAll } from '@/lib/fetchAll'
 import { db } from '@/lib/supabase'
 import type { FunnelInput, FunnelRow, FunnelSheet, SheetInput, SkippedRow, LandingPage, LandingPageInput, StageDraft, SubmissionRow, UtmInput, UtmLink, FunnelWebhook, WebhookInput } from './types'
 
@@ -215,14 +216,16 @@ export async function deleteUtmLink(id: string) {
 
 /** form posts / imports of a funnel's leads the person can see */
 export async function listFunnelSubmissions(funnelId: string): Promise<SubmissionRow[]> {
-  const { data, error } = await db()
-    .from('lead_submissions')
-    .select('id, lead_id, landing_page_id, webhook_id, sheet_id, via, is_new, action, result, utm_source, utm_medium, utm_campaign, utm_term, utm_content, data, created_at')
-    .eq('funnel_id', funnelId)
-    .order('created_at', { ascending: false })
-    .limit(2000)
-  if (error) throw error
-  return (data ?? []) as SubmissionRow[]
+  // every post, past the 1,000-rows-per-request cap
+  const data = await fetchAll(() =>
+    db()
+      .from('lead_submissions')
+      .select('id, lead_id, landing_page_id, webhook_id, sheet_id, via, is_new, action, result, utm_source, utm_medium, utm_campaign, utm_term, utm_content, data, created_at')
+      .eq('funnel_id', funnelId)
+      .order('created_at', { ascending: false })
+      .order('id') as never,
+  )
+  return data as SubmissionRow[]
 }
 
 export async function listLeadSubmissions(leadId: string): Promise<SubmissionRow[]> {

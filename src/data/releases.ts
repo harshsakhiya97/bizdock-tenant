@@ -13,6 +13,14 @@ export type Release = {
 // Newest first. The first entry is shown as "Current".
 export const releases: Release[] = [
   {
+    version: '1.07',
+    date: '2026-12-24',
+    title: 'Lists show every row, not the first 1,000',
+    fixed: [
+      'Lists that stopped at 1,000 rows now load everything, 1,000 at a time: Razorpay History logs (and a lead’s Payments, Funnel → Payments and the Funnel Ads report), WhatsApp logs, chats and campaigns, workflow run counts, Meta ad spend, AI call costs and funnel form posts (and, where the app has them, email conversations, task counts, TagMango logs, social media numbers and webinar registration counts).',
+    ],
+  },
+  {
     version: '1.06',
     date: '2026-12-23',
     title: 'OnO Creators: first release',

@@ -1,3 +1,4 @@
+import { fetchAll } from '@/lib/fetchAll'
 import { CreditCard } from 'lucide-react'
 import { Empty, Paged } from '@/components/ui'
 import { db } from '@/lib/supabase'
@@ -30,16 +31,17 @@ export async function listLeadPayments(tenantId: string, lead: { phone: string |
   const m = mail(lead.email)
   const or = [p && `phone.ilike.%${p}`, m && `email.ilike."${m.replace(/"/g, '')}"`].filter(Boolean).join(',')
   if (!or) return []
-  const { data, error } = await db()
-    .from('razorpay_payments')
-    .select('id, payment_id, order_id, amount, status, method, email, phone, description, amount_refunded, error_description, paid_at')
-    .eq('tenant_id', tenantId)
-    .or(or)
-    .order('paid_at', { ascending: false })
-    .limit(1000)
-  if (error) throw error
+  const data = await fetchAll(() =>
+    db()
+      .from('razorpay_payments')
+      .select('id, payment_id, order_id, amount, status, method, email, phone, description, amount_refunded, error_description, paid_at')
+      .eq('tenant_id', tenantId)
+      .or(or)
+      .order('paid_at', { ascending: false })
+      .order('id') as never,
+  )
   // exact: same last 10 digits, or the same email
-  return ((data ?? []) as LeadPay[]).filter((r) => (p && last10(r.phone) === p) || (m && mail(r.email) === m))
+  return (data as LeadPay[]).filter((r) => (p && last10(r.phone) === p) || (m && mail(r.email) === m))
 }
 
 const STATUS: Record<string, { label: string; cls: string }> = {

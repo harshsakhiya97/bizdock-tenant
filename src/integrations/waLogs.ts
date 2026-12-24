@@ -1,3 +1,4 @@
+import { fetchAll } from '@/lib/fetchAll'
 import { db } from '@/lib/supabase'
 
 export type WaLogStatus = 'sent' | 'delivered' | 'read' | 'failed' | 'received'
@@ -32,15 +33,17 @@ export const STATUS_META: Record<WaLogStatus, { label: string; cls: string }> = 
 
 /** the newest messages first (at most 5000), between two days (India time) */
 export async function listWaLogs(tenantId: string, from: string, to: string): Promise<WaLog[]> {
-  let q = db()
-    .from('whatsapp_logs')
-    .select('id, direction, phone, lead_id, template, body, source, workflow_id, status, error, sent_at, delivered_at, read_at, account_id, leads(first_name, last_name), workflows(name), wa_campaigns(name)')
-    .eq('tenant_id', tenantId)
-  if (from) q = q.gte('sent_at', `${from}T00:00:00+05:30`)
-  if (to) q = q.lte('sent_at', `${to}T23:59:59+05:30`)
-  const { data, error } = await q.order('sent_at', { ascending: false }).limit(5000)
-  if (error) throw error
-  return (data ?? []) as unknown as WaLog[]
+  // every message between the days, past the 1,000-rows-per-request cap
+  const make = () => {
+    let q = db()
+      .from('whatsapp_logs')
+      .select('id, direction, phone, lead_id, template, body, source, workflow_id, status, error, sent_at, delivered_at, read_at, account_id, leads(first_name, last_name), workflows(name), wa_campaigns(name)')
+      .eq('tenant_id', tenantId)
+    if (from) q = q.gte('sent_at', `${from}T00:00:00+05:30`)
+    if (to) q = q.lte('sent_at', `${to}T23:59:59+05:30`)
+    return q.order('sent_at', { ascending: false }).order('id')
+  }
+  return (await fetchAll(make as never)) as unknown as WaLog[]
 }
 
 /** Individual chat list: one row per number (newest message first), a page at a time, searched on the server */
@@ -60,17 +63,17 @@ export async function listWaChats(tenantId: string, from: string, to: string, q:
 
 /** one number's whole conversation, oldest first (account: only with that WhatsApp account) */
 export async function listChat(tenantId: string, phone: string | string[], account: string | null = null): Promise<WaLog[]> {
-  let q = db()
-    .from('whatsapp_logs')
-    .select('id, direction, phone, lead_id, template, body, source, workflow_id, status, error, sent_at, delivered_at, read_at, account_id, leads(first_name, last_name), workflows(name)')
-    .eq('tenant_id', tenantId)
-    .in('phone', Array.isArray(phone) ? phone : [phone])
-  if (account) q = q.eq('account_id', account)
-  const { data, error } = await q
-    .order('sent_at')
-    .limit(1000)
-  if (error) throw error
-  return (data ?? []) as unknown as WaLog[]
+  // the whole conversation, past the 1,000-rows-per-request cap (the query made afresh for each page)
+  const make = () => {
+    let q = db()
+      .from('whatsapp_logs')
+      .select('id, direction, phone, lead_id, template, body, source, workflow_id, status, error, sent_at, delivered_at, read_at, account_id, leads(first_name, last_name), workflows(name)')
+      .eq('tenant_id', tenantId)
+      .in('phone', Array.isArray(phone) ? phone : [phone])
+    if (account) q = q.eq('account_id', account)
+    return q.order('sent_at').order('id')
+  }
+  return (await fetchAll(make as never)) as unknown as WaLog[]
 }
 
 /** the workspace's WATI webhook (made the first time) */
