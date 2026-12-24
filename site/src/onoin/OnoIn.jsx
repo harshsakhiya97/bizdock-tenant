@@ -240,7 +240,7 @@ export default function OnoIn() {
   useEffect(() => { store(LISTS_KEY, lists); }, [lists]);
   useEffect(() => { store(COMPARE_KEY, compare); }, [compare]);
   useEffect(() => { const t = document.title; document.title = 'OnO Intelligence: find the right creator'; return () => { document.title = t; }; }, []);
-  const at = loc.pathname.replace(/^\/ono-in\/?/, '').split('/')[0], tab = at === 'creator' ? 'search' : at;
+  const at = loc.pathname.replace(/^\/(ono-in\/?)?/, '').split('/')[0], tab = at === 'creator' ? 'search' : at;
   useEffect(() => { window.scrollTo(0, 0); }, [loc.pathname]);
   useEffect(() => { const n = nav.current, on = n?.querySelector('[aria-current]'); if (on) n.scrollLeft = on.offsetLeft - n.clientWidth / 2 + on.offsetWidth / 2; }, [tab]);
   const home = useLoad('/home'), yt = home.data?.youtube === true;
