@@ -13,6 +13,14 @@ export type Release = {
 // Newest first. The first entry is shown as "Current".
 export const releases: Release[] = [
   {
+    version: '0.74',
+    date: '2026-12-24',
+    title: 'Razorpay: the whole payment history comes in after connecting',
+    improved: [
+      'System Connections → Razorpay: on connecting, payments start coming in at once (no Sync now needed): the last 90 days, then every older payment back to the first one; at least a year within the hour. Accounts already connected (LLP, IBP, SE, SMC, HUF) get their history the same way.',
+    ],
+  },
+  {
     version: '0.73',
     date: '2026-12-23',
     title: 'Webinars for every team member',

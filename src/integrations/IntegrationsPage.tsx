@@ -1374,7 +1374,7 @@ function ConnectDrawer({
       if (provider.id === 'razorpay' && id) {
         const { data, error: e } = await db().functions.invoke('razorpay', { body: { action: 'test', id } })
         const why = data?.error ?? (e ? await errText(e) : null)
-        onSaved(why ? `Razorpay saved, but it refused the keys: ${why}` : 'Razorpay connected. Payments come in within 5 minutes (the last 90 days first).')
+        onSaved(why ? `Razorpay saved, but it refused the keys: ${why}` : 'Razorpay connected. Payments are coming in now: the last 90 days first, then the older history (at least a year within the hour, all of it after that).')
         return
       }
       // Gemini: check the key, list the models (for the Model dropdown), pick a default model
