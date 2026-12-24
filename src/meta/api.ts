@@ -1,3 +1,4 @@
+import { fetchAll } from '@/lib/fetchAll'
 import { db } from '@/lib/supabase'
 
 /** an edge function's error text (its JSON { error }) */
@@ -151,15 +152,18 @@ export async function saveFunnelLinks(tenantId: string, funnelId: string, curren
 
 /** spend per campaign / ad set (with GST) over a date range */
 export async function campaignSpend(tenantId: string, from: string, to: string) {
-  const { data, error } = await db()
-    .from('meta_insights')
-    .select('campaign_id, adset_id, spend, account_id, leads, impressions, link_clicks')
-    .eq('tenant_id', tenantId)
-    .gte('day', from)
-    .lte('day', to)
-    .limit(50000)
-  if (error) throw new Error(error.message)
-  return (data ?? []) as { campaign_id: string; adset_id: string; spend: number; account_id: string; leads: number | null; impressions: number | null; link_clicks: number | null }[]
+  // every row, past the 1,000-rows-per-request cap
+  const data = await fetchAll(() =>
+    db()
+      .from('meta_insights')
+      .select('campaign_id, adset_id, spend, account_id, leads, impressions, link_clicks')
+      .eq('tenant_id', tenantId)
+      .gte('day', from)
+      .lte('day', to)
+      .order('ad_id')
+      .order('day') as never,
+  )
+  return data as { campaign_id: string; adset_id: string; spend: number; account_id: string; leads: number | null; impressions: number | null; link_clicks: number | null }[]
 }
 
 export type AdsReport = {

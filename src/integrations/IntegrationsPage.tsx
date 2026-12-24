@@ -1,3 +1,4 @@
+import { fetchAll } from '@/lib/fetchAll'
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { CheckCircle2, CircleAlert, ExternalLink, PlugZap, ScrollText } from 'lucide-react'
@@ -90,11 +91,9 @@ export function IntegrationsPage() {
       .then(({ data }) => setAiUse((data ?? []) as typeof aiUse))
     const ist = new Date(Date.now() + 330 * 60_000)
     const monthStart = new Date(Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth(), 1) - 330 * 60_000).toISOString()
-    void db()
-      .from('ai_calls')
-      .select('placed_at, cost, talk_seconds')
-      .eq('tenant_id', tenant.id)
-      .limit(10000)
+    // every call, past the 1,000-rows-per-request cap
+    void fetchAll(() => db().from('ai_calls').select('id, placed_at, cost, talk_seconds').eq('tenant_id', tenant.id).order('id') as never)
+      .then((data) => ({ data }), () => ({ data: [] }))
       .then(({ data }) => {
         const rows = (data ?? []) as { placed_at: string; cost: number | null; talk_seconds: number | null }[]
         const m = rows.filter((x) => x.placed_at >= monthStart)

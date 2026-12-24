@@ -1,3 +1,4 @@
+import { fetchAll } from '@/lib/fetchAll'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router'
 import { Modal } from '@/components/Modal'
@@ -137,9 +138,13 @@ export function FunnelAdsReport({
       }
       const { data: f } = await db().from('funnels').select('payment_descriptions').eq('id', funnelId).maybeSingle()
       const products = ((f?.payment_descriptions ?? []) as string[]).filter(Boolean)
-      let q = db().from('razorpay_payments').select('phone, email, amount, amount_refunded, description, paid_at').eq('tenant_id', tenant.id).in('status', ['captured', 'refunded'])
-      if (products.length) q = q.in('description', products)
-      const { data: rz } = await q.limit(20000)
+      // every payment, past the 1,000-rows-per-request cap (the query made afresh for each page)
+      const makeRz = () => {
+        let q = db().from('razorpay_payments').select('id, phone, email, amount, amount_refunded, description, paid_at').eq('tenant_id', tenant.id).in('status', ['captured', 'refunded'])
+        if (products.length) q = q.in('description', products)
+        return q.order('id')
+      }
+      const rz = (await fetchAll(makeRz as never)) as { phone: string | null; email: string | null; amount: number; amount_refunded: number | null; description: string | null; paid_at: string | null }[]
       const byPhone = new Map<string, string>()
       const byEmail = new Map<string, string>()
       for (const l of leads ?? []) {
