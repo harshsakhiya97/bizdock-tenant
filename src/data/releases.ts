@@ -13,6 +13,14 @@ export type Release = {
 // Newest first. The first entry is shown as "Current".
 export const releases: Release[] = [
   {
+    version: '1.08',
+    date: '2026-12-24',
+    title: 'Razorpay History logs load without timing out',
+    fixed: [
+      'Razorpay History logs, Funnel → Payments and the Funnel Ads report no longer stop with "statement timeout": payments now come through razorpay_payments_page, which checks access once and returns 1,000 at a time.',
+    ],
+  },
+  {
     version: '1.07',
     date: '2026-12-24',
     title: 'Lists show every row, not the first 1,000',
