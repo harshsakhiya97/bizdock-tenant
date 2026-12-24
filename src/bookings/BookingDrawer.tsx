@@ -135,15 +135,7 @@ export function BookingDrawer({
   useEffect(() => {
     if (service) void listMemberOptions(tenant.id).then(setMembers)
   }, [service, tenant.id])
-  const word = service ? noun.toLowerCase() : 'booking'
 
-  const leadOptions = useMemo(
-    () => [
-      { value: '', label: '— Direct booking (not from a lead) —' },
-      ...(leads ?? []).filter((l) => !l.is_archived).map((l) => ({ value: l.id, label: `${fullName(l)} · ${l.phone}` })),
-    ],
-    [leads],
-  )
   // the booking amount is the sum of its services
   const amount = input.items.reduce((s2, i) => s2 + num(i.price), 0)
   const hours = (() => {
@@ -158,6 +150,19 @@ export function BookingDrawer({
   // Studio Rental and Paid Podcast bookings take a podcast studio: no two bookings of a studio at the same time
   const bizType = businesses.find((b) => b.id === input.business_id)?.type ?? null
   const studio = isStudioType(input.sub_business_id ? subs.find((x) => x.id === input.sub_business_id)?.type : subs.length ? null : bizType)
+  // AI Automation (Editing) business: a deal, not a slot — no date, time, purpose, studio or status; only the lead,
+  // services, note, invoice and payments (saved on today's date, as a whole-day booking)
+  const deal = !service && (input.sub_business_id ? subs.find((x) => x.id === input.sub_business_id)?.type : bizType) === BT.EDITING
+  // what it's called: an order / brand deal, a deal (AI Automation) or a booking
+  const B = service ? noun : deal ? 'Deal' : 'Booking'
+  const word = B.toLowerCase()
+  const leadOptions = useMemo(
+    () => [
+      { value: '', label: `— Direct ${word} (not from a lead) —` },
+      ...(leads ?? []).filter((l) => !l.is_archived).map((l) => ({ value: l.id, label: `${fullName(l)} · ${l.phone}` })),
+    ],
+    [leads, word],
+  )
   // the default studio until one is picked
   useEffect(() => {
     if (studio && !input.studio_id && refs.defaultStudio) setInput((p) => ({ ...p, studio_id: refs.defaultStudio }))
@@ -253,9 +258,10 @@ export function BookingDrawer({
     if (!data.business_id) return setError('Pick the business.')
     if (!data.client_name.trim()) return setError('Client name is required.')
     if (!data.booking_date) return setError('Pick the date.')
-    if (!service && hours <= 0) return setError('End time must be after the start time.')
+    if (deal) Object.assign(data, { start_time: '00:00', end_time: '00:00' })
+    if (!service && !deal && hours <= 0) return setError('End time must be after the start time.')
     if (service && !input.items.length) return setError('Add at least one service.')
-    if (clash) return setError(clashText(clash))
+    if (clash && !deal) return setError(clashText(clash))
     if (input.items.some((i) => !i.name.trim())) return setError('Pick or name every service, or remove it.')
     if (invoiceNow) {
       if (!(amount > 0)) return setError('Add a service with a price for the invoice, or tick Pay later.')
@@ -275,7 +281,7 @@ export function BookingDrawer({
           invoiced = true
         } catch (e) {
           // the booking is saved; the invoice can still be generated from the list
-          onSaved(`${booking ? `${service ? noun : 'Booking'} updated` : `${service ? noun : 'Booking'} saved`}, but the invoice wasn’t made: ${(e as Error).message} Generate it from the ${service ? noun : 'Booking'}s list.`)
+          onSaved(`${booking ? `${B} updated` : `${B} saved`}, but the invoice wasn’t made: ${(e as Error).message} Generate it from the ${service ? noun : 'Booking'}s list.`)
           return
         }
       }
@@ -287,8 +293,10 @@ export function BookingDrawer({
             ? `${noun} updated.${invoiced ? later : ''}`
             : `New ${word} for ${data.client_name.trim()}: ${input.items.map((i) => i.name).join(', ')}.${later}`
           : booking
-          ? `Booking updated.${invoiced ? later : ''}`
-          : `Booked ${data.client_name.trim()} on ${day(data.booking_date)}.${tentative ? ' Tentative: invoice it once confirmed.' : later}`,
+          ? `${B} updated.${invoiced ? later : ''}`
+          : deal
+            ? `Deal saved for ${data.client_name.trim()}.${later}`
+            : `Booked ${data.client_name.trim()} on ${day(data.booking_date)}.${tentative ? ' Tentative: invoice it once confirmed.' : later}`,
       )
     } catch (e) {
       setError((e as Error).message)
@@ -309,8 +317,8 @@ export function BookingDrawer({
               ? `New ${word} (repeat)`
               : `New ${word}`
           : booking
-            ? `Booking · ${booking.client_name}`
-            : 'New booking'
+            ? `${B} · ${booking.client_name}`
+            : `New ${word}`
       }
       footer={
         <>
@@ -328,7 +336,7 @@ export function BookingDrawer({
             {error && <p className="err-text">{error}</p>}
             {canEdit && (
               <Button onClick={save} disabled={busy || !!clash}>
-                {busy ? 'Saving…' : booking ? `Save ${word}` : service ? `Save ${word}` : 'Book slot'}
+                {busy ? 'Saving…' : deal ? 'Save' : booking ? `Save ${word}` : service ? `Save ${word}` : 'Book slot'}
               </Button>
             )}
           </div>
@@ -337,8 +345,8 @@ export function BookingDrawer({
     >
       <div className="stack">
         <FormSection
-          title={service ? `${noun} details` : 'Booking details'}
-          description={booking ? undefined : service ? `Add the services below. The ${word} gets the next ORD number; its invoice and payments are made below, or later with Pay later.` : 'Pick the lead and the client details fill in. A confirmed booking can’t overlap another confirmed slot on the same date.'}
+          title={service ? `${noun} details` : deal ? 'Deal details' : 'Booking details'}
+          description={booking ? undefined : deal ? 'Pick the lead and the client details fill in; add the services, then the invoice and payments below.' : service ? `Add the services below. The ${word} gets the next ORD number; its invoice and payments are made below, or later with Pay later.` : 'Pick the lead and the client details fill in. A confirmed booking can’t overlap another confirmed slot on the same date.'}
         >
           <div className="form-grid">
             {!booking && businessChoices && businessChoices.length > 1 && (
@@ -359,7 +367,7 @@ export function BookingDrawer({
               <Label htmlFor="bk-lead">Linked lead</Label>
               {fixed ? (
                 <div className="bk-who">
-                  <b>{input.lead_id ? (lead?.name ?? input.client_name) : 'Direct booking (not from a lead)'}</b>
+                  <b>{input.lead_id ? (lead?.name ?? input.client_name) : `Direct ${word} (not from a lead)`}</b>
                 </div>
               ) : (
                 <SearchSelect id="bk-lead" value={pickedLead} onChange={pickLead} options={leadOptions} placeholder="— Direct booking (not from a lead) —" />
@@ -375,13 +383,15 @@ export function BookingDrawer({
               <Label htmlFor="bk-phone">Phone</Label>
               <TextInput id="bk-phone" type="tel" value={input.phone} onChange={(e) => set('phone', e.target.value)} disabled={!canEdit} />
             </div>
+            {!deal && (
             <div>
               <Label htmlFor="bk-date" required>
                 {service ? `${noun} date` : 'Date'}
               </Label>
               <TextInput id="bk-date" type="date" value={input.booking_date} onChange={(e) => set('booking_date', e.target.value)} disabled={!canEdit} />
             </div>
-            {service ? (
+            )}
+            {deal ? null : service ? (
               <div>
                 <Label htmlFor="bk-owner">Team member</Label>
                 <Select id="bk-owner" value={input.owner_id ?? ''} onChange={(e) => set('owner_id', e.target.value)} disabled={!canEdit}>
@@ -399,7 +409,7 @@ export function BookingDrawer({
                 <TextInput id="bk-purpose" placeholder="e.g. Podcast" value={input.purpose} onChange={(e) => set('purpose', e.target.value)} disabled={!canEdit} />
               </div>
             )}
-            {!service && (
+            {!service && !deal && (
             <>
             <div>
               <Label htmlFor="bk-start" required>
@@ -415,7 +425,7 @@ export function BookingDrawer({
             </div>
             </>
             )}
-            {studio && refs.studios.length > 0 && (
+            {studio && !deal && refs.studios.length > 0 && (
               <div>
                 <Label htmlFor="bk-studio" required>
                   Podcast Studio
@@ -429,7 +439,8 @@ export function BookingDrawer({
                 </Select>
               </div>
             )}
-            {clashes[0] && <div className="span-2 alert alert-error small">{clashText(clashes[0])}</div>}
+            {clashes[0] && !deal && <div className="span-2 alert alert-error small">{clashText(clashes[0])}</div>}
+            {!deal && (
             <div>
               <Label htmlFor="bk-status">Status</Label>
               {service ? (
@@ -463,6 +474,7 @@ export function BookingDrawer({
                 </>
               )}
             </div>
+            )}
             <div className="span-2">
               <Label htmlFor="bk-notes">{service ? 'Description' : 'Note'}</Label>
               {service ? (
@@ -475,7 +487,7 @@ export function BookingDrawer({
 
         </FormSection>
 
-        <FormSection title="Services" description="Pick the services for this booking; the price comes from Masters → Services and can be changed here.">
+        <FormSection title="Services" description={`Pick the services for this ${word}; the price comes from Masters → Services and can be changed here.`}>
           {input.items.length > 0 && (
             <div className="stack" style={{ gap: 8 }}>
               {input.items.map((i) => (
@@ -523,7 +535,7 @@ export function BookingDrawer({
             </div>
           )}
             <div className="bk-total" style={{ alignItems: 'flex-end' }}>
-              <span className="muted small">{service ? noun : 'Booking'} amount (before GST)</span>
+              <span className="muted small">{B} amount (before GST)</span>
               <b>{amount ? money(amount) : '—'}</b>
             </div>
         </FormSection>

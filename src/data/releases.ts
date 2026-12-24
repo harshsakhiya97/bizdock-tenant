@@ -13,6 +13,15 @@ export type Release = {
 // Newest first. The first entry is shown as "Current".
 export const releases: Release[] = [
   {
+    version: '1.10',
+    date: '2026-12-24',
+    title: 'AI Automation: Bookings are Deals',
+    improved: [
+      'AI Automation business: a booking is a deal — the form has only the lead (client name, phone), note, services, invoice and payments (no date, purpose, time, studio or status); it is saved on the day it is made.',
+      'AI Automation picked on top: Bookings is called Deals in the side menu, the top bar and the page (New deal, Deal value, Deal column); the form says Deal too.',
+    ],
+  },
+  {
     version: '1.09',
     date: '2026-12-24',
     title: 'Razorpay History logs load without timing out',

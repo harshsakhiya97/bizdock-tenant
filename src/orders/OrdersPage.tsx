@@ -57,7 +57,8 @@ export function OrdersPage({ bookings = false }: { bookings?: boolean }) {
   const { can, membership } = useAuth()
   const { selected, sub, inScope } = useBusiness()
   const refs = useBookingRefs()
-  const noun = bookings ? { one: 'Booking', many: 'Bookings' } : orderNoun(activeType(selected, sub))
+  // AI Automation (Editing): its bookings are deals
+  const noun = bookings ? (activeType(selected, sub) === BT.EDITING ? { one: 'Deal', many: 'Deals' } : { one: 'Booking', many: 'Bookings' }) : orderNoun(activeType(selected, sub))
   const cancelled = (b: BookingRow) => b.status === 'cancelled'
   const one = noun.one.toLowerCase()
   // Brand Deals: the deal's latest ticked step

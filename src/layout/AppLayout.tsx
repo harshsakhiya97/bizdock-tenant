@@ -16,6 +16,7 @@ import { cn } from '@/lib/cn'
 import { AiInsights } from '@/ai/AiInsights'
 import { NotificationBell } from './NotificationBell'
 import { navSections, pageMeta, tabNames, type NavItem } from './nav'
+import { BT } from '@/auth/auth-context'
 import { useTenant } from '@/tenant/useTenant'
 import { loadAddedCategories } from '@/leads/categories'
 
@@ -63,6 +64,9 @@ function Shell() {
   ]
   // onlyType: shown when that type of business is picked in the top bar, or when all businesses are shown
   const type = activeType(selected, sub)
+  // AI Automation (Editing) picked on top: Bookings are its deals
+  const dealsNow = type === BT.EDITING
+  const navLabel = (to: string, label: string) => (dealsNow && to === '/booking-list' ? 'Deals' : label)
   // a hidden page hides what's under it too ('/whatsapp' → '/whatsapp/chats')
   const isHidden = (to: string) => hiddenPages.some((p) => to === p || to.startsWith(`${p}/`))
   const shows = (i: NavItem) =>
@@ -169,9 +173,9 @@ function Shell() {
                       )}
                     </div>
                   ) : (
-                    <NavLink key={to} to={to} className="nav-item" title={label} onClick={() => setMobileOpen(false)}>
+                    <NavLink key={to} to={to} className="nav-item" title={navLabel(to, label)} onClick={() => setMobileOpen(false)}>
                       <I size={17} strokeWidth={1.9} />
-                      <span className="nav-text">{label}</span>
+                      <span className="nav-text">{navLabel(to, label)}</span>
                     </NavLink>
                   ),
                 )}
@@ -218,9 +222,9 @@ function Shell() {
                 <Menu size={18} />
               </button>
               <Icon size={19} />
-              <h1>{meta.title}</h1>
+              <h1>{dealsNow && pathname === '/booking-list' ? 'Deals' : meta.title}</h1>
               <span className="sep">/</span>
-              <small>{meta.crumb}</small>
+              <small>{dealsNow && pathname === '/booking-list' ? 'Deals, invoices & payments' : meta.crumb}</small>
             </div>
             <div className="topbar-right">
               <BusinessSwitcher />
