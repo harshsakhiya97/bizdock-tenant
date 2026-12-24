@@ -3581,3 +3581,11 @@ html[data-sidebar='dark'] .sidebar .nav-subs-inner .nav-item.nav-sub-inner { pad
 .sidebar .nav-group-inner > .nav-group-head .nav-chevron { transition: transform .15s; }
 .sidebar .nav-group-inner.is-open > .nav-group-head .nav-chevron { transform: rotate(180deg); }
 .sidebar .nav-group.is-open .nav-group-inner:not(.is-open) > .nav-group-head .nav-chevron { transform: none !important; }
+
+/* side menu: drag its right edge to make it wider / narrower */
+.sidebar-resize { position: absolute; top: 0; right: -4px; bottom: 0; width: 8px; cursor: col-resize; z-index: 5; touch-action: none; }
+.sidebar-resize::after { content: ''; position: absolute; top: 0; bottom: 0; left: 3px; width: 2px; background: transparent; transition: background .15s; }
+.sidebar-resize:hover::after, .sidebar.is-resizing .sidebar-resize::after { background: var(--brand, #410c20); opacity: .55; }
+.sidebar.is-resizing { transition: none; user-select: none; }
+body:has(.sidebar.is-resizing) { cursor: col-resize; user-select: none; }
+@media (max-width: 960px) { .sidebar-resize { display: none; } }

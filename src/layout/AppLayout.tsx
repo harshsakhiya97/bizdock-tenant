@@ -25,6 +25,19 @@ import { useTerm } from '@/tenant/useTerm'
 
 const STORAGE_KEY = 'bizdock.sidebarCollapsed'
 
+// the side menu's width, dragged by its right edge (kept per browser; double-click the edge for the normal width)
+const WIDTH_KEY = 'bizdock.sidebarWidth'
+const MIN_W = 200
+const MAX_W = 420
+function readWidth() {
+  try {
+    const n = Number(localStorage.getItem(WIDTH_KEY))
+    return n >= MIN_W && n <= MAX_W ? n : null
+  } catch {
+    return null
+  }
+}
+
 function readCollapsed() {
   try {
     return localStorage.getItem(STORAGE_KEY) === '1'
@@ -48,6 +61,39 @@ function Shell() {
   const tenant = useTenant()
   const term = useTerm()
   const [collapsed, setCollapsed] = useState(readCollapsed)
+  const [sideW, setSideW] = useState<number | null>(readWidth)
+  const [dragging, setDragging] = useState(false)
+  function startResize(e: React.PointerEvent<HTMLDivElement>) {
+    e.preventDefault()
+    const aside = e.currentTarget.parentElement as HTMLElement
+    const left = aside.getBoundingClientRect().left
+    let w = aside.getBoundingClientRect().width
+    setDragging(true)
+    const move = (ev: PointerEvent) => {
+      w = Math.round(Math.min(MAX_W, Math.max(MIN_W, ev.clientX - left)))
+      setSideW(w)
+    }
+    const up = () => {
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', up)
+      setDragging(false)
+      try {
+        localStorage.setItem(WIDTH_KEY, String(w))
+      } catch {
+        /* storage unavailable */
+      }
+    }
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', up)
+  }
+  function resetWidth() {
+    setSideW(null)
+    try {
+      localStorage.removeItem(WIDTH_KEY)
+    } catch {
+      /* storage unavailable */
+    }
+  }
   const [mobileOpen, setMobileOpen] = useState(false)
   const [logoutOpen, setLogoutOpen] = useState(false)
   const { switches, selected, sub } = useBusiness()
@@ -141,7 +187,21 @@ function Shell() {
 
   return (
       <div className="shell">
-        <aside className={cn('sidebar', collapsed && 'is-collapsed', mobileOpen && 'is-open')}>
+        <aside
+          className={cn('sidebar', collapsed && 'is-collapsed', mobileOpen && 'is-open', dragging && 'is-resizing')}
+          style={sideW ? ({ '--sidebar-w': `${sideW}px` } as React.CSSProperties) : undefined}
+        >
+          {!collapsed && (
+            <div
+              className="sidebar-resize"
+              role="separator"
+              aria-orientation="vertical"
+              aria-label="Drag to make the menu wider or narrower"
+              title="Drag to make the menu wider or narrower · double-click for the normal width"
+              onPointerDown={startResize}
+              onDoubleClick={resetWidth}
+            />
+          )}
           <div className="sidebar-brand">
             <TenantLockup />
             <button type="button" className="btn btn-ghost btn-icon" onClick={toggle} aria-label="Toggle sidebar">
