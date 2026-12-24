@@ -61,11 +61,16 @@ export function WaTemplatesPage() {
   const [media, setMedia] = useState<Map<string, string>>(new Map())
   const loadMedia = useCallback(() => {
     if (!accountId) return setMedia(new Map())
-    void db()
-      .from('wa_template_media_links')
-      .select('template, media_url')
-      .eq('account_id', accountId)
-      .then(({ data }) => setMedia(new Map(((data ?? []) as { template: string; media_url: string | null }[]).filter((x) => x.media_url).map((x) => [x.template, x.media_url!]))))
+    type M = { template: string; media_url: string | null }
+    // the link set in Change video wins; else the one it last went out with (WhatsApp logs)
+    void Promise.all([
+      db().from('wa_template_media_links').select('template, media_url').eq('account_id', accountId),
+      db().rpc('wa_template_last_media', { p_account: accountId }),
+    ]).then(([set, last]) => {
+      const m = new Map<string, string>()
+      for (const x of [...((last.data ?? []) as M[]), ...((set.data ?? []) as M[])]) if (x.media_url) m.set(x.template, x.media_url)
+      setMedia(m)
+    })
   }, [accountId])
   useEffect(() => loadMedia(), [loadMedia])
   const mediaOf = (t: WatiTemplate) => {
@@ -234,6 +239,7 @@ export function WaTemplatesPage() {
         template={replacing}
         accountId={accountId}
         accountName={account?.label || WA_VENDOR_LABEL[account?.vendor ?? ''] || 'this account'}
+        fallback={replacing ? mediaOf(replacing) : null}
         onClose={() => setReplacing(null)}
         onSaved={(t) => {
           setNotice(`“${t.elementName}” now sends the new ${headerType(t)}.`)

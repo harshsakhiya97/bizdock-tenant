@@ -229,6 +229,7 @@ export function MediaLinkDrawer({
   accountId,
   accountName,
   current,
+  fallback,
   onClose,
   onSaved,
 }: {
@@ -236,6 +237,8 @@ export function MediaLinkDrawer({
   accountId: string | null
   accountName: string
   current?: string
+  /** shown as the current one while no link is set (e.g. what it last went out with) */
+  fallback?: string | null
   onClose: () => void
   onSaved: (t: WatiTemplate) => void
 }) {
@@ -302,7 +305,8 @@ export function MediaLinkDrawer({
     }
     setUploading(false)
   }
-  const ok = /^https:\/\//i.test(url.trim())
+  const shown = url.trim() || (fallback ?? '').trim()
+  const ok = /^https:\/\//i.test(shown)
   return (
     <Drawer
       open={!!template}
@@ -326,9 +330,9 @@ export function MediaLinkDrawer({
       {template && (
         <div className="stack">
           <div>
-            <Label htmlFor="wv-file">{url.trim() && url.trim() !== saved ? `New ${noun} (not saved yet)` : `Current ${noun}`}</Label>
-            {ok && kind === 'video' && <video key={url.trim()} src={url.trim()} controls style={{ width: '100%', maxHeight: 320, borderRadius: 8, background: '#000' }} />}
-            {ok && kind === 'image' && <img src={url.trim()} alt="" style={{ width: '100%', borderRadius: 8 }} />}
+            <Label htmlFor="wv-file">{url.trim() && url.trim() !== saved ? `New ${noun} (not saved yet)` : !url.trim() && ok ? `Current ${noun} (last sent)` : `Current ${noun}`}</Label>
+            {ok && kind === 'video' && <video key={shown} src={shown} controls style={{ width: '100%', maxHeight: 320, borderRadius: 8, background: '#000' }} />}
+            {ok && kind === 'image' && <img src={shown} alt="" style={{ width: '100%', borderRadius: 8 }} />}
             {!ok && <p className="muted small">No {noun} set here yet: messages go with the {noun} set in the workflow step. Upload one to use it everywhere.</p>}
           </div>
           <div className="row" style={{ gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
