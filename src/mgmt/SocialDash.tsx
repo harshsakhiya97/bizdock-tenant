@@ -1,3 +1,4 @@
+import { fetchAll } from '@/lib/fetchAll'
 import { useEffect, useMemo, useState } from 'react'
 import { AlertTriangle, Link2, Loader2, LogIn, Pencil, Plus, RefreshCw, Settings2, Target, Trash2 } from 'lucide-react'
 import { Button } from '@/components/Button'
@@ -38,9 +39,10 @@ export function useRecent(tenantId: string, key: unknown) {
   useEffect(() => {
     const since = istDay(Date.now() - (DAYS - 1) * 86400_000)
     void Promise.all([
-      db().from('social_posts').select('account_id, posted_at, views, likes, comments, text, url').eq('tenant_id', tenantId).gte('posted_at', `${since}T00:00:00+05:30`).limit(5000),
-      db().from('social_snaps').select('account_id, day, followers').eq('tenant_id', tenantId).gte('day', since).limit(5000),
-    ]).then(([p, s]) => setR({ posts: (p.data ?? []) as RecentPost[], snaps: (s.data ?? []) as RecentSnap[] }))
+      // every row, past the 1,000-rows-per-request cap
+      fetchAll(() => db().from('social_posts').select('id, account_id, posted_at, views, likes, comments, text, url').eq('tenant_id', tenantId).gte('posted_at', `${since}T00:00:00+05:30`).order('id') as never),
+      fetchAll(() => db().from('social_snaps').select('id, account_id, day, followers').eq('tenant_id', tenantId).gte('day', since).order('id') as never),
+    ]).then(([p, s]) => setR({ posts: p as RecentPost[], snaps: s as RecentSnap[] }))
   }, [tenantId, key])
   return r
 }

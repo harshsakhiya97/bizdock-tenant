@@ -1,3 +1,4 @@
+import { fetchAll } from '@/lib/fetchAll'
 import { useEffect, useState } from 'react'
 import { useLocation } from 'react-router'
 import { db } from '@/lib/supabase'
@@ -16,14 +17,18 @@ export function OverdueBadge() {
   const [rows, setRows] = useState<string[] | null>(null)
   useEffect(() => {
     let off = false
-    void db()
-      .from('work_tasks')
-      .select('assigned_to')
-      .eq('tenant_id', tenant.id)
-      .in('status', ['open', 'in_progress', 'sent_back'])
-      .lt('due_on', today())
-      .limit(5000)
-      .then(({ data }) => !off && setRows((data ?? []).map((r) => r.assigned_to as string)))
+    void fetchAll(() =>
+      db()
+        .from('work_tasks')
+        .select('id, assigned_to')
+        .eq('tenant_id', tenant.id)
+        .in('status', ['open', 'in_progress', 'sent_back'])
+        .lt('due_on', today())
+        .order('id') as never,
+    ).then(
+      (data) => !off && setRows((data as { assigned_to: string }[]).map((r) => r.assigned_to)),
+      () => !off && setRows([]),
+    )
     return () => {
       off = true
     }
