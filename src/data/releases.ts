@@ -13,6 +13,19 @@ export type Release = {
 // Newest first. The first entry is shown as "Current".
 export const releases: Release[] = [
   {
+    version: '1.10',
+    date: '2026-12-24',
+    title: 'The creator site and its pages',
+    summary: 'The public creator site at /ono-in now runs on this system, with its pages in the menu.',
+    new: [
+      'The public creator site: discovery with filters, smart search, creator pages, lists, compare and brand research.',
+      'A request sent on the site becomes a lead in Sales → Leads (source Website), with the brand, budget and the creators chosen.',
+      'Operations → Creator Rates, Category Rates, Creators & Data and Listening.',
+      'System Connections → Creator site: the API keys the site and Listening use.',
+      'Access has rows for the new pages.',
+    ],
+  },
+  {
     version: '1.09',
     date: '2026-12-24',
     title: 'Creators and brand deals',

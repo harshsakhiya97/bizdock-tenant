@@ -35,6 +35,7 @@ import { SavedKey } from './SavedKey'
 import { AiOrderCard } from './AiOrder'
 import { WatchedMeetings } from '@/zoom/WatchedMeetings'
 import { ZoomWebhookBox } from '@/zoom/ZoomWebhookBox'
+import { SiteKeysCard } from '@/ono/SiteKeysCard'
 import { FundsLine, rechargeStatus } from '@/meta/FundsLine'
 import { DrivePicker } from '@/drive/DrivePicker'
 import { MembersDrawer } from '@/connections/MembersDrawer'
@@ -1028,6 +1029,7 @@ export function IntegrationsPage() {
             </section>
           )
         })}
+        <SiteKeysCard />
         {allow && (byProvider.get('gemini') || byProvider.get('claude')) && (
           <AiOrderCard conns={{ gemini: byProvider.get('gemini'), claude: byProvider.get('claude') }} canEdit={can('settings', 'edit')} />
         )}

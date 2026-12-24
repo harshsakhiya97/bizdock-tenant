@@ -33,16 +33,17 @@ if [ -z "$PASS" ]; then read -rsp "FTP password for $FTP_USER@$FTP_HOST: " PASS;
 SUPABASE_URL="$(grep '^VITE_SUPABASE_URL=' .env.local | cut -d= -f2-)"
 
 echo "▸ Building for ${BASE_PATH} …"
-rm -rf dist
-VITE_TENANT_KEY="${TENANT_KEY:-}" VITE_BASE_PATH="$BASE_PATH" npx vite build --logLevel warn
+DIST="${DIST:-dist}"
+rm -rf "$DIST"
+VITE_TENANT_KEY="${TENANT_KEY:-}" VITE_BASE_PATH="$BASE_PATH" npx vite build ${VITE_CONFIG:+--config "$VITE_CONFIG"} --logLevel warn
 # never upload a build whose page points at the wrong folder (the site would go blank)
-if ! grep -q "src=\"${BASE_PATH}assets/" dist/index.html; then
+if ! grep -q "src=\"${BASE_PATH}assets/" "$DIST"/index.html; then
   echo "✗ The build points at the wrong folder (expected ${BASE_PATH}assets/):"
-  grep -o 'src="[^"]*"' dist/index.html | head -2
+  grep -o 'src="[^"]*"' "$DIST"/index.html | head -2
   echo "  Nothing was uploaded."
   exit 1
 fi
-for f in dist/api/*.php; do
+for f in "$DIST"/api/*.php; do
   [ -f "$f" ] && sed -i.bak "s#__SUPABASE_URL__#${SUPABASE_URL}#" "$f" && rm -f "$f.bak"
 done
 
@@ -51,7 +52,7 @@ SSL=()
 REMOTE="ftp://${FTP_HOST}:${FTP_PORT:-21}/${FTP_PATH#/}"
 REMOTE="${REMOTE%/}"
 
-cd dist
+cd "$DIST"
 # assets first, index.html last: the old page keeps working until the new files are all there
 FILES=()
 while IFS= read -r f; do FILES+=("$f"); done < <(find . -type f ! -name '.DS_Store' ! -name 'index.html' | sed 's#^\./##' | sort)

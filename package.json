@@ -9,6 +9,7 @@
     "lint": "oxlint",
     "preview": "vite preview",
     "deploy": "bash scripts/deploy.sh",
+    "deploy:site": "DEPLOY_CONFIG=deploy.site.config bash scripts/deploy.sh",
     "deploy:demo": "DEPLOY_CONFIG=deploy.demo.config bash scripts/deploy.sh"
   },
   "dependencies": {

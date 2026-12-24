@@ -80,6 +80,23 @@ export default defineConfig(({ mode }) => {
       })
     },
   }
+  // dev: the public creator site (site/) opens at /ono-in on the same port, as on the live address
+  const creatorSite = {
+    name: 'ono-creator-site',
+    transformIndexHtml: { order: 'pre' as const, handler: (html: string, ctx: { path: string }) => (ctx.path.startsWith('/site/') ? html.replace('/src/main.jsx', '/site/src/main.jsx') : html) },
+    configureServer(server: { middlewares: { use: (fn: (req: { url?: string }, res: { statusCode: number; setHeader: (k: string, v: string) => void; end: (s?: string) => void }, next: () => void) => void) => void } }) {
+      server.middlewares.use((req, res, next) => {
+        const at = (req.url ?? '').split('?')[0]
+        if (/^\/ono-in\/admin(\/|$)/.test(at)) {
+          res.statusCode = 302
+          res.setHeader('Location', at.slice('/ono-in/admin'.length) || '/')
+          return res.end()
+        }
+        if (/^\/ono-in(\/|$)/.test(at)) req.url = '/site/index.html'
+        next()
+      })
+    },
+  }
   // the client's live address (deploy.config SITE_URL): webhook URLs shown on a local copy point at the live site
   let siteUrl = ''
   try {
@@ -91,7 +108,7 @@ export default defineConfig(({ mode }) => {
     define: { __GIT_BRANCH__: JSON.stringify(branch), __SITE_URL__: JSON.stringify(siteUrl) },
     // the app can live in a sub-folder, e.g. https://pride.viralsakhiya.com/pride/ (VITE_BASE_PATH=/pride/)
     base: env.VITE_BASE_PATH || '/',
-    plugins: [react(), tailwindcss(), embedScripts, liveBranch, liveTenantKey],
+    plugins: [react(), tailwindcss(), embedScripts, liveBranch, liveTenantKey, creatorSite],
     server: { port: 5174, proxy: api }, // owner app uses 5173
     preview: { proxy: api },
     resolve: {

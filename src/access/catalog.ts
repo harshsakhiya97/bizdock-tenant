@@ -120,6 +120,30 @@ export const MODULE_SECTIONS: { title: string; modules: ModuleDef[] }[] = [
           { module: 'creators', action: 'delete', label: 'Delete creators', hint: 'Only creators with no deals' },
         ],
       },
+      {
+        key: 'creator_rates',
+        label: 'Creator Rates',
+        open: { kind: 'action', module: 'creator_rates', action: 'view', hint: 'The rate a post of every creator on the public site' },
+        actions: [{ module: 'creator_rates', action: 'edit', label: 'Change creator rates' }],
+      },
+      {
+        key: 'category_rates',
+        label: 'Category Rates',
+        open: { kind: 'action', module: 'category_rates', action: 'view', hint: 'Rupees for one view, used for the estimated rates' },
+        actions: [{ module: 'category_rates', action: 'edit', label: 'Change category rates' }],
+      },
+      {
+        key: 'creators_data',
+        label: 'Creators & Data',
+        open: { kind: 'action', module: 'creators_data', action: 'view', hint: 'The creators on the public site and the reading of their numbers' },
+        actions: [{ module: 'creators_data', action: 'edit', label: 'Add, remove and read creators', hint: 'Also Run now and the paid Apify reading' }],
+      },
+      {
+        key: 'listening',
+        label: 'Listening',
+        open: { kind: 'action', module: 'listening', action: 'view', hint: 'Watchlists, posts, alerts and reports' },
+        actions: [{ module: 'listening', action: 'edit', label: 'Manage watchlists', hint: 'Add and change watchlists, review posts, make reports, settings' }],
+      },
     ],
   },
   {
