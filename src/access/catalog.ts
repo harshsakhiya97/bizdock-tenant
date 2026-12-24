@@ -321,7 +321,7 @@ export const MODULE_SECTIONS: { title: string; modules: ModuleDef[] }[] = [
         open: { kind: 'action', module: 'video_editing', action: 'view', hint: 'Dashboard, Videos and Pending work. The Video Editing team (Team Members → Teams) opens it without the tick. Editors see only their own videos and points' },
         actions: [],
       },
-      { key: 'video_editing_lead', label: 'Management & Settings', open: { kind: 'with', note: 'Leads of the Video Editing team, the Owner and Admin / HR: everyone’s numbers, the management overview, point tables, targets and editors' }, actions: [] },
+      { key: 'video_editing_lead', label: 'Performance & Settings', open: { kind: 'with', note: 'Leads of the Video Editing team, the Owner and Admin / HR: everyone’s numbers, the performance overview, point tables, targets and editors' }, actions: [] },
     ],
   },
   {

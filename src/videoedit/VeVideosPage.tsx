@@ -5,6 +5,7 @@ import { Button } from '@/components/Button'
 import { ALL_DATES, DateRangePicker, type Range } from '@/components/DateRange'
 import { Flash } from '@/components/Flash'
 import { MultiSelect } from '@/components/MultiSelect'
+import { SearchSelect } from '@/components/SearchSelect'
 import { ConfirmModal, Empty, PageHead, Paged, SearchInput, StatCard } from '@/components/ui'
 import { db } from '@/lib/supabase'
 import { useKept } from '@/lib/useKept'
@@ -53,6 +54,22 @@ export function VeVideosPage() {
   const count = (fn: (v: VeVideo) => boolean) => shown.filter(fn).length
   const anyFilter = !!q || range.key !== 'all' || Object.values(f).some((x) => x.length)
 
+  // the editor of a video, or a lead, changes its statuses right in the list
+  const canChange = (v: VeVideo) => ve.isLead || v.assigned_to === ve.me
+  async function setStatus(v: VeVideo, field: 'editing_status' | 'submission_status' | 'approval_status', value: string) {
+    // completed needs the final length: the panel opens to add it
+    if (field === 'editing_status' && value === 'completed' && v.final_sec == null) {
+      setError(null)
+      setNotice('Add the final exported length to mark it completed.')
+      return setOpen({ ...v, editing_status: 'completed' })
+    }
+    const { error: e } = await db().from('ve_videos').update({ [field]: value }).eq('id', v.id)
+    if (e) return setError(e.message)
+    setError(null)
+    const label = field === 'editing_status' ? EDIT[value as keyof typeof EDIT].label : field === 'submission_status' ? SUB[value as keyof typeof SUB].label : APPR[value as keyof typeof APPR].label
+    setNotice(`#${v.task_no}: ${label}.`)
+    ve.reload()
+  }
   async function remove() {
     if (!removing) return
     setBusy(true)
@@ -201,13 +218,47 @@ export function VeVideosPage() {
                               {v.points_manual && <span className="small muted"> (by hand)</span>}
                             </td>
                             <td>
-                              <span className={`badge ${EDIT[v.editing_status].badge}`}>{EDIT[v.editing_status].label}</span>
+                              {canChange(v) ? (
+                                <div style={{ width: 140 }} onClick={(e) => e.stopPropagation()}>
+                                  <SearchSelect
+                                    value={v.editing_status}
+                                    onChange={(x) => x && x !== v.editing_status && void setStatus(v, 'editing_status', x)}
+                                    options={Object.entries(EDIT).map(([k, o]) => ({ value: k, label: o.label }))}
+                                    className="input-sm"
+                                    ariaLabel="Editing status"
+                                  />
+                                </div>
+                              ) : (
+                                <span className={`badge ${EDIT[v.editing_status].badge}`}>{EDIT[v.editing_status].label}</span>
+                              )}
                             </td>
                             <td>
-                              <span className={`badge ${SUB[v.submission_status].badge}`}>{SUB[v.submission_status].label}</span>
+                              {canChange(v) ? (
+                                <div style={{ width: 150 }} onClick={(e) => e.stopPropagation()}>
+                                  <SearchSelect
+                                    value={v.submission_status}
+                                    onChange={(x) => x && x !== v.submission_status && void setStatus(v, 'submission_status', x)}
+                                    options={Object.entries(SUB).map(([k, o]) => ({ value: k, label: o.label }))}
+                                    className="input-sm"
+                                    ariaLabel="Submission status"
+                                  />
+                                </div>
+                              ) : (
+                                <span className={`badge ${SUB[v.submission_status].badge}`}>{SUB[v.submission_status].label}</span>
+                              )}
                             </td>
                             <td>
-                              <span className={`badge ${APPR[v.approval_status].badge}`}>{APPR[v.approval_status].label}</span>
+                              {/* only a lead, the Owner or support approves; editors see it greyed out */}
+                              <div style={{ width: 170 }} onClick={(e) => e.stopPropagation()} title={ve.isLead ? undefined : 'A team lead approves a video or sends it back for revision'}>
+                                <SearchSelect
+                                  value={v.approval_status}
+                                  onChange={(x) => x && x !== v.approval_status && void setStatus(v, 'approval_status', x)}
+                                  options={Object.entries(APPR).map(([k, o]) => ({ value: k, label: o.label }))}
+                                  className="input-sm"
+                                  ariaLabel="Approval status"
+                                  disabled={!ve.isLead}
+                                />
+                              </div>
                             </td>
                             <td>
                               <Acts>

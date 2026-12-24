@@ -13,6 +13,21 @@ export type Release = {
 // Newest first. The first entry is shown as "Current".
 export const releases: Release[] = [
   {
+    version: '0.95',
+    date: '2026-12-24',
+    title: 'Video Editing: simpler pages',
+    new: [
+      'Videos: change Editing and Submission status straight from the list; Approval too for the team’s leads, the Owner and support (greyed out for editors).',
+      'Settings: Targets as a small table with a pencil per row; a pencil on every points row and “+ Add more” after the last one; “Add video type” at the top.',
+    ],
+    improved: [
+      'Dashboard: one date to pick (default today); green up / red down arrows beside each editor’s points instead of the four status columns; the dates shown beside each column heading.',
+      'Pending work: Total, Active, Completed, Pending submission, Revision required and Overdue cards in one even row.',
+      'Editors come from the Video Editing team in Team Management (the Editors tab is gone); Management is renamed Performance.',
+    ],
+    removed: ['Settings tabs, the “New version” button and the Editors tab; the Dashboard’s editor filter and date range.'],
+  },
+  {
     version: '0.94',
     date: '2026-12-24',
     title: 'Video Editing: points, targets and workload; several Owners',

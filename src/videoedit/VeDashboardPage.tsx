@@ -1,18 +1,22 @@
 import { useMemo } from 'react'
-import { CalendarDays, CalendarRange, Film, Target, TrendingDown } from 'lucide-react'
-import { ALL_DATES, DateRangePicker, rangeLabel, type Range } from '@/components/DateRange'
+import { CalendarDays, CalendarRange, Film, Minus, Target, TrendingDown, TrendingUp } from 'lucide-react'
 import { MultiSelect } from '@/components/MultiSelect'
 import { Empty, PageHead, StatCard } from '@/components/ui'
 import { useKept } from '@/lib/useKept'
 import { useTenant } from '@/tenant/useTenant'
-import { addDays, APPR, EDIT, expected, fmtDay, fmtShort, isWeekend, midOf, monthOf, PRIO, pts, targetOn, todayIso, weekOf, type VeVideo } from './api'
+import { APPR, EDIT, expected, fmtShort, isWeekend, midOf, monthOf, PRIO, pts, targetOn, todayIso, weekOf, type VeVideo } from './api'
 import { useVe } from './useVe'
 
 type Status = 'ok' | 'below' | 'off'
 const statusOf = (got: number, exp: number): Status => (exp <= 0 ? 'off' : got >= exp ? 'ok' : 'below')
-function StatusBadge({ s }: { s: Status }) {
-  if (s === 'off') return <span className="badge badge-muted">Off</span>
-  return s === 'ok' ? <span className="badge badge-success">Target achieved</span> : <span className="badge badge-danger">Below target</span>
+/** like a stock ticker: green up when the target is met, red down when below, grey when there's no target (off) */
+function Trend({ s }: { s: Status }) {
+  if (s === 'off') return <Minus size={15} className="muted" aria-label="Off" />
+  return s === 'ok' ? (
+    <TrendingUp size={16} className="success-text" aria-label="Target achieved" />
+  ) : (
+    <TrendingDown size={16} className="danger-text" aria-label="Below target" />
+  )
 }
 
 const FILTERS = { editors: [] as string[], types: [] as string[], projects: [] as string[], priority: [] as string[], edit: [] as string[], appr: [] as string[], perf: [] as string[] }
@@ -24,12 +28,13 @@ const FILTERS = { editors: [] as string[], types: [] as string[], projects: [] a
 export function VeDashboardPage() {
   const tenant = useTenant()
   const ve = useVe()
-  const [day, setDay] = useKept(`ve.${tenant.id}.day`, todayIso())
-  const [range, setRange] = useKept<Range>(`ve.${tenant.id}.range`, ALL_DATES)
+  // one date (default today, never in the future): the day, week and month columns are those of this date
+  const [picked, setPicked] = useKept<string>(`ve.${tenant.id}.day`, () => todayIso())
   const [f, setF] = useKept(`ve.${tenant.id}.dashf`, FILTERS)
   const set = <K extends keyof typeof FILTERS>(k: K, v: string[]) => setF((x) => ({ ...x, [k]: v }))
   const d = ve.data
   const today = todayIso()
+  const day = !picked || picked > today ? today : picked
 
   const week = weekOf(day)
   const mid = midOf(day)
@@ -54,7 +59,6 @@ export function VeDashboardPage() {
   const rows = useMemo(() => {
     if (!d || !target) return []
     return ve.editors
-      .filter((e) => !f.editors.length || f.editors.includes(e.id))
       .map((e) => {
         const dayExp = isWeekend(day) ? 0 : expected(target.daily, day, day, e.id, d.off)
         const r = {
@@ -68,30 +72,35 @@ export function VeDashboardPage() {
           midExp: expected(target.mid_month, mid.from, mid.to, e.id, d.off),
           month: sum(e.id, month.from, month.to),
           monthExp: expected(target.monthly, month.from, month.to, e.id, d.off),
-          range: range.key !== 'all' && range.from ? sum(e.id, range.from, range.to || today) : null,
         }
         return { ...r, sDay: statusOf(r.day, r.dayExp), sWeek: statusOf(r.week, r.weekExp), sMid: statusOf(r.mid, r.midExp), sMonth: statusOf(r.month, r.monthExp) }
       })
       .filter((r) => !f.perf.length || f.perf.includes(r.sMonth === 'ok' ? 'ok' : 'below'))
-  }, [d, target, ve.editors, f, day, kept, range]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [d, target, ve.editors, f, day, kept]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const tot = (k: 'day' | 'dayExp' | 'week' | 'weekExp' | 'mid' | 'midExp' | 'month' | 'monthExp') => rows.reduce((s, r) => s + r[k], 0)
   const projects = useMemo(() => [...new Set((d?.videos ?? []).map((v) => v.project).filter((p): p is string => !!p))].sort(), [d])
-  const anyFilter = Object.values(f).some((x) => x.length) || range.key !== 'all'
+  const anyFilter = Object.values(f).some((x) => x.length) || day !== today
   const pct = (a: number, b: number) => (b > 0 ? `${Math.round((a / b) * 100)}%` : '—')
-  const cell = (got: number, exp: number) => (
-    <>
-      <b>{pts(got)}</b>
-      <span className="muted"> / {pts(exp)}</span>
-      {exp > got && <div className="small muted">{pts(exp - got)} to go</div>}
-    </>
-  )
+  const cell = (got: number, exp: number) => {
+    const st = statusOf(got, exp)
+    return (
+      <>
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+          <b className={st === 'ok' ? 'success-text' : st === 'below' ? 'danger-text' : undefined}>{pts(got)}</b>
+          <span className="muted">/ {pts(exp)}</span>
+          <Trend s={st} />
+        </span>
+        {exp > got && <div className="small muted">{pts(exp - got)} to go</div>}
+      </>
+    )
+  }
 
   return (
     <>
       <PageHead
         title="Video Editing"
-        subtitle={ve.isLead ? 'Every editor’s points against the targets. Points count on the day a video is marked completed.' : 'Your points against your targets. Points count on the day a video is marked completed.'}
+        subtitle={`${ve.isLead ? 'Every editor’s points against the targets' : 'Your points against your targets'}. Points count on the day a video is marked completed; weekends don’t count, and holidays and approved leave lower the targets.`}
       />
       {ve.error && <div className="alert alert-error">{ve.error}</div>}
       {!d ? (
@@ -108,21 +117,7 @@ export function VeDashboardPage() {
           </div>
           <section className="panel">
             <div className="panel-filters">
-              <div className="seg seg-sm" role="group" aria-label="Day">
-                <button type="button" className={day === today ? 'is-active' : undefined} onClick={() => setDay(today)}>
-                  Today
-                </button>
-                <button type="button" className={day === addDays(today, -1) ? 'is-active' : undefined} onClick={() => setDay(addDays(today, -1))}>
-                  Yesterday
-                </button>
-              </div>
-              <input type="date" className="input input-sm" style={{ width: 150 }} value={day} max={today} onChange={(e) => e.target.value && setDay(e.target.value)} aria-label="Day" />
-              <DateRangePicker value={range} onChange={setRange} allDates />
-              {ve.isLead && (
-                <div style={{ width: 190 }}>
-                  <MultiSelect value={f.editors} onChange={(v) => set('editors', v)} placeholder="All editors" noun="editors" options={ve.editors.map((e) => ({ value: e.id, label: e.name }))} />
-                </div>
-              )}
+              <input type="date" className="input" style={{ width: 170 }} max={today} value={day} onChange={(e) => setPicked(e.target.value || today)} aria-label="Date" />
               <div style={{ width: 190 }}>
                 <MultiSelect value={f.types} onChange={(v) => set('types', v)} placeholder="All video types" noun="types" options={d.types.map((t) => ({ value: t.id, label: t.name }))} />
               </div>
@@ -158,17 +153,13 @@ export function VeDashboardPage() {
                   className="clear-btn"
                   onClick={() => {
                     setF(FILTERS)
-                    setRange(ALL_DATES)
+                    setPicked(today)
                   }}
                 >
                   Clear filters
                 </button>
               )}
             </div>
-            <p className="muted small ve-note">
-              Day {fmtDay(day)} · week {fmtShort(week.from)} – {fmtShort(week.to)} · mid-month {fmtShort(mid.from)} – {fmtShort(mid.to)} · month {fmtShort(month.from)} – {fmtShort(month.to)}. Targets are
-              lowered for holidays and approved leave; weekends don’t count.
-            </p>
             {!rows.length ? (
               <Empty icon={Film}>{ve.editors.length ? 'No editor for these filters.' : 'You’re not a tracked editor. A team lead adds editors in Video Editing → Settings.'}</Empty>
             ) : (
@@ -177,16 +168,23 @@ export function VeDashboardPage() {
                   <thead>
                     <tr>
                       <th>Editor</th>
-                      <th>Today’s points</th>
-                      <th>Weekly points</th>
-                      <th>Mid-month (1–15)</th>
-                      <th>Monthly points</th>
+                      <th>
+                        {day === today ? 'Today’s points' : 'Day’s points'}
+                        <span className="ve-th-date">{fmtShort(day)}</span>
+                      </th>
+                      <th>
+                        Weekly points
+                        <span className="ve-th-date">{fmtShort(week.from)} – {fmtShort(week.to)}</span>
+                      </th>
+                      <th>
+                        Mid-month points
+                        <span className="ve-th-date">{fmtShort(mid.from)} – {fmtShort(mid.to)}</span>
+                      </th>
+                      <th>
+                        Monthly points
+                        <span className="ve-th-date">{fmtShort(month.from)} – {fmtShort(month.to)}</span>
+                      </th>
                       <th>Month done</th>
-                      {range.key !== 'all' && range.from && <th>{rangeLabel(range)}</th>}
-                      <th>Daily status</th>
-                      <th>Weekly status</th>
-                      <th>Mid-month status</th>
-                      <th>Monthly status</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -200,19 +198,6 @@ export function VeDashboardPage() {
                         <td>{cell(r.mid, r.midExp)}</td>
                         <td>{cell(r.month, r.monthExp)}</td>
                         <td>{pct(r.month, r.monthExp)}</td>
-                        {range.key !== 'all' && range.from && <td>{pts(r.range)}</td>}
-                        <td>
-                          <StatusBadge s={r.sDay} />
-                        </td>
-                        <td>
-                          <StatusBadge s={r.sWeek} />
-                        </td>
-                        <td>
-                          <StatusBadge s={r.sMid} />
-                        </td>
-                        <td>
-                          <StatusBadge s={r.sMonth} />
-                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -227,11 +212,6 @@ export function VeDashboardPage() {
                         <td>{cell(tot('mid'), tot('midExp'))}</td>
                         <td>{cell(tot('month'), tot('monthExp'))}</td>
                         <td>{pct(tot('month'), tot('monthExp'))}</td>
-                        {range.key !== 'all' && range.from && <td>{pts(rows.reduce((s, r) => s + (r.range ?? 0), 0))}</td>}
-                        <td>—</td>
-                        <td>—</td>
-                        <td>—</td>
-                        <td>—</td>
                       </tr>
                     </tfoot>
                   )}

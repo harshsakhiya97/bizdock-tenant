@@ -60,8 +60,8 @@ export function VeManagementPage() {
   if (d && !ve.isLead)
     return (
       <>
-        <PageHead title="Management" noExport />
-        <Empty icon={ShieldCheck}>Only the Video Editing team leads, the Owner and Admin / HR see the management overview.</Empty>
+        <PageHead title="Performance" noExport />
+        <Empty icon={ShieldCheck}>Only the Video Editing team leads, the Owner and Admin / HR see the performance overview.</Empty>
       </>
     )
 
@@ -85,7 +85,7 @@ export function VeManagementPage() {
   return (
     <>
       <PageHead
-        title="Management"
+        title="Performance"
         subtitle="The whole team at a glance: productivity, target completion, workload and corrections."
         actions={
           <div style={{ width: 190 }}>

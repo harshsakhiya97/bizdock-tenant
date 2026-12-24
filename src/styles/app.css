@@ -1710,7 +1710,7 @@ tfoot td {
 .ac-turn.is-agent { align-self: flex-start; }
 .ac-turn.is-them { align-self: flex-end; background: color-mix(in srgb, var(--brand) 10%, transparent); }
 .ac-stats { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-.ac-panels { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 16px; }
+.ac-panels { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin-top: 16px; }
 .ac-bar { border: 0; background: none; padding: 0; font: inherit; color: inherit; cursor: pointer; width: 100%; text-align: left; }
 .ac-days { display: flex; align-items: flex-end; gap: 4px; height: 140px; margin-top: 12px; overflow-x: auto; }
 .ac-day { flex: 1 0 18px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 4px; }
@@ -3564,3 +3564,9 @@ body:has(.gm-compose) .modal-backdrop { z-index: 160; }
 /* "+ Owner" on the dark Owner card: white, and still readable on hover */
 .btn.oc-owner-add, .btn.oc-owner-add:hover:not(:disabled) { color: #fff; }
 .btn.oc-owner-add:hover:not(:disabled) { background: rgba(255, 255, 255, 0.14); }
+/* Video Editing → Settings → Point tables: the video types side by side */
+.ve-type-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; align-items: start; }
+@media (max-width: 1100px) { .ve-type-grid { grid-template-columns: 1fr; } }
+
+/* Video Editing dashboard: the dates beside the column title (theme padding kept) */
+.ve-th-date { margin-left: 6px; font-weight: 400; text-transform: none; letter-spacing: 0; font-size: 11px; opacity: .8; }

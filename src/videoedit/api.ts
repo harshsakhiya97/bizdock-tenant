@@ -146,6 +146,8 @@ export const isOverdue = (v: VeVideo, today = todayIso()) => !!v.deadline && v.d
 
 // ---- loads ----
 export async function loadVe(tenantId: string, since: string, offFrom: string, offTo: string) {
+  // the editors follow the Video Editing team (Team Members → Teams)
+  await db().rpc('ve_sync_editors', { p_tenant: tenantId })
   const [me, types, slabs, targets, videos, off] = await Promise.all([
     db().rpc('ve_people', { p_tenant: tenantId }),
     db().from('ve_types').select('id, code, name, sort_order, active').eq('tenant_id', tenantId).order('sort_order').order('name'),

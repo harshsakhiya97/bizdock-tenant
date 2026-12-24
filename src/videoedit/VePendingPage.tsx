@@ -21,13 +21,20 @@ export function VePendingPage() {
   const inRange = (v: VeVideo) => range.key === 'all' || !range.from || (v.assigned_on >= range.from && v.assigned_on <= (range.to || today))
   const vids = useMemo(() => (d?.videos ?? []).filter((v) => inRange(v) || v.editing_status !== 'completed'), [d, range]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const cats: { key: string; label: string; icon: typeof Clock; tone: 'brand' | 'ink' | 'info' | 'warning' | 'danger' | 'success'; test: (v: VeVideo) => boolean }[] = [
+  // six numbers: the small breakdowns go under them (not started / in progress under Active, approved under Completed)
+  const cats: { key: string; label: string; icon: typeof Clock; tone: 'brand' | 'ink' | 'info' | 'warning' | 'danger' | 'success'; test: (v: VeVideo) => boolean; hint?: (l: VeVideo[]) => string }[] = [
     { key: 'all', label: 'Total assigned', icon: ClipboardList, tone: 'brand', test: () => true },
-    { key: 'ns', label: 'Not started', icon: Clock, tone: 'ink', test: (v) => v.editing_status === 'not_started' },
-    { key: 'ip', label: 'In progress', icon: Loader, tone: 'info', test: (v) => v.editing_status === 'in_progress' },
+    {
+      key: 'ac',
+      label: 'Active',
+      icon: Loader,
+      tone: 'info',
+      test: (v) => v.editing_status !== 'completed',
+      hint: (l) => `${l.filter((v) => v.editing_status === 'not_started').length} not started · ${l.filter((v) => v.editing_status === 'in_progress').length} in progress`,
+    },
+    { key: 'co', label: 'Completed', icon: CheckCircle2, tone: 'success', test: (v) => v.editing_status === 'completed', hint: (l) => `${l.filter((v) => v.approval_status === 'approved').length} approved` },
     { key: 'ps', label: 'Pending submission', icon: Hourglass, tone: 'warning', test: (v) => v.submission_status === 'pending' },
     { key: 'rv', label: 'Revision required', icon: RotateCcw, tone: 'danger', test: (v) => v.approval_status === 'revision' },
-    { key: 'ap', label: 'Approved', icon: CheckCircle2, tone: 'success', test: (v) => v.approval_status === 'approved' },
     { key: 'od', label: 'Overdue', icon: AlertTriangle, tone: 'danger', test: (v) => isOverdue(v, today) },
   ]
 
@@ -39,7 +46,6 @@ export function VePendingPage() {
   })
   const avg = per.length ? per.reduce((s, x) => s + x.active, 0) / per.length : 0
   const load = (n: number) => (n === 0 ? { label: 'Free', badge: 'badge-success' } : n > avg * 1.25 && n - avg >= 1 ? { label: 'High load', badge: 'badge-danger' } : n < avg * 0.75 ? { label: 'Has room', badge: 'badge-info' } : { label: 'Normal', badge: 'badge-muted' })
-  const maxActive = Math.max(1, ...per.map((x) => x.active))
   const upcoming = (d?.videos ?? [])
     .filter((v) => v.deadline && v.editing_status !== 'completed' && v.deadline >= today && v.deadline <= addDays(today, 7))
     .sort((a, b) => (a.deadline ?? '').localeCompare(b.deadline ?? '') || a.priority.localeCompare(b.priority))
@@ -47,16 +53,17 @@ export function VePendingPage() {
 
   return (
     <>
-      <PageHead title="Pending work" subtitle={ve.isLead ? 'Each editor’s work and how it stands; who has room for more.' : 'Your work and how it stands.'} actions={<DateRangePicker value={range} onChange={setRange} allDates />} />
+      <PageHead
+        title="Pending work"
+        subtitle={`${ve.isLead ? 'Each editor’s work and who has room for more' : 'Your work and how it stands'}: videos given in the period, plus every video still open.`} actions={<DateRangePicker value={range} onChange={setRange} allDates />} />
       {ve.error && <div className="alert alert-error">{ve.error}</div>}
       {!d ? (
         <div className="empty">Loading…</div>
       ) : (
         <>
-          <p className="muted small" style={{ margin: '0 0 12px' }}>Videos given in the period, plus every video still open.</p>
           <div className="stat-grid">
             {cats.map((c) => (
-              <StatCard key={c.key} icon={c.icon} tone={c.tone} value={vids.filter(c.test).length} label={c.label} />
+              <StatCard key={c.key} icon={c.icon} tone={c.tone} value={vids.filter(c.test).length} label={c.label} hint={c.hint?.(vids.filter(c.test))} />
             ))}
           </div>
           <section className="panel" style={{ marginTop: 16 }}>
@@ -74,9 +81,7 @@ export function VePendingPage() {
                       {cats.map((c) => (
                         <th key={c.key}>{c.label}</th>
                       ))}
-                      <th>Completed / assigned</th>
-                      <th>Active tasks</th>
-                      <th>Workload</th>
+                      {ve.isLead && <th>Workload</th>}
                     </tr>
                   </thead>
                   <tbody>
@@ -88,18 +93,11 @@ export function VePendingPage() {
                         {cats.map((c) => (
                           <td key={c.key}>{x.mine.filter(c.test).length}</td>
                         ))}
-                        <td>
-                          {x.done} / {x.mine.length}
-                        </td>
-                        <td>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 120 }}>
-                            <span>{x.active}</span>
-                            <span style={{ flex: 1, height: 6, borderRadius: 4, background: 'var(--surface-muted)' }}>
-                              <span style={{ display: 'block', height: 6, borderRadius: 4, width: `${(x.active / maxActive) * 100}%`, background: 'var(--brand)' }} />
-                            </span>
-                          </div>
-                        </td>
-                        <td>{ve.isLead ? <span className={`badge ${load(x.active).badge}`}>{load(x.active).label}</span> : '—'}</td>
+                        {ve.isLead && (
+                          <td>
+                            <span className={`badge ${load(x.active).badge}`}>{load(x.active).label}</span>
+                          </td>
+                        )}
                       </tr>
                     ))}
                   </tbody>
@@ -112,11 +110,7 @@ export function VePendingPage() {
                         {cats.map((c) => (
                           <td key={c.key}>{vids.filter(c.test).length}</td>
                         ))}
-                        <td>
-                          {vids.filter((v) => v.editing_status === 'completed').length} / {vids.length}
-                        </td>
-                        <td>{per.reduce((s, x) => s + x.active, 0)}</td>
-                        <td>avg {Math.round(avg * 10) / 10}</td>
+                        {ve.isLead && <td>avg {Math.round(avg * 10) / 10} active</td>}
                       </tr>
                     </tfoot>
                   )}
