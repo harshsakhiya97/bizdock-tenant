@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
-import { Copy, Download, FileAudio, FileText, HardDrive, Link2, MessageCircleQuestion, MessageSquare, NotebookPen, Plus, RefreshCw, Sparkles, Trash2, Upload, UserCheck, Users } from 'lucide-react'
+import { ClipboardList, Copy, Download, FileAudio, FileText, HardDrive, Link2, MessageCircleQuestion, MessageSquare, NotebookPen, Plus, RefreshCw, Sparkles, Trash2, Upload, UserCheck, Users } from 'lucide-react'
 import { Md } from '@/ai/AiInsights'
 import { Button } from '@/components/Button'
 import { Drawer } from '@/components/Drawer'
@@ -9,7 +9,7 @@ import { ConfirmModal, Tabs } from '@/components/ui'
 import { useTenant } from '@/tenant/useTenant'
 import { ShareLinkModal } from './ShareLinkModal'
 import { checkLinkRecording } from './api'
-import { addRecording, listRecordings, recordingCheck, saveRecordingNotes, recordingUrl, redoRecording, REC_BUCKET, removeRecording, type RecTarget, type Recording } from './recordings'
+import { addRecording, listRecordings, recordingCheck, saveRecordingNotes, recordingPlay, redoRecording, REC_BUCKET, removeRecording, type RecPlay, type RecTarget, type Recording } from './recordings'
 
 /** a Zoom meeting's own tabs, shown in each recording's section beside the recording's tabs */
 export type MeetingTabs = {
@@ -20,6 +20,8 @@ export type MeetingTabs = {
   render: (tab: 'Attendees' | 'Q&A' | 'Chat', r: Recording) => ReactNode
   /** a tab before them all (a webinar date: Participants, who registered) */
   lead?: { label: string; count?: number; render: () => ReactNode }
+  /** a meeting with Zoom registration: a Registrations tab first */
+  registrations?: { count?: number; render: () => ReactNode }
 }
 const ZOOM_TABS = [
   ['Attendees', Users],
@@ -207,7 +209,7 @@ export function RecText({ r, tab, onChanged }: { r: Recording; tab: string; onCh
   const ai = tab === 'AI Transcript' || tab === 'AI Summary'
   return (
     <div className="stack" style={{ gap: 8 }}>
-      {ai && r.copy_status === 'done' && r.ai_status !== 'waiting' && path && (
+      {ai && r.copy_status === 'done' && r.ai_status !== 'waiting' && (path || r.source === 'zoom') && (
         <div className="row" style={{ justifyContent: 'flex-end' }}>
           <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => void redo()}>
             {r.ai_status === 'done' ? <RefreshCw size={13} /> : <Sparkles size={13} />} {r.ai_status === 'done' ? 'Write again' : 'Write summary'}
@@ -240,15 +242,19 @@ export function RecText({ r, tab, onChanged }: { r: Recording; tab: string; onCh
 
 function RecordingCard({ r, onChanged, onRemove, shareUrl, meetingTabs }: { r: Recording; onChanged: () => void; onRemove: () => void; shareUrl?: string; meetingTabs?: MeetingTabs }) {
   const [sharing, setSharing] = useState(false)
-  const [url, setUrl] = useState<string | null>(null)
+  const [play, setPlay] = useState<RecPlay | null>(null)
   const [busy, setBusy] = useState(false)
   const [tab, setTab] = useState(meetingTabs?.first ?? 'AI Summary')
   const path = r.video_path ?? r.audio_path
-  const isVideo = !!r.video_path
+  // a Zoom recording can play without our copy: from Admin Drive, or from Zoom while Drive is being saved
+  const playable = !!path || (r.source === 'zoom' && r.copy_status !== 'waiting')
   useEffect(() => {
-    if (!path) return
-    recordingUrl(path).then(setUrl, () => setUrl(null))
-  }, [path])
+    if (!playable) return
+    recordingPlay(r.id).then(setPlay, () => setPlay(null))
+  }, [r.id, playable, path, r.bz_status, r.zoom_deleted_at])
+  const url = play?.video_url ?? play?.audio_url ?? null
+  const isVideo = !!play?.video_url
+  const hasMedia = !!url
 
   async function redo(copy = false) {
     setBusy(true)
@@ -290,10 +296,11 @@ function RecordingCard({ r, onChanged, onRemove, shareUrl, meetingTabs }: { r: R
         </div>
       ) : null}
 
-      {path && url && (isVideo ? <video className="rec-player" src={url} controls preload="metadata" /> : <audio className="rec-player" src={url} controls preload="metadata" />)}
-      {(path || r.link_url) && (
+      {url && (isVideo ? <video className="rec-player" src={url} controls preload="metadata" /> : <audio className="rec-player" src={url} controls preload="metadata" />)}
+      {r.source === 'zoom' && !path && playable && play && !url && <div className="muted small">The recording is being saved to Admin Drive…</div>}
+      {(hasMedia || r.link_url) && (
         <div className="rec-file small">
-          {path && (
+          {hasMedia && (
             <>
               {shareUrl ? (
                 <>
@@ -304,12 +311,17 @@ function RecordingCard({ r, onChanged, onRemove, shareUrl, meetingTabs }: { r: R
                 </>
               ) : (
                 <>
-                  <span className="muted">File:</span> <code>{`${REC_BUCKET}/${path}`}</code>{' '}
+                  {path ? (
+                    <>
+                      <span className="muted">File:</span> <code>{`${REC_BUCKET}/${path}`}</code>{' '}
+                    </>
+                  ) : null}
                 </>
               )}
               {mb(isVideo ? r.video_size : r.audio_size)}
-              {url && (
-                <a className="link-btn" href={url} target="_blank" rel="noreferrer" download>
+              {play?.from === 'drive' ? <span className="muted">From Admin Drive · </span> : play?.from === 'zoom' ? <span className="muted">From Zoom · </span> : null}
+              {play?.download_url && (
+                <a className="link-btn" href={play.download_url} target="_blank" rel="noreferrer" download>
                   <Download size={13} /> Download
                 </a>
               )}
@@ -346,8 +358,8 @@ function RecordingCard({ r, onChanged, onRemove, shareUrl, meetingTabs }: { r: R
         // a Zoom meeting: Attendees, Transcript, AI Transcript, AI Summary, Q&A, Chat, Notes
         <div className="rec-section">
           <div className="tabs zp-tabs" role="tablist">
-            {[...(meetingTabs.lead ? ([[meetingTabs.lead.label, UserCheck]] as const) : []), ...ZOOM_TABS].map(([t, Icon]) => {
-              const n = t === meetingTabs.lead?.label ? meetingTabs.lead.count : t === 'Attendees' || t === 'Q&A' || t === 'Chat' ? meetingTabs.counts(r)[t] : undefined
+            {[...(meetingTabs.lead ? ([[meetingTabs.lead.label, UserCheck]] as const) : []), ...(meetingTabs.registrations ? ([['Registrations', ClipboardList]] as const) : []), ...ZOOM_TABS].map(([t, Icon]) => {
+              const n = t === meetingTabs.lead?.label ? meetingTabs.lead.count : t === 'Attendees' || t === 'Q&A' || t === 'Chat' ? meetingTabs.counts(r)[t] : t === 'Registrations' ? meetingTabs.registrations?.count : undefined
               return (
                 <button key={t} type="button" role="tab" aria-selected={tab === t} className={`tab${tab === t ? ' is-active' : ''}`} onClick={() => setTab(t)}>
                   <Icon size={14} />
@@ -357,7 +369,15 @@ function RecordingCard({ r, onChanged, onRemove, shareUrl, meetingTabs }: { r: R
               )
             })}
           </div>
-          {meetingTabs.lead && tab === meetingTabs.lead.label ? meetingTabs.lead.render() : tab === 'Attendees' || tab === 'Q&A' || tab === 'Chat' ? meetingTabs.render(tab, r) : <RecText r={r} tab={tab} onChanged={onChanged} />}
+          {meetingTabs.lead && tab === meetingTabs.lead.label ? (
+            meetingTabs.lead.render()
+          ) : tab === 'Registrations' && meetingTabs.registrations ? (
+            meetingTabs.registrations.render()
+          ) : tab === 'Attendees' || tab === 'Q&A' || tab === 'Chat' ? (
+            meetingTabs.render(tab, r)
+          ) : (
+            <RecText r={r} tab={tab} onChanged={onChanged} />
+          )}
         </div>
       ) : (
         <div className="rec-section">

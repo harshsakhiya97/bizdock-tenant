@@ -52,6 +52,8 @@ export function TeamMembersPage() {
     void getDefaultPassword(tenant.id).then(setPassword, () => setPassword(''))
   }, [tenant.id])
   const canManage = w.canManageTeam
+  // the Owner's row: only support and the Owner can edit it
+  const canEditPerson = (m: MemberRow) => canManage && ((w.roleOf(m.id)?.level ?? 9) > 1 || w.isOwner)
 
   const people = useMemo(() => (w.members ?? []).filter((m) => !m.is_support), [w.members])
   const shown = useMemo(() => {
@@ -222,7 +224,7 @@ export function TeamMembersPage() {
             w={w}
             people={shown}
             canManage={canManage}
-            onPerson={(m) => canManage && setEdit({ member: m })}
+            onPerson={(m) => canEditPerson(m) && setEdit({ member: m })}
             onAdd={(roleId) => setEdit({ member: null, role: roleId })}
             onKras={(name) => setKraRole(name)}
             onRole={(r) => setRoleForm({ role: r })}
@@ -280,7 +282,8 @@ export function TeamMembersPage() {
                     )}
                     <td>{m.reports_to ? w.nameOf(m.reports_to) : <span className="muted">—</span>}</td>
                     <td className="small">{m.status === 'disabled' ? <span className="badge badge-muted">Disabled</span> : m.last_login ? ago(m.last_login) : <span className="muted">Never</span>}</td>
-                    {canManage && (
+                    {canManage && !canEditPerson(m) && <td />}
+                    {canEditPerson(m) && (
                       <td className="right nowrap">
                         <Button variant="ghost" size="sm" onClick={() => setEdit({ member: m })}>
                           <Pencil size={14} />
@@ -440,11 +443,15 @@ function MemberDrawer({
     member ? (member.all_businesses ? allBiz.map((b) => b.id) : (member.member_businesses ?? []).map((b) => b.business_id)) : allBiz.slice(0, 1).map((b) => b.id),
   )
   // role = team: the teams they're in, member or lead in each; the first is their main team
+  // the Owner (and support) aren't in a team: their role stays as it is, no team is asked for
+  // (a workspace can have several Owners: "+ Owner" on the Owner card adds one)
+  const ownerRow = (w.roles.find((r) => r.id === (member ? member.role_id : presetRole))?.level ?? 9) <= 1
   const teamOfRole = (rid: string) => w.teams.find((t) => t.role_id === rid)?.id ?? null
   const [rows, setRows] = useState<{ team: string | null; lead: boolean }[]>(() => {
     if (member) {
       const mine = w.links.filter((l) => l.member_id === member.id).map((l) => ({ team: l.team_id, lead: l.is_lead }))
       if (mine.length) return mine
+      if ((w.roles.find((r) => r.id === member.role_id)?.level ?? 9) <= 1) return []
       return [{ team: teamOfRole(member.role_id), lead: !!member.is_team_lead }]
     }
     return [{ team: presetRole ? teamOfRole(presetRole) : null, lead: false }]
@@ -488,9 +495,10 @@ function MemberDrawer({
     if (!name.trim()) return setError('Enter the name.')
     if (phone.replace(/\D/g, '').length < 10) return setError('Enter the mobile number.')
     const picked = rows.filter((x) => x.team)
-    if (w.roleTeams && !picked.length) return setError('Pick a team.')
+    if (w.roleTeams && !picked.length && !ownerRow) return setError('Pick a team.')
     if (w.roleTeams && new Set(picked.map((x) => x.team)).size !== picked.length) return setError('A team is listed twice.')
-    const mainRole = w.roleTeams ? roleOfTeam(picked[0].team) : roleId
+    // the Owner keeps the Owner role, whatever teams they're in
+    const mainRole = ownerRow ? (member?.role_id ?? presetRole ?? '') : w.roleTeams ? roleOfTeam(picked[0].team) : roleId
     const mainName = w.roles.find((x) => x.id === mainRole)?.name ?? ''
     if (!mainRole) return setError('Pick a team.')
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return setError('Enter the email (they log in with it).')
@@ -525,25 +533,24 @@ function MemberDrawer({
       if (id) {
         const { error: l } = await db()
           .from('tenant_members')
-          .update({ is_team_lead: w.roleTeams ? picked[0].lead : isLead })
+          .update({ is_team_lead: w.roleTeams ? !!picked[0]?.lead : isLead })
           .eq('id', id)
         if (l) throw l
         if (w.roleTeams) {
           // their teams, member or lead in each; a team taken off is kept as retired
-          const { error: u } = await db()
-            .from('work_team_members')
-            .upsert(
-              picked.map((x) => ({ tenant_id: tenant.id, team_id: x.team as string, member_id: id, is_lead: x.lead, retired_at: null })),
-              { onConflict: 'team_id,member_id' },
-            )
-          if (u) throw u
+          if (picked.length) {
+            const { error: u } = await db()
+              .from('work_team_members')
+              .upsert(
+                picked.map((x) => ({ tenant_id: tenant.id, team_id: x.team as string, member_id: id, is_lead: x.lead, retired_at: null })),
+                { onConflict: 'team_id,member_id' },
+              )
+            if (u) throw u
+          }
           const keep = picked.map((x) => x.team as string)
-          const { error: o } = await db()
-            .from('work_team_members')
-            .update({ retired_at: new Date().toISOString() })
-            .eq('member_id', id)
-            .is('retired_at', null)
-            .not('team_id', 'in', `(${keep.join(',')})`)
+          let off = db().from('work_team_members').update({ retired_at: new Date().toISOString() }).eq('member_id', id).is('retired_at', null)
+          if (keep.length) off = off.not('team_id', 'in', `(${keep.join(',')})`)
+          const { error: o } = await off
           if (o) throw o
           // in more than one team: all their teams' access merged
           await db().rpc('sync_team_access', { p_tenant: tenant.id })
@@ -649,7 +656,7 @@ function MemberDrawer({
         {member && email.trim().toLowerCase() !== (member.email ?? '').toLowerCase() && <p className="muted small">They'll log in with the new email from now on; their password stays the same.</p>}
         {!member && <p className="muted small">They log in with this email and the workspace's default password{password ? ` (${password})` : ''}, then set their own.</p>}
       </FormSection>
-      {w.roleTeams ? (
+      {ownerRow ? null : w.roleTeams ? (
         <FormSection
           title="Teams"
           description="Member or lead in each. They get every team's KRAs (the “For lead” ones where they lead) and can open what any of their teams can. The first is their main team."
@@ -717,7 +724,7 @@ function MemberDrawer({
           />
         </FormSection>
       )}
-      {!w.roleTeams && (
+      {!w.roleTeams && !ownerRow && (
         <FormSection title="Teams" description="One person can be in several teams.">
           <div className="kra-teamlist">
             {w.teams.map((t) => (
@@ -958,6 +965,14 @@ function RoleChart({
             <span className="muted small">Vacant</span>
           )}
         </div>
+        {/* the Owner card: Owners (and support) add another Owner */}
+        {r.level === 1 && canManage && w.isOwner && (
+          <div className="oc-actions">
+            <button type="button" className="btn btn-ghost btn-sm oc-owner-add" onClick={() => onAdd(r.id)}>
+              <Plus size={13} /> Owner
+            </button>
+          </div>
+        )}
         {r.level >= 2 && (
           <div className="oc-actions">
             <button type="button" className="btn btn-ghost btn-sm" onClick={() => onKras(r.name)}>

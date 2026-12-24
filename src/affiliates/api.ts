@@ -1,3 +1,4 @@
+import { fetchAll } from '@/lib/fetchAll'
 import { APP_BASE } from '@/lib/base'
 import { db } from '@/lib/supabase'
 
@@ -153,26 +154,29 @@ export type OrderRec = {
 export async function linkRecords(linkIds: string[], from: string | null, to: string | null) {
   if (!linkIds.length) return { clicks: [] as ClickRec[], orders: [] as OrderRec[] }
   const ist = (d: string, end: boolean) => new Date(`${d}T${end ? '23:59:59.999' : '00:00:00'}+05:30`).toISOString()
-  let c = db()
-    .from('affiliate_clicks')
-    .select('id, link_id, clicked_at, user_agent, referrer, visitor_id, city, region, country, geo_at')
-    .in('link_id', linkIds)
-    .order('clicked_at', { ascending: false })
-    .limit(5000)
-  if (from) c = c.gte('clicked_at', ist(from, false))
-  if (to) c = c.lte('clicked_at', ist(to, true))
-  let o = db()
-    .from('purchases')
-    .select('id, lead_id, affiliate_link_id, name, purchase_date, created_at, total_amount, leads(first_name, last_name, phone, email)')
-    .in('affiliate_link_id', linkIds)
-    .eq('status', 'active')
-    .order('purchase_date', { ascending: false })
-    .limit(5000)
-  if (from) o = o.gte('purchase_date', from)
-  if (to) o = o.lte('purchase_date', to)
-  const [cr, or] = await Promise.all([c, o])
-  if (cr.error) throw cr.error
-  if (or.error) throw or.error
+  // every click and purchase, past the 1,000-rows-per-request cap (the queries made afresh for each page)
+  const makeC = () => {
+    let c = db()
+      .from('affiliate_clicks')
+      .select('id, link_id, clicked_at, user_agent, referrer, visitor_id, city, region, country, geo_at')
+      .in('link_id', linkIds)
+    if (from) c = c.gte('clicked_at', ist(from, false))
+    if (to) c = c.lte('clicked_at', ist(to, true))
+    return c.order('clicked_at', { ascending: false }).order('id')
+  }
+  const makeO = () => {
+    let o = db()
+      .from('purchases')
+      .select('id, lead_id, affiliate_link_id, name, purchase_date, created_at, total_amount, leads(first_name, last_name, phone, email)')
+      .in('affiliate_link_id', linkIds)
+      .eq('status', 'active')
+    if (from) o = o.gte('purchase_date', from)
+    if (to) o = o.lte('purchase_date', to)
+    return o.order('purchase_date', { ascending: false }).order('id')
+  }
+  const [cAll, oAll] = await Promise.all([fetchAll(makeC as never), fetchAll(makeO as never)])
+  const cr = { data: cAll }
+  const or = { data: oAll }
   const orders = (or.data ?? []) as unknown as OrderRec[]
   // a student is new when this is their first paid purchase
   const leadIds = [...new Set(orders.map((r) => r.lead_id).filter(Boolean))] as string[]

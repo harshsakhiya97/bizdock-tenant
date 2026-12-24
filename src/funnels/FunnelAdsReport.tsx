@@ -1,3 +1,4 @@
+import { rpcAll } from '@/lib/fetchAll'
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router'
 import { Modal } from '@/components/Modal'
@@ -192,7 +193,7 @@ export function FunnelAdsReport({
         for (const b of (data ?? []) as { lead_id: string; total_amount: number }[]) billed.set(b.lead_id, (billed.get(b.lead_id) ?? 0) + Number(b.total_amount || 0))
       }
       // every Razorpay payment (all accounts) from this funnel's leads, by phone or email (as Funnel → Payments)
-      const { data: rz } = await db().from('razorpay_payments').select('phone, email, amount, amount_refunded, paid_at').eq('tenant_id', tenant.id).in('status', ['captured', 'refunded']).limit(20000)
+      const rz = (await rpcAll<{ phone: string | null; email: string | null; amount: number; amount_refunded: number | null; description?: string | null; paid_at: string | null; status: string | null }>((offset, limit) => db().rpc('razorpay_payments_page', { p_tenant: tenant.id, p_offset: offset, p_limit: limit }))).filter((r) => r.status === 'captured' || r.status === 'refunded')
       const byPhone = new Map<string, string>()
       const byEmail = new Map<string, string>()
       for (const l of leads ?? []) {

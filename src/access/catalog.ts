@@ -77,7 +77,6 @@ export const MODULE_SECTIONS: { title: string; modules: ModuleDef[] }[] = [
           { module: 'meetings', action: 'view', label: 'See team members’ calendars', hint: 'The team member dropdown (All team members, or one), and every lead meeting on lead pages and dashboards' },
           { module: 'meetings', action: 'edit', label: 'Edit others’ lead meetings', hint: 'Reschedule, mark done / no-show' },
           { module: 'meetings', action: 'delete', label: 'Delete others’ meetings' },
-          { module: 'bookings', action: 'add', label: 'Add and edit webinars', hint: 'Schedule → Webinar: its setup, dates and Zoom' },
         ],
       },
       {
@@ -314,6 +313,18 @@ export const MODULE_SECTIONS: { title: string; modules: ModuleDef[] }[] = [
     ],
   },
   {
+    title: 'Video Editing',
+    modules: [
+      {
+        key: 'video_editing',
+        label: 'Video Editing',
+        open: { kind: 'action', module: 'video_editing', action: 'view', hint: 'Dashboard, Videos and Pending work. The Video Editing team (Team Members → Teams) opens it without the tick. Editors see only their own videos and points' },
+        actions: [],
+      },
+      { key: 'video_editing_lead', label: 'Performance & Settings', open: { kind: 'with', note: 'Leads of the Video Editing team, the Owner and Admin / HR: everyone’s numbers, the performance overview, point tables, targets and editors' }, actions: [] },
+    ],
+  },
+  {
     title: 'On every page',
     modules: [
       { key: 'ai_insights', label: 'AI Insights', open: { kind: 'action', module: 'ai_insights', action: 'view', hint: 'The AI button on every page: a summary of the screen and a chat about it (Gemini AI)' }, actions: [] },
@@ -376,6 +387,7 @@ const LOOK_SECTIONS: Record<string, { title: string; modules: [key: string, labe
     { title: 'Billing', modules: [['invoices', 'Invoices & Purchases'], ['invoice_payments', 'Payments'], ['affiliates', 'Affiliate links'], ['payments', 'Razorpay'], ['expenses', 'Expense Tracker'], ['gst_reconciliation']] },
     { title: 'Utility', modules: [['drive'], ['email']] },
     { title: 'Team', modules: [['access', 'Team Members (people, teams & access)'], ['team_report', 'Performance → Follow-ups'], ['attendance']] },
+    { title: 'Video Editing', modules: [['video_editing', 'Dashboard, Videos & Pending work'], ['video_editing_lead']] },
     // Personal Branding (only Owner, Admin / HR and PR / Collaboration open it): podcasts, their invoices and payments
     { title: 'Personal Branding', modules: [['bookings', 'Podcasts, invoices & payments'], ['booking_list', 'Podcasts list']] },
     { title: 'Growth', modules: [['funnels'], ['workflows'], ['whatsapp'], ['ai_calling']] },

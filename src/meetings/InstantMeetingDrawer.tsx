@@ -114,6 +114,8 @@ export function InstantMeetingDrawer({
           members: kind === 'team' ? team : me ? [me] : [],
           zoom_account_id: zoomId,
           needs_registration: false,
+          short_link: false,
+          short_slug: '',
           reg_questions: [],
           recurring: false,
           repeat_days: [],

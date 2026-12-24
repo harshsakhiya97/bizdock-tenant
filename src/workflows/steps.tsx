@@ -1,4 +1,4 @@
-import { CreditCard, BarChart3, CalendarPlus, Clock, CloudDownload, GitFork, Hourglass, Link2, Mail, MessageCircle, MessagesSquare, PhoneCall, PhoneOutgoing, Split, UserSearch, Video, Workflow, Zap, type LucideIcon } from 'lucide-react'
+import { CreditCard, BarChart3, CalendarPlus, Clock, CloudDownload, Film, GitFork, Hourglass, Link2, Mail, MessageCircle, MessagesSquare, PhoneCall, PhoneOutgoing, Split, UserSearch, Video, Workflow, Zap, type LucideIcon } from 'lucide-react'
 import { conditionProblem, conditionText } from './conditions'
 import { STEP_VAR_LABEL, looksLikeWhen, namedLikeWhen } from './varGroups'
 import type { BulkRow, ConditionData, FlowContext, RefData, StepKind, StepNode, SwitchCase, TmEvent, TriggerData, TriggerEvent, Unit, UpstreamStep } from './types'
@@ -20,6 +20,7 @@ export const STEP_META: Record<StepKind, { label: string; hint: string; icon: Lu
   register_webinar: { label: 'Register for webinar', hint: 'Registers the lead on Zoom for the webinar’s coming date; later messages use their joining link', icon: CalendarPlus, color: '#7c3aed' },
   wait_tm_payment: { label: 'Wait for payment (TagMango)', hint: 'After an order is started: waits for TagMango to say it was paid or failed; then Paid, Failed, or Not paid in time', icon: CreditCard, color: '#f2700f' },
   wait_zoom: { label: 'Wait until Zoom data is in', hint: 'After the webinar ends: waits until its attendance, Q&A, chat and polls are fetched from Zoom', icon: CloudDownload, color: '#0b5cff' },
+  wait_recording: { label: 'Get recording link', hint: 'After the webinar ends: waits until its recording is in, then {{webinar_recording_link}} is a link to watch it', icon: Film, color: '#0b5cff' },
   ai_call: { label: 'AI call', hint: 'An AI voice call with a template, tried again if not received; then Received, Received & lead updated, or Not received', icon: PhoneOutgoing, color: '#0f766e' },
   webinar_analytics: { label: 'Get webinar analytics', hint: 'How long the lead attended, their questions / chat / polls, and their category (Super Hot / Hot / Warm / Cold)', icon: BarChart3, color: '#db2777' },
 }
@@ -85,13 +86,13 @@ export const triggerLabel = (e: TriggerEvent | undefined) => ALL_TRIGGERS.find((
 
 /** the steps that can be dragged onto the canvas */
 // Email and Call are hidden for now (steps already made with them still show and can be edited)
-export const PALETTE: Exclude<StepKind, 'trigger'>[] = ['whatsapp', 'bulk_whatsapp', 'ai_call', 'generate_link', 'zoom_meeting', 'lead_lookup', 'register_webinar', 'wait_zoom', 'webinar_analytics', 'wait_tm_payment', 'wait', 'wait_event', 'switch', 'goto']
+export const PALETTE: Exclude<StepKind, 'trigger'>[] = ['whatsapp', 'bulk_whatsapp', 'ai_call', 'generate_link', 'zoom_meeting', 'lead_lookup', 'register_webinar', 'wait_zoom', 'wait_recording', 'webinar_analytics', 'wait_tm_payment', 'wait', 'wait_event', 'switch', 'goto']
 /** only offered when the workspace has webinars (Webinar businesses) */
-export const WEBINAR_STEPS: StepKind[] = ['register_webinar', 'wait_zoom', 'webinar_analytics']
+export const WEBINAR_STEPS: StepKind[] = ['register_webinar', 'wait_zoom', 'wait_recording', 'webinar_analytics']
 /** only in a workflow with a TagMango trigger */
 export const TM_STEPS: StepKind[] = ['wait_tm_payment']
 /** what Register for webinar / a Before / After webinar trigger give later steps */
-export const WEBINAR_VARS = ['webinar_start', 'webinar_end', 'webinar_date_time', 'webinar_title', 'webinar_date', 'webinar_time', 'webinar_short_link', 'webinar_short_link_code', 'webinar_join_link', 'webinar_common_link', 'webinar_group_link']
+export const WEBINAR_VARS = ['webinar_start', 'webinar_end', 'webinar_date_time', 'webinar_title', 'webinar_date', 'webinar_time', 'webinar_short_link', 'webinar_short_link_code', 'webinar_join_link', 'webinar_common_link', 'webinar_group_link', 'webinar_recording_link']
 /** a Before / After webinar workflow: the webinar's next date after this one ("Next webinar") */
 export const NEXT_WEBINAR_VARS = ['next_webinar_start', 'next_webinar_end', 'next_webinar_date_time', 'next_webinar_title', 'next_webinar_date', 'next_webinar_time']
 /** what Get webinar analytics gives */
@@ -424,6 +425,8 @@ export function summary(kind: StepKind, d: Record<string, unknown>, ctx: FlowCon
     }
     case 'wait_zoom':
       return 'Until the webinar’s Zoom data is fetched (at most 2 hours after it ends)'
+    case 'wait_recording':
+      return 'Until the recording is in → {{webinar_recording_link}} (at most 6 hours after it ends)'
     case 'wait_tm_payment':
       return `Paid, failed, or not paid within ${unitText(Number(d.amount) || 0, (d.unit as Unit) ?? 'hours')}`
     case 'ai_call':
@@ -510,6 +513,7 @@ export function problem(kind: StepKind, d: Record<string, unknown>, ctx: FlowCon
     case 'register_webinar':
       return d.webinar_id || ctx.webinar ? null : 'Pick the webinar'
     case 'wait_zoom':
+    case 'wait_recording':
     case 'webinar_analytics':
       return null
     case 'wait_tm_payment':

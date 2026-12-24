@@ -111,11 +111,21 @@ export function DateRangePicker({ value, onChange, allDates, future }: { value: 
   const box = useRef<HTMLDivElement>(null)
   const pop = useRef<HTMLDivElement>(null)
   const [alignLeft, setAlignLeft] = useState(false)
-  // it opens to the left of the button; when that runs off the page, it opens to the right
+  // it opens to the left of the button; when that runs off the page, or out of the box it sits in (a popup that
+  // cuts off what spills over), it opens to the right
   useLayoutEffect(() => {
     if (!open) return setAlignLeft(false)
     const r = pop.current?.getBoundingClientRect()
-    if (r && r.left < 8) setAlignLeft(true)
+    if (!r) return
+    let edge = 0
+    for (let el = box.current?.parentElement ?? null; el; el = el.parentElement) {
+      const cs = getComputedStyle(el)
+      if (cs.overflowX !== 'visible' || cs.overflow !== 'visible') {
+        edge = el.getBoundingClientRect().left
+        break
+      }
+    }
+    if (r.left < edge + 8) setAlignLeft(true)
   }, [open])
   useEffect(() => {
     if (!open) return

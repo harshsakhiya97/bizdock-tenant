@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Check, CircleAlert, Copy, MessageCircleQuestion, Plus, MessageSquare, RefreshCw, Users, Video } from 'lucide-react'
+import { Check, CircleAlert, ClipboardList, Copy, Download, MessageCircleQuestion, Plus, MessageSquare, RefreshCw, Users, Video } from 'lucide-react'
+import { useAuth } from '@/auth/useAuth'
+import { csvTime, downloadCsvAs } from '@/lib/csv'
 import { Link } from 'react-router'
 import { Paged } from '@/components/ui'
 import { cn } from '@/lib/cn'
@@ -8,6 +10,7 @@ import { db } from '@/lib/supabase'
 import { listZoomData, pullZoom, retryZoom, startZoom, type ZoomAttendee, type ZoomComment, type ZoomTarget } from './api'
 import { RecordingPanel } from './RecordingPanel'
 import { APP_BASE } from '@/lib/base'
+import { countRegistrations, MeetingRegistrations, registrationsByEmail } from '@/meetings/MeetingRegistrations'
 
 const time = (s: string | null) => (s ? new Date(s).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' }) : '—')
 const when = (s: string | null) => (s ? new Date(s).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '')
@@ -39,6 +42,12 @@ export function ZoomPanel(props: {
   ended?: boolean
   /** a meeting imported from a Zoom recording: its share-link key (<meeting-id>-<yyyymmdd>-<hhmm>) */
   watchKey?: string
+  /** the meeting's own short link (Create short link): used instead of <app>/join/<id> */
+  shortLink?: string | null
+  /** a meeting with Zoom registration ("Needs registration"): a Registrations tab first */
+  registrations?: boolean
+  /** the start of exported file names (e.g. the meeting's title and date) */
+  fileName?: string
   onChanged?: () => void
 }) {
   // just saved: the Zoom meeting is made on the server in a few seconds; look for it every 3 seconds (up to a minute)
@@ -92,6 +101,9 @@ function ZoomPanelInner({
   registrationUrl,
   ended,
   watchKey,
+  shortLink,
+  registrations,
+  fileName,
   onChanged,
 }: {
   target: ZoomTarget
@@ -110,12 +122,50 @@ function ZoomPanelInner({
   registrationUrl?: string | null
   ended?: boolean
   watchKey?: string
+  /** the meeting's own short link (Create short link): used instead of <app>/join/<id> */
+  shortLink?: string | null
+  /** a meeting with Zoom registration ("Needs registration"): a Registrations tab first */
+  registrations?: boolean
+  /** the start of exported file names (e.g. the meeting's title and date) */
+  fileName?: string
   onChanged?: () => void
 }) {
-  // the common link: <app>/join/<meeting-id> opens the session that's on (or the next), or Zoom's registration form
-  const commonUrl = zoomId && target.kind === 'meeting' && series ? `${window.location.origin}${APP_BASE}join/${zoomId}` : null
+  // the short link: <app>/join/<meeting-id> opens the meeting (for a recurring one, the session that's on or the next),
+  // or Zoom's registration form; not for a meeting imported from a recording (no Zoom meeting of its own here)
+  const commonUrl = shortLink || (zoomId && target.kind === 'meeting' && !watchKey ? zoomJoinLink(zoomId) : null)
   const [data, setData] = useState<{ attendees: ZoomAttendee[]; comments: ZoomComment[] } | null>(null)
-  const [tab, setTab] = useState('Attendees')
+  const regsOn = !!registrations && target.kind === 'meeting'
+  const [tab, setTab] = useState(regsOn && !ended ? 'Registrations' : 'Attendees')
+  const [regCount, setRegCount] = useState<number | undefined>(undefined)
+  useEffect(() => {
+    if (regsOn) void countRegistrations(target.id).then(setRegCount)
+  }, [regsOn, target.id])
+  // the Attendees tab: each attendee's phone and answers from their registration (matched by email)
+  const [regInfo, setRegInfo] = useState<Awaited<ReturnType<typeof registrationsByEmail>> | null>(null)
+  useEffect(() => {
+    if (regsOn) void registrationsByEmail(target.id).then(setRegInfo)
+  }, [regsOn, target.id, regCount])
+  const regsTab = regsOn ? { count: regCount, render: () => <MeetingRegistrations meetingId={target.id} onCount={setRegCount} fileName={fileName} /> } : undefined
+  const { can } = useAuth()
+  const exportAttendees = (list: ZoomAttendee[]) => {
+    const qs = regInfo?.questions ?? []
+    downloadCsvAs(`${fileName ?? `zoom ${zoomId ?? ''}`.trim()} - attendees.csv`, [
+      ['Name', 'Email', 'Phone', ...qs, 'Joined', 'Left', 'Minutes', 'Joins'],
+      ...list.map((a) => {
+        const reg = a.email ? regInfo?.byEmail.get(a.email.trim().toLowerCase()) : undefined
+        return [
+          a.name,
+          a.email,
+          reg?.phone,
+          ...qs.map((q) => String(reg?.answers.find((x) => (x.title ?? '').trim() === q)?.value ?? '').trim()),
+          csvTime(a.join_time),
+          csvTime(a.leave_time),
+          a.minutes,
+          a.sessions,
+        ]
+      }),
+    ])
+  }
   const [busy, setBusy] = useState<'pull' | 'retry' | 'join' | null>(null)
   const [hostKey, setHostKey] = useState<string | null>(null)
   // Add recording (top row): opens the Recording tab's add form
@@ -143,36 +193,58 @@ function ZoomPanelInner({
       <div className="muted small">Loading…</div>
     ) : t === 'Attendees' ? (
       d.attendees.length ? (
+        <>
+        {can('leads', 'export') && (
+          <div className="row-between" style={{ marginBottom: 8 }}>
+            <span className="muted small">{d.attendees.length} attended</span>
+            <button type="button" className="btn btn-outline btn-sm" onClick={() => exportAttendees(d.attendees)}>
+              <Download size={14} /> Export CSV
+            </button>
+          </div>
+        )}
         <Paged rows={d.attendees}>
           {(paged) => (
             <table className="table table-compact zp-table">
               <thead>
                 <tr>
                   <th>Name</th>
+                  {(regInfo?.questions ?? []).map((q) => (
+                    <th key={q}>{q}</th>
+                  ))}
                   <th>Joined</th>
                   <th>Left</th>
                   <th style={{ textAlign: 'right' }}>Minutes</th>
                 </tr>
               </thead>
               <tbody>
-                {paged.map((a) => (
-                  <tr key={a.id}>
-                    <td>
-                      {a.lead_id ? <Link to={`/leads/${a.lead_id}`}>{a.name || a.email}</Link> : a.name || a.email || '—'}
-                      {a.email && <div className="muted small">{a.email}</div>}
-                    </td>
-                    <td className="nowrap">{time(a.join_time)}</td>
-                    <td className="nowrap">{time(a.leave_time)}</td>
-                    <td style={{ textAlign: 'right' }}>
-                      {a.minutes}
-                      {a.sessions > 1 && <div className="muted small">{a.sessions} joins</div>}
-                    </td>
-                  </tr>
-                ))}
+                {paged.map((a) => {
+                  const reg = a.email ? regInfo?.byEmail.get(a.email.trim().toLowerCase()) : undefined
+                  const contact = [a.email, reg?.phone].filter(Boolean).join(' · ')
+                  return (
+                    <tr key={a.id}>
+                      <td>
+                        {a.lead_id ? <Link to={`/leads/${a.lead_id}`}>{a.name || a.email}</Link> : a.name || a.email || '—'}
+                        {contact && <div className="muted small">{contact}</div>}
+                      </td>
+                      {(regInfo?.questions ?? []).map((q) => (
+                        <td key={q} className="small">
+                          {String(reg?.answers.find((x) => (x.title ?? '').trim() === q)?.value ?? '').trim() || '—'}
+                        </td>
+                      ))}
+                      <td className="nowrap">{time(a.join_time)}</td>
+                      <td className="nowrap">{time(a.leave_time)}</td>
+                      <td style={{ textAlign: 'right' }}>
+                        {a.minutes}
+                        {a.sessions > 1 && <div className="muted small">{a.sessions} joins</div>}
+                      </td>
+                    </tr>
+                  )
+                })}
               </tbody>
             </table>
           )}
         </Paged>
+        </>
       ) : (
         <div className="muted small">No attendance yet.</div>
       )
@@ -289,7 +361,7 @@ function ZoomPanelInner({
       )}
       {commonUrl && !ended && (
         <div className="zp-common">
-          <span className="muted small">Common link (every session{registrationUrl ? ', with registration' : ''}):</span>
+          <span className="muted small">{series ? `Common link (every session${registrationUrl ? ', with registration' : ''}):` : `Short link${registrationUrl ? ' (with registration)' : ''}:`}</span>
           <code>{commonUrl}</code>
           <button type="button" className="link-btn small" onClick={() => copy('link', commonUrl)}>
             {copied === 'link' ? <Check size={13} /> : <Copy size={13} />} {copied === 'link' ? 'Copied' : 'Copy link'}
@@ -321,7 +393,7 @@ function ZoomPanelInner({
             onRows={setRecRows}
             addSignal={addRec}
             toolbar={false}
-            meetingTabs={{ first: watchKey ? 'AI Summary' : 'Attendees', counts: (r) => {
+            meetingTabs={{ first: watchKey ? 'AI Summary' : regsOn && !ended ? 'Registrations' : 'Attendees', registrations: regsTab, counts: (r) => {
                 const d = sessionData(r)
                 return { Attendees: d?.attendees.length, 'Q&A': d?.qa.length, Chat: d?.chat.length }
               }, render: meetingTab }}
@@ -333,6 +405,7 @@ function ZoomPanelInner({
               <div className="tabs zp-tabs" role="tablist">
                 {(
                   [
+                    ...(regsOn ? ([['Registrations', ClipboardList, regCount]] as const) : []),
                     ['Attendees', Users, data?.attendees.length],
                     ['Q&A', MessageCircleQuestion, data ? qa.length : undefined],
                     ['Chat', MessageSquare, data ? chat.length : undefined],
@@ -345,7 +418,7 @@ function ZoomPanelInner({
                   </button>
                 ))}
               </div>
-              {meetingTab(tab === 'Q&A' || tab === 'Chat' ? tab : 'Attendees')}
+              {tab === 'Registrations' && regsTab ? regsTab.render() : meetingTab(tab === 'Q&A' || tab === 'Chat' ? tab : 'Attendees')}
             </>
           )}
         </>
@@ -371,6 +444,9 @@ function Comments({ list, empty }: { list: ZoomComment[]; empty: string }) {
     </ul>
   )
 }
+
+/** a Zoom meeting's short link: <app>/join/<meeting-id> (opens the meeting, or Zoom's registration form when it needs one) */
+export const zoomJoinLink = (zoomId: string) => `${window.location.origin}${APP_BASE}join/${zoomId}`
 
 /** the invitation as Zoom words it (Copy invite; Save & copy invite) */
 export function zoomInviteText(p: {

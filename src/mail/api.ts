@@ -1,3 +1,4 @@
+import { fetchAll } from '@/lib/fetchAll'
 import { db } from '@/lib/supabase'
 
 // this workspace's mailboxes (admin_mail_accounts.tenant_id); set by the Email page and the Email card
@@ -125,21 +126,21 @@ export const syncMail = (accountId?: string) =>
 
 // ---------- mail ----------
 export async function listThreads(opts: { folder: 'inbox' | 'sent'; accountId: string | null; unread: boolean; search: string }) {
-  let q = supabase
-    .from('admin_mail_threads')
-    .select(`*, ${ACC}`)
-    .eq('admin_mail_accounts.tenant_id', TENANT)
-    .gt('message_count', 0)
-    .eq(opts.folder === 'inbox' ? 'has_inbox' : 'has_sent', true)
-    .order('last_message_at', { ascending: false })
-    .limit(1000)
-  if (opts.accountId) q = q.eq('account_id', opts.accountId)
-  if (opts.unread) q = q.gt('unread_count', 0)
+  // every conversation, past the 1,000-rows-per-request cap (the query made afresh for each page)
   const s = opts.search.trim().replace(/[%,()]/g, ' ')
-  if (s) q = q.or(`subject.ilike.%${s}%,participants.ilike.%${s}%,snippet.ilike.%${s}%`)
-  const { data, error } = await q
-  if (error) throw new Error(error.message)
-  return (data ?? []) as MailThread[]
+  const make = () => {
+    let q = supabase
+      .from('admin_mail_threads')
+      .select(`*, ${ACC}`)
+      .eq('admin_mail_accounts.tenant_id', TENANT)
+      .gt('message_count', 0)
+      .eq(opts.folder === 'inbox' ? 'has_inbox' : 'has_sent', true)
+    if (opts.accountId) q = q.eq('account_id', opts.accountId)
+    if (opts.unread) q = q.gt('unread_count', 0)
+    if (s) q = q.or(`subject.ilike.%${s}%,participants.ilike.%${s}%,snippet.ilike.%${s}%`)
+    return q.order('last_message_at', { ascending: false }).order('id')
+  }
+  return (await fetchAll(make as never)) as MailThread[]
 }
 
 export async function getThread(id: string) {
@@ -155,8 +156,8 @@ export const markThreadRead = (threadId: string) => mailbox<{ ok: true }>({ acti
 
 /** unread conversations per mailbox (left menu of Email) */
 export async function unreadByAccount() {
-  const { data, error } = await supabase.from('admin_mail_threads').select(`account_id, unread_count, ${ACC}`).eq('admin_mail_accounts.tenant_id', TENANT).gt('unread_count', 0).limit(5000)
-  if (error) throw new Error(error.message)
+  // every unread conversation, past the 1,000-rows-per-request cap
+  const data = await fetchAll(() => supabase.from('admin_mail_threads').select(`id, account_id, unread_count, ${ACC}`).eq('admin_mail_accounts.tenant_id', TENANT).gt('unread_count', 0).order('id') as never)
   const out: Record<string, number> = {}
   for (const r of (data ?? []) as { account_id: string }[]) out[r.account_id] = (out[r.account_id] ?? 0) + 1
   return out

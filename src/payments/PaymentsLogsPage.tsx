@@ -1,3 +1,4 @@
+import { rpcAll } from '@/lib/fetchAll'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { SearchSelect } from '@/components/SearchSelect'
 import { useNavigate } from 'react-router'
@@ -87,18 +88,14 @@ export function PaymentsLogsPage() {
   const load = useCallback(() => {
     setRows(null)
     setError(null)
-    let q = db()
-      .from('razorpay_payments')
-      .select('id, payment_id, order_id, amount, status, method, email, phone, description, notes, amount_refunded, error_description, vpa, bank, wallet, paid_at, capture_error, lead_id, integration_id, leads(first_name, last_name)')
-      .eq('tenant_id', tenant.id)
-    // All dates: no date limits
-    if (from && to) q = q.gte('paid_at', new Date(`${from}T00:00:00`).toISOString()).lte('paid_at', new Date(`${to}T23:59:59.999`).toISOString())
-    q.order('paid_at', { ascending: false })
-      .limit(10000)
-      .then(({ data, error: e }) => {
-        if (e) setError(e.message)
-        setRows((data ?? []) as unknown as Pay[])
-      })
+    // every payment, a page at a time (access checked once in the database: the table's own checks timed out)
+    rpcAll<Pay>((offset, limit) => db().rpc('razorpay_payments_page', { p_tenant: tenant.id, p_from: from && to ? new Date(`${from}T00:00:00`).toISOString() : null, p_to: from && to ? new Date(`${to}T23:59:59.999`).toISOString() : null, p_offset: offset, p_limit: limit })).then(
+      (data) => setRows(data),
+      (e: Error) => {
+        setError(e.message)
+        setRows([])
+      },
+    )
   }, [tenant.id, from, to])
   useEffect(load, [load])
 

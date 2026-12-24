@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { useNavigate } from 'react-router'
-import { ArrowDownRight, ArrowUpRight, Download, Info, Minus, Sparkles, TriangleAlert, Workflow, type LucideIcon } from 'lucide-react'
+import { ArrowDownRight, ArrowUpRight, Download, Loader2, Info, Minus, Sparkles, TriangleAlert, Workflow, type LucideIcon } from 'lucide-react'
 import { StatCard as UiStatCard } from '@/components/ui'
 import { APP_BASE } from '@/lib/base'
 import { StatRecords, type StatShow } from '@/components/StatRecords'
@@ -240,7 +239,6 @@ export function StatCard(props: Parameters<typeof UiStatCard>[0]) {
 /** The people behind a number (click a number → this list; click a person → their page). */
 export function usePeople() {
   const tenant = useTenant()
-  const navigate = useNavigate()
   const [show, setShow] = useState<StatShow<Person> | null>(null)
   // the latest list asked for (a quick switch must not show an older list)
   const seq = useRef(0)
@@ -266,59 +264,154 @@ export function usePeople() {
           ))}
         </div>
       ) : undefined
-    setShow({ title: q.title, rows: [], cols: [], head, loading: true })
-    // the server keeps each list once opened (refreshed after changes), so the next open is quick.
-    // All of them: the server sends at most 1,000 rows a call, so read page by page
-    const rows: Person[] = []
-    for (let from = 0; ; from += 1000) {
-      const { data, error } = await db()
-        .rpc('mgmt_report_people_fast', { p_tenant: tenant.id, p_kind: q.kind, p_a: q.a ?? null, p_b: q.b ?? null, p_from: q.from ?? null, p_to: q.to ?? null })
-        .range(from, from + 999)
-      if (mine !== seq.current) return
-      if (error) {
-        setShow({ title: `${q.title} · ${error.message}`, rows: [], cols: [], head })
-        return
-      }
-      rows.push(...((data ?? []) as Person[]))
-      if (!data || data.length < 1000) break
+    const argsOf = (v: Ask) => ({ p_kind: v.kind, p_a: v.a ?? null, p_b: v.b ?? null, p_from: v.from ?? null, p_to: v.to ?? null })
+    // when this list was last worked out: ready → "Last synced …"; never → "Syncing…" while it is worked out now
+    const { data: syncedAt } = await db().rpc('mgmt_people_synced', { p_tenant: tenant.id, ...argsOf(q) })
+    if (mine !== seq.current) return
+    const syncNote = (at: string | null, busy: boolean, refreshing = false) => (
+      <div className="small muted" style={{ marginTop: views.length > 1 ? 8 : 0 }}>
+        {busy ? (
+          <>Syncing: getting this list ready for the first time (up to about 20 seconds). After this it opens at once.</>
+        ) : at ? (
+          <>
+            Last synced{' '}
+            {new Date(at).toLocaleString('en-IN', {
+              ...(new Date(at).toDateString() === new Date().toDateString() ? {} : { day: 'numeric', month: 'short' }),
+              hour: 'numeric',
+              minute: '2-digit',
+            })}{' '}
+            {refreshing ? (
+              <>
+                · <Loader2 size={12} className="spin" style={{ verticalAlign: -2 }} /> syncing the latest now…
+              </>
+            ) : (
+              '· updated in the background after changes'
+            )}
+          </>
+        ) : null}
+      </div>
+    )
+    const headWith = (note: ReactNode) => (
+      <>
+        {head}
+        {note}
+      </>
+    )
+    setShow({ title: q.title, rows: [], cols: [], head: headWith(syncNote(null, !syncedAt)), loading: true })
+    // the box's other tabs: get them ready in the background, so switching to them is quick
+    if (views.length > 1) {
+      const others = views.filter((_, i) => i !== at).map((v) => ({ kind: v.kind, a: v.a ?? null, b: v.b ?? null, from: v.from ?? null, to: v.to ?? null }))
+      void db().rpc('mgmt_people_warm', { p_tenant: tenant.id, p_lists: others })
     }
+    // the server keeps each list once opened (refreshed after changes), so the next open is quick.
+    // All of them: the server sends at most 1,000 rows a call, so read page by page (null: a newer list was asked for)
+    const readAll = async (): Promise<Person[] | null> => {
+      const out: Person[] = []
+      for (let from = 0; ; from += 1000) {
+        const { data, error } = await db()
+          .rpc('mgmt_report_people_fast', { p_tenant: tenant.id, p_kind: q.kind, p_a: q.a ?? null, p_b: q.b ?? null, p_from: q.from ?? null, p_to: q.to ?? null })
+          .range(from, from + 999)
+        if (mine !== seq.current) return null
+        if (error) {
+          setShow({ title: `${q.title} · ${error.message}`, rows: [], cols: [], head })
+          return null
+        }
+        out.push(...((data ?? []) as Person[]))
+        if (!data || data.length < 1000) break
+      }
+      return out
+    }
+    const got = await readAll()
+    if (!got) return
+    const rows = got
     if (mine !== seq.current) return
     const dateLabel = q.dateLabel ?? 'Date'
     // the amount column only where the list has amounts
     const withAmount = rows.some((r) => Number(r.amount) > 0)
     const fmt = (d: string | null) => (d ? new Date(`${d}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '')
-    const exportCsv = () =>
+    // Export CSV: the people the search and filters leave
+    const exportCsv = (list: Person[]) =>
       downloadCsv(
-        [['Name', 'Phone', 'Email', dateLabel, ...(withAmount ? ['Amount'] : []), 'Details'], ...rows.map((r) => [r.name ?? '', r.phone ?? '', r.email ?? '', r.d ?? '', ...(withAmount ? [r.amount ?? ''] : []), r.info ?? ''])],
+        [['Name', 'Phone', 'Email', dateLabel, ...(withAmount ? ['Amount'] : []), 'Details'], ...list.map((r) => [r.name ?? '', r.phone ?? '', r.email ?? '', r.d ?? '', ...(withAmount ? [r.amount ?? ''] : []), r.info ?? ''])],
         q.title.replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '').toLowerCase() || 'people',
       )
     setShow({
       title: q.title,
       rows,
       cols: [
-        { label: 'Name', render: (r) => <b>{r.name || '-'}</b> },
-        { label: 'Phone', render: (r) => r.phone ?? '-' },
-        { label: 'Email', render: (r) => <span className="small">{r.email ?? '-'}</span> },
+        // as in the lists: the name, the phone under it
+        {
+          label: 'Lead',
+          render: (r) => (
+            <>
+              <b>{r.name || '-'}</b>
+              {r.phone && <div className="small muted">{r.phone}</div>}
+            </>
+          ),
+        },
         { label: dateLabel, render: (r) => fmt(r.d) || '-' },
         ...(withAmount ? [{ label: 'Amount', render: (r: Person) => (r.amount != null ? rs(Number(r.amount)) : '-') }] : []),
-        { label: 'Details', render: (r) => <span className="small muted">{r.info ?? ''}</span> },
+        // details of several points ("From Sampann Sadhana · joined … · valid till …"): one point a line, all left-aligned
+        {
+          label: 'Details',
+          render: (r) => {
+            const t = r.info ?? ''
+            const parts = t.split(' · ').map((x) => x.trim()).filter(Boolean)
+            if (parts.length < 2) return <span className="small muted">{t}</span>
+            return (
+              <div className="small muted" style={{ display: 'grid', gap: 2 }}>
+                {parts.map((x, i) => (
+                  <div key={i}>{x}</div>
+                ))}
+              </div>
+            )
+          },
+        },
       ],
-      head,
-      foot: (
+      head: headWith(syncNote((syncedAt as string | null) ?? new Date().toISOString(), false)),
+      search: (r) => [r.name, r.phone, r.email].filter(Boolean).join(' '),
+      date: (r) => r.d,
+      filters: [
+        { key: 'info', label: 'Details', noun: 'details', value: (r) => (r.info ?? '').trim() },
+        ...(withAmount ? [{ key: 'paid', label: 'Paid or free', noun: 'kinds', value: (r: Person) => (Number(r.amount) > 0 ? 'Paid' : 'Free (₹0)') }] : []),
+      ],
+      footFor: (list) => (
         <>
           <button type="button" className="btn btn-outline btn-sm" onClick={() => openWorkflowFor(q)} title="Opens New workflow in a new tab, for the people in this list">
             <Workflow size={14} /> Create workflow
           </button>
-          {rows.length ? (
-            <button type="button" className="btn btn-outline btn-sm" onClick={exportCsv}>
-              <Download size={14} /> Export CSV ({n(rows.length)})
+          {list.length ? (
+            <button type="button" className="btn btn-outline btn-sm" onClick={() => exportCsv(list)}>
+              <Download size={14} /> Export CSV ({n(list.length)})
             </button>
           ) : null}
         </>
       ),
     })
+    // synced more than 10 minutes ago: shown now, and worked out again with the latest data, then shown again
+    if (syncedAt && Date.now() - Date.parse(syncedAt as string) > 10 * 60_000) {
+      setShow((x) => (x && mine === seq.current ? { ...x, head: headWith(syncNote(syncedAt as string, false, true)) } : x))
+      const { error: re } = await db().rpc('mgmt_people_resync', { p_tenant: tenant.id, ...argsOf(q) })
+      if (mine !== seq.current) return
+      if (re) {
+        setShow((x) => (x ? { ...x, head: headWith(syncNote(syncedAt as string, false)) } : x))
+        return
+      }
+      const fresh = await readAll()
+      if (!fresh) return
+      setShow((x) => (x ? { ...x, rows: fresh, head: headWith(syncNote(new Date().toISOString(), false)) } : x))
+    }
   }
-  const modal = <StatRecords show={show} onClose={() => setShow(null)} rowKey={(r) => r.lead_id} onRow={(r) => navigate(`/leads/${r.lead_id}`)} />
+  // a person opens in a new tab (the list stays open here)
+  const modal = (
+    <StatRecords
+      show={show}
+      onClose={() => setShow(null)}
+      rowKey={(r) => r.lead_id}
+      keepOpen
+      onRow={(r) => window.open(`${APP_BASE.replace(/\/$/, '')}/leads/${r.lead_id}`, '_blank', 'noopener')}
+    />
+  )
   /** open one of several lists of the same box (switch buttons at the top, in this order) */
   const openAt = (views: Ask[], at: number) => show_(views, at)
   return { open, openAt, modal }

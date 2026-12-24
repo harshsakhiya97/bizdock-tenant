@@ -1,3 +1,4 @@
+import { fetchAll } from '@/lib/fetchAll'
 import { db } from '@/lib/supabase'
 
 export type AudienceKind = 'leads' | 'customers' | 'team' | 'csv' | 'paste'
@@ -72,14 +73,16 @@ export type CampaignPerson = {
 export type NewRecipient = { phone: string; name: string; lead_id: string | null; params: Record<string, string> }
 
 export async function listCampaigns(tenantId: string): Promise<Campaign[]> {
-  const { data, error } = await db()
-    .from('wa_campaigns')
-    .select('id, name, template, template_language, template_body, audience, total, status, scheduled_at, started_at, finished_at, created_by, created_at')
-    .eq('tenant_id', tenantId)
-    .order('scheduled_at', { ascending: false })
-    .limit(1000)
-  if (error) throw error
-  return (data ?? []) as Campaign[]
+  // every campaign, past the 1,000-rows-per-request cap
+  const data = await fetchAll(() =>
+    db()
+      .from('wa_campaigns')
+      .select('id, name, template, template_language, template_body, audience, total, status, scheduled_at, started_at, finished_at, created_by, created_at')
+      .eq('tenant_id', tenantId)
+      .order('scheduled_at', { ascending: false })
+      .order('id') as never,
+  )
+  return data as Campaign[]
 }
 
 export async function campaignStats(tenantId: string, ids: string[]): Promise<Map<string, CampaignStats>> {

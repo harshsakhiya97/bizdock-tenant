@@ -1,3 +1,4 @@
+import { fetchAll } from '@/lib/fetchAll'
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { ChevronDown, ExternalLink, Link2, MessageSquare, Paperclip, Plus, Trash2, X } from 'lucide-react'
 import { Button } from '@/components/Button'
@@ -58,11 +59,10 @@ export function StatusSelect({ task, canChange, onPick }: { task: WorkTask; canC
 /** how many files / links / comments each task has (small icons in the lists) */
 export type Extras = Map<string, { files: number; links: number; comments: number }>
 export async function loadTaskExtras(tenantId: string): Promise<Extras> {
-  const [f, l, c] = await Promise.all([
-    db().from('work_task_files').select('task_id').eq('tenant_id', tenantId).limit(10000),
-    db().from('work_task_links').select('task_id').eq('tenant_id', tenantId).limit(10000),
-    db().from('work_task_comments').select('task_id').eq('tenant_id', tenantId).limit(10000),
-  ])
+  // every row, past the 1,000-rows-per-request cap
+  const all = (table: string) =>
+    fetchAll(() => db().from(table).select('id, task_id').eq('tenant_id', tenantId).order('id') as never).then((data) => ({ data: data as { task_id: string }[] }))
+  const [f, l, c] = await Promise.all([all('work_task_files'), all('work_task_links'), all('work_task_comments')])
   const m: Extras = new Map()
   const bump = (rows: { task_id: string }[] | null, k: 'files' | 'links' | 'comments') => {
     for (const r of rows ?? []) {

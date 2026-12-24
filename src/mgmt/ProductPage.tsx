@@ -1,3 +1,6 @@
+import { useEffect, useState } from 'react'
+import { db } from '@/lib/supabase'
+import { useTenant } from '@/tenant/useTenant'
 import { CalendarDays, CreditCard, GraduationCap, IndianRupee, PhoneCall, Repeat, Sparkles, Ticket, UserMinus, UserPlus, Users } from 'lucide-react'
 import { PageHead } from '@/components/ui'
 import { earn, usePrices, CeoActions, CeoBlock, CeoNumbers, CeoHead, CeoTiles, ViewToggle, useReportView, vsWords, type Health } from './ceo'
@@ -43,6 +46,41 @@ const firstDays = (x: Data, k: number) => x.days.slice(0, k).reduce((s, d) => ({
 
 /** One product's buyers (Amiett, CEO view), e.g. "VISION BOARD 2027": how many bought, new or old, where they came from, sales day by day;
  *  with `prev` (last year's edition) a same-days-of-the-sale comparison. */
+/**
+ * A product report found by its TagMango id (products.external_ref), not its name: a course renamed on TagMango
+ * keeps its report. The current names are read first, then the report runs on them as before.
+ */
+export function ProductPageByTm({ tm, title, label, prev }: { tm: string; title: string; label?: string; prev?: { tm: string; label: string } }) {
+  const tenant = useTenant()
+  const [names, setNames] = useState<Record<string, string> | null>(null)
+  const prevTm = prev?.tm ?? ''
+  useEffect(() => {
+    let live = true
+    setNames(null)
+    db()
+      .from('products')
+      .select('name, external_ref')
+      .eq('tenant_id', tenant.id)
+      .in('external_ref', [tm, prevTm].filter(Boolean))
+      .then(({ data }) => {
+        if (!live) return
+        setNames(Object.fromEntries(((data ?? []) as { name: string; external_ref: string }[]).map((r) => [r.external_ref, r.name])))
+      })
+    return () => {
+      live = false
+    }
+  }, [tenant.id, tm, prevTm])
+  if (!names) return null
+  return (
+    <ProductPage
+      name={names[tm] ?? tm}
+      title={title}
+      label={label}
+      prev={prev && names[prev.tm] ? { name: names[prev.tm], label: prev.label } : undefined}
+    />
+  )
+}
+
 export function ProductPage({ name, title, label, prev }: { name: string; title: string; label?: string; prev?: { name: string; label: string } }) {
   const { data, error } = useRpc<Data>('mgmt_product', { p_name: name }, [name])
   const [view, setView] = useReportView()

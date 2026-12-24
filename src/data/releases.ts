@@ -13,6 +13,190 @@ export type Release = {
 // Newest first. The first entry is shown as "Current".
 export const releases: Release[] = [
   {
+    version: '0.95',
+    date: '2026-12-24',
+    title: 'Video Editing: simpler pages',
+    new: [
+      'Videos: change Editing and Submission status straight from the list; Approval too for the team’s leads, the Owner and support (greyed out for editors).',
+      'Settings: Targets as a small table with a pencil per row; a pencil on every points row and “+ Add more” after the last one; “Add video type” at the top.',
+    ],
+    improved: [
+      'Dashboard: one date to pick (default today); green up / red down arrows beside each editor’s points instead of the four status columns; the dates shown beside each column heading.',
+      'Pending work: Total, Active, Completed, Pending submission, Revision required and Overdue cards in one even row.',
+      'Editors come from the Video Editing team in Team Management (the Editors tab is gone); Management is renamed Performance.',
+    ],
+    removed: ['Settings tabs, the “New version” button and the Editors tab; the Dashboard’s editor filter and date range.'],
+  },
+  {
+    version: '0.94',
+    date: '2026-12-24',
+    title: 'Video Editing: points, targets and workload; several Owners',
+    new: [
+      'Video Editing (own section in the menu): Dashboard (each editor’s points today, this week, 1st–15th and this month against the targets, red / green, team totals, filters), Videos (work given like tasks: type, lengths, deadline, priority, editing / submission / approval status; points worked out from the final length), Pending work (status counts, workload, overdue and next deadlines), Management (month vs last month, best editors, correction history) and Settings (point tables by version, video types, targets, editors).',
+      'Editors see only their own videos and points; the Video Editing team’s leads, the Owner and Admin / HR see everyone. Holidays and approved leave lower the targets; weekends don’t count.',
+      'Reminders in the bell (top bar): Saturday evening (week), the 16th (1st–15th) and the month’s last day, to editors below target and to the leads.',
+      'Team Members → Organisation chart: “+ Owner” on the Owner card adds another Owner (Owners and support only).',
+    ],
+    improved: [
+      'Editing an Owner: no Teams section and no team asked for; saving keeps the Owner role. Only Owners and support can edit an Owner, reset their password or turn off their login.',
+      'Side menu: a page is lit only when it’s the one open; panel headings keep their icon on the same line.',
+    ],
+  },
+  {
+    version: '0.93',
+    date: '2026-12-24',
+    title: 'Razorpay History logs load without timing out',
+    fixed: [
+      'Razorpay History logs, Funnel → Payments and the Funnel Ads report no longer stop with "statement timeout": payments now come through razorpay_payments_page, which checks access once and returns 1,000 at a time.',
+    ],
+  },
+  {
+    version: '0.92',
+    date: '2026-12-24',
+    title: 'Lists show every row, not the first 1,000',
+    fixed: [
+      'Lists that stopped at 1,000 rows now load everything, 1,000 at a time: Razorpay History logs (and a lead’s Payments, Funnel → Payments and the Funnel Ads report), WhatsApp logs, chats and campaigns, workflow run counts, Meta ad spend, AI call costs and funnel form posts (and, where the app has them, email conversations, task counts, TagMango logs, social media numbers and webinar registration counts).',
+    ],
+  },
+  {
+    version: '0.91',
+    date: '2026-12-23',
+    title: 'Webinars for every team member',
+    new: [
+      'Every team member can see, create and edit webinars (Schedule → Webinar), whatever their role. A view-only account still only sees them.',
+    ],
+    removed: [
+      'Access Control → My Calendar: the “Add and edit webinars” switch (webinars are for everyone now; it had changed “Book slots”, which keeps its own switch under Bookings).',
+    ],
+  },
+  {
+    version: '0.90',
+    date: '2026-12-23',
+    title: 'Recurring dates as chips',
+    fixed: [
+      'A recurring meeting or webinar shows its dates as chips, not run together on one line.',
+    ],
+  },
+  {
+    version: '0.89',
+    date: '2026-12-23',
+    title: 'Webinars: funnel optional, lead owner always',
+    new: [
+      'Webinar → Workflow config: a “Connect to a funnel” checkbox (unticked by default). Unticked: no funnel and no webhook; ticked: the funnel (new or existing) and the registration webhook as before.',
+      'Webinar → Workflow config → Lead owner shows with or without a funnel. Without one, leads who register for the webinar and have no owner yet get it (one person / round robin).',
+    ],
+    improved: [
+      'Webinars saved with a funnel open with “Connect to a funnel” ticked, so saving them keeps their funnel.',
+    ],
+  },
+  {
+    version: '0.88',
+    date: '2026-12-23',
+    title: 'Webinars: step by step, Workflow config, Need registration?, WhatsApp group / channel',
+    new: [
+      'New webinar, step by step: ① Details → ② Workflow config → ③ WhatsApp, with Next / Back; a step opens once the ones before it are complete, and a complete step gets a tick.',
+      'Webinar → Workflow config: the funnel (new or existing) and its lead owner (one person / round robin), the registration webhook (its URL shown before saving), and which workflows are made: Registration, Before webinar reminders, After webinar by category (configure them in Workflows). Leads registered for a webinar are tagged with its name.',
+      'Webinar → WhatsApp: a “WhatsApp group / channel” checkbox; WA Group (a link per date, or one link when the same people are on every date) or WA Channel (always one link), opened with the short link.',
+      'Workflows: Get recording link step and {{webinar_recording_link}} (the recording to watch, once it’s in).',
+      'Webinar → Registration: “Need registration?” (ticked by default). Unticked: people join with the plain link, no leads or attendance.',
+    ],
+    improved: [
+      '“Who joins each date?”: Everyday new registrations (was “Only new registrations”).',
+      'Participants: “Only who registers” (was “No participants”), with its own “Add them as leads”.',
+      'Schedule: switching between Lead, Team and Webinar keeps what was filled in, until the panel is closed or saved.',
+    ],
+    fixed: [
+      'The Zoom account note no longer lists the dates of deleted webinars.',
+    ],
+  },
+  {
+    version: '0.87',
+    date: '2026-12-22',
+    title: 'Webinars: who joins each date, participants registered on save',
+    new: [
+      'Webinar → Who joins each date? (webinars with more than one date): Only new registrations (each date its own), Day 1’s people only (copied to every later date; registration closes after Day 1), or Day 1’s people + new registrations (whoever registers is on their date and every later one).',
+    ],
+    improved: [
+      'Saving a webinar with an uploaded list or course students makes it on Zoom and registers everyone straight away; the later dates follow within seconds.',
+      'Calendar: the “N registered” counts and an open date’s Participants update by themselves every 20 s.',
+      'New Zoom meeting: the panel closes once Zoom has made it (an invite the browser wouldn’t copy is in the meeting’s Copy invite).',
+    ],
+  },
+  {
+    version: '0.86',
+    date: '2026-12-22',
+    title: 'Calendar: webinar registration counts fixed',
+    fixed: [
+      'Calendar: webinar boxes showed "0 registered" even with registrations (counting every registration in the browser timed out). The numbers are now counted in the database and load at once.',
+    ],
+  },
+  {
+    version: '0.85',
+    date: '2026-12-22',
+    title: 'Webinar form: simpler, no business field',
+    removed: [
+      'Calendar → Schedule → Webinar: the Business field (a webinar is not tied to a business; it is saved under the default one).',
+      'The "Webinar", "WhatsApp group link" and "Lead categories" headings in the webinar form.',
+      'The note under Host ("the webinar shows on their My Calendar"): every webinar shows on everyone\'s My Calendar.',
+    ],
+  },
+  {
+    version: '0.84',
+    date: '2026-12-22',
+    title: 'Report lists: search, filters, synced on opening, open a person in a new tab',
+    improved: [
+      'Reports → the people behind a number: name and phone in one Lead column (as in the lists), no Email column (still in the CSV), points of the Details one a line.',
+      'Search (name, phone or email), date range, Details and Paid / free filters; Export CSV gives the people the filters leave.',
+      '"Last synced …" above the list; a list synced over 10 minutes ago opens at once and is synced again with the latest data; a list never opened shows "Syncing…". Opening one tab gets the other tabs ready.',
+      'Clicking a person opens their lead page in a new tab; the list stays open.',
+    ],
+    fixed: [
+      'Date range picker inside a popup: opens to the right when the left would be cut off.',
+    ],
+  },
+  {
+    version: '0.83',
+    date: '2026-12-22',
+    title: 'Recordings say “Admin Drive”',
+    improved: [
+      'Zoom recordings: the recording panel and Connections → Zoom now say “Admin Drive” where they said “BizDock Drive”.',
+    ],
+  },
+  {
+    version: '0.82',
+    date: '2026-12-22',
+    title: 'Zoom recordings play from BizDock Drive, AI summary when Gemini fails',
+    new: [
+      'Zoom recordings play from BizDock Drive (calendar, meetings and share links), or from Zoom while the Drive copy is still being saved, with a Download link.',
+    ],
+    improved: [
+      'Meetings & webinars: schedule fields, participants section, registrations and Zoom panel updates.',
+      'Delete from Zoom after it is in Drive: waits until BizDock Drive has every file checked and the AI summary is done.',
+    ],
+    fixed: [
+      'AI Summary: when Gemini fails (for example its quota is used up), the transcript and summary are written with Claude from Zoom\'s own transcript.',
+    ],
+  },
+  {
+    version: '0.81',
+    date: '2026-12-22',
+    title: 'Reports keep working when a course is renamed, Inner Circle sheet export',
+    fixed: [
+      'Reports → Method and Vision Board: found by the course\'s TagMango id, so a rename on TagMango no longer empties them. Advanced courses and Other courses too.',
+    ],
+    improved: [
+      'Reports → Inner Circle → Export CSV: pick a year and download the Inner Circle members and payments laid out exactly like the "Inner Circle - Payments Tracker" sheet (same columns), to check the sheet against the CRM.',
+    ],
+  },
+  {
+    version: '0.80',
+    date: '2026-12-20',
+    title: 'Bulk WhatsApp sends faster',
+    improved: [
+      'Bulk WhatsApp: Interakt campaigns now go 5 at a time (about 5 a second, before 1 a second), and no longer wait behind another workspace’s big campaign.',
+    ],
+  },
+  {
     version: '0.79',
     date: '2026-12-18',
     title: 'TagMango test runs, course name on course events, business access per person',

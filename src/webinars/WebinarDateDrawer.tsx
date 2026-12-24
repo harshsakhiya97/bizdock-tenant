@@ -24,7 +24,7 @@ const todayIst = () => new Date(Date.now() + 330 * 60_000).toISOString().slice(0
 
 /** One date of a webinar: its Zoom webinar, who registered (and their category after it), attendance, Q&A, chat and polls. */
 export function WebinarDateDrawer({
-  date,
+  date: given,
   webinar,
   siblings,
   onClose,
@@ -42,6 +42,29 @@ export function WebinarDateDrawer({
 }) {
   const { can, membership } = useAuth()
   const canEdit = can('webinars', 'edit')
+  // its Zoom meeting being made: checked every few seconds until it's there (or failed), no refresh needed
+  const [fresh, setFresh] = useState<Partial<WebinarDate>>({})
+  const date: WebinarDate = { ...given, ...fresh }
+  const making = !date.zoom_webinar_id && !date.zoom_error
+  useEffect(() => {
+    setFresh({})
+  }, [given.id])
+  useEffect(() => {
+    if (!making) return
+    let n = 0
+    const t = window.setInterval(() => {
+      if (++n > 60) return window.clearInterval(t)
+      void db()
+        .from('events')
+        .select('zoom_webinar_id, zoom_start_url, zoom_password, zoom_error, meeting_link')
+        .eq('id', given.id)
+        .maybeSingle()
+        .then(({ data }) => {
+          if (data && (data.zoom_webinar_id || data.zoom_error)) setFresh(data as Partial<WebinarDate>)
+        })
+    }, 3000)
+    return () => window.clearInterval(t)
+  }, [making, given.id])
   const [regs, setRegs] = useState<Registration[] | null>(null)
   // students (bought from us before registering) vs new people (never bought)
   const [split, setSplit] = useState<{ all: number; students: number; new: number } | null>(null)
@@ -66,6 +89,13 @@ export function WebinarDateDrawer({
     void listZoomData({ eventId: date.id }).then(setZoom, () => setZoom({ attendance: [], comments: [] }))
   }, [date.id])
   useEffect(load, [load])
+  // the participants follow by themselves (registrations made in the background) every 20 s while it's open
+  useEffect(() => {
+    const t = window.setInterval(() => {
+      if (document.visibilityState === 'visible') void listRegistrations({ eventId: date.id }).then(setRegs, () => undefined)
+    }, 20_000)
+    return () => window.clearInterval(t)
+  }, [date.id])
 
   const ended = Date.parse(`${date.event_date}T${(date.end_time ?? date.start_time).slice(0, 5)}:00+05:30`) < Date.now()
   const started = Date.parse(`${date.event_date}T${date.start_time.slice(0, 5)}:00+05:30`) <= Date.now()

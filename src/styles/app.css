@@ -1710,7 +1710,7 @@ tfoot td {
 .ac-turn.is-agent { align-self: flex-start; }
 .ac-turn.is-them { align-self: flex-end; background: color-mix(in srgb, var(--brand) 10%, transparent); }
 .ac-stats { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-.ac-panels { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 16px; }
+.ac-panels { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin-top: 16px; }
 .ac-bar { border: 0; background: none; padding: 0; font: inherit; color: inherit; cursor: pointer; width: 100%; text-align: left; }
 .ac-days { display: flex; align-items: flex-end; gap: 4px; height: 140px; margin-top: 12px; overflow-x: auto; }
 .ac-day { flex: 1 0 18px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 4px; }
@@ -3522,3 +3522,51 @@ body:has(.gm-compose) .modal-backdrop { z-index: 160; }
 .bulk-table tr.bulk-vars > td:nth-child(2) { display: block; padding: 12px; background: var(--surface-muted, #f8f6f2); border: 1px solid var(--line); border-radius: 10px; }
 .bulk-vars .cb-params { padding: 0; background: none; }
 .bulk-vars .wa-phone { max-width: 440px; margin: 0 auto; min-height: 0; }
+
+/* When (meetings and webinars): Happens · Date + Start + End in one row · Ends · weekdays */
+.sched { display: flex; flex-direction: column; gap: 14px; }
+.sched-row { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: end; }
+.sched-row.sched-ends { grid-template-columns: auto minmax(0, 1fr); }
+@media (max-width: 640px) { .sched-row, .sched-row.sched-ends { grid-template-columns: 1fr; } }
+
+/* Schedule: switching Lead / Team ↔ Webinar swaps the panel in place (no slide-in) */
+.drawer-backdrop.is-still, .drawer-backdrop.is-still .drawer { animation: none; }
+
+/* Webinar → Workflow config: reminder times as chips, and the "add a time" row */
+.wfc-times { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.wfc-chip { display: inline-flex; align-items: center; gap: 4px; height: 32px; padding: 0 6px 0 12px; border-radius: 999px; background: var(--brand-soft); color: var(--brand); font-size: 13px; font-weight: 600; white-space: nowrap; }
+.wfc-chip-x { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: inherit; cursor: pointer; }
+.wfc-chip-x:hover { background: rgba(0, 0, 0, 0.08); }
+.wfc-add { display: inline-flex; align-items: center; gap: 6px; flex-wrap: nowrap; }
+.wfc-add .wfc-add-n { width: 64px; height: 32px; padding: 0 8px; }
+.wfc-add .wfc-add-unit, .wfc-add .wfc-add-unit + * { width: 120px; }
+.wfc-add .btn { height: 32px; white-space: nowrap; }
+.wfc-add .input-wrap { width: auto; flex: none; }
+.wfc-add .wfc-add-unit { height: 32px; min-height: 32px; }
+
+/* a new webinar's tabs as numbered steps */
+.wb-step-no { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; margin-right: 8px; border-radius: 50%; background: var(--border, #e5e7eb); color: var(--text-muted, #6b7280); font-size: 12px; font-weight: 700; vertical-align: middle; }
+.wb-step-no.is-on { background: var(--brand); color: #fff; }
+
+/* recurring schedule: its dates as chips */
+.sched-dates { display: flex; flex-wrap: wrap; gap: 6px; }
+.sched-date { font-size: 12.5px; padding: 3px 10px; border-radius: 999px; background: var(--surface-muted); border: 1px solid var(--line); color: var(--text); }
+
+/* Video Editing (Amiett) */
+.ve-note { padding: 10px 16px; margin: 0; border-bottom: 1px solid var(--line); }
+.ve-pad { padding: 14px 16px; }
+.ve-slabs td, .ve-slabs th { padding-top: 6px; padding-bottom: 6px; }
+.success-text { color: var(--success); }
+/* a panel heading with its icon: on one line */
+.panel-head h3 { display: flex; align-items: center; gap: 8px; }
+.panel-head h3 svg { flex: none; }
+
+/* "+ Owner" on the dark Owner card: white, and still readable on hover */
+.btn.oc-owner-add, .btn.oc-owner-add:hover:not(:disabled) { color: #fff; }
+.btn.oc-owner-add:hover:not(:disabled) { background: rgba(255, 255, 255, 0.14); }
+/* Video Editing → Settings → Point tables: the video types side by side */
+.ve-type-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; align-items: start; }
+@media (max-width: 1100px) { .ve-type-grid { grid-template-columns: 1fr; } }
+
+/* Video Editing dashboard: the dates beside the column title (theme padding kept) */
+.ve-th-date { margin-left: 6px; font-weight: 400; text-transform: none; letter-spacing: 0; font-size: 11px; opacity: .8; }

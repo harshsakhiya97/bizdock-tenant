@@ -1,3 +1,4 @@
+import { fetchAll } from '@/lib/fetchAll'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { Package, Plus } from 'lucide-react'
@@ -70,21 +71,22 @@ export function ServicesPage() {
   const st = (id: string): Stat => stats?.get(id) ?? { product_id: id, customers: 0, sales: 0, earnings: 0, free: 0, refunds: 0, leads: 0 }
 
   const load = useCallback(() => {
-    void db()
-      .from('products')
-      .select('*')
-      .eq('tenant_id', tenant.id)
-      // TagMango services, and the old platform's (Rigi) courses
-      .in('source', ['tagmango', 'rigi'])
-      .order('created_at', { ascending: false })
-      .limit(2000)
-      .then(({ data, error: e }) => (e ? setError(e.message) : setRows((data ?? []) as Row[])))
-    void db()
-      .from('tm_course_services')
-      .select('product_id')
-      .eq('tenant_id', tenant.id)
-      .eq('active', true)
-      .limit(5000)
+    // every row, past the 1,000-rows-per-request cap
+    void fetchAll(() =>
+      db()
+        .from('products')
+        .select('*')
+        .eq('tenant_id', tenant.id)
+        // TagMango services, and the old platform's (Rigi) courses
+        .in('source', ['tagmango', 'rigi'])
+        .order('created_at', { ascending: false })
+        .order('id') as never,
+    ).then(
+      (data) => setRows(data as Row[]),
+      (e: Error) => setError(e.message),
+    )
+    void fetchAll(() => db().from('tm_course_services').select('product_id').eq('tenant_id', tenant.id).eq('active', true).order('course_id').order('product_id') as never)
+      .then((data) => ({ data }), () => ({ data: [] }))
       .then(({ data }) => {
         const m = new Map<string, number>()
         for (const r of (data ?? []) as { product_id: string }[]) m.set(r.product_id, (m.get(r.product_id) ?? 0) + 1)

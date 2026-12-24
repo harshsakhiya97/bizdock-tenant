@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { fetchAll } from '../lib/fetchAll'
+import { clearDrafts } from '@/lib/drafts'
 import { useLeadsScope } from '@/business/useLeadsScope'
 import { useKept } from '@/lib/useKept'
 import { Link } from 'react-router'
@@ -76,36 +76,51 @@ export function MeetingsPage({ webinars: webinarsOnly = false, consultations: co
   const [catF, setCatF] = useKept<string[]>(`${kk}.cats`, [])
   const [status, setStatus] = useKept<MeetingStatus[]>(`${kk}.statuses`, [])
   const [instant, setInstant] = useState(false)
-  const [drawer, setDrawer] = useState<{ meeting: MeetingRow | null; date?: string; start?: string; end?: string; kind?: MeetingKind } | null>(null)
+  const [drawer, setDrawer] = useState<{ meeting: MeetingRow | null; date?: string; start?: string; end?: string; kind?: MeetingKind; still?: boolean } | null>(null)
   const [book, setBook] = useState<LeadRow | null>(null)
   const [notice, setNotice] = useState<{ ok?: string; error?: string }>({})
   // webinars
   const [webinars, setWebinars] = useState<WebinarRow[] | null>(null)
   const [dates, setDates] = useState<WebinarDate[]>([])
   const [regCount, setRegCount] = useState<Record<string, number>>({})
-  const [wDrawer, setWDrawer] = useState<{ webinar: WebinarRow | null; date?: string; start?: string; end?: string; schedule?: boolean } | null>(null)
+  const [wDrawer, setWDrawer] = useState<{ webinar: WebinarRow | null; date?: string; start?: string; end?: string; schedule?: boolean; still?: boolean } | null>(null)
   const [opened, setOpened] = useState<WebinarDate | null>(null)
   const [planned, setPlanned] = useState<{ webinar: WebinarRow; slot: PlannedSlot } | null>(null)
   const [removing, setRemoving] = useState<WebinarRow | null>(null)
+  // the Schedule panel's drafts (Lead / Team / Webinar) last until it's closed or saved
+  useEffect(() => {
+    if (!drawer && !wDrawer) clearDrafts('schedule:')
+  }, [drawer, wDrawer])
   const webinarBiz = useMemo(() => businesses.filter((b) => b.type === BT.WEBINAR), [businesses])
 
+  // registrations per date, counted in the database (downloading every row hits the 1,000-row cap and shows 0)
+  const loadCounts = useCallback(() => {
+    void db()
+      .rpc('webinar_reg_counts', { p_tenant: tenant.id })
+      .then(({ data, error }) => {
+        if (error) return
+        const m: Record<string, number> = {}
+        for (const r of (data ?? []) as { event_id: string; n: number }[]) m[r.event_id] = r.n
+        setRegCount(m)
+      })
+  }, [tenant.id])
   const load = useCallback(() => {
     listMeetings(tenant.id)
       .then(setMeetings)
       .catch((e: Error) => setNotice({ error: e.message }))
     listWebinars(tenant.id).then(setWebinars, () => setWebinars([]))
     listWebinarDates(tenant.id).then(setDates, () => setDates([]))
-    // registrations per date: every row, past the 1,000-rows-per-request cap
-    void fetchAll<{ event_id: string }>(() => db().from('webinar_registrations').select('event_id').eq('tenant_id', tenant.id).order('id') as never).then(
-      (rows) => {
-        const m: Record<string, number> = {}
-        for (const r of rows) m[r.event_id] = (m[r.event_id] ?? 0) + 1
-        setRegCount(m)
-      },
-      () => setRegCount({}),
-    )
-  }, [tenant.id])
+    loadCounts()
+  }, [tenant.id, loadCounts])
   useEffect(load, [load])
+  // registrations come in by themselves (the uploaded list, course students, the later dates of a series): the counts
+  // follow every 20 s while the page is open and shown
+  useEffect(() => {
+    const t = window.setInterval(() => {
+      if (document.visibilityState === 'visible') loadCounts()
+    }, 20_000)
+    return () => window.clearInterval(t)
+  }, [loadCounts])
   useEffect(() => {
     void listLeads(tenant.id, undefined, { cached: true, business: scopeBiz }).then(setLeads, () => setLeads([]))
     void listMemberOptions(tenant.id).then(setMembers, () => setMembers([]))
@@ -669,6 +684,7 @@ export function MeetingsPage({ webinars: webinarsOnly = false, consultations: co
           key={drawer.meeting?.id ?? `${drawer.date}-${drawer.start ?? ''}-${drawer.end ?? ''}-${drawer.kind ?? ''}`}
           meeting={drawer.meeting}
           initialKind={drawer.kind}
+          still={drawer.still}
           defaults={{ date: drawer.date, start: drawer.start, end: drawer.end }}
           leads={leads}
           members={members}
@@ -690,7 +706,7 @@ export function MeetingsPage({ webinars: webinarsOnly = false, consultations: co
             canWebinar && webinarBiz.length
               ? (d) => {
                   setDrawer(null)
-                  setWDrawer({ webinar: null, ...d, schedule: true })
+                  setWDrawer({ webinar: null, ...d, schedule: true, still: true })
                 }
               : undefined
           }
@@ -701,6 +717,7 @@ export function MeetingsPage({ webinars: webinarsOnly = false, consultations: co
         <WebinarDrawer
           key={wDrawer.webinar?.id ?? `new-${wDrawer.date ?? ''}-${wDrawer.start ?? ''}`}
           webinar={wDrawer.webinar}
+          still={wDrawer.still}
           businesses={webinarBiz.map((b) => ({ id: b.id, name: b.name }))}
           defaultBusinessId={selected && webinarBiz.some((b) => b.id === selected.id) ? selected.id : null}
           defaultHostId={hostFor}
@@ -710,7 +727,7 @@ export function MeetingsPage({ webinars: webinarsOnly = false, consultations: co
               ? (kind) => {
                   const d = wDrawer
                   setWDrawer(null)
-                  setDrawer({ meeting: null, date: d.date, start: d.start, end: d.end, kind })
+                  setDrawer({ meeting: null, date: d.date, start: d.start, end: d.end, kind, still: true })
                 }
               : undefined
           }

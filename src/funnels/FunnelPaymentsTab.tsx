@@ -1,3 +1,4 @@
+import { rpcAll } from '@/lib/fetchAll'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { CreditCard } from 'lucide-react'
@@ -70,16 +71,14 @@ export function FunnelPaymentsTab({ leads }: { funnelId: string; leads: LeadRow[
 
   const load = useCallback(() => {
     setRows(null)
-    db()
-      .from('razorpay_payments')
-      .select('id, payment_id, order_id, amount, amount_refunded, status, method, email, phone, description, paid_at, integration_id')
-      .eq('tenant_id', tenant.id)
-      .order('paid_at', { ascending: false })
-      .limit(20000)
-      .then(({ data, error: e }) => {
-        if (e) setError(e.message)
-        setRows((data ?? []) as Pay[])
-      })
+    // every payment, a page at a time (access checked once in the database: the table's own checks timed out)
+    rpcAll<Pay>((offset, limit) => db().rpc('razorpay_payments_page', { p_tenant: tenant.id, p_offset: offset, p_limit: limit })).then(
+      (data) => setRows(data),
+      (e: Error) => {
+        setError(e.message)
+        setRows([])
+      },
+    )
     db()
       .rpc('razorpay_accounts', { p_tenant: tenant.id })
       .then(({ data }) => setAccounts((data ?? []) as { id: string; label: string }[]))

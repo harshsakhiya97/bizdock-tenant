@@ -30,7 +30,7 @@ import { CourseGroupPage } from '@/courses/CourseGroupPage'
 import { CourseReportsPage } from '@/courses/CourseReportsPage'
 import { MogPage, SampannPage } from '@/mgmt/SampannPage'
 import { ExpiredPage } from '@/mgmt/ExpiredPage'
-import { ProductPage } from '@/mgmt/ProductPage'
+import { ProductPageByTm } from '@/mgmt/ProductPage'
 import { CoursePage, ReportBack } from '@/mgmt/CoursePage'
 import { SocialRoute } from '@/mgmt/SocialPage'
 import { SocialConnectPage } from '@/pages/SocialConnect'
@@ -103,6 +103,11 @@ import { AffiliateLinksPage } from '@/affiliates/AffiliateLinksPage'
 import { TeamsRolesPage } from '@/kra/TeamsRolesPage'
 import { KraSetupPage } from '@/kra/KraSetupPage'
 import { TasksPage } from '@/kra/TasksPage'
+import { VeDashboardPage } from '@/videoedit/VeDashboardPage'
+import { VeVideosPage } from '@/videoedit/VeVideosPage'
+import { VePendingPage } from '@/videoedit/VePendingPage'
+import { VeManagementPage } from '@/videoedit/VeManagementPage'
+import { VeSettingsPage } from '@/videoedit/VeSettingsPage'
 import { ScorecardsPage } from '@/kra/ScorecardsPage'
 import { RequestsPage } from '@/kra/RequestsPage'
 import { TeamDashboardPage } from '@/kra/TeamDashboardPage'
@@ -175,7 +180,7 @@ export default function App() {
                 <Route path="/courses/:id" element={<RequirePermission area="leads"><CourseEditorPage /></RequirePermission>} />
                 <Route path="/course-reports" element={<RequirePermission area="leads"><CourseReportsPage /></RequirePermission>} />
                 <Route path="/mgmt/sampann-sadhana" element={<RequirePermission module="mgmt_reports"><SampannPage /></RequirePermission>} />
-                <Route path="/mgmt/method" element={<RequirePermission module="mgmt_reports"><ProductPage name="The Manifest Anything Method | Advanced Law of Attraction & Manifestation Program" title="Manifest Anything Method" /></RequirePermission>} />
+                <Route path="/mgmt/method" element={<RequirePermission module="mgmt_reports"><ProductPageByTm tm="6aa24faab7f628c4ef637506" title="Manifest Anything Method" /></RequirePermission>} />
                 <Route path="/mgmt/academy" element={<RequirePermission module="mgmt_reports"><MaaPage /></RequirePermission>} />
                 <Route path="/mgmt/inner-circle" element={<RequirePermission module="mgmt_reports"><IcPage /></RequirePermission>} />
                 <Route path="/mgmt/expired" element={<RequirePermission module="mgmt_reports"><ExpiredPage /></RequirePermission>} />
@@ -189,7 +194,7 @@ export default function App() {
                 <Route path="/mgmt/social" element={<Navigate to="/social" replace />} />
                 <Route path="/mgmt/course" element={<RequirePermission module="mgmt_reports"><CoursePage /></RequirePermission>} />
                 <Route path="/mgmt/other-courses" element={<RequirePermission module="mgmt_reports"><OtherCoursesPage /></RequirePermission>} />
-                <Route path="/mgmt/vision-board-2027" element={<RequirePermission module="mgmt_reports"><ReportBack to="/mgmt/other-courses" label="Other courses" /><ProductPage name="VISION BOARD 2027" title="Vision Board" label="Vision Board 2027" prev={{ name: 'Power of Vision Board', label: 'Vision Board 2026' }} /></RequirePermission>} />
+                <Route path="/mgmt/vision-board-2027" element={<RequirePermission module="mgmt_reports"><ReportBack to="/mgmt/other-courses" label="Other courses" /><ProductPageByTm tm="6afbf0c68f63f600c9a43050" title="Vision Board" label="Vision Board 2027" prev={{ tm: '69423e18a4446e7bbb493e8d', label: 'Vision Board 2026' }} /></RequirePermission>} />
                 <Route path="/mgmt/growth" element={<RequirePermission module="mgmt_reports"><GrowthPage /></RequirePermission>} />
                 <Route path="/major-courses/:group" element={<RequirePermission area="leads"><CourseGroupPage /></RequirePermission>} />
                 <Route path="/invoices" element={<RequirePermission module="bookings"><InvoicesPage /></RequirePermission>} />
@@ -203,6 +208,11 @@ export default function App() {
                 <Route path="/upsell" element={<RequirePermission area="leads"><UpsellPage /></RequirePermission>} />
                 <Route path="/team-dashboard" element={<TeamDashboardPage />} />
                 <Route path="/tasks" element={<TasksPage />} />
+                <Route path="/video-editing" element={<VeDashboardPage />} />
+                <Route path="/video-editing/videos" element={<VeVideosPage />} />
+                <Route path="/video-editing/pending" element={<VePendingPage />} />
+                <Route path="/video-editing/management" element={<VeManagementPage />} />
+                <Route path="/video-editing/settings" element={<VeSettingsPage />} />
                 <Route path="/requests" element={<RequestsPage />} />
                 <Route path="/scorecards" element={<ScorecardsPage />} />
                 <Route path="/kra-setup" element={<KraSetupPage />} />

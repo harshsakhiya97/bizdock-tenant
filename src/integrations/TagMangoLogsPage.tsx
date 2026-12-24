@@ -1,3 +1,4 @@
+import { fetchAll } from '@/lib/fetchAll'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { MultiSelect } from '@/components/MultiSelect'
 import { Link } from 'react-router'
@@ -59,13 +60,18 @@ export function TagMangoLogsPage() {
 
   const load = useCallback(() => {
     setError(null)
-    void db()
-      .from('tagmango_events')
-      .select('id, event, status, name, email, phone, course, order_id, amount, lead_id, purchase_id, result, payload, received_at')
-      .eq('tenant_id', tenant.id)
-      .order('received_at', { ascending: false })
-      .limit(2000)
-      .then(({ data, error: e }) => (e ? setError(e.message) : setRows((data ?? []) as Ev[])))
+    // every event, past the 1,000-rows-per-request cap
+    void fetchAll(() =>
+      db()
+        .from('tagmango_events')
+        .select('id, event, status, name, email, phone, course, order_id, amount, lead_id, purchase_id, result, payload, received_at')
+        .eq('tenant_id', tenant.id)
+        .order('received_at', { ascending: false })
+        .order('id') as never,
+    ).then(
+      (data) => setRows(data as Ev[]),
+      (e: Error) => setError(e.message),
+    )
   }, [tenant.id])
   useEffect(load, [load])
   // the cards: exact counts on the server (the list below shows the latest 1,000 rows)
