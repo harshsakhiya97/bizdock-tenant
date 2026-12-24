@@ -313,6 +313,18 @@ export const MODULE_SECTIONS: { title: string; modules: ModuleDef[] }[] = [
     ],
   },
   {
+    title: 'Video Editing',
+    modules: [
+      {
+        key: 'video_editing',
+        label: 'Video Editing',
+        open: { kind: 'action', module: 'video_editing', action: 'view', hint: 'Dashboard, Videos and Pending work. The Video Editing team (Team Members → Teams) opens it without the tick. Editors see only their own videos and points' },
+        actions: [],
+      },
+      { key: 'video_editing_lead', label: 'Management & Settings', open: { kind: 'with', note: 'Leads of the Video Editing team, the Owner and Admin / HR: everyone’s numbers, the management overview, point tables, targets and editors' }, actions: [] },
+    ],
+  },
+  {
     title: 'On every page',
     modules: [
       { key: 'ai_insights', label: 'AI Insights', open: { kind: 'action', module: 'ai_insights', action: 'view', hint: 'The AI button on every page: a summary of the screen and a chat about it (Gemini AI)' }, actions: [] },
@@ -375,6 +387,7 @@ const LOOK_SECTIONS: Record<string, { title: string; modules: [key: string, labe
     { title: 'Billing', modules: [['invoices', 'Invoices & Purchases'], ['invoice_payments', 'Payments'], ['affiliates', 'Affiliate links'], ['payments', 'Razorpay'], ['expenses', 'Expense Tracker'], ['gst_reconciliation']] },
     { title: 'Utility', modules: [['drive'], ['email']] },
     { title: 'Team', modules: [['access', 'Team Members (people, teams & access)'], ['team_report', 'Performance → Follow-ups'], ['attendance']] },
+    { title: 'Video Editing', modules: [['video_editing', 'Dashboard, Videos & Pending work'], ['video_editing_lead']] },
     // Personal Branding (only Owner, Admin / HR and PR / Collaboration open it): podcasts, their invoices and payments
     { title: 'Personal Branding', modules: [['bookings', 'Podcasts, invoices & payments'], ['booking_list', 'Podcasts list']] },
     { title: 'Growth', modules: [['funnels'], ['workflows'], ['whatsapp'], ['ai_calling']] },

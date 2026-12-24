@@ -13,6 +13,21 @@ export type Release = {
 // Newest first. The first entry is shown as "Current".
 export const releases: Release[] = [
   {
+    version: '0.94',
+    date: '2026-12-24',
+    title: 'Video Editing: points, targets and workload; several Owners',
+    new: [
+      'Video Editing (own section in the menu): Dashboard (each editor’s points today, this week, 1st–15th and this month against the targets, red / green, team totals, filters), Videos (work given like tasks: type, lengths, deadline, priority, editing / submission / approval status; points worked out from the final length), Pending work (status counts, workload, overdue and next deadlines), Management (month vs last month, best editors, correction history) and Settings (point tables by version, video types, targets, editors).',
+      'Editors see only their own videos and points; the Video Editing team’s leads, the Owner and Admin / HR see everyone. Holidays and approved leave lower the targets; weekends don’t count.',
+      'Reminders in the bell (top bar): Saturday evening (week), the 16th (1st–15th) and the month’s last day, to editors below target and to the leads.',
+      'Team Members → Organisation chart: “+ Owner” on the Owner card adds another Owner (Owners and support only).',
+    ],
+    improved: [
+      'Editing an Owner: no Teams section and no team asked for; saving keeps the Owner role. Only Owners and support can edit an Owner, reset their password or turn off their login.',
+      'Side menu: a page is lit only when it’s the one open; panel headings keep their icon on the same line.',
+    ],
+  },
+  {
     version: '0.93',
     date: '2026-12-24',
     title: 'Razorpay History logs load without timing out',

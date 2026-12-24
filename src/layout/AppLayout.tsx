@@ -18,6 +18,7 @@ import { cn } from '@/lib/cn'
 import { AiInsights } from '@/ai/AiInsights'
 import { SupportSwitch } from '@/auth/SupportSwitch'
 import { NotificationBell } from './NotificationBell'
+import { useVeAccess } from '@/videoedit/useVeAccess'
 import { menuFor, navSections, pageMeta, tabNames, type NavItem } from './nav'
 import { useTenant } from '@/tenant/useTenant'
 import { useTerm } from '@/tenant/useTerm'
@@ -50,6 +51,7 @@ function Shell() {
   const [mobileOpen, setMobileOpen] = useState(false)
   const [logoutOpen, setLogoutOpen] = useState(false)
   const { switches, selected, sub } = useBusiness()
+  const veAcc = useVeAccess()
   const base = pageMeta[pathname] ?? pageMeta[`/${pathname.split('/')[1]}`] ?? { title: 'Dashboard', crumb: 'Overview', icon: LayoutGrid }
   const meta = base
   const Icon = meta.icon
@@ -71,7 +73,8 @@ function Shell() {
     (i.area ? scope(i.area) !== 'none' : true) &&
     (!i.staffOnly || isStaff(membership)) &&
     (!i.supportFirst || (!!i.module && supportOrTicked(membership, i.module))) &&
-    (!i.module || can(i.module, i.action ?? 'view') || Boolean(i.or && can(i.or.module, i.or.action)))
+    (!i.module || can(i.module, i.action ?? 'view') || Boolean(i.or && can(i.or.module, i.or.action))) &&
+    (!i.ve || (i.ve === 'lead' ? veAcc.lead : veAcc.team || veAcc.lead || can('video_editing', 'view')))
   // "All businesses" can have its own menu in a look ('<look>:all')
   const sections = menuFor(tenant.sidebar_style, selected ? type : 'all')
     .map((s) => ({
@@ -173,7 +176,8 @@ function Shell() {
                       )}
                     </div>
                   ) : (
-                    <NavLink key={to} to={to} className="nav-item" title={label} onClick={() => setMobileOpen(false)}>
+                    // a page whose address starts another menu page's (Video Editing /video-editing, Settings /video-editing/settings): lit only on its own page
+                    <NavLink key={to} to={to} end={section.items.some((o) => o.to.startsWith(`${to}/`))} className="nav-item" title={label} onClick={() => setMobileOpen(false)}>
                       <I size={17} strokeWidth={1.9} />
                       <span className="nav-text">{term(label)}</span>
                       {to === '/tasks' && <OverdueBadge />}

@@ -1,4 +1,4 @@
-import { Mail, HardDrive, Banknote, Briefcase, CalendarOff, ClipboardList, IdCard, PartyPopper, Settings2, CalendarX2, LineChart, Sparkle, Sprout, BookOpen, Library, Package, ShoppingBag, Link2, Presentation, Crown, Award, ClipboardCheck, FileCheck2, Gauge, Target, BarChart3, BadgeIndianRupee, Zap, Blocks, GraduationCap, TrendingUp, Wallet, Building2, CalendarCheck, CalendarClock, Clock3, Contact, CreditCard, Database, FileText, Handshake, LayoutGrid, Megaphone, MessageCircle, MessageSquareText, MessagesSquare, Network, PackageCheck, Phone, PhoneCall, PhoneOutgoing, Plug, ScrollText, ShieldCheck, Sparkles, Sun, User, Users, Users2, Workflow, Repeat, Video, Camera, ThumbsUp, AtSign, Hash, Send, type LucideIcon } from 'lucide-react'
+import { Mail, HardDrive, Banknote, Briefcase, CalendarOff, ClipboardList, IdCard, PartyPopper, Settings2, CalendarX2, LineChart, Sparkle, Sprout, BookOpen, Library, Package, ShoppingBag, Link2, Presentation, Crown, Award, ClipboardCheck, FileCheck2, Gauge, Target, BarChart3, BadgeIndianRupee, Zap, Blocks, GraduationCap, TrendingUp, Wallet, Building2, CalendarCheck, CalendarClock, Clock3, Contact, CreditCard, Database, FileText, Handshake, LayoutGrid, Megaphone, MessageCircle, MessageSquareText, MessagesSquare, Network, PackageCheck, Phone, PhoneCall, PhoneOutgoing, Plug, ScrollText, ShieldCheck, Sparkles, Sun, User, Users, Users2, Workflow, Repeat, Video, Camera, ThumbsUp, AtSign, Hash, Send, Clapperboard, Film, ListTodo, SlidersHorizontal, type LucideIcon } from 'lucide-react'
 import { type SubBusinessType } from '@/auth/auth-context'
 
 /** `module` (+ `action`, default view): only shown to people with that permission */
@@ -24,6 +24,8 @@ export type NavItem = {
   supportFirst?: boolean
   /** only the Owner and our support team (HR & Payroll, as in Pride) */
   ownerOnly?: boolean
+  /** Video Editing: 'team' = its members and editors (or Access Control's tick), 'lead' = its leads, the Owner and Admin / HR */
+  ve?: 'team' | 'lead'
   /** an accordion: these open under it (it shows when one of them does) */
   children?: NavItem[]
 }
@@ -163,6 +165,12 @@ export const navSections: { title: string; /** no heading shown in the side menu
       { to: '/kra-setup', label: 'Roles & KRAs', icon: Target, optIn: true },
       { to: '/teams', label: 'Teams', icon: Users2, optIn: true },
       { to: '/team-members', label: 'Team Members', icon: Contact, optIn: true },
+      // Video Editing (Amiett): editors see their own work, leads the whole team
+      { to: '/video-editing', label: 'Dashboard', icon: Clapperboard, optIn: true, ve: 'team' },
+      { to: '/video-editing/videos', label: 'Videos', icon: Film, optIn: true, ve: 'team' },
+      { to: '/video-editing/pending', label: 'Pending work', icon: ListTodo, optIn: true, ve: 'team' },
+      { to: '/video-editing/management', label: 'Management', icon: Gauge, optIn: true, ve: 'lead' },
+      { to: '/video-editing/settings', label: 'Settings', icon: SlidersHorizontal, optIn: true, ve: 'lead' },
     ],
   },
   {
@@ -218,6 +226,7 @@ export const menuLayouts: Record<string, { title: string; items: LayoutItem[] }[
     { title: 'Billing', items: [{ to: '/tm-payments', label: 'Invoices', icon: FileText }, '/tm-payment-rows', '/all-purchases', '/affiliate-links', { to: '/payments/logs', label: 'Razorpay' }, { to: '/expenses', label: 'Expense Tracker' }, '/gst-reconciliation'] },
     { title: 'Utility', items: ['/drive', '/email'] },
     { title: 'Team', items: [{ to: '/performance', label: 'Performance' }, '/team-members', '/tasks', '/requests', '/attendance', '/hr'] },
+    { title: 'Video Editing', items: ['/video-editing', '/video-editing/videos', '/video-editing/pending', '/video-editing/management', '/video-editing/settings'] },
     // Automation as in Pride: Funnels and Workflows under it
     { title: 'Growth', items: ['/automation', '/whatsapp', '/ai-calling', '/course-catalog'] },
     // Teams & Roles and Access Control are inside Team Members (Teams button, role settings → Access)
@@ -231,6 +240,7 @@ export const menuLayouts: Record<string, { title: string; items: LayoutItem[] }[
     { title: 'Utility', items: ['/drive', '/email'] },
     { title: 'Personal Branding', items: [{ to: '/booking-list', label: 'Podcasts' }, { to: '/invoices', label: 'Podcast invoices' }, { to: '/invoice-payments', label: 'Podcast payments' }] },
     { title: 'Team', items: [{ to: '/performance', label: 'Performance' }, '/team-members', '/tasks', '/requests', '/attendance', '/hr'] },
+    { title: 'Video Editing', items: ['/video-editing', '/video-editing/videos', '/video-editing/pending', '/video-editing/management', '/video-editing/settings'] },
     { title: 'Growth', items: ['/automation', '/whatsapp', '/ai-calling', '/course-catalog'] },
     { title: 'Settings', items: ['/masters', '/integrations'] },
   ],
@@ -272,6 +282,11 @@ export const pageMeta: Record<string, { title: string; crumb: string; icon: Luci
   '/my-day': { title: 'My Day', crumb: 'Today', icon: Sun },
   '/team-dashboard': { title: 'Team Dashboard', crumb: 'Tasks, KPI scores & escalations', icon: Gauge },
   '/tasks': { title: 'Tasks', crumb: 'KRA & add-on tasks', icon: ClipboardCheck },
+  '/video-editing': { title: 'Video Editing', crumb: 'Points & targets', icon: Clapperboard },
+  '/video-editing/videos': { title: 'Video Editing', crumb: 'Videos', icon: Film },
+  '/video-editing/pending': { title: 'Video Editing', crumb: 'Pending work & workload', icon: ListTodo },
+  '/video-editing/management': { title: 'Video Editing', crumb: 'Management overview', icon: Gauge },
+  '/video-editing/settings': { title: 'Video Editing', crumb: 'Point tables, targets & editors', icon: SlidersHorizontal },
   '/requests': { title: 'Requests', crumb: 'Purchases, refunds & approvals', icon: FileCheck2 },
   '/scorecards': { title: 'Scorecards', crumb: 'Monthly KPI scores', icon: Award },
   '/kra-setup': { title: 'Roles & KRAs', crumb: 'Roles, KRAs, weights & versions', icon: Target },

@@ -103,6 +103,11 @@ import { AffiliateLinksPage } from '@/affiliates/AffiliateLinksPage'
 import { TeamsRolesPage } from '@/kra/TeamsRolesPage'
 import { KraSetupPage } from '@/kra/KraSetupPage'
 import { TasksPage } from '@/kra/TasksPage'
+import { VeDashboardPage } from '@/videoedit/VeDashboardPage'
+import { VeVideosPage } from '@/videoedit/VeVideosPage'
+import { VePendingPage } from '@/videoedit/VePendingPage'
+import { VeManagementPage } from '@/videoedit/VeManagementPage'
+import { VeSettingsPage } from '@/videoedit/VeSettingsPage'
 import { ScorecardsPage } from '@/kra/ScorecardsPage'
 import { RequestsPage } from '@/kra/RequestsPage'
 import { TeamDashboardPage } from '@/kra/TeamDashboardPage'
@@ -203,6 +208,11 @@ export default function App() {
                 <Route path="/upsell" element={<RequirePermission area="leads"><UpsellPage /></RequirePermission>} />
                 <Route path="/team-dashboard" element={<TeamDashboardPage />} />
                 <Route path="/tasks" element={<TasksPage />} />
+                <Route path="/video-editing" element={<VeDashboardPage />} />
+                <Route path="/video-editing/videos" element={<VeVideosPage />} />
+                <Route path="/video-editing/pending" element={<VePendingPage />} />
+                <Route path="/video-editing/management" element={<VeManagementPage />} />
+                <Route path="/video-editing/settings" element={<VeSettingsPage />} />
                 <Route path="/requests" element={<RequestsPage />} />
                 <Route path="/scorecards" element={<ScorecardsPage />} />
                 <Route path="/kra-setup" element={<KraSetupPage />} />
