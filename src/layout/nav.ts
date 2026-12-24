@@ -1,5 +1,6 @@
 import { Mail, HardDrive, Banknote, Briefcase, CalendarOff, ClipboardList, IdCard, PartyPopper, Settings2, CalendarX2, LineChart, Sparkle, Sprout, BookOpen, Library, Package, ShoppingBag, Link2, Presentation, Crown, Award, ClipboardCheck, FileCheck2, Gauge, Target, BarChart3, BadgeIndianRupee, Zap, Blocks, GraduationCap, TrendingUp, Wallet, Building2, CalendarCheck, CalendarClock, Clock3, Contact, CreditCard, Database, FileText, Handshake, LayoutGrid, Megaphone, MessageCircle, MessageSquareText, MessagesSquare, Network, PackageCheck, Phone, PhoneCall, PhoneOutgoing, Plug, ScrollText, ShieldCheck, Sparkles, Sun, User, Users, Users2, Workflow, Repeat, Video, Camera, ThumbsUp, AtSign, Hash, Send, Clapperboard, Film, ListTodo, SlidersHorizontal, type LucideIcon } from 'lucide-react'
 import { type SubBusinessType } from '@/auth/auth-context'
+import { ADVANCE_COURSES, PRIME_COURSES } from '@/mgmt/courseMenuList'
 
 /** `module` (+ `action`, default view): only shown to people with that permission */
 export type NavItem = {
@@ -144,6 +145,23 @@ export const navSections: { title: string; /** no heading shown in the side menu
           { to: '/mgmt/inner-circle', label: 'Inner Circle', icon: Crown, module: 'mgmt_reports', optIn: true },
           { to: '/mgmt/advanced-courses', label: 'Advanced courses', icon: Award, module: 'mgmt_reports', optIn: true },
           { to: '/mgmt/other-courses', label: 'Other courses', icon: Library, module: 'mgmt_reports', optIn: true },
+          // a dropdown inside Reports: one report per course
+          {
+            to: '/mgmt/advance',
+            label: 'Advance Courses',
+            icon: Award,
+            module: 'mgmt_reports',
+            optIn: true,
+            children: ADVANCE_COURSES.map((c) => ({ to: `/mgmt/advance/${c.slug}`, label: c.label, icon: BookOpen, module: 'mgmt_reports' })),
+          },
+          {
+            to: '/mgmt/prime',
+            label: 'Prime Courses',
+            icon: Crown,
+            module: 'mgmt_reports',
+            optIn: true,
+            children: PRIME_COURSES.map((c) => ({ to: `/mgmt/prime/${c.slug}`, label: c.label, icon: BookOpen, module: 'mgmt_reports' })),
+          },
           { to: '/mgmt/expired', label: 'Expired & Renewals', icon: CalendarX2, module: 'mgmt_reports', optIn: true },
           { to: '/mgmt/growth', label: 'New vs Repeat', icon: LineChart, module: 'mgmt_reports', optIn: true },
           { to: '/mgmt/leads', label: 'Leads → Customers', icon: Contact, module: 'mgmt_reports', optIn: true },
@@ -326,6 +344,8 @@ export const pageMeta: Record<string, { title: string; crumb: string; icon: Luci
   '/social/whatsapp': { title: 'Social Media Tracker', crumb: 'WhatsApp Channel', icon: MessageCircle },
   '/mgmt/vision-board-2027': { title: 'Reports', crumb: 'Vision Board (2026 vs 2027)', icon: Sparkle },
   '/mgmt/growth': { title: 'Reports', crumb: 'New vs Repeat', icon: LineChart },
+  ...Object.fromEntries(ADVANCE_COURSES.map((c) => [`/mgmt/advance/${c.slug}`, { title: 'Reports', crumb: `Advance Courses · ${c.label}`, icon: Award }])),
+  ...Object.fromEntries(PRIME_COURSES.map((c) => [`/mgmt/prime/${c.slug}`, { title: 'Reports', crumb: `Prime Courses · ${c.label}`, icon: Crown }])),
   '/tm-payments': { title: 'Invoices', crumb: 'Course purchases, TagMango & CRM', icon: FileText },
   '/team-members': { title: 'Team Members', crumb: 'People, roles & reporting', icon: Contact },
   '/teams': { title: 'Teams', crumb: 'Departments & leads', icon: Users2 },

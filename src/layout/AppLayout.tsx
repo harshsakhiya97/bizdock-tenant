@@ -61,7 +61,7 @@ function Shell() {
   // pages turned off for this workspace: listed in hidden_pages, or opt-in pages it doesn't list in extra_pages
   const hiddenPages = [
     ...(tenant.hidden_pages ?? []),
-    ...navSections.flatMap((s) => s.items.flatMap((i) => [i, ...(i.children ?? [])])).filter((i) => i.optIn && !(tenant.extra_pages ?? []).includes(i.to)).map((i) => i.to),
+    ...navSections.flatMap((s) => s.items.flatMap((i) => [i, ...(i.children ?? []).flatMap((c) => [c, ...(c.children ?? [])])])).filter((i) => i.optIn && !(tenant.extra_pages ?? []).includes(i.to)).map((i) => i.to),
   ]
   // onlyType: shown when that type of business is picked in the top bar, or when all businesses are shown
   const type = activeType(selected, sub)
@@ -80,7 +80,12 @@ function Shell() {
     .map((s) => ({
       ...s,
       items: s.items
-        .map((i) => (i.children ? { ...i, children: i.children.filter(shows) } : i))
+        // a group inside a group (Reports → Advance Courses): its own items filtered too, shown when one of them is
+        .map((i) =>
+          i.children
+            ? { ...i, children: i.children.map((c) => (c.children ? { ...c, children: c.children.filter(shows) } : c)).filter((c) => (c.children ? c.children.length > 0 && shows({ ...c, children: undefined }) : shows(c))) }
+            : i,
+        )
         .filter((i) => !i.ownerOnly || level <= 1)
         .filter((i) => (i.children ? i.children.length > 0 : shows(i))),
     }))
@@ -92,7 +97,9 @@ function Shell() {
     pathname.startsWith(`${to}/`) ||
     !!navSections.flatMap((s) => s.items).find((i) => i.to === to)?.children?.some((c) => pathname === c.to || pathname.startsWith(`${c.to}/`))
   const groupOpen = (to: string) => openGroups[to] ?? inGroup(to)
-  const tabs = [...sections.flatMap((s) => s.items.flatMap((i) => i.children ?? [i])), { to: '/profile', label: 'My Profile', icon: User }].filter(
+  // the menu's pages (a group inside a group gives its own pages)
+  const leaves = (list: NavItem[]): NavItem[] => list.flatMap((i) => (i.children ? leaves(i.children) : [i]))
+  const tabs = [...sections.flatMap((s) => leaves(s.items)), { to: '/profile', label: 'My Profile', icon: User }].filter(
     (i) => tabNames[i.to],
   )
 
@@ -103,7 +110,7 @@ function Shell() {
   useEffect(() => {
     if (lastSwitch.current === switches) return
     lastSwitch.current = switches
-    const items = sections.flatMap((s) => s.items.flatMap((i) => i.children ?? [i]))
+    const items = sections.flatMap((s) => leaves(s.items))
     const match = items
       .filter((i) => pathname === i.to || pathname.startsWith(`${i.to}/`))
       .sort((a, b) => b.to.length - a.to.length)[0]
@@ -129,7 +136,7 @@ function Shell() {
   }
 
   // a page turned off for this workspace (e.g. My Day, the default landing page) → the first page in its menu
-  const firstPage = sections.flatMap((s) => s.items.flatMap((i) => i.children ?? [i]))[0]?.to
+  const firstPage = sections.flatMap((s) => leaves(s.items))[0]?.to
   if (firstPage && isHidden(pathname)) return <Navigate to={firstPage} replace />
 
   return (
@@ -164,14 +171,41 @@ function Shell() {
                       </button>
                       {groupOpen(to) && (
                         <div className="nav-subs">
-                          {children.map((c) => (
+                          {children.map((c) =>
+                            c.children ? (
+                              // a group inside the group (Reports → Advance Courses / Prime Courses)
+                              <div key={c.to} className={cn('nav-group nav-group-inner', groupOpen(c.to) && 'is-open')}>
+                                <button
+                                  type="button"
+                                  className={cn('nav-item nav-sub nav-group-head', inGroup(c.to) && 'is-current')}
+                                  title={c.label}
+                                  aria-expanded={groupOpen(c.to)}
+                                  onClick={() => setOpenGroups((g) => ({ ...g, [c.to]: !groupOpen(c.to) }))}
+                                >
+                                  <c.icon size={16} strokeWidth={1.9} />
+                                  <span className="nav-text">{term(c.label)}</span>
+                                  <ChevronDown size={14} className="nav-chevron" />
+                                </button>
+                                {groupOpen(c.to) && (
+                                  <div className="nav-subs nav-subs-inner">
+                                    {c.children.map((cc) => (
+                                      <NavLink key={cc.to} to={cc.to} className="nav-item nav-sub nav-sub-inner" title={cc.label} onClick={() => setMobileOpen(false)}>
+                                        <cc.icon size={15} strokeWidth={1.9} />
+                                        <span className="nav-text">{term(cc.label)}</span>
+                                      </NavLink>
+                                    ))}
+                                  </div>
+                                )}
+                              </div>
+                            ) : (
                             // a sub-page whose address starts another one's (Overview /social, YouTube /social/youtube): lit only on its own page
                             <NavLink key={c.to} to={c.to} end={children.some((o) => o.to.startsWith(`${c.to}/`))} className="nav-item nav-sub" title={c.label} onClick={() => setMobileOpen(false)}>
                               <c.icon size={16} strokeWidth={1.9} />
                               <span className="nav-text">{term(c.label)}</span>
                               {c.to === '/whatsapp/chats' && <LiveChatBadge />}
                             </NavLink>
-                          ))}
+                            ),
+                          )}
                         </div>
                       )}
                     </div>

@@ -32,6 +32,7 @@ import { MogPage, SampannPage } from '@/mgmt/SampannPage'
 import { ExpiredPage } from '@/mgmt/ExpiredPage'
 import { ProductPageByTm } from '@/mgmt/ProductPage'
 import { CoursePage, ReportBack } from '@/mgmt/CoursePage'
+import { CourseMenuPage } from '@/mgmt/courseMenus'
 import { SocialRoute } from '@/mgmt/SocialPage'
 import { SocialConnectPage } from '@/pages/SocialConnect'
 import { ConnectPage } from '@/pages/ConnectPage'
@@ -193,6 +194,8 @@ export default function App() {
                 <Route path="/social/:platform?" element={<RequirePermission module="social_media"><SocialRoute /></RequirePermission>} />
                 <Route path="/mgmt/social" element={<Navigate to="/social" replace />} />
                 <Route path="/mgmt/course" element={<RequirePermission module="mgmt_reports"><CoursePage /></RequirePermission>} />
+                <Route path="/mgmt/advance/:slug?" element={<RequirePermission module="mgmt_reports"><CourseMenuPage group="advance" /></RequirePermission>} />
+                <Route path="/mgmt/prime/:slug?" element={<RequirePermission module="mgmt_reports"><CourseMenuPage group="prime" /></RequirePermission>} />
                 <Route path="/mgmt/other-courses" element={<RequirePermission module="mgmt_reports"><OtherCoursesPage /></RequirePermission>} />
                 <Route path="/mgmt/vision-board-2027" element={<RequirePermission module="mgmt_reports"><ReportBack to="/mgmt/other-courses" label="Other courses" /><ProductPageByTm tm="6afbf0c68f63f600c9a43050" title="Vision Board" label="Vision Board 2027" prev={{ tm: '69423e18a4446e7bbb493e8d', label: 'Vision Board 2026' }} /></RequirePermission>} />
                 <Route path="/mgmt/growth" element={<RequirePermission module="mgmt_reports"><GrowthPage /></RequirePermission>} />

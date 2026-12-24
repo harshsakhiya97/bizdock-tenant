@@ -139,7 +139,7 @@ export const MODULE_SECTIONS: { title: string; modules: ModuleDef[] }[] = [
       {
         key: 'mgmt_reports',
         label: 'Management reports',
-        open: { kind: 'action', module: 'mgmt_reports', action: 'view', hint: 'Reports: Sampann Sadhana (with 21 Days, Batches 1 to 19), Method, Academy, Inner Circle, Advanced courses, Other courses (with Vision Board, Magic of Gratitude, Dark Meditation, Aadhyaa Shakti and a report for any course), Expired & Renewals, New vs Repeat, Leads → Customers (CEO view)' },
+        open: { kind: 'action', module: 'mgmt_reports', action: 'view', hint: 'Reports: Sampann Sadhana (with 21 Days, Batches 1 to 19), Method, Academy, Inner Circle, Advanced courses, Other courses (with Vision Board, Magic of Gratitude, Dark Meditation, Aadhyaa Shakti and a report for any course), Advance Courses, Prime Courses, Expired & Renewals, New vs Repeat, Leads → Customers (CEO view)' },
         actions: [],
       },
       {
@@ -381,7 +381,7 @@ export const scopeTone: Record<Scope, string> = {
  */
 const LOOK_SECTIONS: Record<string, { title: string; modules: [key: string, label?: string][] }[]> = {
   manifest: [
-    { title: 'Overview', modules: [['dashboards', 'Dashboard'], ['my_day'], ['calendar', 'Calendar'], ['mgmt_reports', 'Reports (Sampann Sadhana (with 21 Days, Batches 1 to 19), Method, Academy, Inner Circle, Advanced courses, Other courses (with Vision Board, Magic of Gratitude, Dark Meditation, Aadhyaa Shakti and a report for any course), Expired & Renewals, New vs Repeat, Leads → Customers)']] },
+    { title: 'Overview', modules: [['dashboards', 'Dashboard'], ['my_day'], ['calendar', 'Calendar'], ['mgmt_reports', 'Reports (Sampann Sadhana (with 21 Days, Batches 1 to 19), Method, Academy, Inner Circle, Advanced courses, Other courses (with Vision Board, Magic of Gratitude, Dark Meditation, Aadhyaa Shakti and a report for any course), Advance Courses, Prime Courses, Expired & Renewals, New vs Repeat, Leads → Customers)']] },
     { title: 'Social Media Tracker', modules: [['social_media']] },
     { title: 'Students', modules: [['leads', 'Leads'], ['customers', 'Students & Subscriptions, and Growth → Courses (Services & Courses)'], ['follow_ups']] },
     { title: 'Billing', modules: [['invoices', 'Invoices & Purchases'], ['invoice_payments', 'Payments'], ['affiliates', 'Affiliate links'], ['payments', 'Razorpay'], ['expenses', 'Expense Tracker'], ['gst_reconciliation']] },
