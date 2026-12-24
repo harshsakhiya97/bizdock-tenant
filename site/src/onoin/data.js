@@ -41,7 +41,7 @@ export const partsOf = (c) => SCORE_PARTS.map((p) => ({ ...p, value: c.parts?.fi
 
 // Same keys as the page address and the server.
 // Where the creator site lives: discovery.onocreators.com serves it at its root (/, /search, /admin); everywhere else at /ono-in
-export const OI = '/ono-in';
+export const OI = !import.meta.env.DEV && import.meta.env.BASE_URL === '/' ? '' : '/ono-in';
 // a path in the creator site: oi('/search') -> '/ono-in/search' or '/search'; oi('') -> the home page
 export const oi = (p = '') => `${OI}${p}` || '/';
 export const EMPTY = { q: '', platform: '', category: '', sub: '', gender: '', language: '', city: '', tier: '', fmin: '', fmax: '', views: '', er: '', auth: '', women: '', age: '', growth: '', cpv: '', cpe: '', brand: '', rate: '', count: '', sort: 'score' };

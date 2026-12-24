@@ -10,14 +10,15 @@ cd "$(dirname "$0")/.."
 export MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*' MSYS2_ENV_CONV_EXCL='VITE_BASE_PATH;VITE_TENANT_KEY'
 
 # another config for the same code (e.g. the BizDock Demo workspace):  DEPLOY_CONFIG=deploy.demo.config
-CONFIG="${DEPLOY_CONFIG:-deploy.config}"
+# (given as the first word, so it also works from npm on Windows)
+CONFIG="${1:-${DEPLOY_CONFIG:-deploy.config}}"
 if [ ! -f "$CONFIG" ]; then
   echo "No $CONFIG here. Switch to the client's branch first, e.g.  git checkout deploy/pride"
   exit 1
 fi
 # shellcheck disable=SC1090
 source "./$CONFIG"
-: "${FTP_HOST:?FTP_HOST missing in deploy.config}" "${FTP_USER:?FTP_USER missing}" "${FTP_PATH:?FTP_PATH missing}" "${BASE_PATH:?BASE_PATH missing}"
+: "${FTP_HOST:?FTP_HOST missing in $CONFIG}" "${FTP_USER:?FTP_USER missing}" "${FTP_PATH:?FTP_PATH missing in $CONFIG}" "${BASE_PATH:?BASE_PATH missing}"
 
 PASS="${FTP_PASS:-}"
 # the password file: the BizDock folder above (shared by all client folders), else this folder
