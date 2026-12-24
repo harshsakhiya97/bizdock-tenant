@@ -5,6 +5,10 @@ DirectoryIndex index.html
 <IfModule mod_rewrite.c>
   RewriteEngine On
 
+  # this folder can also be reached as discovery.onocreators.com/admin: the CRM lives at its own address
+  RewriteCond %{HTTP_HOST} ^discovery\.onocreators\.com$ [NC]
+  RewriteRule ^(.*)$ https://pride.viralsakhiya.com/ono-in/admin/$1 [R=302,L]
+
   # landing page webhook: <app>/api/lead-webhook → api/lead-webhook.php (passes it on to Supabase)
   RewriteRule ^api/lead-webhook/?$ api/lead-webhook.php [L,QSA]
 

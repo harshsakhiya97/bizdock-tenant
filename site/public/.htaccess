@@ -4,6 +4,9 @@ DirectoryIndex index.html
 
 <IfModule mod_rewrite.c>
   RewriteEngine On
+  # discovery.onocreators.com opens this same folder at its root; the page asks for /ono-in/assets/...
+  RewriteCond %{HTTP_HOST} ^discovery\.onocreators\.com$ [NC]
+  RewriteRule ^ono-in/assets/(.*)$ /assets/$1 [L]
   RewriteRule ^admin(/|$) - [L]
   RewriteCond %{REQUEST_FILENAME} -f [OR]
   RewriteCond %{REQUEST_FILENAME} -d

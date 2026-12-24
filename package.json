@@ -10,7 +10,6 @@
     "preview": "vite preview",
     "deploy": "bash scripts/deploy.sh",
     "deploy:site": "bash scripts/deploy.sh deploy.site.config",
-    "deploy:discovery": "bash scripts/deploy.sh deploy.discovery.config",
     "deploy:demo": "bash scripts/deploy.sh deploy.demo.config"
   },
   "dependencies": {
