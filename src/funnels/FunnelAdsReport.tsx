@@ -1,4 +1,4 @@
-import { fetchAll } from '@/lib/fetchAll'
+import { rpcAll } from '@/lib/fetchAll'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router'
 import { Modal } from '@/components/Modal'
@@ -138,13 +138,10 @@ export function FunnelAdsReport({
       }
       const { data: f } = await db().from('funnels').select('payment_descriptions').eq('id', funnelId).maybeSingle()
       const products = ((f?.payment_descriptions ?? []) as string[]).filter(Boolean)
-      // every payment, past the 1,000-rows-per-request cap (the query made afresh for each page)
-      const makeRz = () => {
-        let q = db().from('razorpay_payments').select('id, phone, email, amount, amount_refunded, description, paid_at').eq('tenant_id', tenant.id).in('status', ['captured', 'refunded'])
-        if (products.length) q = q.in('description', products)
-        return q.order('id')
-      }
-      const rz = (await fetchAll(makeRz as never)) as { phone: string | null; email: string | null; amount: number; amount_refunded: number | null; description: string | null; paid_at: string | null }[]
+      // every payment, a page at a time (access checked once in the database), then this report's products
+      const rz = (await rpcAll<{ phone: string | null; email: string | null; amount: number; amount_refunded: number | null; description?: string | null; paid_at: string | null; status: string | null }>((offset, limit) => db().rpc('razorpay_payments_page', { p_tenant: tenant.id, p_offset: offset, p_limit: limit }))).filter(
+        (r) => (r.status === 'captured' || r.status === 'refunded') && (!products.length || products.includes(r.description ?? '')),
+      )
       const byPhone = new Map<string, string>()
       const byEmail = new Map<string, string>()
       for (const l of leads ?? []) {

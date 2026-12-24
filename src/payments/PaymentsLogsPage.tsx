@@ -1,4 +1,4 @@
-import { fetchAll } from '@/lib/fetchAll'
+import { rpcAll } from '@/lib/fetchAll'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { BadgeIndianRupee, CircleX, CreditCard, RefreshCw, Undo2 } from 'lucide-react'
@@ -76,18 +76,9 @@ export function PaymentsLogsPage() {
     setError(null)
     const start = new Date(`${from}T00:00:00`).toISOString()
     const end = new Date(`${to}T23:59:59.999`).toISOString()
-    // every payment, past the 1,000-rows-per-request cap
-    fetchAll(() =>
-      db()
-        .from('razorpay_payments')
-        .select('id, payment_id, order_id, amount, status, method, email, phone, description, notes, amount_refunded, error_description, vpa, bank, wallet, paid_at, lead_id, leads(first_name, last_name)')
-        .eq('tenant_id', tenant.id)
-        .gte('paid_at', start)
-        .lte('paid_at', end)
-        .order('paid_at', { ascending: false })
-        .order('id') as never,
-    ).then(
-      (data) => setRows(data as unknown as Pay[]),
+    // every payment, a page at a time (access checked once in the database: the table's own checks timed out)
+    rpcAll<Pay>((offset, limit) => db().rpc('razorpay_payments_page', { p_tenant: tenant.id, p_from: start, p_to: end, p_offset: offset, p_limit: limit })).then(
+      (data) => setRows(data),
       (e: Error) => {
         setError(e.message)
         setRows([])
