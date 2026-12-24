@@ -1,4 +1,5 @@
-import { Copy, ExternalLink, FileText, Image as ImageIcon, Phone, Reply, Video } from 'lucide-react'
+import { cn } from '@/lib/cn'
+import { Copy, ExternalLink, FileText, Image as ImageIcon, Phone, Reply, Video, Play } from 'lucide-react'
 import type { ReactNode } from 'react'
 
 export type BubbleButton = { type: string; text: string }
@@ -36,11 +37,14 @@ export function WaBubble({
   buttons,
   time = '11:30',
   mediaUrl,
+  thumb = false,
 }: {
   headerType?: string | null
   headerText?: string | null
   /** the header file's link: shown in the bubble (image / video) */
   mediaUrl?: string | null
+  /** small, still preview (cards): a video's first frame with a play mark, no player */
+  thumb?: boolean
   body: string
   footer?: string | null
   buttons?: BubbleButton[]
@@ -52,13 +56,20 @@ export function WaBubble({
       <div className="wa-bubble">
         {ht === 'text' && headerText && <div className="wa-head-text">{headerText}</div>}
         {['image', 'video', 'document'].includes(ht) && (
-          <div className={mediaUrl && ht !== 'document' ? 'wa-media has-file' : 'wa-media'} onClick={mediaUrl ? (e) => e.stopPropagation() : undefined}>
+          <div className={cn('wa-media', mediaUrl && ht !== 'document' && 'has-file', thumb && 'is-thumb')} onClick={mediaUrl && !thumb ? (e) => e.stopPropagation() : undefined}>
             {mediaUrl && ht === 'document' ? (
               <a href={mediaUrl} target="_blank" rel="noreferrer" className="wa-doc-link">
                 <FileText size={22} /> PDF
               </a>
             ) : mediaUrl && ht === 'image' ? (
               <img src={mediaUrl} alt="" />
+            ) : mediaUrl && ht === 'video' && thumb ? (
+              <>
+                <video src={`${mediaUrl}#t=0.5`} muted playsInline preload="metadata" tabIndex={-1} />
+                <span className="wa-play" aria-hidden>
+                  <Play size={18} fill="currentColor" />
+                </span>
+              </>
             ) : mediaUrl && ht === 'video' ? (
               <video src={mediaUrl} controls preload="metadata" />
             ) : ht === 'image' ? (

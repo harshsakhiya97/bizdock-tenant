@@ -66,12 +66,14 @@ export function WaTemplatesPage() {
     void Promise.all([
       db().from('wa_template_media_links').select('template, media_url').eq('account_id', accountId),
       db().rpc('wa_template_last_media', { p_account: accountId }),
-    ]).then(([set, last]) => {
+      // the template's own approved sample (copied from WATI), by name
+      db().from('wa_template_samples').select('template, media_url').eq('tenant_id', tenant.id),
+    ]).then(([set, last, sample]) => {
       const m = new Map<string, string>()
-      for (const x of [...((last.data ?? []) as M[]), ...((set.data ?? []) as M[])]) if (x.media_url) m.set(x.template, x.media_url)
+      for (const x of [...((sample.data ?? []) as M[]), ...((last.data ?? []) as M[]), ...((set.data ?? []) as M[])]) if (x.media_url) m.set(x.template, x.media_url)
       setMedia(m)
     })
-  }, [accountId])
+  }, [accountId, tenant.id])
   useEffect(() => loadMedia(), [loadMedia])
   const mediaOf = (t: WatiTemplate) => {
     const own = String(t.header?.link ?? '')
@@ -226,7 +228,7 @@ export function WaTemplatesPage() {
                     )}
                   </div>
                   <div className="tpl-preview">
-                    <WaBubble {...bubbleOf(t)} mediaUrl={mediaOf(t)} />
+                    <WaBubble {...bubbleOf(t)} mediaUrl={mediaOf(t)} thumb />
                   </div>
                 </div>
               )
