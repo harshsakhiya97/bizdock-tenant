@@ -1,3 +1,4 @@
+import { fetchAll } from '@/lib/fetchAll'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { CreditCard } from 'lucide-react'
@@ -70,16 +71,21 @@ export function FunnelPaymentsTab({ leads }: { funnelId: string; leads: LeadRow[
 
   const load = useCallback(() => {
     setRows(null)
-    db()
-      .from('razorpay_payments')
-      .select('id, payment_id, order_id, amount, amount_refunded, status, method, email, phone, description, paid_at, integration_id')
-      .eq('tenant_id', tenant.id)
-      .order('paid_at', { ascending: false })
-      .limit(20000)
-      .then(({ data, error: e }) => {
-        if (e) setError(e.message)
-        setRows((data ?? []) as Pay[])
-      })
+    // every payment, past the 1,000-rows-per-request cap
+    fetchAll(() =>
+      db()
+        .from('razorpay_payments')
+        .select('id, payment_id, order_id, amount, amount_refunded, status, method, email, phone, description, paid_at, integration_id')
+        .eq('tenant_id', tenant.id)
+        .order('paid_at', { ascending: false })
+        .order('id') as never,
+    ).then(
+      (data) => setRows(data as Pay[]),
+      (e: Error) => {
+        setError(e.message)
+        setRows([])
+      },
+    )
     db()
       .rpc('razorpay_accounts', { p_tenant: tenant.id })
       .then(({ data }) => setAccounts((data ?? []) as { id: string; label: string }[]))

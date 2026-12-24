@@ -1,3 +1,4 @@
+import { fetchAll } from '@/lib/fetchAll'
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router'
 import { Modal } from '@/components/Modal'
@@ -192,7 +193,7 @@ export function FunnelAdsReport({
         for (const b of (data ?? []) as { lead_id: string; total_amount: number }[]) billed.set(b.lead_id, (billed.get(b.lead_id) ?? 0) + Number(b.total_amount || 0))
       }
       // every Razorpay payment (all accounts) from this funnel's leads, by phone or email (as Funnel → Payments)
-      const { data: rz } = await db().from('razorpay_payments').select('phone, email, amount, amount_refunded, paid_at').eq('tenant_id', tenant.id).in('status', ['captured', 'refunded']).limit(20000)
+      const rz = (await fetchAll(() => db().from('razorpay_payments').select('id, phone, email, amount, amount_refunded, paid_at').eq('tenant_id', tenant.id).in('status', ['captured', 'refunded']).order('id') as never)) as { phone: string | null; email: string | null; amount: number; amount_refunded: number | null; paid_at: string | null }[]
       const byPhone = new Map<string, string>()
       const byEmail = new Map<string, string>()
       for (const l of leads ?? []) {

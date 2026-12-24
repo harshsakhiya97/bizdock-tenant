@@ -1,3 +1,4 @@
+import { fetchAll } from '@/lib/fetchAll'
 import { db } from '@/lib/supabase'
 
 // Email of this workspace: its mailboxes are System Connections → Email connections (integrations, provider 'email':
@@ -219,19 +220,21 @@ export async function syncMail(accountId?: string) {
 // ---------- mail ----------
 export type Folder = 'inbox' | 'unread' | 'starred' | 'sent' | 'archive'
 export async function listThreads(opts: { folder: Folder; accountId: string | null; search: string; label?: string | null }) {
-  let q = supabase.from('tenant_mail_threads').select(THREAD).eq('tenant_id', TENANT).gt('message_count', 0).order('last_message_at', { ascending: false }).limit(1000)
-  if (opts.folder === 'inbox' || opts.folder === 'unread') q = q.eq('has_inbox', true).eq('archived', false)
-  if (opts.folder === 'unread') q = q.gt('unread_count', 0)
-  if (opts.folder === 'starred') q = q.eq('starred', true)
-  if (opts.folder === 'sent') q = q.eq('has_sent', true)
-  if (opts.folder === 'archive') q = q.eq('archived', true)
-  if (opts.label) q = q.contains('labels', [opts.label])
-  if (opts.accountId) q = q.eq('integration_id', opts.accountId)
+  // every conversation, past the 1,000-rows-per-request cap (the query made afresh for each page)
   const s = opts.search.trim().replace(/[%,()]/g, ' ')
-  if (s) q = q.or(`subject.ilike.%${s}%,participants.ilike.%${s}%,snippet.ilike.%${s}%`)
-  const { data, error } = await q
-  if (error) throw new Error(error.message)
-  return (data ?? []) as MailThread[]
+  const make = () => {
+    let q = supabase.from('tenant_mail_threads').select(THREAD).eq('tenant_id', TENANT).gt('message_count', 0)
+    if (opts.folder === 'inbox' || opts.folder === 'unread') q = q.eq('has_inbox', true).eq('archived', false)
+    if (opts.folder === 'unread') q = q.gt('unread_count', 0)
+    if (opts.folder === 'starred') q = q.eq('starred', true)
+    if (opts.folder === 'sent') q = q.eq('has_sent', true)
+    if (opts.folder === 'archive') q = q.eq('archived', true)
+    if (opts.label) q = q.contains('labels', [opts.label])
+    if (opts.accountId) q = q.eq('integration_id', opts.accountId)
+    if (s) q = q.or(`subject.ilike.%${s}%,participants.ilike.%${s}%,snippet.ilike.%${s}%`)
+    return q.order('last_message_at', { ascending: false }).order('id')
+  }
+  return (await fetchAll(make as never)) as MailThread[]
 }
 
 export async function getThread(id: string) {
@@ -257,8 +260,8 @@ export async function listLabels() {
 
 /** unread conversations per mailbox */
 export async function unreadByAccount() {
-  const { data, error } = await supabase.from('tenant_mail_threads').select('integration_id').eq('tenant_id', TENANT).eq('archived', false).gt('unread_count', 0).limit(5000)
-  if (error) throw new Error(error.message)
+  // every unread conversation, past the 1,000-rows-per-request cap
+  const data = await fetchAll(() => supabase.from('tenant_mail_threads').select('id, integration_id').eq('tenant_id', TENANT).eq('archived', false).gt('unread_count', 0).order('id') as never)
   const out: Record<string, number> = {}
   for (const r of (data ?? []) as { integration_id: string }[]) out[r.integration_id] = (out[r.integration_id] ?? 0) + 1
   return out
