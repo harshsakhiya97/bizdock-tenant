@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
-import { ExternalLink, Film, RefreshCw, Video } from 'lucide-react'
+import { ExternalLink, Film, RefreshCw, Upload, Video } from 'lucide-react'
 import { Drawer } from '@/components/Drawer'
 import { Button } from '@/components/Button'
 import { Hint, Label, TextInput } from '@/components/Field'
@@ -11,7 +11,7 @@ import { db } from '@/lib/supabase'
 import { useAuth } from '@/auth/useAuth'
 import { useTenant } from '@/tenant/useTenant'
 import { pickWaAccount, useWaAccounts, WaAccountSelect, WA_VENDOR_LABEL } from '@/whatsapp/accounts'
-import { listWatiTemplates, type WatiTemplate } from './watiApi'
+import { listWatiTemplates, uploadWaMedia, type WatiTemplate } from './watiApi'
 
 type Link = { template: string; media_url: string | null; updated_at: string }
 export const headerType = (t: WatiTemplate) => (t.header?.typeString ?? t.header?.headerTypeString ?? '').toLowerCase()
@@ -239,9 +239,12 @@ export function MediaLinkDrawer({
   onClose: () => void
   onSaved: (t: WatiTemplate) => void
 }) {
+  const tenant = useTenant()
   const [url, setUrl] = useState('')
   const [saving, setSaving] = useState(false)
+  const [uploading, setUploading] = useState(false)
   const [formErr, setFormErr] = useState<string | null>(null)
+  const fileRef = useRef<HTMLInputElement>(null)
   useEffect(() => {
     if (!template) return
     setFormErr(null)
@@ -276,6 +279,21 @@ export function MediaLinkDrawer({
   }
 
   const kind = template ? headerType(template) : ''
+  // upload a file to our storage (wa-media, public); its link goes in the box above and is used from Save on
+  async function upload(f: File) {
+    const max = kind === 'video' ? 16 : 5
+    if (kind === 'video' && !/^video\/mp4$/i.test(f.type) && !/\.mp4$/i.test(f.name)) return setFormErr('Pick an MP4 video.')
+    if (kind === 'image' && !/^image\/(jpe?g|png)$/i.test(f.type)) return setFormErr('Pick a JPG or PNG image.')
+    if (f.size > max * 1024 * 1024) return setFormErr(`The file is ${(f.size / 1024 / 1024).toFixed(1)} MB; WhatsApp takes up to ${max} MB.`)
+    setUploading(true)
+    setFormErr(null)
+    try {
+      setUrl(await uploadWaMedia(tenant.id, f))
+    } catch (e) {
+      setFormErr(`Upload failed: ${(e as Error).message}`)
+    }
+    setUploading(false)
+  }
   const ok = /^https:\/\//i.test(url.trim())
   return (
     <Drawer
@@ -290,7 +308,7 @@ export function MediaLinkDrawer({
           </Button>
           <div className="foot-end">
             {formErr && <p className="err-text">{formErr}</p>}
-            <Button onClick={() => void submit()} disabled={saving}>
+            <Button onClick={() => void submit()} disabled={saving || uploading}>
               {saving ? 'Saving…' : 'Save'}
             </Button>
           </div>
@@ -303,6 +321,23 @@ export function MediaLinkDrawer({
             <Label htmlFor="wv-url" required>
               {kind === 'video' ? 'Video link (MP4)' : kind === 'image' ? 'Image link (JPG / PNG)' : 'PDF link'}
             </Label>
+            <div className="row" style={{ gap: 8, marginBottom: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+              <Button variant="outline" onClick={() => fileRef.current?.click()} disabled={uploading || saving}>
+                <Upload size={15} /> {uploading ? 'Uploading…' : `${url.trim() ? 'Replace' : 'Upload'} ${kind === 'image' ? 'image' : 'video'}`}
+              </Button>
+              <span className="muted small">{kind === 'image' ? 'JPG / PNG, up to 5 MB' : 'MP4, up to 16 MB'} · or paste a link below</span>
+              <input
+                ref={fileRef}
+                type="file"
+                hidden
+                accept={kind === 'image' ? 'image/jpeg,image/png' : 'video/mp4'}
+                onChange={(e) => {
+                  const f = e.target.files?.[0]
+                  e.target.value = ''
+                  if (f) void upload(f)
+                }}
+              />
+            </div>
             <TextInput id="wv-url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder={kind === 'image' ? 'https://…/we-are-live.jpg' : 'https://…/sunday-thursday.mp4'} autoFocus />
             <Hint>
               A direct https link to the file (opens the file itself, not a page). Video: MP4, up to 16 MB. Use a new link each time (a changed file at the same link may still show the old one). Every
