@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
-import { ExternalLink, Film, RefreshCw, Upload, Video } from 'lucide-react'
+import { Film, RefreshCw, Upload, Video } from 'lucide-react'
 import { Drawer } from '@/components/Drawer'
 import { Button } from '@/components/Button'
-import { Hint, Label, TextInput } from '@/components/Field'
+import { Hint, Label } from '@/components/Field'
 import { ConfirmModal, Empty, PageHead, SearchInput } from '@/components/ui'
 import { Flash } from '@/components/Flash'
 import { cn } from '@/lib/cn'
@@ -241,6 +241,7 @@ export function MediaLinkDrawer({
 }) {
   const tenant = useTenant()
   const [url, setUrl] = useState('')
+  const [saved, setSaved] = useState('')
   const [saving, setSaving] = useState(false)
   const [uploading, setUploading] = useState(false)
   const [formErr, setFormErr] = useState<string | null>(null)
@@ -249,6 +250,7 @@ export function MediaLinkDrawer({
     if (!template) return
     setFormErr(null)
     setUrl(current ?? '')
+    setSaved(current ?? '')
     if (current !== undefined || !accountId) return
     let live = true
     void db()
@@ -257,7 +259,12 @@ export function MediaLinkDrawer({
       .eq('account_id', accountId)
       .eq('template', template.elementName)
       .maybeSingle()
-      .then(({ data }) => live && setUrl((data as { media_url: string | null } | null)?.media_url ?? ''))
+      .then(({ data }) => {
+        if (!live) return
+        const v = (data as { media_url: string | null } | null)?.media_url ?? ''
+        setUrl(v)
+        setSaved(v)
+      })
     return () => {
       live = false
     }
@@ -266,7 +273,7 @@ export function MediaLinkDrawer({
   async function submit() {
     if (!template) return
     const v = url.trim()
-    if (!/^https:\/\//i.test(v)) return setFormErr('Paste the file’s https:// link (a direct link to the MP4 / image / PDF).')
+    if (!/^https:\/\//i.test(v)) return setFormErr(`Upload a ${kind === 'image' ? 'image' : 'video'} first.`)
     setSaving(true)
     setFormErr(null)
     try {
@@ -279,6 +286,7 @@ export function MediaLinkDrawer({
   }
 
   const kind = template ? headerType(template) : ''
+  const noun = kind === 'image' ? 'image' : 'video'
   // upload a file to our storage (wa-media, public); its link goes in the box above and is used from Save on
   async function upload(f: File) {
     const max = kind === 'video' ? 16 : 5
@@ -318,39 +326,29 @@ export function MediaLinkDrawer({
       {template && (
         <div className="stack">
           <div>
-            <Label htmlFor="wv-url" required>
-              {kind === 'video' ? 'Video link (MP4)' : kind === 'image' ? 'Image link (JPG / PNG)' : 'PDF link'}
-            </Label>
-            <div className="row" style={{ gap: 8, marginBottom: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-              <Button variant="outline" onClick={() => fileRef.current?.click()} disabled={uploading || saving}>
-                <Upload size={15} /> {uploading ? 'Uploading…' : `${url.trim() ? 'Replace' : 'Upload'} ${kind === 'image' ? 'image' : 'video'}`}
-              </Button>
-              <span className="muted small">{kind === 'image' ? 'JPG / PNG, up to 5 MB' : 'MP4, up to 16 MB'} · or paste a link below</span>
-              <input
-                ref={fileRef}
-                type="file"
-                hidden
-                accept={kind === 'image' ? 'image/jpeg,image/png' : 'video/mp4'}
-                onChange={(e) => {
-                  const f = e.target.files?.[0]
-                  e.target.value = ''
-                  if (f) void upload(f)
-                }}
-              />
-            </div>
-            <TextInput id="wv-url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder={kind === 'image' ? 'https://…/we-are-live.jpg' : 'https://…/sunday-thursday.mp4'} autoFocus />
-            <Hint>
-              A direct https link to the file (opens the file itself, not a page). Video: MP4, up to 16 MB. Use a new link each time (a changed file at the same link may still show the old one). Every
-              workflow message with this template on {accountName} sends it from now on.
-            </Hint>
+            <Label htmlFor="wv-file">{url.trim() && url.trim() !== saved ? `New ${noun} (not saved yet)` : `Current ${noun}`}</Label>
+            {ok && kind === 'video' && <video key={url.trim()} src={url.trim()} controls style={{ width: '100%', maxHeight: 320, borderRadius: 8, background: '#000' }} />}
+            {ok && kind === 'image' && <img src={url.trim()} alt="" style={{ width: '100%', borderRadius: 8 }} />}
+            {!ok && <p className="muted small">No {noun} set here yet: messages go with the {noun} set in the workflow step. Upload one to use it everywhere.</p>}
           </div>
-          {ok && kind === 'video' && <video key={url.trim()} src={url.trim()} controls style={{ width: '100%', maxHeight: 280, borderRadius: 8, background: '#000' }} />}
-          {ok && kind === 'image' && <img src={url.trim()} alt="" style={{ width: '100%', borderRadius: 8 }} />}
-          {ok && (
-            <a href={url.trim()} target="_blank" rel="noreferrer" className="link-btn small">
-              <ExternalLink size={13} /> Open the link
-            </a>
-          )}
+          <div className="row" style={{ gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+            <Button id="wv-file" variant="outline" onClick={() => fileRef.current?.click()} disabled={uploading || saving}>
+              <Upload size={15} /> {uploading ? 'Uploading…' : `${ok ? 'Replace' : 'Upload'} ${noun}`}
+            </Button>
+            <span className="muted small">{kind === 'image' ? 'JPG / PNG, up to 5 MB' : 'MP4, up to 16 MB'}</span>
+            <input
+              ref={fileRef}
+              type="file"
+              hidden
+              accept={kind === 'image' ? 'image/jpeg,image/png' : 'video/mp4'}
+              onChange={(e) => {
+                const f = e.target.files?.[0]
+                e.target.value = ''
+                if (f) void upload(f)
+              }}
+            />
+          </div>
+          <Hint>After Save, every workflow message with this template on {accountName} sends this {noun}.</Hint>
         </div>
       )}
     </Drawer>
