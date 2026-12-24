@@ -1,3 +1,4 @@
+import { fetchAll } from '@/lib/fetchAll'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Act, Acts } from '@/components/Acts'
 import { useNavigate } from 'react-router'
@@ -53,11 +54,9 @@ export function WorkflowsPage({ funnelId, eventId }: { funnelId?: string; eventI
       (ws) => setWidgetOf(new Map(ws.flatMap((x) => (x.config.webhook?.type === 'workflow' && x.config.webhook.workflow_id ? [[x.config.webhook.workflow_id, x.name] as [string, string]] : [])))),
       () => setWidgetOf(new Map()),
     )
-    void db()
-      .from('workflow_runs')
-      .select('workflow_id, status')
-      .eq('tenant_id', tenant.id)
-      .limit(10000)
+    // every run, past the 1,000-rows-per-request cap
+    void fetchAll(() => db().from('workflow_runs').select('id, workflow_id, status').eq('tenant_id', tenant.id).order('id') as never)
+      .then((data) => ({ data }), () => ({ data: [] }))
       .then(({ data }) => {
         const m = new Map<string, { total: number; waiting: number; failed: number }>()
         for (const r of (data ?? []) as { workflow_id: string; status: string }[]) {
