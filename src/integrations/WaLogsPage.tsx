@@ -13,7 +13,7 @@ import { DateRangePicker, type Range } from '@/components/DateRange'
 import { useTenant } from '@/tenant/useTenant'
 import { templateOptions, useWatiTemplates, watiVars } from '@/workflows/WhatsAppFields'
 import { pickWaAccount, useWaAccounts, WaAccountSelect, waAccountName } from '@/whatsapp/accounts'
-import { at, leadName, listChat, listWaChatsLive, listWaLogs, nicePhone, sendWaTemplate, sendWaText, STATUS_META, type WaChat, type WaLog, type WaLogStatus } from './waLogs'
+import { at, leadName, listChat, msgMedia, listWaChatsLive, listWaLogs, nicePhone, sendWaTemplate, sendWaText, STATUS_META, type WaChat, type WaLog, type WaLogStatus } from './waLogs'
 
 const day = (d: Date) => d.toLocaleDateString('en-CA')
 const ago = (n: number) => {
@@ -529,6 +529,7 @@ export function Conversation({
           msgs.map((m) => (
             <div key={m.id} className={cn('wa-msg', m.direction === 'in' ? 'is-in' : 'is-out', m.status === 'failed' && 'is-failed')}>
               {m.template && m.direction === 'out' && <div className="wa-msg-tpl">{m.template}</div>}
+              <MsgMedia m={m} />
               <div className="wa-msg-text">{m.body || (m.template ? '' : '—')}</div>
               <div className="wa-msg-meta">
                 {at(m.sent_at)}
@@ -689,5 +690,26 @@ export function Conversation({
         </Drawer>
       )}
     </>
+  )
+}
+
+/** a sent message's image / video / PDF, small, above its text */
+function MsgMedia({ m }: { m: WaLog }) {
+  const md = msgMedia(m)
+  if (!md) return null
+  return (
+    <div className="wa-msg-media">
+      {md.kind === 'video' ? (
+        <video src={md.url} controls preload="metadata" />
+      ) : md.kind === 'image' ? (
+        <a href={md.url} target="_blank" rel="noreferrer">
+          <img src={md.url} alt="" loading="lazy" />
+        </a>
+      ) : (
+        <a href={md.url} target="_blank" rel="noreferrer" className="wa-doc-link">
+          📄 PDF
+        </a>
+      )}
+    </div>
   )
 }

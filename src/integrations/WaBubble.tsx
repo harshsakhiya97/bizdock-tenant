@@ -52,8 +52,12 @@ export function WaBubble({
       <div className="wa-bubble">
         {ht === 'text' && headerText && <div className="wa-head-text">{headerText}</div>}
         {['image', 'video', 'document'].includes(ht) && (
-          <div className={mediaUrl && ht !== 'document' ? 'wa-media has-file' : 'wa-media'}>
-            {mediaUrl && ht === 'image' ? (
+          <div className={mediaUrl && ht !== 'document' ? 'wa-media has-file' : 'wa-media'} onClick={mediaUrl ? (e) => e.stopPropagation() : undefined}>
+            {mediaUrl && ht === 'document' ? (
+              <a href={mediaUrl} target="_blank" rel="noreferrer" className="wa-doc-link">
+                <FileText size={22} /> PDF
+              </a>
+            ) : mediaUrl && ht === 'image' ? (
               <img src={mediaUrl} alt="" />
             ) : mediaUrl && ht === 'video' ? (
               <video src={mediaUrl} controls preload="metadata" />

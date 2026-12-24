@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { db } from '@/lib/supabase'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { Copy, Image as ImageIcon, Plus, RefreshCw, Trash2, Video } from 'lucide-react'
 import { Modal } from '@/components/Modal'
@@ -56,6 +57,21 @@ export function WaTemplatesPage() {
   const [loading, setLoading] = useState(false)
   // Replace image / video: the header link this template sends (same as WhatsApp → Change video)
   const [replacing, setReplacing] = useState<WatiTemplate | null>(null)
+  // the image / video / PDF each template sends now (WhatsApp → Change video), shown on its card
+  const [media, setMedia] = useState<Map<string, string>>(new Map())
+  const loadMedia = useCallback(() => {
+    if (!accountId) return setMedia(new Map())
+    void db()
+      .from('wa_template_media_links')
+      .select('template, media_url')
+      .eq('account_id', accountId)
+      .then(({ data }) => setMedia(new Map(((data ?? []) as { template: string; media_url: string | null }[]).filter((x) => x.media_url).map((x) => [x.template, x.media_url!]))))
+  }, [accountId])
+  useEffect(() => loadMedia(), [loadMedia])
+  const mediaOf = (t: WatiTemplate) => {
+    const own = String(t.header?.link ?? '')
+    return media.get(t.elementName) ?? (/^https:\/\//i.test(own) ? own : null)
+  }
   const canReplace = (t: WatiTemplate) =>
     ['video', 'image'].includes(headerType(t)) && String(t.status).toUpperCase() === 'APPROVED' && changeable(t, account?.vendor)
 
@@ -205,7 +221,7 @@ export function WaTemplatesPage() {
                     )}
                   </div>
                   <div className="tpl-preview">
-                    <WaBubble {...bubbleOf(t)} />
+                    <WaBubble {...bubbleOf(t)} mediaUrl={mediaOf(t)} />
                   </div>
                 </div>
               )
@@ -222,6 +238,7 @@ export function WaTemplatesPage() {
         onSaved={(t) => {
           setNotice(`“${t.elementName}” now sends the new ${headerType(t)}.`)
           setReplacing(null)
+          loadMedia()
         }}
       />
 
@@ -281,7 +298,7 @@ export function WaTemplatesPage() {
               )}
             </dl>
             <div className="wa-phone">
-              <WaBubble {...bubbleOf(open)} />
+              <WaBubble {...bubbleOf(open)} mediaUrl={mediaOf(open)} />
             </div>
           </div>
         </Modal>

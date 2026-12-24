@@ -18,6 +18,8 @@ export type WaLog = {
   read_at: string | null
   /** the WhatsApp account it went from / came to */
   account_id?: string | null
+  /** the template's values; header_url = the image / video / PDF it sent */
+  params?: Record<string, string> | null
   leads?: { first_name: string; last_name: string | null } | null
   workflows?: { name: string } | null
   wa_campaigns?: { name: string } | null
@@ -67,7 +69,7 @@ export async function listChat(tenantId: string, phone: string | string[], accou
   const make = () => {
     let q = db()
       .from('whatsapp_logs')
-      .select('id, direction, phone, lead_id, template, body, source, workflow_id, status, error, sent_at, delivered_at, read_at, account_id, leads(first_name, last_name), workflows(name)')
+      .select('id, direction, phone, lead_id, template, body, source, workflow_id, status, error, sent_at, delivered_at, read_at, account_id, params, leads(first_name, last_name), workflows(name)')
       .eq('tenant_id', tenantId)
       .in('phone', Array.isArray(phone) ? phone : [phone])
     if (account) q = q.eq('account_id', account)
@@ -123,3 +125,12 @@ export const leadName = (l: WaLog) => [l.leads?.first_name, l.leads?.last_name].
 export const nicePhone = (p: string) => (p.length === 12 && p.startsWith('91') ? `+91 ${p.slice(2, 7)} ${p.slice(7)}` : `+${p}`)
 export const at = (iso: string | null) =>
   iso ? new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', second: '2-digit' }) : ''
+
+/** the image / video / PDF a sent message carried (its header link), and which kind it is */
+export function msgMedia(m: Pick<WaLog, 'params'>): { url: string; kind: 'image' | 'video' | 'pdf' } | null {
+  const url = String(m.params?.header_url ?? '').trim()
+  if (!/^https?:\/\//i.test(url)) return null
+  const path = url.split(/[?#]/)[0].toLowerCase()
+  const kind = /\.(mp4|mov|3gp|webm)$/.test(path) ? 'video' : /\.pdf$/.test(path) ? 'pdf' : 'image'
+  return { url, kind }
+}

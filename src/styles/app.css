@@ -2821,3 +2821,11 @@ html[data-sidebar='dark'] .sidebar.is-sectioned .nav-item.active svg { color: #f
 /* a new webinar's tabs as numbered steps */
 .wb-step-no { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; margin-right: 8px; border-radius: 50%; background: var(--border, #e5e7eb); color: var(--text-muted, #6b7280); font-size: 12px; font-weight: 700; vertical-align: middle; }
 .wb-step-no.is-on { background: var(--brand); color: #fff; }
+
+/* template card: its current image / video small */
+.tpl-preview .wa-media.has-file img, .tpl-preview .wa-media.has-file video { max-height: 140px; }
+.wa-doc-link { display: inline-flex; align-items: center; gap: 6px; color: #fff; font-weight: 600; text-decoration: none; }
+/* chat: the image / video / PDF a message sent */
+.wa-msg-media { margin: 2px 0 6px; border-radius: 6px; overflow: hidden; max-width: 240px; }
+.wa-msg-media img, .wa-msg-media video { display: block; width: 100%; max-height: 200px; object-fit: cover; background: #000; }
+.wa-msg-media .wa-doc-link { color: #128c7e; padding: 6px 8px; background: rgba(0,0,0,.05); border-radius: 6px; }
