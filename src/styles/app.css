@@ -3589,3 +3589,10 @@ html[data-sidebar='dark'] .sidebar .nav-subs-inner .nav-item.nav-sub-inner { pad
 .sidebar.is-resizing { transition: none; user-select: none; }
 body:has(.sidebar.is-resizing) { cursor: col-resize; user-select: none; }
 @media (max-width: 960px) { .sidebar-resize { display: none; } }
+
+/* Advance / Prime Courses: the full course name, on two lines when it is long (not cut with …) */
+.sidebar .nav-subs-inner .nav-item.nav-sub-inner { height: auto; min-height: 34px; padding-top: 7px; padding-bottom: 7px; align-items: flex-start; line-height: 1.3; }
+.sidebar .nav-subs-inner .nav-item.nav-sub-inner .nav-text { white-space: normal; overflow: visible; text-overflow: clip; }
+.sidebar .nav-subs-inner .nav-item.nav-sub-inner svg { margin-top: 1px; }
+.sidebar .nav-group-inner > .nav-group-head .nav-text { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.25; }
+html .sidebar .nav-group.nav-group-inner > .nav-item.nav-group-head { height: auto; min-height: 34px; padding-top: 7px; padding-bottom: 7px; }
