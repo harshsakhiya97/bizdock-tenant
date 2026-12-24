@@ -4,10 +4,7 @@ import { MultiSelect } from '@/components/MultiSelect'
 import { withSrNo } from '../lib/csv'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
-import { BadgeIndianRupee, Download, FileText, Plus, Printer, ReceiptText, RotateCcw, Users } from 'lucide-react'
-import { useAuth } from '@/auth/useAuth'
-import { Flash } from '@/components/Flash'
-import { CreateInvoice } from './CreateInvoice'
+import { BadgeIndianRupee, Download, FileText, Printer, ReceiptText, RotateCcw, Users } from 'lucide-react'
 import { Button } from '@/components/Button'
 import { defaultRange, DateRangePicker, type Range } from '@/components/DateRange'
 import { Drawer } from '@/components/Drawer'
@@ -70,10 +67,6 @@ export function TmPaymentsPage() {
   const [open, setOpen] = useState<Row | null>(null)
   const [exporting, setExporting] = useState(false)
   const req = useRef(0)
-  const { can } = useAuth()
-  const [creating, setCreating] = useState(false)
-  const [notice, setNotice] = useState<string | undefined>()
-  const [reload, setReload] = useState(0)
 
   useEffect(() => {
     void listProducts(tenant.id).then(
@@ -121,7 +114,7 @@ export function TmPaymentsPage() {
       setError(null)
       setData(d as Page)
     })
-  }, [args, page, perPage, reload])
+  }, [args, page, perPage])
 
   async function exportCsv() {
     setExporting(true)
@@ -169,19 +162,11 @@ export function TmPaymentsPage() {
         title="Invoices"
         subtitle="Every course purchase is an invoice: the ones from TagMango (updated with the sync) and the ones added in the CRM. Open one to print it."
         actions={
-          <>
-            <Button variant="outline" disabled={exporting || !data?.total} onClick={() => void exportCsv()}>
-              <Download size={15} /> {exporting ? 'Exporting…' : 'Export'}
-            </Button>
-            {can('leads', 'edit') && (
-              <Button onClick={() => setCreating(true)}>
-                <Plus size={15} /> Create invoice
-              </Button>
-            )}
-          </>
+          <Button variant="outline" disabled={exporting || !data?.total} onClick={() => void exportCsv()}>
+            <Download size={15} /> {exporting ? 'Exporting…' : 'Export'}
+          </Button>
         }
       />
-      <Flash msg={notice} dep={notice} />
       {error && <div className="alert alert-error">{error}</div>}
       {data?.denied && <div className="alert alert-error">You don't have access to payments. Ask the Owner or Admin / HR.</div>}
       <div className="stat-grid">
@@ -275,16 +260,6 @@ export function TmPaymentsPage() {
         {!!data?.total && <PageFoot total={data.total} page={page} perPage={perPage} onPage={setPage} onPerPage={setPerPage} />}
       </section>
       {open && <InvoiceDrawer row={open} onClose={() => setOpen(null)} onStudent={(id) => navigate(`/leads/${id}`)} />}
-      {creating && (
-        <CreateInvoice
-          onClose={() => setCreating(false)}
-          onSaved={(msg) => {
-            setCreating(false)
-            setNotice(msg || 'Invoice created.')
-            setReload((n) => n + 1)
-          }}
-        />
-      )}
     </>
   )
 }
