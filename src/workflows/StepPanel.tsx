@@ -1856,6 +1856,7 @@ function TriggerFields({
               Later steps have the date’s values (Webinar start, the lead’s joining link…).
             </Hint>
           )}
+          {t.webinar_id && <WebinarAudienceInfo webinarId={t.webinar_id} />}
           {!t.webinar_id && ev && (
             <Hint>
               {linkedFunnels.length
@@ -1980,6 +1981,55 @@ function ErpReportFields({ reportId, startAt, disabled, onPick, onStartAt }: { r
         )}
       </div>
       <Hint>Add the steps, Save and turn the workflow On before the start time (set it at least 5 minutes ahead). Each person gets it once. After the start, it checks every 5 minutes: new people in the report (or with its tags) get it at once, and it stops for those who leave.</Hint>
+    </div>
+  )
+}
+
+/** the webinar's people (its Participants setting) and how many are registered for its next dates: who the messages go to */
+function WebinarAudienceInfo({ webinarId }: { webinarId: string }) {
+  type Info = {
+    audience: string
+    courses: number
+    list: { people: number; leads: number; with_email: number }
+    dates: { date: string; start: string; registered: number; with_phone: number }[]
+  }
+  const [info, setInfo] = useState<Info | null>(null)
+  const [err, setErr] = useState<string | null>(null)
+  useEffect(() => {
+    let live = true
+    setInfo(null)
+    db()
+      .rpc('webinar_trigger_info', { p_webinar: webinarId })
+      .then(({ data, error }) => live && (error ? setErr(error.message) : setInfo(data as Info)))
+    return () => {
+      live = false
+    }
+  }, [webinarId])
+  if (err) return <p className="err-text small">{err}</p>
+  if (!info) return <p className="muted small">Loading who it goes to…</p>
+  const n = (x: number) => x.toLocaleString('en-IN')
+  const who =
+    info.audience === 'csv'
+      ? `List of people (Pride Student / CSV): ${n(info.list.people)} saved · ${n(info.list.leads)} are leads · ${n(info.list.with_email)} with an email (Zoom)`
+      : info.audience === 'courses'
+        ? `Course buyers (${info.courses} course${info.courses === 1 ? '' : 's'}), registered by themselves`
+        : 'Only the people who register (form / link)'
+  const day = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' })
+  return (
+    <div className="wf-info">
+      <div>
+        <b>Who:</b> {who}
+      </div>
+      {info.dates.length ? (
+        info.dates.map((x) => (
+          <div key={x.date}>
+            <b>{day(x.date)}:</b> {n(x.registered)} registered → the reminders go to <b>{n(x.with_phone)}</b> (with a phone number)
+          </div>
+        ))
+      ) : (
+        <div className="muted">No coming date.</div>
+      )}
+      <div className="muted small">Counts as of now: people saved or registered later are added too.</div>
     </div>
   )
 }

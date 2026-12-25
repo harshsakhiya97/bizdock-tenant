@@ -444,7 +444,8 @@ export function problem(kind: StepKind, d: Record<string, unknown>, ctx: FlowCon
       if (t.event === 'erp_report' && !t.start_at) return 'Set the start date and time'
       if (t.event === 'schedule' && !/^\d{2}:\d{2}$/.test(t.time ?? '')) return 'Set the time'
       if ((t.event === 'before_event' || t.event === 'after_event') && !t.webinar_id && !t.event_id) return 'Pick the webinar'
-      if ((t.event === 'before_event' || t.event === 'after_event') && !(Number(t.amount) >= 0)) return 'Set the time'
+      // Before a webinar (a webinar picked): no time here, each message has its own on the next step
+      if ((t.event === 'after_event' || (t.event === 'before_event' && !t.webinar_id)) && !(Number(t.amount) >= 0)) return 'Set the time'
       return null
     }
     case 'whatsapp': {

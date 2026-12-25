@@ -2839,3 +2839,6 @@ html[data-sidebar='dark'] .sidebar.is-sectioned .nav-item.active svg { color: #f
 
 /* a report box's breakdown line (e.g. 20 normal · 17 WA) */
 .tr-box .tr-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; color: var(--text-muted); }
+
+/* workflow trigger: who a webinar's messages go to */
+.wf-info { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: var(--radius); background: var(--brand-soft); border: 1px solid var(--line); font-size: 12.5px; }
