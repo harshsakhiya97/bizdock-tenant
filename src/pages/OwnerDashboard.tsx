@@ -216,10 +216,11 @@ export function OwnerDashboard({ toggle }: { toggle?: React.ReactNode }) {
     ]).then(([a, c, l]) => {
       type Leave = { name: string; branch: string | null; leave_from: string; leave_to: string; applied: string; leave_type: string | null }
       const leaves = (((l as { data: { rows?: Leave[] } | null }).data?.rows ?? []) as Leave[])
+      // (a start date after the end date is an ERP entry mistake: only the end date, the one that has passed, is shown)
       const leaveAlerts: Alert[] = leaves.slice(0, 8).map((x) => ({
         level: 'bad',
         kind: 'leave',
-        text: `Leave not approved: ${x.name.replace(/\s+/g, ' ')}${x.branch ? ` (${x.branch.split(', ').slice(0, 2).join(', ')}${x.branch.split(', ').length > 2 ? '…' : ''})` : ''} · ${x.leave_from === x.leave_to ? fmt(x.leave_from) : `${fmt(x.leave_from)} – ${fmt(x.leave_to)}`}${x.leave_type ? ` ${x.leave_type.toLowerCase()}` : ''} · applied ${fmt(x.applied)}`,
+        text: `Leave not approved: ${x.name.replace(/\s+/g, ' ')}${x.branch ? ` (${x.branch.split(', ').slice(0, 2).join(', ')}${x.branch.split(', ').length > 2 ? '…' : ''})` : ''} · ${x.leave_from === x.leave_to || x.leave_from > x.leave_to ? fmt(x.leave_to) : `${fmt(x.leave_from)} – ${fmt(x.leave_to)}`}${x.leave_type ? ` ${x.leave_type.toLowerCase()}` : ''} · applied ${fmt(x.applied)}`,
         to: '',
       }))
       if (leaves.length > 8) leaveAlerts.push({ level: 'bad', kind: 'leave', text: `${leaves.length - 8} more leave requests still not approved (last 30 days)`, to: '' })
