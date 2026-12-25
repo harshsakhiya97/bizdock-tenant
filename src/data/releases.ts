@@ -13,6 +13,29 @@ export type Release = {
 // Newest first. The first entry is shown as "Current".
 export const releases: Release[] = [
   {
+    version: '1.11',
+    date: '2026-12-25',
+    title: 'Template media everywhere, Red Alerts, daily ads report, webinar reminders to the whole list',
+    new: [
+      'Templates: Replace Image / Video uploads the file to BizDock; cards, Individual chat and lead chat show the media (video plays in the popup). The Change video menu is removed (Replace on the template instead).',
+      'Workflows: "Every day at a time" trigger and a "Get ads report" step (Daily Ads Report to WhatsApp at 12:15 AM).',
+      'Dashboard: "Red Alerts & Action Needed" under the tiles, with Callyzer alerts (under 30 min of talk today, no calls, phone calls without recording) and ERP leave still Requested after its date.',
+      'Webinar → Participants → Pride Student: Lead tags checklist; nothing ticked by default; with a report or tag picked only those people are added; no 20,000 cap.',
+      'Workflow "Before a webinar starts": the trigger shows the webinar’s data and how many people get the reminders on each coming date.',
+    ],
+    improved: [
+      'Before-webinar reminders go to every person of the webinar’s saved list (not only those Zoom registered).',
+      'Workflow and campaign previews show the template’s video / image; campaigns, test sends and workflows add the template’s media by themselves.',
+      'Callyzer Report: Connected split into normal / WA calls; Recording % box in place of AI review.',
+      'Direct WhatsApp sends are shown in the chat.',
+    ],
+    fixed: [
+      'Campaign "needs an image / video… no sample" for templates whose media is saved in BizDock.',
+      'Workflow builder: no red "needs video" warning for templates with media, and no "Set the time" on Before-webinar triggers.',
+      'Webinar Pride Student: lead tags no longer time out.',
+    ],
+  },
+  {
     version: '1.10',
     date: '2026-12-24',
     title: 'AI Automation: Bookings are Deals',
