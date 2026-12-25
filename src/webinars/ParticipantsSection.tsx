@@ -155,7 +155,7 @@ export function ParticipantsSection({
             const ks = keyOf(p)
             if (!ks.length || ks.some((k) => seen.has(k))) continue
             ks.forEach((k) => seen.add(k))
-            if (rows.length < 20000) rows.push(p)
+            rows.push(p)
           }
           setPLoading(false)
           setPTotal(res.total + tagged.length)
@@ -310,7 +310,7 @@ export function ParticipantsSection({
               ) : (
                 <>
                   <b>{csv.rows.length.toLocaleString('en-IN')}</b> {csv.rows.length === 1 ? 'person' : 'people'} will be added
-                  {pTotal != null && pTotal !== csv.rows.length && <span className="muted"> (of {pTotal.toLocaleString('en-IN')} in the list: each person once, at most 20,000)</span>}
+                  {pTotal != null && pTotal !== csv.rows.length && <span className="muted"> (of {pTotal.toLocaleString('en-IN')} in the list: each person once)</span>}
                   {csv.rows.filter((p) => !p.email).length > 0 && <span className="muted"> · {csv.rows.filter((p) => !p.email).length} without an email (Zoom needs one; registered only if they are a lead with an email)</span>}
                 </>
               )}
