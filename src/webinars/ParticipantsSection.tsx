@@ -105,7 +105,8 @@ export function ParticipantsSection({
   const [err, setErr] = useState<string | null>(null)
   // Pride Student: the ERP's Enquiry or Student list, of some courses (none = all)
   const [tab, setTab] = useState<'anyone' | 'courses' | 'pride' | 'csv'>(csv?.source === 'pride' ? 'pride' : audience)
-  const [pKinds, setPKinds] = useState<string[]>(['students'])
+  // nothing ticked at first: pick Enquiry / Student (with branches / courses), or a report / lead tag
+  const [pKinds, setPKinds] = useState<string[]>([])
   const [pCourses, setPCourses] = useState<string[]>([])
   const [pBranches, setPBranches] = useState<string[]>([])
   const [pReports, setPReports] = useState<string[]>([])
@@ -140,7 +141,7 @@ export function ParticipantsSection({
       // reports and / or lead tags picked: those people only (the filters don't apply); else the ERP list by the filters
       const picked = pReports.length > 0 || pTags.length > 0
       const fromErp =
-        !picked || pReports.length
+        pReports.length || (!picked && pKinds.length)
           ? erpAudience(tenantId, { kinds: pKinds as ('students' | 'enquiries')[], courses: pCourses, branches: pBranches, reports: pReports })
           : Promise.resolve({ total: 0, rows: [] as CsvPerson[] })
       const fromTags = pTags.length ? taggedLeads(tenantId, pTags) : Promise.resolve([] as CsvPerson[])
@@ -163,7 +164,11 @@ export function ParticipantsSection({
             ...(pReports.length ? [`reports: ${reports.filter((x) => pReports.includes(x.id)).map((x) => x.name).join(', ')}`] : []),
             ...(pTags.length ? [`lead tags: ${pTags.join(', ')}`] : []),
           ]
-          const label = picked ? `Pride Computer Education · ${parts.join(' · ')}` : `Pride Computer Education · ${pKinds.map((k) => (k === 'students' ? 'Students' : 'Enquiries')).join(' + ')}`
+          const label = picked
+            ? `Pride Computer Education · ${parts.join(' · ')}`
+            : pKinds.length
+              ? `Pride Computer Education · ${pKinds.map((k) => (k === 'students' ? 'Students' : 'Enquiries')).join(' + ')}`
+              : 'Pride Computer Education · nothing picked'
           onCsv({ fileName: label, rows, addLeads: csv?.addLeads ?? true, source: 'pride' })
         },
         (e: Error) => {
@@ -263,16 +268,18 @@ export function ParticipantsSection({
               />
               {(pReports.length > 0 || pTags.length > 0) && (
                 <Hint>
-                  Everyone in the picked {[pReports.length ? 'reports' : '', pTags.length ? 'tags' : ''].filter(Boolean).join(' and ')}; the filters below don’t apply.
+                  Only the people in the picked {[pReports.length ? 'reports' : '', pTags.length ? 'tags' : ''].filter(Boolean).join(' and ')} are added (no Enquiry / Student, branch or course filter).
                 </Hint>
               )}
             </div>
+            {pReports.length === 0 && pTags.length === 0 && (
+              <>
             <div>
               <Label>Pride Computer Education</Label>
               <MultiSelect
                 value={pKinds}
-                onChange={(v) => setPKinds(v.length ? v : ['students'])}
-                placeholder="Pick"
+                onChange={setPKinds}
+                placeholder="Pick Enquiry / Student"
                 noun="lists"
                 ariaLabel="Enquiry or student"
                 noAll
@@ -290,12 +297,16 @@ export function ParticipantsSection({
               <Label>Courses</Label>
               <MultiSelect value={pCourses} onChange={setPCourses} placeholder="All courses" noun="courses" ariaLabel="Courses" options={erpCourses.map((c) => ({ value: String(c.id), label: c.name }))} />
             </div>
+              </>
+            )}
           </div>
           {pErr ? (
             <p className="err-text">{pErr}</p>
           ) : (
             <p className="small" style={{ margin: 0 }}>
-              {pLoading || !csv ? (
+              {pReports.length === 0 && pTags.length === 0 && pKinds.length === 0 ? (
+                <span className="muted">Pick a report, a lead tag, or Enquiry / Student to see who will be added.</span>
+              ) : pLoading || !csv ? (
                 'Counting…'
               ) : (
                 <>
