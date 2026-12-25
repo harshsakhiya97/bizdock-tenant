@@ -82,11 +82,12 @@ export function PersonCard({ name, best, tag, facts, children }: { name: string;
 }
 
 /** one number in a card; click: the records behind it */
-export function Box({ label, value, tone, onClick }: { label: string; value: number | string; tone?: 'success' | 'danger' | 'warning'; onClick?: () => void }) {
+export function Box({ label, value, tone, onClick, sub }: { label: string; value: number | string; tone?: 'success' | 'danger' | 'warning'; onClick?: () => void; sub?: string }) {
   return (
     <button type="button" className="tr-box" onClick={onClick} disabled={!onClick} title={onClick ? `See ${label.toLowerCase()}` : label}>
       <span>{label}</span>
       <b className={tone ? `tr-${tone}` : undefined}>{typeof value === 'number' ? value.toLocaleString('en-IN') : value}</b>
+      {sub && <small className="tr-sub">{sub}</small>}
     </button>
   )
 }

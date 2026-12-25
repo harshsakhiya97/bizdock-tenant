@@ -2836,3 +2836,6 @@ html[data-sidebar='dark'] .sidebar.is-sectioned .nav-item.active svg { color: #f
 .wa-media.is-thumb { height: 110px; position: relative; }
 .wa-media.is-thumb.has-file img, .wa-media.is-thumb.has-file video { width: 100%; height: 110px; max-height: 110px; object-fit: cover; pointer-events: none; }
 .wa-play { position: absolute; inset: 0; margin: auto; width: 36px; height: 36px; border-radius: 50%; background: rgba(0,0,0,.55); color: #fff; display: grid; place-items: center; }
+
+/* a report box's breakdown line (e.g. 20 normal · 17 WA) */
+.tr-box .tr-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; color: var(--text-muted); }

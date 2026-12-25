@@ -15,6 +15,10 @@ type Cz = {
   emp_name: string | null
   calls: number
   connected: number
+  /** connected: normal phone calls / WhatsApp calls; normal ones with their recording in BizDock */
+  conn_phone?: number
+  conn_wa?: number
+  rec_phone?: number
   not_picked: number
   over_1min: number
   talk_sec: number
@@ -38,7 +42,7 @@ type Call = {
   transcribed: boolean
   emp?: string
 }
-type Kind = 'all' | 'connected' | 'not_picked' | 'over_1min' | 'ai_review' | 'week'
+type Kind = 'all' | 'connected' | 'not_picked' | 'over_1min' | 'ai_review' | 'week' | 'phone'
 const KIND: Record<Kind, { label: string; test: (c: Call) => boolean }> = {
   all: { label: 'Calls', test: () => true },
   connected: { label: 'Connected', test: (c) => c.duration_sec > 0 },
@@ -46,6 +50,8 @@ const KIND: Record<Kind, { label: string; test: (c: Call) => boolean }> = {
   over_1min: { label: 'Over 1 min', test: (c) => c.duration_sec >= 60 },
   ai_review: { label: 'AI review', test: (c) => c.transcribed },
   week: { label: 'Calls (7 days)', test: () => true },
+  // Recording: the connected normal (phone) calls, with or without their recording (WhatsApp calls are never recorded)
+  phone: { label: 'Recording', test: (c) => c.duration_sec > 0 && c.call_method !== 'WhatsAppCall' },
 }
 const TYPE: Record<string, string> = { Incoming: 'Incoming', Outgoing: 'Outgoing', Missed: 'Missed', Rejected: 'Rejected' }
 
@@ -178,9 +184,15 @@ export function CallyzerReportPage() {
               ]}
             >
               <Box label="Calls" value={c.calls} tone="success" onClick={() => void open('all', c)} />
-              <Box label="Connected" value={c.connected} tone="success" onClick={() => void open('connected', c)} />
+              <Box label="Connected" value={c.connected} tone="success" sub={`${c.conn_phone ?? 0} normal · ${c.conn_wa ?? 0} WA`} onClick={() => void open('connected', c)} />
               <Box label="Not picked" value={c.not_picked} tone={c.not_picked ? 'danger' : undefined} onClick={() => void open('not_picked', c)} />
-              <Box label="AI review" value={c.ai_review} onClick={() => void open('ai_review', c)} />
+              <Box
+                label="Recording"
+                value={c.conn_phone ? `${Math.floor(((c.rec_phone ?? 0) / c.conn_phone) * 100)}%` : '—'}
+                tone={!c.conn_phone ? undefined : (c.rec_phone ?? 0) === c.conn_phone ? 'success' : (c.rec_phone ?? 0) / c.conn_phone >= 0.8 ? 'warning' : 'danger'}
+                sub={`${c.rec_phone ?? 0} in · ${(c.conn_phone ?? 0) - (c.rec_phone ?? 0)} not in (of ${c.conn_phone ?? 0} normal)`}
+                onClick={() => void open('phone', c)}
+              />
               <Box label="Over 1 min" value={c.over_1min} onClick={() => void open('over_1min', c)} />
               <Box label="Connect %" value={`${pct(c.connected, c.calls)}%`} tone="success" onClick={() => void open('connected', c)} />
               <Box label="Talk time" value={dur(c.talk_sec)} onClick={() => void open('connected', c)} />
