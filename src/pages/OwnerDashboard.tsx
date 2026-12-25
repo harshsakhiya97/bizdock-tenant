@@ -327,7 +327,7 @@ export function OwnerDashboard({ toggle }: { toggle?: React.ReactNode }) {
             return (
               <div className={hasAlerts && ins.length ? 'od-grid od-grid-half od-grid-even' : 'stack'}>
                 {hasAlerts && (
-                  <Card title={`Alerts · ${alerts!.length}`} icon={Bell}>
+                  <Card title={`Red Alerts & Action Needed · ${alerts!.length}`} icon={Bell}>
                     <div className="od-alert-grid">
                       {alerts!.map((al, i) => (
                         <Link key={i} to={al.to} className={`od-attn-row od-alert is-${al.level === 'bad' ? 'bad' : 'warn'}`}>
