@@ -205,9 +205,26 @@ export function OwnerDashboard({ toggle }: { toggle?: React.ReactNode }) {
   // with no leads, failed WhatsApp messages, Zoom problems — looked at again every 5 minutes
   const [alerts, setAlerts] = useState<Alert[] | null>(null)
   const loadAlerts = useCallback(() => {
-    db()
-      .rpc('owner_alerts', { p_tenant: tenant.id, p_business: selected?.id ?? null })
-      .then(({ data: d }) => setAlerts((d ?? []) as Alert[]))
+    // + callers with under 30 min of calls today / no recording (Callyzer), + staff leave still not approved after its date (Pride ERP)
+    const fmt = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })
+    void Promise.all([
+      db().rpc('owner_alerts', { p_tenant: tenant.id, p_business: selected?.id ?? null }),
+      db().rpc('owner_call_alerts', { p_tenant: tenant.id }),
+      db()
+        .functions.invoke('pride-erp', { body: { tenant_id: tenant.id, action: 'leave_alerts' } })
+        .catch(() => ({ data: null })),
+    ]).then(([a, c, l]) => {
+      type Leave = { name: string; branch: string | null; leave_from: string; leave_to: string; applied: string; leave_type: string | null }
+      const leaves = (((l as { data: { rows?: Leave[] } | null }).data?.rows ?? []) as Leave[])
+      const leaveAlerts: Alert[] = leaves.slice(0, 8).map((x) => ({
+        level: 'bad',
+        kind: 'leave',
+        text: `Leave not approved: ${x.name.replace(/\s+/g, ' ')}${x.branch ? ` (${x.branch.split(', ').slice(0, 2).join(', ')}${x.branch.split(', ').length > 2 ? '…' : ''})` : ''} · ${x.leave_from === x.leave_to ? fmt(x.leave_from) : `${fmt(x.leave_from)} – ${fmt(x.leave_to)}`}${x.leave_type ? ` ${x.leave_type.toLowerCase()}` : ''} · applied ${fmt(x.applied)}`,
+        to: '',
+      }))
+      if (leaves.length > 8) leaveAlerts.push({ level: 'bad', kind: 'leave', text: `${leaves.length - 8} more leave requests still not approved (last 30 days)`, to: '' })
+      setAlerts([...((a.data ?? []) as Alert[]), ...((c.data ?? []) as Alert[]), ...leaveAlerts])
+    })
   }, [tenant.id, selected?.id])
   useEffect(() => {
     loadAlerts()
@@ -329,12 +346,19 @@ export function OwnerDashboard({ toggle }: { toggle?: React.ReactNode }) {
                 {hasAlerts && (
                   <Card title={`Red Alerts & Action Needed · ${alerts!.length}`} icon={Bell}>
                     <div className="od-alert-grid">
-                      {alerts!.map((al, i) => (
-                        <Link key={i} to={al.to} className={`od-attn-row od-alert is-${al.level === 'bad' ? 'bad' : 'warn'}`}>
-                          <CircleAlert size={16} />
-                          <span>{al.text}</span>
-                        </Link>
-                      ))}
+                      {alerts!.map((al, i) =>
+                        al.to ? (
+                          <Link key={i} to={al.to} className={`od-attn-row od-alert is-${al.level === 'bad' ? 'bad' : 'warn'}`}>
+                            <CircleAlert size={16} />
+                            <span>{al.text}</span>
+                          </Link>
+                        ) : (
+                          <div key={i} className={`od-attn-row od-alert is-${al.level === 'bad' ? 'bad' : 'warn'}`}>
+                            <CircleAlert size={16} />
+                            <span>{al.text}</span>
+                          </div>
+                        ),
+                      )}
                     </div>
                   </Card>
                 )}
