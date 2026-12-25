@@ -319,33 +319,7 @@ export function OwnerDashboard({ toggle }: { toggle?: React.ReactNode }) {
             </div>
           )}
 
-          {/* 2. trend + businesses */}
-          <div className="od-grid">
-            <Card title="Revenue, ad spend and leads" icon={IndianRupee}>
-              <DailyChart rows={data.daily} />
-            </Card>
-            <Card title="Needs attention" icon={AlertTriangle}>
-              <div className="od-attn">
-                <Attn n={data.attention.overdue_fu} label="Overdue follow-ups" tone="bad" onClick={() => void openRecords('Overdue follow-ups', 'overdue')} />
-                <Attn n={data.attention.due_today} label="Follow-ups due today" onClick={() => void openRecords('Follow-ups due today', 'due_today')} />
-                <Attn n={data.attention.first_call_pending} label="First call pending" tone="warn" onClick={() => void openRecords('First call pending', 'first_call_pending')} />
-                <Attn
-                  n={data.attention.no_follow_up}
-                  label="Open leads with no follow-up date"
-                  tone="warn"
-                  onClick={() => void openRecords('No follow-up date', 'no_follow_up')}
-                />
-                <Attn
-                  n={num(k!.overdue_parts)}
-                  label={`Overdue payments${num(k!.overdue) ? ` · ${inr(num(k!.overdue))}` : ''}`}
-                  tone="bad"
-                  onClick={() => void openRecords('Overdue payments', 'overdue_payments')}
-                />
-              </div>
-            </Card>
-          </div>
-
-          {/* live alerts (connections, quiet team / callers, leads waiting, ads with no leads, WhatsApp, Zoom) beside the AI Insights */}
+          {/* live alerts (connections, quiet team / callers, leads waiting, ads with no leads, WhatsApp, Zoom) beside the AI Insights, right under the money tiles */}
           {(() => {
             const ins = makeOwnerInsights(data, selected ? focus : null, !selected)
             const hasAlerts = !!alerts && alerts.length > 0
@@ -379,6 +353,32 @@ export function OwnerDashboard({ toggle }: { toggle?: React.ReactNode }) {
               </div>
             )
           })()}
+
+          {/* 2. trend + businesses */}
+          <div className="od-grid">
+            <Card title="Revenue, ad spend and leads" icon={IndianRupee}>
+              <DailyChart rows={data.daily} />
+            </Card>
+            <Card title="Needs attention" icon={AlertTriangle}>
+              <div className="od-attn">
+                <Attn n={data.attention.overdue_fu} label="Overdue follow-ups" tone="bad" onClick={() => void openRecords('Overdue follow-ups', 'overdue')} />
+                <Attn n={data.attention.due_today} label="Follow-ups due today" onClick={() => void openRecords('Follow-ups due today', 'due_today')} />
+                <Attn n={data.attention.first_call_pending} label="First call pending" tone="warn" onClick={() => void openRecords('First call pending', 'first_call_pending')} />
+                <Attn
+                  n={data.attention.no_follow_up}
+                  label="Open leads with no follow-up date"
+                  tone="warn"
+                  onClick={() => void openRecords('No follow-up date', 'no_follow_up')}
+                />
+                <Attn
+                  n={num(k!.overdue_parts)}
+                  label={`Overdue payments${num(k!.overdue) ? ` · ${inr(num(k!.overdue))}` : ''}`}
+                  tone="bad"
+                  onClick={() => void openRecords('Overdue payments', 'overdue_payments')}
+                />
+              </div>
+            </Card>
+          </div>
 
           {/* one business picked: more about it */}
           {selected && (
