@@ -5,7 +5,6 @@ import { MultiSelect } from '@/components/MultiSelect'
 import { downloadCsv, parseCsv } from '@/lib/csv'
 import { erpAudience, erpMeta, type ErpBranch } from '@/erp/api'
 import { listErpReports, listLeadTags, type ErpReport } from '@/erp/reports'
-import { fetchAll } from '@/lib/fetchAll'
 import { db } from '@/lib/supabase'
 import { listProducts } from '@/masters/api'
 
@@ -374,19 +373,9 @@ export function ParticipantsSection({
   )
 }
 
-/** BizDock leads (not archived) with one of these tags, as webinar people */
+/** BizDock leads (not archived) with one of these tags, as webinar people (one fast read on the server) */
 async function taggedLeads(tenantId: string, tags: string[]): Promise<CsvPerson[]> {
-  type L = { first_name: string | null; last_name: string | null; phone: string | null; whatsapp: string | null; email: string | null }
-  const rows = await fetchAll<L>(
-    (() =>
-      db()
-        .from('leads')
-        .select('first_name, last_name, phone, whatsapp, email')
-        .eq('tenant_id', tenantId)
-        .eq('is_archived', false)
-        .overlaps('tags', tags)
-        .order('created_at')
-        .order('id')) as never,
-  )
-  return rows.slice(0, 20000).map((l) => ({ name: [l.first_name, l.last_name].filter(Boolean).join(' '), email: String(l.email ?? '').trim(), phone: String(l.phone || l.whatsapp || '') }))
+  const { data, error } = await db().rpc('erp_tag_people', { p_tenant: tenantId, p_tags: tags })
+  if (error) throw new Error(error.message)
+  return ((data ?? []) as CsvPerson[]).map((p) => ({ name: String(p.name ?? ''), email: String(p.email ?? ''), phone: String(p.phone ?? '') }))
 }
