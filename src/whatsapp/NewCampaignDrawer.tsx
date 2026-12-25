@@ -20,7 +20,7 @@ import { parseCsv } from '@/lib/csv'
 import { listMembers } from '@/team/api'
 import type { MemberRow } from '@/team/types'
 import { useTenant } from '@/tenant/useTenant'
-import { templateOptions, useWatiTemplates, watiVars } from '@/workflows/WhatsAppFields'
+import { previewMedia, templateOptions, useMediaUrls, useWatiTemplates, watiVars } from '@/workflows/WhatsAppFields'
 import { pickWaAccount, useWaAccounts, WaAccountSelect } from './accounts'
 import { AUDIENCE_LABEL, createCampaign, waNumber, type AudienceKind, type NewRecipient } from './api'
 
@@ -199,6 +199,8 @@ export function NewCampaignDrawer({ onClose, onDone, leadIds }: { onClose: () =>
   const [accountId, setAccountId] = useState<string | null>(null)
   const account = pickWaAccount(waAccounts, accountId)
   const { list: templates, error: tplError, loading: tplLoading, reload: reloadTpl } = useWatiTemplates(account?.id ?? null)
+  // the video / image that goes with each template (set with Replace, else its sample): shown in the preview
+  const media = useMediaUrls(account?.id ?? null)
   const [tplKey, setTplKey] = useState<string | null>(null)
   const tpl = templates?.find((t) => `${t.elementName}|${t.language?.value ?? ''}` === tplKey) ?? null
   const { vars, where } = tpl ? watiVars(tpl) : { vars: [] as string[], where: {} as Record<string, string> }
@@ -676,7 +678,7 @@ export function NewCampaignDrawer({ onClose, onDone, leadIds }: { onClose: () =>
             <Label>Preview{first ? ` · ${first.name || nicePhone(first.phone)}` : ''}</Label>
             <div className="wa-phone">
               {tpl ? (
-                <WaBubble {...bubbleOf(tpl)} body={filled(body)} headerText={tpl.header?.text ? filled(tpl.header.text) : null} />
+                <WaBubble {...bubbleOf(tpl)} mediaUrl={previewMedia(media, tpl.elementName)} body={filled(body)} headerText={tpl.header?.text ? filled(tpl.header.text) : null} />
               ) : (
                 <div className="muted small">Pick a template to see it here.</div>
               )}
