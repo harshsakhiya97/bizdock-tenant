@@ -2825,8 +2825,10 @@ html[data-sidebar='dark'] .sidebar.is-sectioned .nav-item.active svg { color: #f
 /* template card: its current image / video small */
 .wa-doc-link { display: inline-flex; align-items: center; gap: 6px; color: #fff; font-weight: 600; text-decoration: none; }
 /* chat: the image / video / PDF a message sent */
-.wa-msg-media { margin: 2px 0 6px; border-radius: 6px; overflow: hidden; max-width: 240px; }
-.wa-msg-media img, .wa-msg-media video { display: block; width: 100%; max-height: 200px; object-fit: cover; background: #000; }
+.wa-msg-media { margin: 2px -4px 6px; border-radius: 6px; overflow: hidden; width: calc(100% + 8px); }
+.wa-msg-media img, .wa-msg-media video { display: block; width: 100%; height: auto; max-height: 300px; object-fit: cover; background: #000; }
+/* a message with a picture / video: full width on top, text below (as on WhatsApp) */
+.wa-msg:has(.wa-msg-media) { width: min(340px, 85%); }
 .wa-msg-media .wa-doc-link { color: #128c7e; padding: 6px 8px; background: rgba(0,0,0,.05); border-radius: 6px; }
 
 /* template cards: a small still of the image / video (no player; it plays in the popup), and room for ~3 lines of text */
