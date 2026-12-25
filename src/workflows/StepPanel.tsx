@@ -50,7 +50,8 @@ export function StepPanel({
   // a webhook-call workflow has only its webhook's fields (no lead, so no lead / extra fields)
   // a "From a report" (ERP) workflow: no lead either; the person's ERP details are its fields
   const erpOnly = ctx.triggerEvent === 'erp_report'
-  const hookOnly = ctx.triggerEvent === 'webhook_call' || erpOnly
+  // "Every day at a time": no lead either (only the earlier steps' values)
+  const hookOnly = ctx.triggerEvent === 'webhook_call' || ctx.triggerEvent === 'schedule' || erpOnly
   const hookKeys = erpOnly ? ERP_REPORT_KEYS : hookOnly ? ctx.fieldKeys : null
   // Get lead details: also the found lead's extra fields
   const lookupExtras = (ctx.lookupExtraKeys ?? []).map(varKey)
@@ -66,7 +67,7 @@ export function StepPanel({
 
   return (
     <HookVarsContext.Provider value={hookKeys}>
-    <HookLabelContext.Provider value={erpOnly ? 'Report person (ERP)' : 'Webhook fields'}>
+    <HookLabelContext.Provider value={erpOnly ? 'Report person (ERP)' : ctx.triggerEvent === 'schedule' ? 'Trigger' : 'Webhook fields'}>
     <DateVarsContext.Provider value={ctx.dateVars ?? []}>
     <HasEventContext.Provider value={!!ctx.event}>
     <LeadLookupContext.Provider value={!!ctx.leadLookup}>
@@ -106,6 +107,13 @@ export function StepPanel({
         {kind === 'lead_lookup' && <LeadLookupFields d={d} set={set} put={(p) => onChange({ ...d, ...p })} disabled={ro} hookOnly={hookOnly} fieldKeys={ctx.fieldKeys} />}
         {kind === 'generate_link' && <GenerateLinkFields d={d} ctx={ctx} set={set} disabled={ro} />}
         {kind === 'register_webinar' && <RegisterWebinarFields d={d} ctx={ctx} set={set} disabled={ro} />}
+        {kind === 'ads_report' && (
+          <Hint>
+            Gets yesterday’s numbers (India time) from every connected Meta ad account: total spend and with GST, spend per funnel (the funnels’ linked campaigns /
+            ad sets), CPL per funnel (spend ÷ the funnel’s leads of that day) and what changed in Meta’s history. Later messages use them: Report day, Total spend,
+            Spend with GST, Spend per funnel, CPL per funnel, What changed in 24 hrs.
+          </Hint>
+        )}
         {kind === 'wait_zoom' && (
           <Hint>
             After the webinar date ends, Zoom’s report (who joined and for how long, Q&amp;A, chat, polls) is fetched 5 minutes later and tried again every 5
@@ -1241,7 +1249,7 @@ function CondEditor({ id, c: raw, ctx, disabled, onChange }: { id: string; c: Co
   const isExtra = c.field.startsWith('x:') || c.field.startsWith('v:')
   const put = (n: Partial<{ field: string; op: string; value: string }>) => onChange({ ...raw, field: c.field, op: c.op, value: c.value, ...n })
   // "On webhook call": no lead — the webhook's fields and the earlier steps' values
-  const hookOnly = ctx.triggerEvent === 'webhook_call'
+  const hookOnly = ctx.triggerEvent === 'webhook_call' || ctx.triggerEvent === 'schedule'
   const hookFields = [...new Set(ctx.fieldKeys)]
   const stepVars = [...new Set(ctx.linkVars)].filter((k) => !hookFields.includes(k))
   // with a Get lead details step the run has a lead: its fields can be checked too
@@ -1729,6 +1737,15 @@ function TriggerFields({
       )}
 
       {t.event === 'erp_report' && <ErpReportFields reportId={t.report_id ?? ''} startAt={t.start_at} disabled={disabled} onPick={(id, name) => set({ report_id: id, report_name: name })} onStartAt={(iso) => set({ start_at: iso || undefined })} />}
+      {t.event === 'schedule' && (
+        <div>
+          <Label htmlFor="tr-time" required>
+            Every day at (India time)
+          </Label>
+          <TextInput id="tr-time" type="time" value={t.time ?? ''} disabled={disabled} onChange={(e) => set({ time: e.target.value })} style={{ maxWidth: 160 }} />
+          <Hint>One run a day at this time, with no lead. Save and turn the workflow On; it starts at the next time.</Hint>
+        </div>
+      )}
       {t.event === 'existing_leads' && <PickedLeadsStart workflowId={ctx.selfId} count={t.lead_ids?.length ?? 0} disabled={disabled} />}
 
       {t.event === 'lead_added' && (

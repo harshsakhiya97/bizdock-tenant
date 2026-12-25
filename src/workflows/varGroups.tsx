@@ -6,6 +6,12 @@ import { VARIABLES, type UpstreamStep } from './types'
 export const STEP_VAR_LABEL: Record<string, string> = {
   // from the trigger: when this workflow started (the form post), India time: 2026-10-30 10:59
   submitted_at: 'Form submitted (date & time)',
+  ads_day: 'Report day (24 Dec)',
+  ads_spend: 'Total spend (1,471)',
+  ads_spend_gst: 'Spend with GST (1,736)',
+  ads_funnels: 'Spend per funnel',
+  ads_cpl: 'CPL per funnel',
+  ads_changes: 'What changed in 24 hrs',
   zoom_short_link: 'Zoom short link',
   zoom_short_link_code: 'Zoom short link code',
   zoom_link: 'Zoom link',

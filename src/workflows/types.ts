@@ -3,7 +3,7 @@ import type { Edge, Node } from '@xyflow/react'
 export type Unit = 'minutes' | 'hours' | 'days'
 
 /** what starts a workflow (the trigger box) */
-export type TriggerEvent = 'form_submitted' | 'lead_added' | 'existing_leads' | 'stage_changed' | 'tag_added' | 'before_event' | 'after_event' | 'webhook_call' | 'erp_report'
+export type TriggerEvent = 'form_submitted' | 'lead_added' | 'existing_leads' | 'stage_changed' | 'tag_added' | 'before_event' | 'after_event' | 'webhook_call' | 'erp_report' | 'schedule'
 export type TriggerData = {
   event: TriggerEvent
   /** optional box name shown on the canvas */
@@ -32,6 +32,8 @@ export type TriggerData = {
   event_id?: string
   amount?: number
   unit?: Unit
+  /** schedule: every day at this time, India time ("00:15"); a run with no lead */
+  time?: string
 }
 
 /** a lead field ("stage", "email", "x:<extra field>", "meeting", "payment"…), how it's compared, and the value (see conditions.ts) */
@@ -84,6 +86,8 @@ export type StepKind =
   | 'register_webinar' | 'wait_zoom' | 'wait_recording' | 'webinar_analytics'
   // AI Calling (HelloRix)
   | 'ai_call'
+  // yesterday's Meta ads numbers for later messages
+  | 'ads_report'
 
 /** a box on the canvas */
 export type StepNode = Node<Record<string, unknown>, StepKind>
@@ -195,6 +199,7 @@ export const STEP_DEFAULTS: Record<Exclude<StepKind, 'trigger'>, Record<string, 
   wait_recording: {},
   webinar_analytics: {},
   ai_call: { to: 'lead', member_id: '', custom_phone: '', objective_id: '', objective_name: '' },
+  ads_report: { day: 'yesterday' },
 }
 
 export const TRIGGER_DEFAULTS: Record<TriggerEvent, TriggerData> = {
@@ -207,6 +212,7 @@ export const TRIGGER_DEFAULTS: Record<TriggerEvent, TriggerData> = {
   before_event: { event: 'before_event', webinar_id: '', event_id: '', amount: 1, unit: 'days' },
   after_event: { event: 'after_event', webinar_id: '', event_id: '', amount: 0, unit: 'minutes' },
   webhook_call: { event: 'webhook_call' },
+  schedule: { event: 'schedule', time: '00:15' },
 }
 
 /** the own webhook of an "On webhook call" workflow */

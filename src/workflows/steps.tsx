@@ -1,4 +1,4 @@
-import { BarChart3, CalendarPlus, Clock, CloudDownload, Film, GitFork, Hourglass, Link2, Mail, MessageCircle, MessagesSquare, PhoneCall, PhoneOutgoing, Split, UserSearch, Video, Workflow, Zap, type LucideIcon } from 'lucide-react'
+import { BarChart3, CalendarPlus, IndianRupee, Clock, CloudDownload, Film, GitFork, Hourglass, Link2, Mail, MessageCircle, MessagesSquare, PhoneCall, PhoneOutgoing, Split, UserSearch, Video, Workflow, Zap, type LucideIcon } from 'lucide-react'
 import { conditionProblem, conditionText } from './conditions'
 import { STEP_VAR_LABEL, looksLikeWhen, namedLikeWhen } from './varGroups'
 import type { BulkRow, ConditionData, FlowContext, RefData, StepKind, StepNode, SwitchCase, TriggerData, TriggerEvent, Unit, UpstreamStep } from './types'
@@ -21,6 +21,7 @@ export const STEP_META: Record<StepKind, { label: string; hint: string; icon: Lu
   wait_zoom: { label: 'Wait until Zoom data is in', hint: 'After the webinar ends: waits until its attendance, Q&A, chat and polls are fetched from Zoom', icon: CloudDownload, color: '#0b5cff' },
   wait_recording: { label: 'Get recording link', hint: 'After the webinar ends: waits until its recording is in, then {{webinar_recording_link}} is a link to watch it', icon: Film, color: '#0b5cff' },
   ai_call: { label: 'AI call', hint: 'An AI voice call (HelloRix) with a template, tried again if not received; then Received, Received & lead updated, or Not received', icon: PhoneOutgoing, color: '#0f766e' },
+  ads_report: { label: 'Get ads report', hint: 'Yesterday’s Meta ads numbers: total spend (+GST), spend per funnel, CPL per funnel and what changed; later messages use them', icon: IndianRupee, color: '#1877f2' },
   webinar_analytics: { label: 'Get webinar analytics', hint: 'How long the lead attended, their questions / chat / polls, and their category (Super Hot / Hot / Warm / Cold)', icon: BarChart3, color: '#db2777' },
 }
 
@@ -48,6 +49,7 @@ export const ALL_TRIGGERS: { value: TriggerEvent; label: string; hint: string }[
   { value: 'erp_report', label: 'From a report', hint: 'Students or enquiries in a Pride Computer Education report (and leads with its tags); starts at the date and time you set, then joins new people and stops for those who leave' },
   { value: 'existing_leads', label: 'Selected leads', hint: 'Once, for the leads ticked on the Leads page (Create workflow there). Save, turn it On, then Start it from this box.' },
   { value: 'webhook_call', label: 'On webhook call', hint: 'A post to this workflow’s own webhook URL; not tied to a funnel, nothing is saved on leads' },
+  { value: 'schedule', label: 'Every day at a time', hint: 'Starts once every day at the time you set (India time), with no lead: e.g. a daily report to your own number' },
 ]
 /** triggers offered for new workflows */
 export const TRIGGERS = ALL_TRIGGERS.filter((t) => t.value !== 'stage_changed' && t.value !== 'tag_added' && t.value !== 'existing_leads')
@@ -55,7 +57,7 @@ export const triggerLabel = (e: TriggerEvent | undefined) => ALL_TRIGGERS.find((
 
 /** the steps that can be dragged onto the canvas */
 // Email and Call are hidden for now (steps already made with them still show and can be edited)
-export const PALETTE: Exclude<StepKind, 'trigger'>[] = ['whatsapp', 'bulk_whatsapp', 'ai_call', 'generate_link', 'zoom_meeting', 'lead_lookup', 'register_webinar', 'wait_zoom', 'wait_recording', 'webinar_analytics', 'wait', 'wait_event', 'switch', 'goto']
+export const PALETTE: Exclude<StepKind, 'trigger'>[] = ['whatsapp', 'bulk_whatsapp', 'ai_call', 'generate_link', 'zoom_meeting', 'lead_lookup', 'ads_report', 'register_webinar', 'wait_zoom', 'wait_recording', 'webinar_analytics', 'wait', 'wait_event', 'switch', 'goto']
 /** only offered when the workspace has webinars (Webinar businesses) */
 export const WEBINAR_STEPS: StepKind[] = ['register_webinar', 'wait_zoom', 'wait_recording', 'webinar_analytics']
 /** what Register for webinar / a Before / After webinar trigger give later steps */
@@ -64,8 +66,15 @@ export const WEBINAR_VARS = ['webinar_start', 'webinar_end', 'webinar_date_time'
 export const NEXT_WEBINAR_VARS = ['next_webinar_start', 'next_webinar_end', 'next_webinar_date_time', 'next_webinar_title', 'next_webinar_date', 'next_webinar_time']
 /** what Get webinar analytics gives */
 export const ANALYTICS_VARS = ['webinar_category', 'webinar_attended', 'webinar_minutes', 'webinar_attended_percent', 'webinar_questions', 'webinar_chats', 'webinar_polls', 'webinar_joined_at']
+/** what Get ads report gives (yesterday's numbers, India time) */
+export const ADS_VARS = ['ads_day', 'ads_spend', 'ads_spend_gst', 'ads_funnels', 'ads_cpl', 'ads_changes']
 const webinarTrigger = (t: { event?: string }) => t.event === 'before_event' || t.event === 'after_event'
 
+/** "00:15" → "12:15 AM" */
+export const niceClock = (hhmm: string) => {
+  const [h, m] = hhmm.split(':').map(Number)
+  return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`
+}
 export const unitText = (n: number, u: Unit) => `${n} ${n === 1 ? u.replace(/s$/, '') : u}`
 const day = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })
 
@@ -106,6 +115,7 @@ export function flowContext(ref: RefData, nodes: StepNode[]): FlowContext {
     ...(nodes.some((n) => n.type === 'zoom_meeting') ? ZOOM_VARS : []),
     ...(hasWebinarVars ? WEBINAR_VARS : []),
     ...(nodes.some((n) => n.type === 'webinar_analytics') ? ANALYTICS_VARS : []),
+    ...(nodes.some((n) => n.type === 'ads_report') ? ADS_VARS : []),
   ]
   // "On webhook call": the picked fields under their names (none picked: every field of the test post)
   const hook = t.event === 'webhook_call' ? (ref.hooks ?? []).find((h) => h.workflow_id === ref.selfId) : undefined
@@ -186,6 +196,8 @@ export function triggerSummary(t: TriggerData, ctx: FlowContext): string {
       return t.tag ? `Tag “${t.tag}”` : 'Pick the tag'
     case 'webhook_call':
       return 'Own webhook URL · not tied to a funnel'
+    case 'schedule':
+      return /^\d{2}:\d{2}$/.test(t.time ?? '') ? `Every day at ${niceClock(t.time!)} (India time)` : 'Set the time'
     case 'before_event':
     case 'after_event': {
       const w = (ctx.webinars ?? []).find((x) => x.id === t.webinar_id)
@@ -209,6 +221,7 @@ export function stepVarKeys(n: StepNode): string[] {
   if (n.type === 'trigger') return webinarTrigger(n.data as { event?: string }) ? ['submitted_at', ...WEBINAR_VARS, ...NEXT_WEBINAR_VARS] : ['submitted_at']
   if (n.type === 'register_webinar') return n.data.short_link === false ? WEBINAR_VARS.filter((k) => !k.startsWith('webinar_short_link')) : WEBINAR_VARS
   if (n.type === 'webinar_analytics') return ANALYTICS_VARS
+  if (n.type === 'ads_report') return ADS_VARS
   if (n.type === 'generate_link') {
     const k = linkVarOf(n.data)
     return [k, `${k}_code`, `${k}_full_url`, `${k}_parameters`]
@@ -407,6 +420,8 @@ export function summary(kind: StepKind, d: Record<string, unknown>, ctx: FlowCon
       return `${toWho(d, ctx)}${(d.objective_name as string) || 'Pick the template'}`
     case 'webinar_analytics':
       return 'Attendance, Q&A, chat, polls → Super Hot / Hot / Warm / Cold'
+    case 'ads_report':
+      return 'Yesterday: spend (+GST), per funnel, CPL, what changed'
     case 'goto': {
       const name = ctx.workflows.find((w) => w.id === d.workflow_id)?.name ?? 'Pick the workflow'
       const n = ((d.fields ?? []) as { name: string }[]).filter((f) => f.name?.trim()).length
@@ -427,6 +442,7 @@ export function problem(kind: StepKind, d: Record<string, unknown>, ctx: FlowCon
       if (t.event === 'existing_leads' && t.audience === 'picked' && !t.lead_ids?.length) return 'No leads selected'
       if (t.event === 'erp_report' && !t.report_id) return 'Pick the report'
       if (t.event === 'erp_report' && !t.start_at) return 'Set the start date and time'
+      if (t.event === 'schedule' && !/^\d{2}:\d{2}$/.test(t.time ?? '')) return 'Set the time'
       if ((t.event === 'before_event' || t.event === 'after_event') && !t.webinar_id && !t.event_id) return 'Pick the webinar'
       if ((t.event === 'before_event' || t.event === 'after_event') && !(Number(t.amount) >= 0)) return 'Set the time'
       return null
@@ -492,6 +508,7 @@ export function problem(kind: StepKind, d: Record<string, unknown>, ctx: FlowCon
     case 'wait_zoom':
     case 'wait_recording':
     case 'webinar_analytics':
+    case 'ads_report':
       return null
     case 'ai_call':
       if (d.to === 'team' && !d.member_id) return 'Pick the team member'
