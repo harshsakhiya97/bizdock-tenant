@@ -1,4 +1,4 @@
-import { Banknote, Briefcase, CalendarOff, ClipboardList, IdCard, PartyPopper, Settings2, BarChart3, BadgeIndianRupee, Zap, Blocks, GraduationCap, TrendingUp, Wallet, Building2, CalendarCheck, CalendarClock, Clock3, Contact, CreditCard, Database, FileText, Film, Handshake, HardDrive, LayoutGrid, Megaphone, MessageCircle, MessageSquareText, MessagesSquare, Network, PackageCheck, Phone, PhoneCall, PhoneOutgoing, Plug, ScrollText, ShieldCheck, Sparkles, Sun, User, Users, Users2, Workflow, UserSearch, School, type LucideIcon } from 'lucide-react'
+import { Banknote, Briefcase, CalendarOff, ClipboardList, IdCard, PartyPopper, Settings2, BarChart3, BadgeIndianRupee, Zap, Blocks, GraduationCap, TrendingUp, Wallet, Building2, CalendarCheck, CalendarClock, Clock3, Contact, CreditCard, Database, FileText, Handshake, HardDrive, LayoutGrid, Megaphone, MessageCircle, MessageSquareText, MessagesSquare, Network, PackageCheck, Phone, PhoneCall, PhoneOutgoing, Plug, ScrollText, ShieldCheck, Sparkles, Sun, User, Users, Users2, Workflow, UserSearch, School, type LucideIcon } from 'lucide-react'
 import { type SubBusinessType } from '@/auth/auth-context'
 
 /** `module` (+ `action`, default view): only shown to people with that permission */
@@ -102,7 +102,6 @@ export const navSections: { title: string; /** no heading shown in the side menu
           { to: '/whatsapp/campaigns', label: 'Campaign', icon: Megaphone, module: 'whatsapp', action: 'campaign' },
           { to: '/whatsapp/logs', label: 'History logs', icon: ScrollText, area: 'whatsapp' },
           { to: '/whatsapp/templates', label: 'Templates', icon: MessageSquareText, module: 'whatsapp', action: 'templates', or: { module: 'whatsapp', action: 'campaign' } },
-          { to: '/whatsapp/videos', label: 'Change video', icon: Film, module: 'whatsapp', action: 'templates' },
         ],
       },
       {
@@ -207,7 +206,6 @@ export const pageMeta: Record<string, { title: string; crumb: string; icon: Luci
   '/whatsapp/campaigns': { title: 'WhatsApp', crumb: 'Campaigns', icon: Megaphone },
   '/whatsapp/logs': { title: 'WhatsApp', crumb: 'History logs', icon: ScrollText },
   '/whatsapp/templates': { title: 'WhatsApp', crumb: 'Templates', icon: MessageSquareText },
-  '/whatsapp/videos': { title: 'WhatsApp', crumb: 'Change video', icon: Film },
   '/ai-calling/call': { title: 'AI Calling', crumb: 'Individual call', icon: PhoneOutgoing },
   '/ai-calling/logs': { title: 'AI Calling', crumb: 'Call history', icon: ScrollText },
   '/ai-calling/templates': { title: 'AI Calling', crumb: 'Templates', icon: MessageSquareText },

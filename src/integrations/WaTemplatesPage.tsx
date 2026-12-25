@@ -55,14 +55,14 @@ export function WaTemplatesPage() {
   const [removing, setRemoving] = useState<WatiTemplate | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
-  // Replace image / video: the header link this template sends (same as WhatsApp → Change video)
+  // Replace image / video: the header link this template sends (every workflow message with it sends this)
   const [replacing, setReplacing] = useState<WatiTemplate | null>(null)
-  // the image / video / PDF each template sends now (WhatsApp → Change video), shown on its card
+  // the image / video / PDF each template sends now shown on its card
   const [media, setMedia] = useState<Map<string, string>>(new Map())
   const loadMedia = useCallback(() => {
     if (!accountId) return setMedia(new Map())
     type M = { template: string; media_url: string | null }
-    // the link set in Change video wins; else the one it last went out with (WhatsApp logs)
+    // the link set with Replace wins; else the one it last went out with (WhatsApp logs)
     void Promise.all([
       db().from('wa_template_media_links').select('template, media_url').eq('account_id', accountId),
       db().rpc('wa_template_last_media', { p_account: accountId }),

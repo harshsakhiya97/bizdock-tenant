@@ -57,7 +57,6 @@ const AiHistoryPage = page(() => import('@/aicalls/HistoryPage'), 'AiHistoryPage
 const AiTemplatesPage = page(() => import('@/aicalls/TemplatesPage'), 'AiTemplatesPage')
 const IntegrationsPage = page(() => import('@/integrations/IntegrationsPage'), 'IntegrationsPage')
 const WaTemplatesPage = page(() => import('@/integrations/WaTemplatesPage'), 'WaTemplatesPage')
-const WaVideosPage = page(() => import('@/integrations/WaVideosPage'), 'WaVideosPage')
 const WaTemplateNewPage = page(() => import('@/integrations/WaTemplateNewPage'), 'WaTemplateNewPage')
 const WaLogsPage = page(() => import('@/integrations/WaLogsPage'), 'WaLogsPage')
 const CampaignsPage = page(() => import('@/whatsapp/CampaignsPage'), 'CampaignsPage')
@@ -292,14 +291,8 @@ export default function App() {
                     </RequirePermission>
                   }
                 />
-                <Route
-                  path="/whatsapp/videos"
-                  element={
-                    <RequirePermission module="whatsapp" action="templates">
-                      <WaVideosPage />
-                    </RequirePermission>
-                  }
-                />
+                {/* Change video menu removed: replace a template's video / image from its card on Templates */}
+                <Route path="/whatsapp/videos" element={<Navigate to="/whatsapp/templates" replace />} />
                 <Route
                   path="/whatsapp/templates/new"
                   element={
