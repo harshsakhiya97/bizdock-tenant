@@ -4,7 +4,8 @@ import { Checkbox, FormSection, Hint, Label } from '@/components/Field'
 import { MultiSelect } from '@/components/MultiSelect'
 import { downloadCsv, parseCsv } from '@/lib/csv'
 import { erpAudience, erpMeta, type ErpBranch } from '@/erp/api'
-import { listErpReports, type ErpReport } from '@/erp/reports'
+import { listErpReports, listLeadTags, type ErpReport } from '@/erp/reports'
+import { fetchAll } from '@/lib/fetchAll'
 import { db } from '@/lib/supabase'
 import { listProducts } from '@/masters/api'
 
@@ -108,6 +109,9 @@ export function ParticipantsSection({
   const [pCourses, setPCourses] = useState<string[]>([])
   const [pBranches, setPBranches] = useState<string[]>([])
   const [pReports, setPReports] = useState<string[]>([])
+  // BizDock lead tags (imported / pasted lists): leads with one of the ticked tags are added too
+  const [pTags, setPTags] = useState<string[]>([])
+  const [leadTags, setLeadTags] = useState<{ tag: string; n: number }[]>([])
   const [erpCourses, setErpCourses] = useState<{ id: number; name: string }[]>([])
   const [erpBranches, setErpBranches] = useState<ErpBranch[]>([])
   const [reports, setReports] = useState<ErpReport[]>([])
@@ -124,23 +128,43 @@ export function ParticipantsSection({
       (e: Error) => setPErr(e.message),
     )
     listErpReports(tenantId).then(setReports, () => setReports([]))
+    listLeadTags(tenantId).then(setLeadTags, () => setLeadTags([]))
   }, [tab, tenantId, erpCourses.length])
-  const pKey = `${pKinds.join(',')}|${pCourses.join(',')}|${pBranches.join(',')}|${pReports.join(',')}`
+  const pKey = `${pKinds.join(',')}|${pCourses.join(',')}|${pBranches.join(',')}|${pReports.join(',')}|${pTags.join(',')}`
   useEffect(() => {
     if (tab !== 'pride') return
     let live = true
     setPLoading(true)
     setPErr(null)
     const t = window.setTimeout(() => {
-      erpAudience(tenantId, { kinds: pKinds as ('students' | 'enquiries')[], courses: pCourses, branches: pBranches, reports: pReports }).then(
-        (res) => {
+      // reports and / or lead tags picked: those people only (the filters don't apply); else the ERP list by the filters
+      const picked = pReports.length > 0 || pTags.length > 0
+      const fromErp =
+        !picked || pReports.length
+          ? erpAudience(tenantId, { kinds: pKinds as ('students' | 'enquiries')[], courses: pCourses, branches: pBranches, reports: pReports })
+          : Promise.resolve({ total: 0, rows: [] as CsvPerson[] })
+      const fromTags = pTags.length ? taggedLeads(tenantId, pTags) : Promise.resolve([] as CsvPerson[])
+      Promise.all([fromErp, fromTags]).then(
+        ([res, tagged]) => {
           if (!live) return
+          // each person once (by email, else phone): ERP people first, then the tagged leads not already in
+          const seen = new Set<string>()
+          const keyOf = (p: CsvPerson) => [p.email ? `e:${p.email.trim().toLowerCase()}` : '', p.phone ? `p:${p.phone.replace(/\D/g, '').slice(-10)}` : ''].filter(Boolean)
+          const rows: CsvPerson[] = []
+          for (const p of [...res.rows, ...tagged]) {
+            const ks = keyOf(p)
+            if (!ks.length || ks.some((k) => seen.has(k))) continue
+            ks.forEach((k) => seen.add(k))
+            if (rows.length < 20000) rows.push(p)
+          }
           setPLoading(false)
-          setPTotal(res.total)
-          const label = pReports.length
-            ? `Pride Computer Education · reports: ${reports.filter((x) => pReports.includes(x.id)).map((x) => x.name).join(', ')}`
-            : `Pride Computer Education · ${pKinds.map((k) => (k === 'students' ? 'Students' : 'Enquiries')).join(' + ')}`
-          onCsv({ fileName: label, rows: res.rows, addLeads: csv?.addLeads ?? true, source: 'pride' })
+          setPTotal(res.total + tagged.length)
+          const parts = [
+            ...(pReports.length ? [`reports: ${reports.filter((x) => pReports.includes(x.id)).map((x) => x.name).join(', ')}`] : []),
+            ...(pTags.length ? [`lead tags: ${pTags.join(', ')}`] : []),
+          ]
+          const label = picked ? `Pride Computer Education · ${parts.join(' · ')}` : `Pride Computer Education · ${pKinds.map((k) => (k === 'students' ? 'Students' : 'Enquiries')).join(' + ')}`
+          onCsv({ fileName: label, rows, addLeads: csv?.addLeads ?? true, source: 'pride' })
         },
         (e: Error) => {
           if (!live) return
@@ -225,7 +249,23 @@ export function ParticipantsSection({
             <div className="span-2">
               <Label>Reports (made for workflows)</Label>
               <MultiSelect value={pReports} onChange={setPReports} placeholder="No report: use the filters below" noun="reports" ariaLabel="Reports" noAll options={reports.map((x) => ({ value: x.id, label: x.name }))} />
-              {pReports.length > 0 && <Hint>Everyone in the picked reports; the filters below don’t apply.</Hint>}
+            </div>
+            <div className="span-2">
+              <Label>Lead tags (BizDock leads)</Label>
+              <MultiSelect
+                value={pTags}
+                onChange={setPTags}
+                placeholder="No tag"
+                noun="tags"
+                ariaLabel="Lead tags"
+                noAll
+                options={leadTags.map((t) => ({ value: t.tag, label: `${t.tag} (${t.n.toLocaleString('en-IN')})` }))}
+              />
+              {(pReports.length > 0 || pTags.length > 0) && (
+                <Hint>
+                  Everyone in the picked {[pReports.length ? 'reports' : '', pTags.length ? 'tags' : ''].filter(Boolean).join(' and ')}; the filters below don’t apply.
+                </Hint>
+              )}
             </div>
             <div>
               <Label>Pride Computer Education</Label>
@@ -321,4 +361,21 @@ export function ParticipantsSection({
       )}
     </FormSection>
   )
+}
+
+/** BizDock leads (not archived) with one of these tags, as webinar people */
+async function taggedLeads(tenantId: string, tags: string[]): Promise<CsvPerson[]> {
+  type L = { first_name: string | null; last_name: string | null; phone: string | null; whatsapp: string | null; email: string | null }
+  const rows = await fetchAll<L>(
+    (() =>
+      db()
+        .from('leads')
+        .select('first_name, last_name, phone, whatsapp, email')
+        .eq('tenant_id', tenantId)
+        .eq('is_archived', false)
+        .overlaps('tags', tags)
+        .order('created_at')
+        .order('id')) as never,
+  )
+  return rows.slice(0, 20000).map((l) => ({ name: [l.first_name, l.last_name].filter(Boolean).join(' '), email: String(l.email ?? '').trim(), phone: String(l.phone || l.whatsapp || '') }))
 }
