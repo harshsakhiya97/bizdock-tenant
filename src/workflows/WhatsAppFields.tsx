@@ -1,5 +1,5 @@
 import { VarOptions, useVarGroups } from './varGroups'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { RefreshCw } from 'lucide-react'
 import { Hint, Label, TextInput, Select } from '@/components/Field'
 import { SearchSelect, type SearchOption } from '@/components/SearchSelect'
@@ -127,30 +127,41 @@ export const needsMedia = (vendor: string | undefined, t: WatiTemplate | null, p
   ['image', 'video', 'document'].includes((t.header?.typeString ?? t.header?.headerTypeString ?? '').toLowerCase())
 
 // templates whose header file is sent anyway (a Replace image / video link on the account, else the template's sample)
-const readyCache = new Map<string, Set<string>>()
-/** names of the templates that go with their own image / video even when the step gives none (no red mark for them) */
-export function useMediaReady(accountId?: string | null): Set<string> {
+type MediaOf = { link?: string; sample?: string }
+const mediaCache = new Map<string, Map<string, MediaOf>>()
+/** each template's video / image that goes with it: the link set with Replace (this account) first, else the template's own sample */
+export function useMediaUrls(accountId?: string | null): Map<string, MediaOf> {
   const tenant = useTenant()
   const key = `${tenant.id}|${accountId ?? ''}`
-  const [ready, setReady] = useState<Set<string>>(readyCache.get(key) ?? new Set())
+  const [urls, setUrls] = useState<Map<string, MediaOf>>(mediaCache.get(key) ?? new Map())
   useEffect(() => {
     let live = true
     void Promise.all([
       accountId ? db().from('wa_template_media_links').select('template, media_url').eq('account_id', accountId) : Promise.resolve({ data: [] }),
-      db().from('wa_template_samples').select('template').eq('tenant_id', tenant.id),
+      db().from('wa_template_samples').select('template, media_url').eq('tenant_id', tenant.id),
     ]).then(([l, s]) => {
-      const names = new Set<string>([
-        ...((l.data ?? []) as { template: string; media_url: string | null }[]).filter((x) => x.media_url).map((x) => x.template),
-        ...((s.data ?? []) as { template: string }[]).map((x) => x.template),
-      ])
-      readyCache.set(key, names)
-      if (live) setReady(names)
+      const m = new Map<string, MediaOf>()
+      for (const x of (s.data ?? []) as { template: string; media_url: string | null }[]) if (x.media_url) m.set(x.template, { ...m.get(x.template), sample: x.media_url })
+      for (const x of (l.data ?? []) as { template: string; media_url: string | null }[]) if (x.media_url) m.set(x.template, { ...m.get(x.template), link: x.media_url })
+      mediaCache.set(key, m)
+      if (live) setUrls(m)
     })
     return () => {
       live = false
     }
   }, [key, accountId, tenant.id])
-  return ready
+  return urls
+}
+/** templates whose video / image is ready (set with Replace, or the template's sample) */
+export function useMediaReady(accountId?: string | null): Set<string> {
+  const urls = useMediaUrls(accountId)
+  return useMemo(() => new Set(urls.keys()), [urls])
+}
+/** the media this message goes with, as sending picks it: the Replace link, else the step's own https link, else the sample */
+export function previewMedia(urls: Map<string, MediaOf>, template: string, params?: Record<string, unknown> | null): string | null {
+  const own = String(params?.header_url ?? '').trim()
+  const m = urls.get(template)
+  return m?.link ?? (/^https?:\/\//.test(own) ? own : null) ?? m?.sample ?? null
 }
 export function MediaCheck({ count, account }: { count: number; account: string }) {
   if (!count) return null
@@ -239,6 +250,7 @@ export function WhatsAppFields({
   const accounts = useWaAccounts()
   const account = pickWaAccount(accounts, d.wa_account as string | undefined)
   const { list, error, loading, reload } = useWatiTemplates(account?.id ?? null)
+  const media = useMediaUrls(account?.id ?? null)
   const ready = useMediaReady(account?.id ?? null)
   const name = String(d.template ?? '')
   const picked = findTemplate(list, d)
@@ -319,6 +331,7 @@ export function WhatsAppFields({
               <WaBubble
                 headerType={picked.header?.typeString ?? picked.header?.headerTypeString ?? 'none'}
                 headerText={picked.header?.text ?? null}
+                mediaUrl={previewMedia(media, name, params)}
                 body={body}
                 footer={picked.footer}
                 buttons={(picked.buttons ?? []).map((b) => ({ type: b.type, text: b.parameter?.text ?? '' }))}

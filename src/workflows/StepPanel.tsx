@@ -13,7 +13,7 @@ import { WaBubble } from '@/integrations/WaBubble'
 import { DateVarsContext, ERP_REPORT_KEYS, HasEventContext, HookLabelContext, HookVarsContext, LeadLookupContext, STEP_VAR_LABEL, StepOrderContext, fieldLabel, orderedGroups, stepGroups, VarOptions, useVarGroups } from './varGroups'
 import { SearchSelect } from '@/components/SearchSelect'
 import { pickWaAccount, useWaAccounts, waAccountName, WaAccountSelect } from '@/whatsapp/accounts'
-import { MediaCheck, TemplateCheck, TemplateParams, needsMedia, useMediaReady, WhatsAppFields, findTemplate, pickTemplate, sameTemplateIn, templateOptions, templateVars, useWatiTemplates, watiVars } from './WhatsAppFields'
+import { MediaCheck, TemplateCheck, TemplateParams, needsMedia, previewMedia, useMediaReady, useMediaUrls, WhatsAppFields, findTemplate, pickTemplate, sameTemplateIn, templateOptions, templateVars, useWatiTemplates, watiVars } from './WhatsAppFields'
 import { ALL_TRIGGERS, STEP_META, WEEKDAYS, weeklyRowMin, aiGap, aiTries, anchorText, bulkAnchor, rowDir, rowOffset, meetingHooks, TRIGGERS, casesOf, problem, rowsOf } from './steps'
 import { LEAD_FIELDS, OP_LABEL, choicesFor, fieldDef, listValues, needsValue, normalize, opsFor } from './conditions'
 import { TRIGGER_DEFAULTS, VARIABLES, newBulkRow, type BulkRow, type ConditionData, type SwitchCase, type FlowContext, type StepKind, type StepNode, type TriggerData, type TriggerEvent, type Unit, varKey } from './types'
@@ -521,6 +521,7 @@ function BulkFields({
   const account = pickWaAccount(useWaAccounts(), d.wa_account as string | undefined)
   const { list, error, loading, reload } = useWatiTemplates(account?.id ?? null)
   const ready = useMediaReady(account?.id ?? null)
+  const media = useMediaUrls(account?.id ?? null)
   const [open, setOpen] = useState<string | null>(null)
   // after switching account: every message keeps its place and time; its template is matched by name in the new
   // account's list once it has loaded (green = found, red = not found)
@@ -837,6 +838,7 @@ function BulkFields({
                             <WaBubble
                               headerType={picked.header?.typeString ?? picked.header?.headerTypeString ?? 'none'}
                               headerText={picked.header?.text ?? null}
+                              mediaUrl={previewMedia(media, String(r.template ?? ''), r.params)}
                               body={picked.bodyOriginal || picked.body || r.template_body || ''}
                               footer={picked.footer}
                               buttons={(picked.buttons ?? []).map((b) => ({ type: b.type, text: b.parameter?.text ?? '' }))}
@@ -1852,7 +1854,7 @@ function TriggerFields({
           )}
           {t.webinar_id && (
             <Hint>
-              Runs for every date of the webinar, for each lead registered for that date (Register for webinar), {t.event === 'before_event' ? 'from the moment they’re registered until it starts (set each message’s time on the next step, e.g. 1 day before Webinar start)' : 'this long after it ends'}.
+              Runs for every date of the webinar, for each lead registered for that date (Register for webinar){t.event === 'before_event' ? ' and every person of the webinar’s saved list (Participants: List of people), even if Zoom didn’t register them' : ''}, {t.event === 'before_event' ? 'from the moment they’re registered (list: 8 days before the date) until it starts (set each message’s time on the next step, e.g. 1 day before Webinar start)' : 'this long after it ends'}.
               Later steps have the date’s values (Webinar start, the lead’s joining link…).
             </Hint>
           )}
@@ -1991,7 +1993,7 @@ function WebinarAudienceInfo({ webinarId }: { webinarId: string }) {
     audience: string
     courses: number
     list: { people: number; leads: number; with_email: number }
-    dates: { date: string; start: string; registered: number; with_phone: number }[]
+    dates: { date: string; start: string; registered: number; with_phone: number; total: number; total_phone: number }[]
   }
   const [info, setInfo] = useState<Info | null>(null)
   const [err, setErr] = useState<string | null>(null)
@@ -2023,7 +2025,7 @@ function WebinarAudienceInfo({ webinarId }: { webinarId: string }) {
       {info.dates.length ? (
         info.dates.map((x) => (
           <div key={x.date}>
-            <b>{day(x.date)}:</b> {n(x.registered)} registered → the reminders go to <b>{n(x.with_phone)}</b> (with a phone number)
+            <b>{day(x.date)}:</b> reminders go to <b>{n(x.total_phone)}</b> people{info.audience === 'csv' ? ` (the whole list + registered, once each; ${n(x.registered)} registered on Zoom)` : ` (registered, with a phone number)`}
           </div>
         ))
       ) : (
