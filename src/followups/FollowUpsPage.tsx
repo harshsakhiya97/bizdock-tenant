@@ -245,7 +245,7 @@ export function FollowUpsPage() {
           title={schedule.f ? 'Reschedule follow-up' : 'Add follow-up'}
           lead={
             schedule.f?.leads
-              ? { id: schedule.f.lead_id, name: fullName(schedule.f.leads), owner_id: schedule.f.leads.owner_id }
+              ? { id: schedule.f.lead_id, name: fullName(schedule.f.leads), owner_id: schedule.f.leads.owner_id, lead_status_id: (schedule.f.leads as { lead_status_id?: string | null }).lead_status_id ?? null }
               : undefined
           }
           leads={data.leads.map((l) => ({ id: l.id, name: `${fullName(l)} · ${l.phone}`, owner_id: l.owner_id }))}

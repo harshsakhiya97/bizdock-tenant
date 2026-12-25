@@ -297,6 +297,21 @@ export const requestLeave = (tenantId: string, f: { from: string; to: string; ki
   rpc('hr_leave_request', { p_tenant: tenantId, p_from: f.from, p_to: f.kind === 'half' ? f.from : f.to, p_kind: f.kind, p_start: f.start || null, p_end: f.end || null, p_reason: f.reason })
 export const decideLeave = (id: string, status: 'approved' | 'rejected', comment: string) => rpc('hr_leave_decide', { p_id: id, p_status: status, p_comment: comment })
 export const cancelLeave = (id: string) => rpc('hr_leave_cancel', { p_id: id })
+/** change my own request while HR hasn't decided it */
+export const editLeave = (id: string, f: { from: string; to: string; kind: 'full' | 'half'; start: string; end: string; reason: string }) =>
+  rpc('hr_leave_edit', { p_id: id, p_from: f.from, p_to: f.kind === 'half' ? f.from : f.to, p_kind: f.kind, p_start: f.start || null, p_end: f.end || null, p_reason: f.reason })
+
+/** a leave on the calendar: waiting (requested) or approved, with the person's name */
+export type CalLeave = Pick<Leave, 'id' | 'member_id' | 'from_date' | 'to_date' | 'kind' | 'start_time' | 'end_time' | 'reason' | 'comment' | 'created_at'> & {
+  member_name: string
+  status: 'requested' | 'approved'
+}
+/** the leaves I may see in a date range: my own, my team's (Team Lead), everyone's (HR, Owner, Support) */
+export async function listCalendarLeaves(tenantId: string, from: string, to: string): Promise<CalLeave[]> {
+  const { data, error } = await db().rpc('calendar_leaves', { p_tenant: tenantId, p_from: from, p_to: to })
+  if (error) throw new Error(error.message)
+  return (data ?? []) as CalLeave[]
+}
 
 // ---------------- salaries ----------------
 export type Salary = {

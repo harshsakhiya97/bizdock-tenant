@@ -85,7 +85,7 @@ export function IntegrationsPage() {
       const { data, error: e } = await db().functions.invoke('tagmango', { body: { action: 'sync', tenant_id: tenant.id } })
       const why = data?.error ?? (e ? await errText(e) : null)
       if (why) setNotice({ error: why })
-      else setNotice({ ok: data?.busy ? 'TagMango is already syncing; it carries on by itself.' : 'Synced with TagMango. New students, enquiries and purchases are in.' })
+      else setNotice({ ok: data?.busy ? 'TagMango is already syncing; it carries on by itself.' : 'Synced with TagMango. New customers, enquiries and purchases are in.' })
       load()
     } finally {
       setTmBusy(false)
@@ -1365,7 +1365,7 @@ function ConnectDrawer({
         onSaved(
           why
             ? `TagMango saved, but it refused: ${why}`
-            : `TagMango connected (${data?.courses ?? 'its'} courses found). Students, enquiries, purchases and courses are coming in now; then it syncs every 15 minutes.`,
+            : `TagMango connected (${data?.courses ?? 'its'} courses found). Customers, enquiries, purchases and courses are coming in now; then it syncs every 15 minutes.`,
         )
         return
       }

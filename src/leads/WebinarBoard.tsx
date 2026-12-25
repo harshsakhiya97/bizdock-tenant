@@ -142,8 +142,13 @@ export function WebinarBoard({
       done()
       setErr(`${fullName(lead)} couldn’t be moved to ${s.title} · ${sessionText(s)}: ${nice(msg)}`)
     }
-    const { error } = await db().rpc('webinar_move_lead', { p_lead: lead.id, p_event: s.id })
+    const { data: moved, error } = await db().rpc('webinar_move_lead', { p_lead: lead.id, p_event: s.id })
     if (error) return undo(error.message)
+    // the webinar's registration workflow is off: the lead is on the session, without a Zoom link or messages
+    if ((moved as { workflow?: boolean } | null)?.workflow === false) {
+      done()
+      return onDone(`${fullName(lead)} is on ${s.title} · ${sessionText(s)}. Its registration workflow is off, so no Zoom link or WhatsApp is sent.`)
+    }
     // the registration workflow registers them on Zoom: wait for their registration (or the run's error), up to a minute
     const since = new Date(Date.now() - 5000).toISOString()
     for (let i = 0; i < 20; i++) {

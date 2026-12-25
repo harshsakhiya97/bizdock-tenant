@@ -85,6 +85,7 @@ export type SimpleTable =
   | 'event_types'
   | 'webinar_types'
   | 'deal_steps'
+  | 'lead_statuses'
 
 export const EVENT_KINDS = [
   { value: 'event', label: 'Event' },

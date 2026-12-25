@@ -19,6 +19,10 @@ export type SlotItem = {
   faded?: boolean
   /** scheduled but not made yet: drawn with a dotted outline */
   planned?: boolean
+  /** the whole day (e.g. a leave): no time, in the day / week view's All day row */
+  allDay?: boolean
+  /** waiting for a decision (e.g. a leave request): drawn striped */
+  pending?: boolean
   /** list view: right-hand side text and buttons */
   side?: ReactNode
   actions?: ReactNode
@@ -189,8 +193,8 @@ export function SlotCalendar({
                   {Number(day.slice(8))}
                 </button>
                 {list.slice(0, 3).map((b) => (
-                  <button key={b.id} type="button" className={cn('cal-chip', b.planned && 'is-planned')} style={{ ['--c' as string]: b.color }} onClick={() => onOpen(b.id)} title={`${b.title} · ${clock(b.start)} – ${clock(b.end)}`}>
-                    <span className="cal-time">{clock(b.start)}</span>
+                  <button key={b.id} type="button" className={cn('cal-chip', b.planned && 'is-planned', b.pending && 'is-pending')} style={{ ['--c' as string]: b.color }} onClick={() => onOpen(b.id)} title={b.allDay ? b.title : `${b.title} · ${clock(b.start)} – ${clock(b.end)}`}>
+                    {!b.allDay && <span className="cal-time">{clock(b.start)}</span>}
                     {b.title}
                   </button>
                 ))}
@@ -208,7 +212,8 @@ export function SlotCalendar({
   }
 
   function timeGrid(days: string[]) {
-    const timed = days.flatMap((d) => byDay.get(d) ?? [])
+    const timed = days.flatMap((d) => (byDay.get(d) ?? []).filter((b) => !b.allDay))
+    const allDay = days.some((d) => (byDay.get(d) ?? []).some((b) => b.allDay))
     const from = Math.min(8, ...timed.map((b) => Math.floor(minutesOf(b.start) / 60)))
     const to = Math.max(22, ...timed.map((b) => Math.ceil(minutesOf(b.end) / 60)))
     const hours = Array.from({ length: to - from }, (_, i) => from + i)
@@ -226,6 +231,22 @@ export function SlotCalendar({
               </button>
             ))}
           </div>
+          {allDay && (
+            <div className="tg-row tg-allday" style={{ gridTemplateColumns: cols }}>
+              <div className="tg-label">All day</div>
+              {days.map((d) => (
+                <div key={d} className="tg-allday-cell">
+                  {(byDay.get(d) ?? [])
+                    .filter((b) => b.allDay)
+                    .map((b) => (
+                      <button key={b.id} type="button" className={cn('cal-chip', b.pending && 'is-pending')} style={{ ['--c' as string]: b.color }} onClick={() => onOpen(b.id)} title={b.title}>
+                        {b.title}
+                      </button>
+                    ))}
+                </div>
+              ))}
+            </div>
+          )}
           <div className="tg-row tg-body" style={{ gridTemplateColumns: cols }}>
             <div className="tg-hours">
               {hours.map((h) => (
@@ -263,7 +284,7 @@ export function SlotCalendar({
                     )
                   })()}
                 {d === today && nowMin >= from * 60 && nowMin <= to * 60 && <div className="tg-now" style={{ top: ((nowMin - from * 60) / 60) * HOUR_PX }} />}
-                {(byDay.get(d) ?? []).map((b, _i, arr) => {
+                {(byDay.get(d) ?? []).filter((b) => !b.allDay).map((b, _i, arr) => {
                   const s = minutesOf(b.start)
                   const end = Math.max(minutesOf(b.end), s + 20)
                   const overl = arr.filter((o) => minutesOf(o.start) < end && minutesOf(o.end) > s)
@@ -329,7 +350,7 @@ export function SlotCalendar({
               {day === today ? ' · Today' : ''}
             </div>
             {(byDay.get(day) ?? []).map((b) => (
-              <div key={b.id} role="button" tabIndex={0} className={cn('cal-item', b.planned && 'is-planned')} style={{ ['--c' as string]: b.color }} onClick={() => onOpen(b.id)} onKeyDown={(e) => e.key === 'Enter' && onOpen(b.id)}>
+              <div key={b.id} role="button" tabIndex={0} className={cn('cal-item', b.planned && 'is-planned', b.pending && 'is-pending')} style={{ ['--c' as string]: b.color }} onClick={() => onOpen(b.id)} onKeyDown={(e) => e.key === 'Enter' && onOpen(b.id)}>
                 <span className="cal-bar" />
                 <span className="cal-item-main">
                   <b>{b.title}</b>

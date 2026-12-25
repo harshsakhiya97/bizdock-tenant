@@ -19,6 +19,7 @@ export function CategorySelect({
   value,
   canEdit,
   onChanged,
+  variant = 'chip',
 }: {
   tenantId: string
   memberId: string | undefined
@@ -26,6 +27,8 @@ export function CategorySelect({
   value: Temperature | null
   canEdit: boolean
   onChanged: (v: Temperature) => void
+  /** chip: a small pill (lead page header); field: a regular dropdown box (Leads list rows) */
+  variant?: 'chip' | 'field'
 }) {
   const [busy, setBusy] = useState(false)
   const t = tempOf(value)
@@ -33,7 +36,7 @@ export function CategorySelect({
   if (!canEdit || value === 'closed') return t ? <span className={cn('badge', t.tone)}>{t.label}</span> : null
   return (
     <Select
-      className={cn('input input-sm cat-select', t?.tone)}
+      className={cn('input input-sm', variant === 'chip' ? 'cat-select' : 'cat-field', t?.tone)}
       aria-label="Category"
       title="Category"
       value={value ?? ''}

@@ -26,6 +26,10 @@ import { ImportLeadsModal } from './ImportLeadsModal'
 import { fullName, money, TEMPERATURES, tempOf } from './labels'
 import { QuickAddLead } from './QuickAddLead'
 import type { MemberOption, Option } from './types'
+import { StatusPill, statusOf, useLeadStatuses } from './leadStatus'
+import { LeadWorkList } from './LeadWorkList'
+import { listWebinars } from '@/webinars/api'
+import { useWebinarTypes } from '@/webinars/webinarTypes'
 
 type Mode = 'enquiries' | 'students'
 type Row = {
@@ -37,6 +41,8 @@ type Row = {
   city: string | null
   source_id: string | null
   owner_id: string | null
+  /** Lead Status (none: the first, Inquiry) */
+  lead_status_id?: string | null
   temperature: string | null
   tags: string[] | null
   created_at: string
@@ -67,8 +73,8 @@ const SORTS: Record<Mode, { value: string; label: string }[]> = {
   ],
   students: [
     { value: 'last_purchase', label: 'Latest purchase first' },
-    { value: 'since', label: 'Newest student first' },
-    { value: 'since_asc', label: 'Oldest student first' },
+    { value: 'since', label: 'Newest customer first' },
+    { value: 'since_asc', label: 'Oldest customer first' },
     { value: 'last_purchase_asc', label: 'Oldest purchase first' },
     { value: 'revenue', label: 'Highest paid first' },
     { value: 'revenue_asc', label: 'Lowest paid first' },
@@ -143,9 +149,19 @@ export function ServerListPage({ mode, fixed }: { mode: Mode; fixed?: FixedCours
   const many = (v: unknown) => (Array.isArray(v) ? v.map(String) : v ? [String(v)] : [])
   const [source, setSource] = useState<string[]>(many(kept.source))
   const [owner, setOwner] = useState<string[]>(many(kept.owner))
+  // Lead Status (Masters → Lead statuses): leads with any of the statuses picked
+  const [status, setStatus] = useState<string[]>(many(kept.status))
+  const statuses = useLeadStatuses(tenant.id)
   const [temp, setTemp] = useState<string[]>(many(kept.temp))
   // Tags filter: leads with any of the tags picked
-  const [tag, setTag] = useState<string[]>(many(kept.tag))
+  // Webinar filter (in place of Tags): BizDock webinars / batches (w:<id>) and the imported webinar tags (t:<tag>)
+  const [webinarSel, setWebinarSel] = useState<string[]>(many(kept.webinar))
+  const tag = useMemo(() => webinarSel.filter((v) => v.startsWith('t:')).map((v) => v.slice(2)), [webinarSel])
+  const webinarIds = useMemo(() => webinarSel.filter((v) => v.startsWith('w:')).map((v) => v.slice(2)), [webinarSel])
+  // y:<id> = a whole webinar type (its webinars + its imported tags)
+  const wtypeIds = useMemo(() => webinarSel.filter((v) => v.startsWith('y:')).map((v) => v.slice(2)), [webinarSel])
+  const webinarTypes = useWebinarTypes(tenant.id)
+  const [webinarList, setWebinarList] = useState<{ id: string; title: string; is_batch?: boolean }[]>([])
   const [tagOptions, setTagOptions] = useState<{ tag: string; n: number }[]>([])
   const [course, setCourse] = useState<string[]>(fixed ? [fixed.courseId] : many(kept.course))
   const [range, setRange] = useState<Range>((kept.range as Range) ?? defaultRange())
@@ -224,6 +240,7 @@ export function ServerListPage({ mode, fixed }: { mode: Mode; fixed?: FixedCours
       .rpc('lead_tag_counts', { p_tenant: tenant.id, p_mode: mode })
       .then(({ data: d }) => setTagOptions(((d ?? []) as { tag: string; n: number }[]).map((x) => ({ tag: x.tag, n: Number(x.n) }))))
     void listMemberOptions(tenant.id).then(setMembers, () => setMembers([]))
+    void listWebinars(tenant.id).then(setWebinarList, () => setWebinarList([]))
     void listFunnels(tenant.id).then(setFunnels, () => setFunnels([]))
     if (students)
       void listProducts(tenant.id).then(
@@ -245,14 +262,14 @@ export function ServerListPage({ mode, fixed }: { mode: Mode; fixed?: FixedCours
       return
     }
     setPage(1)
-  }, [debounced, source, owner, temp, tag, course, range, sort, perPage, selected?.id, sub?.id])
+  }, [debounced, source, owner, status, temp, webinarSel, course, range, sort, perPage, selected?.id, sub?.id])
   useEffect(() => {
     try {
-      sessionStorage.setItem(key, JSON.stringify({ q, source, owner, temp, tag, course, range, sort, page, perPage }))
+      sessionStorage.setItem(key, JSON.stringify({ q, source, owner, status, temp, webinar: webinarSel, course, range, sort, page, perPage }))
     } catch {
       /* storage unavailable */
     }
-  }, [key, q, source, owner, temp, tag, course, range, sort, page, perPage])
+  }, [key, q, source, owner, status, temp, webinarSel, course, range, sort, page, perPage])
 
   const args = useCallback(
     (offset: number, limit: number) => ({
@@ -261,8 +278,11 @@ export function ServerListPage({ mode, fixed }: { mode: Mode; fixed?: FixedCours
       p_q: debounced.trim() || null,
       p_sources: source.length ? source : null,
       p_owners: owner.length ? owner : null,
+      p_statuses: status.length ? status : null,
       p_temps: temp.length ? temp : null,
       p_tags: tag.length ? tag : null,
+      p_webinars: webinarIds.length ? webinarIds : null,
+      p_wtypes: wtypeIds.length ? wtypeIds : null,
       p_from: range.from || null,
       p_to: range.to || null,
       p_courses: course.length ? course : null,
@@ -272,7 +292,7 @@ export function ServerListPage({ mode, fixed }: { mode: Mode; fixed?: FixedCours
       p_business: selected?.id ?? null,
       p_sub: sub?.id ?? null,
     }),
-    [tenant.id, mode, debounced, source, owner, temp, tag, range, course, sort, selected?.id, sub?.id],
+    [tenant.id, mode, debounced, source, owner, status, temp, tag, webinarIds, wtypeIds, range, course, sort, selected?.id, sub?.id],
   )
 
   const load = useCallback(() => {
@@ -301,7 +321,7 @@ export function ServerListPage({ mode, fixed }: { mode: Mode; fixed?: FixedCours
         if (rows.length < 200) break
       }
       const head = students
-        ? ['Name', 'Phone', 'Email', 'City', 'Source', 'Owner', 'Student since', 'Purchases', 'Last course', 'Last purchase', 'Billed', 'Paid'].filter((h) => !noOwner || h !== 'Owner')
+        ? ['Name', 'Phone', 'Email', 'City', 'Source', 'Owner', 'Customer since', 'Purchases', 'Last course', 'Last purchase', 'Billed', 'Paid'].filter((h) => !noOwner || h !== 'Owner')
         : ['Name', 'Phone', 'Email', 'City', 'Source', 'Owner', 'Category', 'Added', 'Next follow-up'].filter((h) => !noOwner || h !== 'Owner')
       const cell = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`
       const lines = all.map((r, i) =>
@@ -343,13 +363,13 @@ export function ServerListPage({ mode, fixed }: { mode: Mode; fixed?: FixedCours
   const st = data?.stats
   const n = (x?: number) => Number(x ?? 0).toLocaleString('en-IN')
   const open = (id: string) => navigate(students ? `/customers/${id}` : `/leads/${id}`)
-  const filtered = !!(debounced || source || owner || temp || tag.length || (course && !fixed) || range.from)
+  const filtered = !!(debounced || source || owner || status.length || temp || webinarSel.length || (course && !fixed) || range.from)
 
   return (
     <>
       <PageHead
         title={fixed ? fixed.title : term(students ? 'Customers' : 'Leads')}
-        subtitle={fixed ? fixed.subtitle : students ? term('Booked at least one purchase') : 'Everyone who hasn’t bought yet. Students are under Students.'}
+        subtitle={fixed ? fixed.subtitle : students ? term('Booked at least one purchase') : 'Everyone who hasn’t bought yet. Customers are under Customers.'}
         actions={
           <>
             {can('leads', 'export') && (
@@ -408,6 +428,11 @@ export function ServerListPage({ mode, fixed }: { mode: Mode; fixed?: FixedCours
           <div style={{ width: 170 }}>
             <MultiSelect value={source} onChange={setSource} ariaLabel="Source" placeholder="All sources" noun="sources" options={sources.map((s) => ({ value: s.id, label: s.name }))} />
           </div>
+          {!!statuses.length && (
+            <div style={{ width: 170 }}>
+              <MultiSelect value={status} onChange={setStatus} ariaLabel="Lead status" placeholder="All statuses" noun="statuses" options={statuses.filter((s) => s.is_active || status.includes(s.id)).map((s) => ({ value: s.id, label: s.name }))} />
+            </div>
+          )}
           {!noOwner && (
             <div style={{ width: 170 }}>
               <MultiSelect value={owner} onChange={setOwner} ariaLabel="Owner" placeholder="All owners" noun="owners" options={members.map((m) => ({ value: m.id, label: m.name }))} />
@@ -436,9 +461,20 @@ export function ServerListPage({ mode, fixed }: { mode: Mode; fixed?: FixedCours
               />
             </div>
           )}
-          {tagOptions.length > 0 && (
-            <div style={{ width: 200 }}>
-              <MultiSelect value={tag} onChange={setTag} ariaLabel="Tags" placeholder="All tags" noun="tags" options={tagOptions.map((t) => ({ value: t.tag, label: `${t.tag} (${t.n.toLocaleString('en-IN')})` }))} />
+          {(webinarList.length > 0 || webinarTypes.some((t) => t.is_active) || tagOptions.some((t) => /webinar/i.test(t.tag))) && (
+            <div style={{ width: 220 }}>
+              <MultiSelect
+                value={webinarSel}
+                onChange={setWebinarSel}
+                ariaLabel="Webinar"
+                placeholder="All webinars"
+                noun="webinars"
+                options={[
+                  ...webinarTypes.filter((t) => t.is_active).map((t) => ({ value: `y:${t.id}`, label: `${t.name} (all)` })),
+                  ...webinarList.map((w) => ({ value: `w:${w.id}`, label: `${w.title}${w.is_batch ? ' · Batch' : ''}` })),
+                  ...tagOptions.filter((t) => /webinar/i.test(t.tag)).map((t) => ({ value: `t:${t.tag}`, label: `${t.tag} (${t.n.toLocaleString('en-IN')})` })),
+                ]}
+              />
             </div>
           )}
           <DateRangePicker value={range} onChange={setRange} allDates />
@@ -480,8 +516,9 @@ export function ServerListPage({ mode, fixed }: { mode: Mode; fixed?: FixedCours
           />
         ) : view === 'board' ? (
           <ServerBoard
-            key={students ? `students-${levels.join('.')}` : 'leads'}
-            cols={students ? levelCols : undefined}
+            key={students ? `students-${levels.join('.')}` : statuses.length ? `status-${statuses.map((x) => x.id).join('.')}` : 'leads'}
+            cols={students ? levelCols : statuses.length ? statuses.filter((x) => x.is_active).map((x) => ({ key: x.id, label: x.name, color: x.color, arg: { p_statuses: [x.id] } })) : undefined}
+            statusCols={!students && !!statuses.length}
             students={students}
             args={args}
             srcName={srcName}
@@ -491,7 +528,19 @@ export function ServerListPage({ mode, fixed }: { mode: Mode; fixed?: FixedCours
         ) : !data && loading ? (
           <div className="empty">Loading…</div>
         ) : !rows.length ? (
-          <Empty icon={Users}>{filtered ? 'Nobody matches these filters.' : students ? 'No students yet.' : 'No enquiries yet.'}</Empty>
+          <Empty icon={Users}>{filtered ? 'Nobody matches these filters.' : students ? 'No customers yet.' : 'No enquiries yet.'}</Empty>
+        ) : statuses.length ? (
+          // working rows: details · Lead Status, Category and Owner changed in place · note · actions
+          <LeadWorkList
+            rows={rows}
+            students={students}
+            members={members}
+            srcName={srcName}
+            noOwner={noOwner}
+            loading={loading}
+            onPatch={(id, patch) => setData((d) => (d ? { ...d, rows: d.rows.map((x) => (x.id === id ? { ...x, ...patch } : x)) } : d))}
+            onNotice={setNotice}
+          />
         ) : (
           <div className={cn('table-wrap', loading && 'is-loading')} style={{ opacity: loading ? 0.6 : 1, transition: 'opacity .15s' }}>
             <table className="table" data-nosort>
@@ -528,6 +577,7 @@ export function ServerListPage({ mode, fixed }: { mode: Mode; fixed?: FixedCours
                       <th>Payment tries</th>
                     </>
                   )}
+                  {!!statuses.length && <th>Lead status</th>}
                   {!noOwner && <th>Owner</th>}
                 </tr>
               </thead>
@@ -590,7 +640,12 @@ export function ServerListPage({ mode, fixed }: { mode: Mode; fixed?: FixedCours
                           </td>
                         </>
                       )}
-                      {!noOwner && <td>{ownerName(r.owner_id) || <span className="muted">—</span>}</td>}
+                      {!!statuses.length && (
+                        <td>
+                          <StatusPill s={statusOf(statuses, r.lead_status_id)} />
+                        </td>
+                      )}
+                      {!noOwner && <td>{ownerName(r.owner_id) || <span className="muted">Unassigned</span>}</td>}
                     </tr>
                   )
                 })}

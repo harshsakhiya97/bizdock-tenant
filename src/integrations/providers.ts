@@ -207,12 +207,12 @@ export const PROVIDERS: Provider[] = [
     name: 'TagMango',
     icon: GraduationCap,
     color: '#f2700f',
-    description: 'Your TagMango courses, students and purchases (paid course = Student, free sign-up = Enquiry).',
-    usedFor: 'Students and enquiries from TagMango, course purchases, webinar sign-ups',
+    description: 'Your TagMango courses, customers and purchases (paid course = Customer, free sign-up = Enquiry).',
+    usedFor: 'Customers and enquiries from TagMango, course purchases, webinar sign-ups',
     guide: [
       'API key: TagMango’s external API key (starts with tm…). It is on the Ultimate plan; ask your TagMango account manager for it.',
       'Dashboard address: the address in your browser when you’re in your TagMango dashboard (e.g. mydomain.tagmango.com), without https://. TagMango needs it on every call.',
-      'Paste both below and press Connect. BizDock brings in everything once (it can take an hour for a big account), then syncs every 15 minutes: courses go to Masters, people who paid become Students with their purchases, and sign-ups who bought nothing become Enquiries.',
+      'Paste both below and press Connect. BizDock brings in everything once (it can take an hour for a big account), then syncs every 15 minutes: courses go to Masters, people who paid become Customers with their purchases, and sign-ups who bought nothing become Enquiries.',
     ],
     fields: [
       { key: 'api_key', label: 'API key', secret: true, required: true, placeholder: 'tm…', hint: 'TagMango’s external API key (from your TagMango account manager).' },

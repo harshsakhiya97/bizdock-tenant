@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Upload } from 'lucide-react'
+import { Download, Upload } from 'lucide-react'
 import { Checkbox, FormSection, Hint, Label } from '@/components/Field'
 import { MultiSelect } from '@/components/MultiSelect'
 import { parseCsv } from '@/lib/csv'
@@ -32,6 +32,17 @@ export function readPeople(text: string): CsvPerson[] {
     .filter((p) => p.email || p.phone)
 }
 
+/** a sample list to fill in: the heading row and two made-up people */
+function downloadSample() {
+  const text = 'Name,Email,Phone\nRahul Sharma,rahul.sharma@example.com,9876543210\nPriya Mehta,priya.mehta@example.com,9123456780\n'
+  const url = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8' }))
+  const a = document.createElement('a')
+  a.href = url
+  a.download = 'webinar-participants-sample.csv'
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
 /**
  * Webinar → Participants: no one in particular (anyone who registers), the students of some courses (registered on each
  * date by themselves), or an uploaded list (name, email, phone), with "add as leads" for the people who aren't a lead /
@@ -43,25 +54,36 @@ export function ParticipantsSection({
   canEdit,
   audience,
   courses,
+  exclude = [],
   csv,
   onAudience,
   onCourses,
+  onExclude,
   onCsv,
   regAddLeads = true,
   onRegAddLeads,
+  noCsv,
+  coursesOnly,
 }: {
   tenantId: string
   webinarId: string | null
   canEdit: boolean
   audience: Audience
   courses: string[]
+  /** Select courses: students who also have one of these are left out */
+  exclude?: string[]
   csv: CsvPick | null
   onAudience: (v: Audience) => void
   onCourses: (v: string[]) => void
+  onExclude?: (v: string[]) => void
   onCsv: (v: CsvPick | null) => void
   /** Only who registers: people who register on the Zoom form are added as leads (unticked: only registered on Zoom) */
   regAddLeads?: boolean
   onRegAddLeads?: (v: boolean) => void
+  /** a batch: no Upload CSV */
+  noCsv?: boolean
+  /** a batch: only the students of some courses (no choice) */
+  coursesOnly?: boolean
 }) {
   const [options, setOptions] = useState<{ id: string; name: string }[]>([])
   useEffect(() => {
@@ -76,20 +98,22 @@ export function ParticipantsSection({
       () => setOptions([]),
     )
   }, [tenantId])
-  // students of the picked courses now
-  const [count, setCount] = useState<number | null>(null)
+  // students of the picked courses now, without those who have a left-out course
+  const [count, setCount] = useState<{ students: number; left_out: number; count: number } | null>(null)
   const key = courses.join(',')
+  const exKey = exclude.join(',')
   useEffect(() => {
     setCount(null)
-    if (audience !== 'courses' || !key) return
+    if ((!coursesOnly && audience !== 'courses') || !key) return
     let live = true
     void db()
-      .rpc('webinar_audience_count', { p_tenant: tenantId, p_products: key.split(',') })
-      .then(({ data }) => live && setCount(typeof data === 'number' ? data : null))
+      .rpc('webinar_audience_count_ex', { p_tenant: tenantId, p_products: key.split(','), p_exclude: exKey ? exKey.split(',') : [] })
+      .then(({ data }) => live && setCount((data as { students: number; left_out: number; count: number } | null) ?? null))
     return () => {
       live = false
     }
-  }, [tenantId, audience, key])
+  }, [tenantId, audience, coursesOnly, key, exKey])
+  const n = (v: number) => v.toLocaleString('en-IN')
   // a saved webinar's uploaded list
   const [saved, setSaved] = useState<{ people: number; leads: number } | null>(null)
   useEffect(() => {
@@ -109,21 +133,24 @@ export function ParticipantsSection({
   }
 
   return (
-    <FormSection title="Participants" description="People registered on each date automatically, each with their own Zoom link.">
-      <div className="seg" role="radiogroup" aria-label="Participants">
+    <FormSection
+      title="Participants"
+      description={coursesOnly ? 'The customers of the courses picked, registered on every session automatically, each with their own Zoom link.' : 'People registered on each date automatically, each with their own Zoom link.'}
+    >
+      <div className="seg" role="radiogroup" aria-label="Participants" style={coursesOnly ? { display: 'none' } : undefined}>
         {(
           [
             ['anyone', 'Only who registers'],
             ['courses', 'Select courses'],
             ['csv', 'Upload CSV'],
           ] as const
-        ).map(([v, l]) => (
+        ).filter(([v]) => !noCsv || v !== 'csv').map(([v, l]) => (
           <button key={v} type="button" role="radio" aria-checked={audience === v} className={audience === v ? 'is-active' : undefined} disabled={!canEdit} onClick={() => onAudience(v)}>
             {l}
           </button>
         ))}
       </div>
-      {audience === 'anyone' && (
+      {!coursesOnly && audience === 'anyone' && (
         <>
           <Hint>No list added in advance: everyone who registers through its form or a workflow joins.</Hint>
           {onRegAddLeads && (
@@ -133,24 +160,42 @@ export function ParticipantsSection({
                 checked={regAddLeads}
                 onChange={(v) => canEdit && onRegAddLeads(v)}
                 label="Add them as leads"
-                description="People who register on the webinar’s Zoom form and aren’t among your leads and students (by email or phone) are added as leads, so they get the webinar's WhatsApp reminders. Unticked: they are only registered on Zoom."
+                description="People who register on the webinar’s Zoom form and aren’t among your leads and customers (by email or phone) are added as leads, so they get the webinar's WhatsApp reminders. Unticked: they are only registered on Zoom."
               />
             </div>
           )}
         </>
       )}
-      {audience === 'courses' && (
+      {(coursesOnly || audience === 'courses') && (
         <div>
-          <MultiSelect value={courses} onChange={onCourses} placeholder="Pick the courses" noun="courses" ariaLabel="Courses" options={options.map((c) => ({ value: c.id, label: c.name }))} />
+          <MultiSelect value={courses} onChange={onCourses} placeholder="Pick the courses" noun="courses" ariaLabel="Courses" options={options.filter((c) => !exclude.includes(c.id)).map((c) => ({ value: c.id, label: c.name }))} />
+          {onExclude && (
+            <div style={{ marginTop: 10 }}>
+              <Label>Leave out customers who have</Label>
+              <MultiSelect value={exclude} onChange={(v) => canEdit && onExclude(v)} placeholder="No one left out" noun="courses" ariaLabel="Leave out customers who have" options={options.filter((c) => !courses.includes(c.id)).map((c) => ({ value: c.id, label: c.name }))} />
+            </div>
+          )}
           {key && (
             <p className="small" style={{ margin: '6px 0 0' }}>
-              {count == null ? 'Counting students…' : <><b>{count.toLocaleString('en-IN')}</b> {count === 1 ? 'student has' : 'students have'} these courses.</>}
+              {count == null ? (
+                'Counting customers…'
+              ) : exKey ? (
+                <>
+                  <b>{n(count.count)}</b> {count.count === 1 ? 'student' : 'students'}: {n(count.students)} have these courses, {n(count.left_out)} of them also have a left-out course.
+                </>
+              ) : (
+                <>
+                  <b>{n(count.count)}</b> {count.count === 1 ? 'customer has' : 'customers have'} these courses.
+                </>
+              )}
             </p>
           )}
-          <Hint>Everyone who has one of these courses is registered on each date by themselves; new buyers are added as they come in (about 50 people a minute).</Hint>
+          <Hint>
+            Everyone who has one of these courses{exKey ? ' and none of the left-out ones' : ''} is registered on {coursesOnly ? 'every session' : 'each date'} by themselves; new buyers are added as they come in.
+          </Hint>
         </div>
       )}
-      {audience === 'csv' && (
+      {!coursesOnly && audience === 'csv' && (
         <div className="stack" style={{ gap: 8 }}>
           <div>
             <Label htmlFor="wb-csv">People (CSV)</Label>
@@ -158,6 +203,9 @@ export function ParticipantsSection({
               <Upload size={14} /> {csv ? 'Choose another file' : 'Upload CSV'}
               <input id="wb-csv" type="file" accept=".csv,text/csv" hidden disabled={!canEdit} onChange={(e) => void pick(e.target.files?.[0])} />
             </label>
+            <button type="button" className="btn btn-ghost btn-sm" style={{ marginLeft: 8 }} onClick={downloadSample}>
+              <Download size={14} /> Download sample CSV
+            </button>
             {err && <p className="err-text">{err}</p>}
             {csv && (
               <p className="small" style={{ margin: '6px 0 0' }}>
@@ -178,7 +226,7 @@ export function ParticipantsSection({
               checked={csv?.addLeads ?? true}
               onChange={(v) => canEdit && csv && onCsv({ ...csv, addLeads: v })}
               label="Add them as leads"
-              description="People not found among your leads and students (by email or phone) are added as leads, so they get the webinar's WhatsApp reminders. Unticked: they are only registered on Zoom."
+              description="People not found among your leads and customers (by email or phone) are added as leads, so they get the webinar's WhatsApp reminders. Unticked: they are only registered on Zoom."
             />
           </div>
         </div>

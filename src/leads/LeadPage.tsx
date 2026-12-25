@@ -1,4 +1,5 @@
 import { orderNoun } from '@/business/activeType'
+import { LeadStatusSelect } from './leadStatus'
 import { BT, isOrderType } from '@/auth/auth-context'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
@@ -339,6 +340,17 @@ export function LeadPage() {
               onChanged={(v) => {
                 setLead({ ...lead, temperature: v })
                 setRefresh((r) => r + 1)
+              }}
+            />
+            <LeadStatusSelect
+              tenantId={tenant.id}
+              lead={{ id: lead.id, name: [lead.first_name, lead.last_name].filter(Boolean).join(' '), owner_id: lead.owner_id }}
+              value={lead.lead_status_id ?? null}
+              canEdit={canEdit}
+              onChanged={(x, msg) => {
+                setLead({ ...lead, lead_status_id: x.status, temperature: x.category ?? lead.temperature })
+                setRefresh((r) => r + 1)
+                setNotice({ ok: msg })
               }}
             />
             {isCustomer && (

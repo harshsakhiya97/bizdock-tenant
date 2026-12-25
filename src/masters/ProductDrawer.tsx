@@ -155,7 +155,7 @@ export function ProductDrawer({
               <div>
                 <Label htmlFor="p-level">Level</Label>
                 <TextInput id="p-level" type="number" min={0} step={1} value={f.level} onChange={(e) => set('level', e.target.value)} />
-                <Hint>0 by default. A student shows under the highest level they’ve bought (Students → Board).</Hint>
+                <Hint>0 by default. A customer shows under the highest level they’ve bought (Customers → Board).</Hint>
               </div>
             )}
             <div className="span-2">

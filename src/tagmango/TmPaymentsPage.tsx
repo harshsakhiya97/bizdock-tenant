@@ -124,7 +124,7 @@ export function TmPaymentsPage() {
         if (e) throw e
         all.push(...(d as Page).rows)
       }
-      const head = ['Date', 'Invoice no.', 'Student', 'Phone', 'Email', 'Course', 'Taxable value', 'GST', 'Total', 'Refund', 'Status']
+      const head = ['Date', 'Invoice no.', 'Customer', 'Phone', 'Email', 'Course', 'Taxable value', 'GST', 'Total', 'Refund', 'Status']
       const esc = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`
       const lines = withSrNo([
         head,
@@ -178,11 +178,11 @@ export function TmPaymentsPage() {
           hint={Number(s.due ?? 0) > 0 ? `${rs(s.due)} due on ${(s.unpaid ?? 0).toLocaleString('en-IN')} invoices` : 'nothing due'}
         />
         <StatCard icon={RotateCcw} tone="danger" value={rs(s.refunds)} label="Refunds" hint={`${(s.refunded ?? 0).toLocaleString('en-IN')} refunded`} />
-        <StatCard icon={Users} tone="success" value={(s.buyers ?? 0).toLocaleString('en-IN')} label="Paying students" hint={`net ${rs(Number(s.collected ?? 0) - Number(s.refunds ?? 0))}`} />
+        <StatCard icon={Users} tone="success" value={(s.buyers ?? 0).toLocaleString('en-IN')} label="Paying customers" hint={`net ${rs(Number(s.collected ?? 0) - Number(s.refunds ?? 0))}`} />
       </div>
       <section className="panel">
         <div className="panel-filters">
-          <SearchInput placeholder="Student, phone, email, course or order no." value={q} onChange={setQ} width={300} />
+          <SearchInput placeholder="Customer, phone, email, course or order no." value={q} onChange={setQ} width={300} />
           <div style={{ width: 260 }}>
             <MultiSelect value={course} onChange={setCourse} ariaLabel="Course" placeholder="All courses" noun="courses" options={courses.map((c) => ({ value: c.id, label: c.name }))} />
           </div>
@@ -216,7 +216,7 @@ export function TmPaymentsPage() {
                   </SortTh>
                   <th>Invoice no.</th>
                   <SortTh k="student" sort={sort} onSort={setSort}>
-                    Student
+                    Customer
                   </SortTh>
                   <SortTh k="course" sort={sort} onSort={setSort}>
                     Course
@@ -300,7 +300,7 @@ export function InvoiceDrawer({ row: r, onClose, onStudent }: { row: Row; onClos
           <div className="foot-end">
             {r.lead_id && (
               <Button variant="outline" onClick={() => onStudent(r.lead_id!)}>
-                Open student
+                Open customer
               </Button>
             )}
             <Button onClick={print}>
@@ -405,7 +405,7 @@ export function LeadTmInvoices({
     .sort((a, b) => b.purchase_date.localeCompare(a.purchase_date))
     .map((p) => ({ ...p, external_ref: p.external_ref ?? null, buyer: [lead.first_name, lead.last_name].filter(Boolean).join(' '), phone: lead.phone, email: lead.email, city: lead.city }))
   if (!purchases) return <div className="empty">Loading…</div>
-  if (!rows.length) return <Empty icon={ReceiptText}>No invoices for this student yet.</Empty>
+  if (!rows.length) return <Empty icon={ReceiptText}>No invoices for this customer yet.</Empty>
   return (
     <>
       <div className="table-wrap">

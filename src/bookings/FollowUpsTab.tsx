@@ -6,6 +6,8 @@ import { Bot, MessageCircle, PhoneCall, PhoneIncoming, PhoneOutgoing, X } from '
 import { useAuth } from '@/auth/useAuth'
 import { Hint, Label, Select } from '@/components/Field'
 import { clearLeadFollowUps, listOutcomes, scheduleFollowUp, type Outcome } from '@/followups/api'
+import { setLeadStatus, statusOf, useLeadStatuses } from '@/leads/leadStatus'
+import { SearchSelect } from '@/components/SearchSelect'
 import { logActivity } from '@/leads/api'
 import { setLeadCategory } from '@/leads/CategorySelect'
 import { CALL_CATEGORIES, DAY_ONLY_TIME, ENDS_FOLLOW_UPS, dayFromToday, dueText } from '@/leads/labels'
@@ -98,6 +100,10 @@ export function FollowUpsTab({
   // the lead's category with the call: Hot / Warm / Cold need the next call; Not interested / Closed end the follow-ups
   const [leadCat, setLeadCat] = useState<Temperature | null>(null)
   const [cat, setCat] = useState<Temperature | ''>('')
+  // Lead Status (Masters → Lead statuses), set while logging the call
+  const statuses = useLeadStatuses(tenant.id)
+  const [leadStatus, setLeadStatusId] = useState<string | null>(null)
+  const [status, setStatus] = useState<string | null>(null)
   const ends = !!cat && ENDS_FOLLOW_UPS.includes(cat)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -112,7 +118,9 @@ export function FollowUpsTab({
     listLeadMessages(leadId).then(setMsgs).catch(() => setMsgs([]))
     // Callyzer calls: every call with the lead's number
     void (async () => {
-      const { data: l } = await db().from('leads').select('phone, temperature').eq('id', leadId).maybeSingle()
+      const { data: l } = await db().from('leads').select('phone, temperature, lead_status_id').eq('id', leadId).maybeSingle()
+      setLeadStatusId((l?.lead_status_id ?? null) as string | null)
+      setStatus(null)
       const t = (l?.temperature ?? null) as Temperature | null
       setLeadCat(t)
       setCat(t && CALL_CATEGORIES.some((c) => c.value === t) ? t : '')
@@ -174,6 +182,10 @@ export function FollowUpsTab({
       await logActivity(tenant.id, me, [leadId], { kind: 'note', note: ["Call", outcomeName(outcome), summary.trim()].filter(Boolean).join(" · ") })
       if (!ends) await scheduleFollowUp(tenant.id, me, { lead_id: leadId, due_at: `${next}T${DAY_ONLY_TIME}`, mode: 'call', purpose: '', assigned_to: me ?? '' }, true)
       if (cat !== leadCat) await setLeadCategory(tenant.id, me, leadId, cat)
+      if (status && status !== statusOf(statuses, leadStatus)?.id) {
+        await setLeadStatus(tenant.id, leadId, status, me, statuses.find((x) => x.id === status)?.name ?? '')
+        setLeadStatusId(status)
+      }
       // Not interested / Closed: no more follow-ups
       if (ends) await clearLeadFollowUps(leadId)
       setSummary('')
@@ -195,7 +207,7 @@ export function FollowUpsTab({
       <div className="row-between">
         <div className="seg seg-sm">
           <button type="button" className={cn(tab === 'calls' && 'is-active')} onClick={() => setTab('calls')}>
-            <PhoneCall size={14} /> Calls <span className="muted small">{done.length + pending.length}</span>
+            <PhoneCall size={14} /> Calls <span className="muted small">{done.length}</span>
           </button>
           <button type="button" className={cn(tab === 'callyzer' && 'is-active')} onClick={() => setTab('callyzer')}>
             <PhoneIncoming size={14} /> Callyzer <span className="muted small">{phoneCalls?.length ?? 0}</span>
@@ -261,6 +273,19 @@ export function FollowUpsTab({
                     ))}
                   </Select>
                 </div>
+                {!!statuses.length && (
+                  <div>
+                    <Label htmlFor="fc-status">Lead status</Label>
+                    <SearchSelect
+                      id="fc-status"
+                      value={status ?? statusOf(statuses, leadStatus)?.id ?? null}
+                      onChange={(v) => setStatus(v)}
+                      options={statuses.filter((x) => x.is_active || x.id === leadStatus).map((x) => ({ value: x.id, label: x.name }))}
+                      placeholder="Lead status"
+                      searchPlaceholder="Search status…"
+                    />
+                  </div>
+                )}
                 {ends ? (
                   <div className="span-2 muted small" style={{ alignSelf: 'center' }}>
                     No next call is needed; any pending follow-up for this lead is cancelled.

@@ -12,6 +12,7 @@ import { archiveWebinar, categoryLook, dateNeighbours, deleteWebinarDate, joinLi
 import { EMPTY_NOTICE, NoticeFields, noticeOf, type NoticeDraft } from './NoticeFields'
 import { RescheduleDrawer } from './RescheduleDrawer'
 import { RecordingPanel } from '@/zoom/RecordingPanel'
+import { BatchTagMango } from './BatchTagMango'
 import { APP_BASE } from '@/lib/base'
 import type { Recording } from '@/zoom/recordings'
 
@@ -123,6 +124,18 @@ export function WebinarDateDrawer({
     setBusy(false)
   }
 
+  // a batch that uploads to TagMango: its course's name
+  const [tmCourse, setTmCourse] = useState<string | null>(null)
+  useEffect(() => {
+    if (!webinar?.tagmango_upload || !webinar.tagmango_course_id) return
+    void db()
+      .from('tm_courses')
+      .select('title')
+      .eq('id', webinar.tagmango_course_id)
+      .maybeSingle()
+      .then(({ data }) => setTmCourse((data as { title: string } | null)?.title ?? null))
+  }, [webinar?.tagmango_upload, webinar?.tagmango_course_id])
+
   // recording sections (a Zoom recording of this date), else the tabs alone
   const [recRows, setRecRows] = useState<Recording[] | null>(null)
   const [tab, setTab] = useState<'Participants' | 'Attendees' | 'Q&A' | 'Chat'>('Participants')
@@ -135,7 +148,7 @@ export function WebinarDateDrawer({
               {split && split.all > 0 && (
                 <div className="reg-split" style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap', marginBottom: 10 }}>
                   <span>
-                    <b>{split.students}</b> students <span className="muted small">(bought from us before)</span>
+                    <b>{split.students}</b> customers <span className="muted small">(bought from us before)</span>
                   </span>
                   <span>
                     <b>{split.new}</b> new <span className="muted small">(never bought)</span>
@@ -351,6 +364,15 @@ export function WebinarDateDrawer({
             )}
           </div>
         </FormSection>
+
+        {webinar?.is_batch && webinar.tagmango_upload && (
+          <BatchTagMango
+            eventId={date.id}
+            courseTitle={tmCourse}
+            canEdit={canEdit}
+            over={Date.parse(`${date.event_date}T${(date.end_time ?? date.start_time).slice(0, 5)}:00+05:30`) < Date.now()}
+          />
+        )}
 
         <div className="form-section">
           <RecordingPanel

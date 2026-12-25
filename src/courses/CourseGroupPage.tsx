@@ -84,7 +84,7 @@ export function CourseGroupPage() {
         title={stats?.label ?? (courseId ? 'Course' : group)}
         subtitle={
           <>
-            {courseId ? 'Students who bought it' : 'Students who bought any of its courses'} in these dates · leads: their TagMango payment failed in these dates and they
+            {courseId ? 'Customers who bought it' : 'Customers who bought any of its courses'} in these dates · leads: their TagMango payment failed in these dates and they
             haven’t bought it.
           </>
         }
@@ -99,7 +99,7 @@ export function CourseGroupPage() {
       />
       {error && <div className="alert alert-error small">{error}</div>}
       <div className="stat-grid">
-        <StatCard icon={Users} tone="success" value={(stats?.students ?? 0).toLocaleString('en-IN')} label="Students" onClick={() => setTab('students')} />
+        <StatCard icon={Users} tone="success" value={(stats?.students ?? 0).toLocaleString('en-IN')} label="Customers" onClick={() => setTab('students')} />
         <StatCard icon={UserPlus} tone="warning" value={(stats?.leads ?? 0).toLocaleString('en-IN')} label="Leads" hint="payment failed, not bought" onClick={() => setTab('leads')} />
         <StatCard icon={IndianRupee} tone="brand" value={rs(stats?.revenue)} label="Revenue" hint="with GST" />
         <StatCard icon={GraduationCap} tone="info" value={stats?.courses ?? 0} label="Courses" hint={courseId ? "a single course" : "batches / seasons"} />
@@ -107,8 +107,8 @@ export function CourseGroupPage() {
       <section className="panel">
         <div className="panel-filters">
           <Tabs
-            tabs={[`Students · ${(stats?.students ?? 0).toLocaleString('en-IN')}`, `Leads · ${(stats?.leads ?? 0).toLocaleString('en-IN')}`]}
-            value={`${kind === 'leads' ? 'Leads' : 'Students'} · ${((kind === 'leads' ? stats?.leads : stats?.students) ?? 0).toLocaleString('en-IN')}`}
+            tabs={[`Customers · ${(stats?.students ?? 0).toLocaleString('en-IN')}`, `Leads · ${(stats?.leads ?? 0).toLocaleString('en-IN')}`]}
+            value={`${kind === 'leads' ? 'Leads' : 'Customers'} · ${((kind === 'leads' ? stats?.leads : stats?.students) ?? 0).toLocaleString('en-IN')}`}
             onChange={(t) => setTab(t.startsWith('Leads') ? 'leads' : 'students')}
           />
           <SearchInput placeholder="Name, phone, email or city" value={q} onChange={setQ} width={300} />
@@ -116,14 +116,14 @@ export function CourseGroupPage() {
         {!data ? (
           <div className="empty">Loading…</div>
         ) : !data.rows.length ? (
-          <Empty icon={kind === 'leads' ? UserPlus : Users}>{debounced ? 'No one matches.' : kind === 'leads' ? 'No leads for this course yet.' : 'No students yet.'}</Empty>
+          <Empty icon={kind === 'leads' ? UserPlus : Users}>{debounced ? 'No one matches.' : kind === 'leads' ? 'No leads for this course yet.' : 'No customers yet.'}</Empty>
         ) : (
           <div className="table-wrap">
             <table className="table">
               <thead>
                 {kind === 'students' ? (
                   <tr>
-                    <th>Student</th>
+                    <th>Customer</th>
                     <th>Courses bought</th>
                     <th className="num">Purchases</th>
                     <th className="num">Paid</th>

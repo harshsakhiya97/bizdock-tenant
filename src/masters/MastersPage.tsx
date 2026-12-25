@@ -31,6 +31,7 @@ const SIMPLE: Partial<Record<SimpleTable, { title: string; purpose: string }>> =
   payment_modes: { title: 'Payment modes', purpose: 'How money was received.' },
   lead_sources: { title: 'Lead sources', purpose: 'Where a lead came from.' },
   follow_up_outcomes: { title: 'Follow-up outcomes', purpose: 'The result of a call or follow-up.' },
+  lead_statuses: { title: 'Lead statuses', purpose: 'Where a lead stands (Inquiry → … → Won / Lost), for every business. A lead without one counts as the first.' },
   deal_steps: { title: 'Brand deal steps', purpose: 'The steps of a Brand Deal, in order (ticked in the deal and in the Brand Deals list).' },
 }
 
@@ -42,6 +43,7 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'payment_modes', label: 'Payment modes' },
   { id: 'lead_sources', label: 'Lead sources' },
   { id: 'follow_up_outcomes', label: 'Follow-up outcomes' },
+  { id: 'lead_statuses', label: 'Lead statuses' },
   { id: 'deal_steps', label: 'Brand deal steps' },
   { id: 'goods', label: 'Products' },
   { id: 'podcast_studios', label: 'Podcast Studios' },
@@ -107,7 +109,7 @@ export function MastersPage() {
             description={SIMPLE[tab as SimpleTable]!.purpose}
             canEdit={canEdit}
             onNotice={onNotice}
-            reorder={tab === 'deal_steps' || tab === 'follow_up_outcomes'}
+            reorder={tab === 'deal_steps' || tab === 'follow_up_outcomes' || tab === 'lead_statuses'}
           />
         )}
       </div>
@@ -385,7 +387,7 @@ function LevelDrawer({ course, groups, onClose, onSaved }: { course: ProductRow;
       <FormSection title="Course level" description="This course comes from TagMango: its name and price are set there. Only its level and major course are set here.">
         <Label htmlFor="c-level">Level</Label>
         <TextInput id="c-level" type="number" min={0} step={1} value={level} onChange={(e) => setLevel(e.target.value)} autoFocus />
-        <Hint>0 by default. A student shows under the highest level they’ve bought (Students → Board).</Hint>
+        <Hint>0 by default. A customer shows under the highest level they’ve bought (Customers → Board).</Hint>
       </FormSection>
       <FormSection title="Major course" description="Courses in the same major course (every batch / season) are counted together on the Dashboard. New TagMango courses join by name.">
         <Label htmlFor="c-group">Major course</Label>

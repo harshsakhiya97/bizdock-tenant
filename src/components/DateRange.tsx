@@ -110,12 +110,19 @@ export function DateRangePicker({ value, onChange, allDates, future }: { value: 
   })
   const box = useRef<HTMLDivElement>(null)
   const pop = useRef<HTMLDivElement>(null)
-  const [alignLeft, setAlignLeft] = useState(false)
-  // it opens to the left of the button; when that runs off the page, it opens to the right
+  // left offset (from the button) when the pop-up must move to stay fully visible
+  const [shift, setShift] = useState<number | null>(null)
+  // it opens to the left of the button; when that runs under the side menu or off the page, it moves right
+  // just enough to fit between the side menu and the page's right edge
   useLayoutEffect(() => {
-    if (!open) return setAlignLeft(false)
+    if (!open) return setShift(null)
     const r = pop.current?.getBoundingClientRect()
-    if (r && r.left < 8) setAlignLeft(true)
+    const b = box.current?.getBoundingClientRect()
+    if (!r || !b) return
+    const minLeft = (document.querySelector('main.page')?.getBoundingClientRect().left ?? 0) + 8
+    if (r.left >= minLeft) return
+    const maxLeft = window.innerWidth - 8 - r.width
+    setShift(Math.round(Math.max(minLeft, Math.min(b.left, maxLeft)) - b.left))
   }, [open])
   useEffect(() => {
     if (!open) return
@@ -154,7 +161,7 @@ export function DateRangePicker({ value, onChange, allDates, future }: { value: 
         <ChevronDown size={14} />
       </button>
       {open && (
-        <div className="dr-pop" data-popover ref={pop} style={alignLeft ? { right: 'auto', left: 0 } : undefined}>
+        <div className="dr-pop" data-popover ref={pop} style={shift !== null ? { right: 'auto', left: shift } : undefined}>
           <div className="dr-presets">
             {allDates && (
               <label className="dr-preset">

@@ -9,6 +9,7 @@ import { withRetry } from '@/lib/retry'
 import { db } from '@/lib/supabase'
 import { useTenant } from '@/tenant/useTenant'
 import { getLead, updateLeads } from './api'
+import { ScheduleModal } from '@/followups/ScheduleModal'
 import { fullName, tempOf } from './labels'
 import type { Option } from './types'
 
@@ -23,6 +24,7 @@ export type BoardLead = {
   temperature: string | null
   next_follow_up_at: string | null
   created_at: string
+  owner_id?: string | null
   purchases?: number
   paid?: number
   last_course?: string | null
@@ -52,7 +54,10 @@ export function ServerBoard({
   srcName,
   onOpen,
   onChanged,
+  statusCols = false,
 }: {
+  /** the columns are Lead Statuses (key = status id): a card dragged to another column takes that status */
+  statusCols?: boolean
   /** the columns (Leads by default); Students: one per course level, not draggable */
   cols?: BoardCol[]
   students?: boolean
@@ -70,6 +75,8 @@ export function ServerBoard({
   const [outcomes, setOutcomes] = useState<Option[]>([])
   const [logFu, setLogFu] = useState<FollowUpRow | null>(null)
   const [notInt, setNotInt] = useState<BoardLead | null>(null)
+  // a card dragged to another Lead Status: asks for a comment first
+  const [move, setMove] = useState<{ lead: BoardLead; fromKey: string; to: string } | null>(null)
   const [busy, setBusy] = useState(false)
   const gen = useRef(0)
   // Students: every course each one bought (shown when the card is hovered), with its level
@@ -130,7 +137,9 @@ export function ServerBoard({
   useEffect(reload, [reload])
 
   const allowed = (from: Col, to: Col) =>
-    !students && from !== to && (to === 'followups' ? from === 'leads' && (can('follow_ups', 'add') || can('leads', 'edit')) : to === 'not_interested' && can('leads', 'edit'))
+    statusCols
+      ? from !== to && (can('leads', 'edit') || can('follow_ups', 'add'))
+      : !students && from !== to && (to === 'followups' ? from === 'leads' && (can('follow_ups', 'add') || can('leads', 'edit')) : to === 'not_interested' && can('leads', 'edit'))
 
   async function toFollowUp(l: BoardLead) {
     try {
@@ -211,6 +220,11 @@ export function ServerBoard({
                 const d = drag.current
                 drag.current = null
                 if (!d || !allowed(d.from, c.key)) return
+                if (statusCols) {
+                  if (d.from === c.key) return
+                  setMove({ lead: d.lead, fromKey: d.from, to: c.key })
+                  return
+                }
                 if (c.key === 'followups') void toFollowUp(d.lead)
                 else setNotInt(d.lead)
               }}
@@ -232,7 +246,7 @@ export function ServerBoard({
                     <article
                       key={l.id}
                       className="board-card"
-                      draggable={!students && c.key !== 'not_interested'}
+                      draggable={statusCols ? can('leads', 'edit') || can('follow_ups', 'add') : !students && c.key !== 'not_interested'}
                       onDragStart={(e) => {
                         e.dataTransfer.setData('text/plain', l.id)
                         e.dataTransfer.effectAllowed = 'move'
@@ -277,7 +291,7 @@ export function ServerBoard({
                     Show more ({(col.total - col.rows.length).toLocaleString('en-IN')})
                   </button>
                 ) : (
-                  !col.rows.length && <div className="board-empty">{students ? 'No students here' : 'No leads here'}</div>
+                  !col.rows.length && <div className="board-empty">{students ? 'No customers here' : 'No leads here'}</div>
                 )}
               </div>
             </section>
@@ -293,6 +307,20 @@ export function ServerBoard({
           onSaved={(msg) => {
             setLogFu(null)
             onChanged(msg)
+            reload()
+          }}
+        />
+      )}
+      {move && (
+        // the "followup modal", with the column's status picked and a comment needed
+        <ScheduleModal
+          title="Follow-up"
+          lead={{ id: move.lead.id, name: fullName(move.lead), owner_id: move.lead.owner_id ?? null, lead_status_id: move.fromKey }}
+          moveTo={move.to}
+          onClose={() => setMove(null)}
+          onSaved={(msg) => {
+            onChanged(`${fullName(move.lead)}: ${msg}`)
+            setMove(null)
             reload()
           }}
         />

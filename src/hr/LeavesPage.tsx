@@ -10,7 +10,7 @@ import { ConfirmModal, PageHead, Paged } from '@/components/ui'
 import { listMemberOptions } from '@/leads/api'
 import type { MemberOption } from '@/leads/types'
 import { useTenant } from '@/tenant/useTenant'
-import { cancelLeave, decideLeave, LEAVE_STATUS, listLeaves, requestLeave, type Leave, type LeaveStatus } from './api'
+import { cancelLeave, decideLeave, editLeave, LEAVE_STATUS, listLeaves, requestLeave, type Leave, type LeaveStatus } from './api'
 import { DateRangePicker, defaultRange, type Range } from '@/components/DateRange'
 
 const fmt = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })
@@ -35,6 +35,7 @@ export function LeavesPage() {
   const [who, setWho] = useState<string | null>(null)
   const [status, setStatus] = useState<LeaveStatus | null>(null)
   const [asking, setAsking] = useState(false)
+  const [editing, setEditing] = useState<Leave | null>(null)
   const [deciding, setDeciding] = useState<{ l: Leave; to: 'approved' | 'rejected' } | null>(null)
   const [cancelling, setCancelling] = useState<Leave | null>(null)
   const [busy, setBusy] = useState(false)
@@ -157,10 +158,16 @@ export function LeavesPage() {
                             )}
                           </>
                         )}
-                        {!isHr && l.member_id === me && l.status === 'requested' && (
-                          <Button size="sm" variant="outline" onClick={() => setCancelling(l)}>
-                            Cancel
-                          </Button>
+                        {l.member_id === me && l.status === 'requested' && (
+                          <>
+                            {' '}
+                            <Button size="sm" variant="outline" onClick={() => setEditing(l)}>
+                              Edit
+                            </Button>{' '}
+                            <Button size="sm" variant="outline" onClick={() => setCancelling(l)}>
+                              Cancel
+                            </Button>
+                          </>
                         )}
                       </td>
                     </tr>
@@ -179,12 +186,17 @@ export function LeavesPage() {
         </Paged>
       </div>
 
-      {asking && (
+      {(asking || editing) && (
         <RequestDrawer
           tenantId={tenant.id}
-          onClose={() => setAsking(false)}
+          leave={editing}
+          onClose={() => {
+            setAsking(false)
+            setEditing(null)
+          }}
           onSaved={(msg) => {
             setAsking(false)
+            setEditing(null)
             setNotice({ ok: msg })
             load()
           }}
@@ -218,9 +230,31 @@ export function LeavesPage() {
   )
 }
 
-function RequestDrawer({ tenantId, onClose, onSaved }: { tenantId: string; onClose: () => void; onSaved: (msg: string) => void }) {
+type LeaveFields = Pick<Leave, 'id' | 'from_date' | 'to_date' | 'kind' | 'start_time' | 'end_time' | 'reason'>
+
+/** ask for leave (HR approves or rejects it), or change my own request while it waits; also opened from the calendar */
+export function RequestDrawer({
+  tenantId,
+  leave,
+  defaultDate,
+  onClose,
+  onSaved,
+}: {
+  tenantId: string
+  /** my waiting request, to change it */
+  leave?: LeaveFields | null
+  /** a new request starts on this date (the calendar's day) */
+  defaultDate?: string
+  onClose: () => void
+  onSaved: (msg: string) => void
+}) {
   const tomorrow = new Date(Date.now() + 86400000).toISOString().slice(0, 10)
-  const [f, setF] = useState({ from: tomorrow, to: tomorrow, kind: 'full' as 'full' | 'half', start: '10:00', end: '14:00', reason: '' })
+  const start = defaultDate || tomorrow
+  const [f, setF] = useState(
+    leave
+      ? { from: leave.from_date, to: leave.to_date, kind: leave.kind, start: leave.start_time?.slice(0, 5) || '10:00', end: leave.end_time?.slice(0, 5) || '14:00', reason: leave.reason }
+      : { from: start, to: start, kind: 'full' as 'full' | 'half', start: '10:00', end: '14:00', reason: '' },
+  )
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -232,8 +266,13 @@ function RequestDrawer({ tenantId, onClose, onSaved }: { tenantId: string; onClo
     setBusy(true)
     setError(null)
     try {
-      await requestLeave(tenantId, f)
-      onSaved('Leave requested. HR will approve or reject it.')
+      if (leave) {
+        await editLeave(leave.id, f)
+        onSaved('Leave request changed. HR will approve or reject it.')
+      } else {
+        await requestLeave(tenantId, f)
+        onSaved('Leave requested. HR will approve or reject it.')
+      }
     } catch (e) {
       setError((e as Error).message)
       setBusy(false)
@@ -245,7 +284,7 @@ function RequestDrawer({ tenantId, onClose, onSaved }: { tenantId: string; onClo
       open
       onClose={onClose}
       width={480}
-      title="Request leave"
+      title={leave ? 'Change leave request' : 'Request leave'}
       footer={
         <>
           <Button variant="outline" onClick={onClose}>
@@ -254,7 +293,7 @@ function RequestDrawer({ tenantId, onClose, onSaved }: { tenantId: string; onClo
           <div className="foot-end">
             {error && <p className="err-text">{error}</p>}
             <Button onClick={save} disabled={busy}>
-              {busy ? 'Sending…' : 'Send request'}
+              {busy ? 'Saving…' : leave ? 'Save changes' : 'Send request'}
             </Button>
           </div>
         </>

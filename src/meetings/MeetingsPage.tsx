@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { clearDrafts } from '@/lib/drafts'
 import { useKept } from '@/lib/useKept'
 import { Link } from 'react-router'
-import { CalendarClock, CircleCheck, Handshake, Pencil, Plus, Presentation, Trash2, UserX } from 'lucide-react'
+import { CalendarClock, CircleCheck, Handshake, Palmtree, Pencil, Plus, Presentation, Trash2, UserX } from 'lucide-react'
 import { BT } from '@/auth/auth-context'
 import { useAuth } from '@/auth/useAuth'
 import { BookingDrawer } from '@/bookings/BookingDrawer'
@@ -24,11 +24,15 @@ import { WebinarDateDrawer } from '@/webinars/WebinarDateDrawer'
 import { WebinarDrawer } from '@/webinars/WebinarDrawer'
 import { listMeetings } from './api'
 import { MeetingDrawer } from './MeetingDrawer'
+import { LeaveDrawer } from './LeaveDrawer'
+import { listCalendarLeaves, type CalLeave } from '@/hr/api'
+import { RequestDrawer } from '@/hr/LeavesPage'
 import { KIND_LABEL, MEETING_STATUS, MODE_LABEL, TEAM_COLOR, type MeetingKind, type MeetingRow, type MeetingStatus } from './types'
 import { Select } from '@/components/Field'
 
 const WEBINAR_COLOR = '#8b5cf6'
-type TypeF = '' | MeetingKind | 'webinar'
+const LEAVE_COLOR = '#f59e0b'
+type TypeF = '' | MeetingKind | 'webinar' | 'leave'
 /** one thing on the calendar, for the cards and their lists */
 type Entry = { id: string; date: string; start: string; title: string; type: string; status: MeetingStatus; open: () => void }
 
@@ -69,10 +73,14 @@ export function MeetingsPage() {
   const [webinars, setWebinars] = useState<WebinarRow[] | null>(null)
   const [dates, setDates] = useState<WebinarDate[]>([])
   const [regCount, setRegCount] = useState<Record<string, number>>({})
-  const [wDrawer, setWDrawer] = useState<{ webinar: WebinarRow | null; date?: string; start?: string; end?: string; schedule?: boolean; still?: boolean } | null>(null)
+  const [wDrawer, setWDrawer] = useState<{ webinar: WebinarRow | null; date?: string; start?: string; end?: string; schedule?: boolean; still?: boolean; batch?: boolean } | null>(null)
   const [opened, setOpened] = useState<WebinarDate | null>(null)
   const [planned, setPlanned] = useState<{ webinar: WebinarRow; slot: PlannedSlot } | null>(null)
   const [removing, setRemoving] = useState<WebinarRow | null>(null)
+  // leave requests (waiting and approved) this person may see: their own, their team's (Team Lead), everyone's (HR, Owner, Support)
+  const [leaves, setLeaves] = useState<CalLeave[]>([])
+  const [asking, setAsking] = useState<{ date?: string; leave?: CalLeave } | null>(null)
+  const [leaveOpen, setLeaveOpen] = useState<CalLeave | null>(null)
   // the Schedule panel's drafts (Lead / Team / Webinar) last until it's closed or saved
   useEffect(() => {
     if (!drawer && !wDrawer) clearDrafts('schedule:')
@@ -99,6 +107,16 @@ export function MeetingsPage() {
     loadCounts()
   }, [tenant.id, loadCounts])
   useEffect(load, [load])
+  // the weeks around the month on screen (a week view can cross into the next month)
+  const loadLeaves = useCallback(() => {
+    const first = new Date(`${anchor.slice(0, 7)}-01T00:00:00`)
+    const from = new Date(first)
+    from.setDate(from.getDate() - 14)
+    const to = new Date(first)
+    to.setDate(to.getDate() + 56)
+    listCalendarLeaves(tenant.id, isoDay(from), isoDay(to)).then(setLeaves, () => setLeaves([]))
+  }, [tenant.id, anchor])
+  useEffect(loadLeaves, [loadLeaves])
   // registrations come in by themselves (the uploaded list, course students, the later dates of a series): the counts
   // follow every 20 s while the page is open and shown
   useEffect(() => {
@@ -128,7 +146,7 @@ export function MeetingsPage() {
   // ---- meetings ----
   const visible = useMemo(
     () =>
-      typeF === 'webinar'
+      typeF === 'webinar' || typeF === 'leave'
         ? []
         : (meetings ?? []).filter(
             (m) =>
@@ -219,9 +237,9 @@ export function MeetingsPage() {
         date: d.event_date,
         start: d.start_time.slice(0, 5),
         end,
-        title: `${d.title} · Webinar`,
+        title: `${d.title} · ${byId.get(d.webinar_id)?.is_batch ? 'Batch' : 'Webinar'}`,
         detail: `${n} registered`,
-        meta: `Webinar · ${clock(d.start_time.slice(0, 5))} – ${clock(end)} · ${n} registered${host ? ` · host ${host}` : ''}${d.zoom_error ? ' · Zoom problem' : !d.zoom_webinar_id ? ' · Zoom being made' : ''}`,
+        meta: `${byId.get(d.webinar_id)?.is_batch ? 'Batch session' : 'Webinar'} · ${clock(d.start_time.slice(0, 5))} – ${clock(end)} · ${n} registered${host ? ` · host ${host}` : ''}${d.zoom_error ? ' · Zoom problem' : !d.zoom_webinar_id ? ' · Zoom being made' : ''}`,
         color: d.zoom_error ? '#dc2626' : WEBINAR_COLOR,
         faded: dateStatus(d) === 'done',
       }
@@ -231,25 +249,49 @@ export function MeetingsPage() {
       date: s.date,
       start: s.start,
       end: s.end,
-      title: `${w.title} · Webinar`,
+      title: `${w.title} · ${w.is_batch ? 'Batch' : 'Webinar'}`,
       detail: s.moved ? 'Scheduled · rescheduled' : 'Scheduled',
-      meta: `Webinar · ${clock(s.start)} – ${clock(s.end)} · Scheduled${s.moved ? ' · rescheduled' : ''} (made when the date before it ends)`,
+      meta: `${w.is_batch ? 'Batch session' : 'Webinar'} · ${clock(s.start)} – ${clock(s.end)} · Scheduled${s.moved ? ' · rescheduled' : ''} (made when the date before it ends)`,
       color: WEBINAR_COLOR,
       planned: true,
     }))
-    return [...ms, ...ws, ...ps]
+    // leaves: the team member picked (or everyone this person may see); not with another type or a status picked
+    const ls =
+      (typeF === '' || typeF === 'leave') && !status
+        ? leaves
+            .filter((l) => !canSeeOthers || !who || l.member_id === who)
+            .flatMap((l) => {
+              const label = `${l.member_id === me ? 'My leave' : `${l.member_name} · Leave`}${l.kind === 'half' ? ' (half day)' : ''}`
+              const out = []
+              for (let d = l.from_date; d <= l.to_date; d = isoDay(new Date(new Date(`${d}T00:00:00`).getTime() + 86400000))) {
+                out.push({
+                  id: `lv:${l.id}:${d}`,
+                  date: d,
+                  start: l.kind === 'half' && l.start_time ? l.start_time.slice(0, 5) : '00:00',
+                  end: l.kind === 'half' && l.end_time ? l.end_time.slice(0, 5) : '23:59',
+                  allDay: true,
+                  pending: l.status === 'requested',
+                  title: `${label}${l.status === 'requested' ? ' · waiting' : ''}`,
+                  meta: `${l.status === 'requested' ? 'Leave request · waiting for HR' : 'Leave · approved'} · ${l.kind === 'half' ? `half day ${clock(l.start_time?.slice(0, 5) ?? '')} – ${clock(l.end_time?.slice(0, 5) ?? '')}` : 'full day'} · ${l.reason}`,
+                  color: LEAVE_COLOR,
+                })
+              }
+              return out
+            })
+        : []
+    return [...ls, ...ms, ...ws, ...ps]
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [meetings, visible, myDates, plannedList, leadById, name, members, regCount, byId])
+  }, [meetings, visible, myDates, plannedList, leadById, name, members, regCount, byId, leaves, typeF, status, canSeeOthers, who, me])
 
   // ---- the cards (they follow the filters) ----
   const month = anchor.slice(0, 7)
   const entries = useMemo<Entry[]>(
     () => [
       ...visible.map((m) => ({ id: m.id, date: m.meeting_date, start: m.start_time, title: name(m), type: KIND_LABEL[m.kind], status: m.status, open: () => setDrawer({ meeting: m }) })),
-      ...myDates.map((d) => ({ id: `w:${d.id}`, date: d.event_date, start: d.start_time, title: d.title, type: 'Webinar', status: dateStatus(d), open: () => setOpened(d) })),
-      ...plannedList.map(({ w, s }) => ({ id: `planned:${w.id}:${s.date}`, date: s.date, start: s.start, title: w.title, type: 'Webinar', status: 'scheduled' as MeetingStatus, open: () => setPlanned({ webinar: w, slot: s }) })),
+      ...myDates.map((d) => ({ id: `w:${d.id}`, date: d.event_date, start: d.start_time, title: d.title, type: byId.get(d.webinar_id)?.is_batch ? 'Batch' : 'Webinar', status: dateStatus(d), open: () => setOpened(d) })),
+      ...plannedList.map(({ w, s }) => ({ id: `planned:${w.id}:${s.date}`, date: s.date, start: s.start, title: w.title, type: w.is_batch ? 'Batch' : 'Webinar', status: 'scheduled' as MeetingStatus, open: () => setPlanned({ webinar: w, slot: s }) })),
     ],
-    [visible, myDates, plannedList, name],
+    [visible, myDates, plannedList, name, byId],
   )
   const stats = useMemo(() => {
     const inMonth = entries.filter((e) => e.date.slice(0, 7) === month)
@@ -297,9 +339,16 @@ export function MeetingsPage() {
         title="My Calendar"
         subtitle="Meetings with leads, team (internal) meetings and the webinars hosted. Schedule, or drag over free time, to add a meeting or a webinar."
         actions={
-          <button type="button" className="btn btn-primary" onClick={() => schedule({ date: anchor >= today ? anchor : today })}>
-            <Plus size={16} /> Schedule
-          </button>
+          <>
+            {membership && (
+              <button type="button" className="btn btn-outline" onClick={() => setAsking({ date: anchor > today ? anchor : undefined })}>
+                <Palmtree size={16} /> Request leave
+              </button>
+            )}
+            <button type="button" className="btn btn-primary" onClick={() => schedule({ date: anchor >= today ? anchor : today })}>
+              <Plus size={16} /> Schedule
+            </button>
+          </>
         }
       />
       {notice.error && <div className="alert alert-error">{notice.error}</div>}
@@ -323,7 +372,10 @@ export function MeetingsPage() {
         filtersRow
         onCreate={(x) => schedule({ date: x.date, start: x.start, end: x.end })}
         onOpen={(id) => {
-          if (id.startsWith('planned:')) {
+          if (id.startsWith('lv:')) {
+            const lid = id.split(':')[1]
+            setLeaveOpen(leaves.find((l) => l.id === lid) ?? null)
+          } else if (id.startsWith('planned:')) {
             const [, wid, date] = id.split(':')
             const hit = plannedList.find((p) => p.w.id === wid && p.s.date === date)
             if (hit) setPlanned({ webinar: hit.w, slot: hit.s })
@@ -362,6 +414,7 @@ export function MeetingsPage() {
               <option value="lead">Lead meetings</option>
               <option value="team">Team meetings</option>
               <option value="webinar">Webinars</option>
+              <option value="leave">Leave requests</option>
             </Select>
             {typeF === 'lead' && (
               <Select className="input input-sm filter-select cal-filter" value={catF} onChange={(e) => setCatF(e.target.value)} aria-label="Lead category">
@@ -396,6 +449,9 @@ export function MeetingsPage() {
         </span>
         <span className="stage-pill" style={{ ['--c' as string]: WEBINAR_COLOR }}>
           Webinar
+        </span>
+        <span className="stage-pill" style={{ ['--c' as string]: LEAVE_COLOR }}>
+          Leave (striped: waiting for HR)
         </span>
       </div>
 
@@ -493,6 +549,36 @@ export function MeetingsPage() {
         </section>
       )}
 
+      {leaveOpen && (
+        <LeaveDrawer
+          key={leaveOpen.id}
+          leave={leaveOpen}
+          mine={leaveOpen.member_id === me}
+          onClose={() => setLeaveOpen(null)}
+          onEdit={() => {
+            setAsking({ leave: leaveOpen })
+            setLeaveOpen(null)
+          }}
+          onCancelled={(msg) => {
+            setLeaveOpen(null)
+            setNotice({ ok: msg })
+            loadLeaves()
+          }}
+        />
+      )}
+      {asking && (
+        <RequestDrawer
+          tenantId={tenant.id}
+          leave={asking.leave ?? null}
+          defaultDate={asking.date}
+          onClose={() => setAsking(null)}
+          onSaved={(msg) => {
+            setAsking(null)
+            setNotice({ ok: msg })
+            loadLeaves()
+          }}
+        />
+      )}
       {drawer && (
         <MeetingDrawer
           key={drawer.meeting?.id ?? `${drawer.date}-${drawer.start ?? ''}-${drawer.end ?? ''}-${drawer.kind ?? ''}`}
@@ -529,8 +615,9 @@ export function MeetingsPage() {
 
       {wDrawer && (
         <WebinarDrawer
-          key={wDrawer.webinar?.id ?? `new-${wDrawer.date ?? ''}-${wDrawer.start ?? ''}`}
+          key={wDrawer.webinar?.id ?? `new-${wDrawer.batch ? 'b' : 'w'}-${wDrawer.date ?? ''}-${wDrawer.start ?? ''}`}
           webinar={wDrawer.webinar}
+          batch={wDrawer.batch}
           still={wDrawer.still}
           businesses={webinarBiz.map((b) => ({ id: b.id, name: b.name }))}
           defaultBusinessId={selected && webinarBiz.some((b) => b.id === selected.id) ? selected.id : null}
@@ -540,6 +627,7 @@ export function MeetingsPage() {
             wDrawer.schedule
               ? (kind) => {
                   const d = wDrawer
+                  if (kind === 'webinar' || kind === 'batch') return setWDrawer({ webinar: null, date: d.date, start: d.start, end: d.end, schedule: true, still: true, batch: kind === 'batch' })
                   setWDrawer(null)
                   setDrawer({ meeting: null, date: d.date, start: d.start, end: d.end, kind, still: true })
                 }

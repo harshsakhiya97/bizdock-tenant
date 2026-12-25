@@ -88,7 +88,7 @@ export function TmPaymentRowsPage() {
   const s = data?.stats ?? {}
   // the whole list with these filters and this order, 5,000 at a time
   async function exportAll() {
-    const out: unknown[][] = [['Date', 'Time', 'Student', 'Phone', 'Email', 'Invoice no.', 'Course', 'Mode', 'Amount', 'Invoice total', 'Status']]
+    const out: unknown[][] = [['Date', 'Time', 'Customer', 'Phone', 'Email', 'Invoice no.', 'Course', 'Mode', 'Amount', 'Invoice total', 'Status']]
     for (let off = 0; off < (data?.total ?? 0); off += 5000) {
       const { data: d, error: e } = await db().rpc('tm_payment_rows', {
         p_tenant: tenant.id,
@@ -131,7 +131,7 @@ export function TmPaymentRowsPage() {
       </div>
       <section className="panel">
         <div className="panel-filters">
-          <SearchInput placeholder="Student, phone, email, course or invoice no." value={q} onChange={setQ} width={300} />
+          <SearchInput placeholder="Customer, phone, email, course or invoice no." value={q} onChange={setQ} width={300} />
           <div style={{ width: 180 }}>
             <MultiSelect
               value={status}
@@ -159,7 +159,7 @@ export function TmPaymentRowsPage() {
                     Date
                   </SortTh>
                   <SortTh k="student" sort={sort} onSort={setSort}>
-                    Student
+                    Customer
                   </SortTh>
                   <th>Invoice no.</th>
                   <SortTh k="course" sort={sort} onSort={setSort}>

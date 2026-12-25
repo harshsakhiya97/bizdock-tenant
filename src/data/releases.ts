@@ -13,6 +13,28 @@ export type Release = {
 // Newest first. The first entry is shown as "Current".
 export const releases: Release[] = [
   {
+    version: '0.77',
+    date: '2026-12-26',
+    title: 'Batches, leave requests, Lead Status & lead ownership, followup modal, WhatsApp templates',
+    new: [
+      'Webinars → Batches: recurring course sessions for customers of chosen courses (same people every session, host, reminder workflow); TagMango course / section / chapter name ({N} = day number) saved for the recording upload (upload itself on hold).',
+      'Webinar participants: "Leave out customers who have" courses (e.g. Diamond but not Ashtavinayak) with the live count; sample CSV to download.',
+      'My Calendar: Request leave; leaves show as all-day items (pending striped), seen by the person, their Team Lead, HR, Owner and support; own pending leave can be edited.',
+      'Lead Status (Masters → Lead statuses: Inquiry, Explained, Proposal, Budget Issue, Booking, EMI, Won, Lost, Future Reference): filter, column, Board columns by status, picker on the lead page and in each row.',
+      'Leads list as working rows: details + Lead Status, Category, Owner, quick note, and Edit / Call / WhatsApp / History / Follow-up actions.',
+      'Webinar types Parenting Webinar and Parenting Coach Webinar: Type on each webinar, the Webinar filter can pick a whole type (its webinars + old OSP / Coach tags), and each row shows its type.',
+      'Followup modal: Lead status · Category · Assigned to, Comment (saved as a call), Next follow-up with Tomorrow / +3 / +7 days, Mode. Changing a Lead Status opens it with "From → To" and needs a comment; Won / Lost / Not interested / Closed end the follow-ups.',
+      'WhatsApp button: choose a template (Masters → WhatsApp messages), fill its blanks, then Send opens WhatsApp (app if installed) with the message.',
+    ],
+    improved: [
+      '"Students" renamed "Customers" across the app.',
+      'Leads: the Webinar filter replaces Tags; Category picker coloured by category; lead page shows Category and Status as small chips.',
+      'Moving a lead to a webinar session works even when its registration workflow is off (no Zoom link or WhatsApp then).',
+      'Meetings: Needs registration hidden for lead and team meetings; short link right after the title.',
+      'Calls tab counts logged calls only; a tag that repeats the source (TagMango) isn\'t shown twice; date picker no longer opens under the side menu.',
+    ],
+  },
+  {
     version: '0.76',
     date: '2026-12-24',
     title: 'Razorpay History logs load without timing out',

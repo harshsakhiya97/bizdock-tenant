@@ -84,7 +84,8 @@ export function MeetingDrawer({
   /** qualified: book the podcast for this guest */
   onBook?: (lead: LeadRow) => void
   /** My Calendar: the third option, Webinar (opens the webinar setup with the same date and time) */
-  onWebinar?: (d: { date: string; start: string; end: string }) => void
+  /** Schedule: to a new Webinar (batch: a new Batch) */
+  onWebinar?: (d: { date: string; start: string; end: string; batch?: boolean }) => void
   /** opened in place of the webinar panel (Schedule): no slide-in */
   still?: boolean
   /** a new one: Lead or Team (internal) picked first */
@@ -521,13 +522,18 @@ export function MeetingDrawer({
                 <Label>Meeting with</Label>
                 <div className="seg" role="radiogroup" aria-label="Meeting with">
                   {(['lead', 'team'] as MeetingKind[]).map((k) => (
-                    <button key={k} type="button" role="radio" aria-checked={f.kind === k} className={f.kind === k ? 'is-active' : ''} onClick={() => set('kind', k)}>
+                    <button key={k} type="button" role="radio" aria-checked={f.kind === k} className={f.kind === k ? 'is-active' : ''} onClick={() => setF((p) => ({ ...p, kind: k, needs_registration: k === 'lead' || k === 'team' ? false : p.needs_registration }))}>
                       {k === 'lead' ? 'Lead' : 'Team (internal)'}
                     </button>
                   ))}
                   {onWebinar && (
                     <button type="button" role="radio" aria-checked={false} onClick={() => onWebinar({ date: f.meeting_date, start: f.start_time, end: f.end_time })}>
                       Webinar
+                    </button>
+                  )}
+                  {onWebinar && (
+                    <button type="button" role="radio" aria-checked={false} onClick={() => onWebinar({ date: f.meeting_date, start: f.start_time, end: f.end_time, batch: true })}>
+                      Batches
                     </button>
                   )}
                 </div>
@@ -569,6 +575,62 @@ export function MeetingDrawer({
                   disabled={!canEdit}
                 />
                 <Hint>Also the Zoom meeting’s name.</Hint>
+              </div>
+            )}
+            {f.mode === 'online' && (
+              <div className="span-2">
+                <label className="check">
+                  <input type="checkbox" checked={f.short_link} disabled={!canEdit} onChange={(e) => set('short_link', e.target.checked)} />
+                  <span>
+                    <b>Create short link</b>
+                    <small>An easy link to share; it stops working once the meeting is over{f.recurring || meeting?.series_id ? ' (after the last session)' : ''}.</small>
+                  </span>
+                </label>
+                {f.short_link && (
+                  <>
+                    <div className={cn('wb-link', (slugState === 'taken' || slugState === 'short') && 'is-bad')} style={{ marginTop: 8 }}>
+                      <span className="wb-link-base">{shortBase()}/</span>
+                      <input
+                        className="wb-link-slug"
+                        aria-label="Short link name"
+                        value={slug}
+                        maxLength={60}
+                        disabled={!canEdit}
+                        placeholder="meeting-with-client"
+                        onChange={(e) => {
+                          setSlugTyped(true)
+                          set('short_slug', e.target.value.toLowerCase().replace(/[^a-z0-9-]+/g, '-'))
+                        }}
+                        onBlur={() => slugTyped && set('short_slug', slugify(f.short_slug))}
+                      />
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-icon btn-sm"
+                        title="Copy link"
+                        disabled={!slug}
+                        onClick={() =>
+                          void navigator.clipboard.writeText(`${shortBase()}/${slug}`).then(() => {
+                            setSlugCopied(true)
+                            window.setTimeout(() => setSlugCopied(false), 1500)
+                          })
+                        }
+                      >
+                        {slugCopied ? <Check size={15} /> : <Copy size={15} />}
+                      </button>
+                    </div>
+                    {slugState !== 'idle' && (
+                      <div className={cn('link-status', slugState === 'ok' && 'is-ok', (slugState === 'taken' || slugState === 'short') && 'is-bad')}>
+                        {slugState === 'checking' ? 'Checking…' : slugState === 'ok' ? '✓ Available' : slugState === 'short' ? 'Too short: use at least 3 letters or numbers.' : '✗ This link is already used. Try something else.'}
+                      </div>
+                    )}
+                    <Hint>
+                      {f.recurring || meeting?.series_id
+                        ? 'One link for every session: it opens the session that’s on now, else the next one.'
+                        : 'Opens this meeting'}
+                      {f.needs_registration ? ' (Zoom’s registration form first)' : ''}. Copy invite uses it.
+                    </Hint>
+                  </>
+                )}
               </div>
             )}
             <div className="span-2">
@@ -658,63 +720,8 @@ export function MeetingDrawer({
                 </>
               )}
             </div>
-            {f.mode === 'online' && (
-              <div className="span-2">
-                <label className="check" style={{ marginTop: 10 }}>
-                  <input type="checkbox" checked={f.short_link} disabled={!canEdit} onChange={(e) => set('short_link', e.target.checked)} />
-                  <span>
-                    <b>Create short link</b>
-                    <small>An easy link to share; it stops working once the meeting is over{f.recurring || meeting?.series_id ? ' (after the last session)' : ''}.</small>
-                  </span>
-                </label>
-                {f.short_link && (
-                  <>
-                    <div className={cn('wb-link', (slugState === 'taken' || slugState === 'short') && 'is-bad')} style={{ marginTop: 8 }}>
-                      <span className="wb-link-base">{shortBase()}/</span>
-                      <input
-                        className="wb-link-slug"
-                        aria-label="Short link name"
-                        value={slug}
-                        maxLength={60}
-                        disabled={!canEdit}
-                        placeholder="meeting-with-client"
-                        onChange={(e) => {
-                          setSlugTyped(true)
-                          set('short_slug', e.target.value.toLowerCase().replace(/[^a-z0-9-]+/g, '-'))
-                        }}
-                        onBlur={() => slugTyped && set('short_slug', slugify(f.short_slug))}
-                      />
-                      <button
-                        type="button"
-                        className="btn btn-ghost btn-icon btn-sm"
-                        title="Copy link"
-                        disabled={!slug}
-                        onClick={() =>
-                          void navigator.clipboard.writeText(`${shortBase()}/${slug}`).then(() => {
-                            setSlugCopied(true)
-                            window.setTimeout(() => setSlugCopied(false), 1500)
-                          })
-                        }
-                      >
-                        {slugCopied ? <Check size={15} /> : <Copy size={15} />}
-                      </button>
-                    </div>
-                    {slugState !== 'idle' && (
-                      <div className={cn('link-status', slugState === 'ok' && 'is-ok', (slugState === 'taken' || slugState === 'short') && 'is-bad')}>
-                        {slugState === 'checking' ? 'Checking…' : slugState === 'ok' ? '✓ Available' : slugState === 'short' ? 'Too short: use at least 3 letters or numbers.' : '✗ This link is already used. Try something else.'}
-                      </div>
-                    )}
-                    <Hint>
-                      {f.recurring || meeting?.series_id
-                        ? 'One link for every session: it opens the session that’s on now, else the next one.'
-                        : 'Opens this meeting'}
-                      {f.needs_registration ? ' (Zoom’s registration form first)' : ''}. Copy invite uses it.
-                    </Hint>
-                  </>
-                )}
-              </div>
-            )}
-            {onZoom && (
+            {/* lead and team meetings have no registration (an older one that has it keeps the box, to switch it off) */}
+            {onZoom && !!meeting?.needs_registration && (
               <div className="span-2">
                 <label className="check" style={{ marginTop: 10 }}>
                   <input type="checkbox" checked={f.needs_registration} disabled={!canEdit} onChange={(e) => set('needs_registration', e.target.checked)} />

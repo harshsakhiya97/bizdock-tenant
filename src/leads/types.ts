@@ -18,6 +18,8 @@ export type LeadRow = {
   source_id: string | null
   referred_by: string | null
   temperature: Temperature | null
+  /** Lead Status (Masters → Lead statuses); none = the first one (Inquiry) */
+  lead_status_id?: string | null
   /** its latest webinar category (Webinar businesses), by name */
   webinar_category?: string | null
   estimated_amount: number | null

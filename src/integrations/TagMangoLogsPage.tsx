@@ -89,7 +89,7 @@ export function TagMangoLogsPage() {
     <>
       <PageHead
         title="TagMango logs"
-        subtitle="Each sync with TagMango and what it brought in: new students, enquiries, purchases and courses."
+        subtitle="Each sync with TagMango and what it brought in: new customers, enquiries, purchases and courses."
         actions={
           <div className="row">
             <Link to="/integrations" className="btn btn-outline btn-sm">
@@ -105,7 +105,7 @@ export function TagMangoLogsPage() {
       <div className="stat-grid">
         <StatCard icon={GraduationCap} tone="brand" value={all.length} label="Events received" hint={all[0] ? `last ${when(all[0].received_at)}` : 'none yet'} />
         <StatCard icon={ShoppingCart} tone="success" value={purchases.length} label="Purchases" hint={money(purchases.reduce((t, r) => t + Number(r.amount ?? 0), 0))} />
-        <StatCard icon={UserPlus} tone="info" value={all.filter((r) => r.result?.startsWith('New ')).length} label="People added" hint="enquiries and students" />
+        <StatCard icon={UserPlus} tone="info" value={all.filter((r) => r.result?.startsWith('New ')).length} label="People added" hint="enquiries and customers" />
         <StatCard
           icon={AlertTriangle}
           tone="danger"

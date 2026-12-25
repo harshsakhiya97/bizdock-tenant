@@ -237,7 +237,7 @@ export function RequestDrawer({ onClose, onSaved }: { onClose: () => void; onSav
             <Label htmlFor="rq-d" required>
               What for
             </Label>
-            <TextArea id="rq-d" rows={2} value={f.details} placeholder={f.kind === 'refund' ? 'Student name · course · reason' : 'e.g. Ring light for podcast shoots'} onChange={(e) => set('details', e.target.value)} />
+            <TextArea id="rq-d" rows={2} value={f.details} placeholder={f.kind === 'refund' ? 'Customer name · course · reason' : 'e.g. Ring light for podcast shoots'} onChange={(e) => set('details', e.target.value)} />
           </div>
           <div>
             <Label htmlFor="rq-a">Amount (₹)</Label>

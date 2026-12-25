@@ -666,7 +666,7 @@ function DailyChart({ rows }: { rows: Day[] }) {
           <i className="is-line" style={{ background: C.leads }} /> Leads
         </button>
         <button type="button" className={show.students ? undefined : 'is-off'} aria-pressed={show.students} onClick={() => flip('students')}>
-          <i className="is-line" style={{ background: C.students }} /> New students
+          <i className="is-line" style={{ background: C.students }} /> New customers
         </button>
       </div>
       <div ref={ref} style={{ position: 'relative' }}>

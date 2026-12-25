@@ -252,7 +252,7 @@ export function MyDayPage() {
           title={schedule.f ? 'Reschedule follow-up' : 'Schedule follow-up'}
           lead={(() => {
             const l = schedule.f?.leads ?? data.leads.find((x) => x.id === schedule.leadId)
-            return l ? { id: l.id, name: fullName(l), owner_id: l.owner_id } : undefined
+            return l ? { id: l.id, name: fullName(l), owner_id: l.owner_id, lead_status_id: (l as { lead_status_id?: string | null }).lead_status_id ?? null } : undefined
           })()}
           members={data.members}
           defaults={schedule.f ? { mode: schedule.f.mode, purpose: schedule.f.purpose ?? '', assigned_to: schedule.f.assigned_to ?? '' } : undefined}

@@ -68,8 +68,8 @@ export function LevelStudents({ range }: { range: Range }) {
     <section className="card card-pad db-section">
       <div className="db-head">
         <h3>
-          Students by level{' '}
-          <span className="muted small">· each student under the highest course level they’ve bought (set levels in Masters → Courses)</span>
+          Customers by level{' '}
+          <span className="muted small">· each customer under the highest course level they’ve bought (set levels in Masters → Courses)</span>
         </h3>
       </div>
       {error ? (

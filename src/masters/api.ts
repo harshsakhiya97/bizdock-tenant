@@ -3,7 +3,7 @@ import type { BillingCompanyRow, ProductRow, SimpleRow, SimpleTable } from './ty
 
 export async function listSimple(table: SimpleTable, tenantId: string): Promise<SimpleRow[]> {
   const cols =
-    table === 'customer_stages'
+    table === 'customer_stages' || table === 'lead_statuses'
       ? 'id, name, is_active, sort_order, color'
       : table === 'event_types'
         ? 'id, name, is_active, sort_order, color, kind'
@@ -21,7 +21,7 @@ export async function saveSimple(table: SimpleTable, tenantId: string, row: Omit
     is_active: row.is_active,
     sort_order: row.sort_order,
   }
-  if (table === 'customer_stages' || table === 'event_types') body.color = row.color ?? '#64748b'
+  if (table === 'customer_stages' || table === 'event_types' || table === 'lead_statuses') body.color = row.color ?? '#64748b'
   if (table === 'event_types') body.kind = row.kind ?? 'event'
   if (table === 'follow_up_outcomes') body.comment_required = !!row.comment_required
   const q = row.id

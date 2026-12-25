@@ -27,6 +27,20 @@ export type WebinarRow = {
   created_at: string
   /** dates deleted on their own (not made again) */
   skipped_dates?: string[]
+  /** a batch: one recurring Zoom meeting, the same people every session (made in Schedule → Batches) */
+  is_batch?: boolean
+  /** a batch: its sessions go to TagMango (only the choice for now) */
+  tagmango_upload?: boolean
+  /** a batch: the TagMango service (a course synced from TagMango) */
+  tagmango_service_id?: string | null
+  /** a batch: the TagMango course its recordings go to (tm_courses) */
+  tagmango_course_id?: string | null
+  /** a batch: each session a new section "Day N" (section), or a chapter "Day N" in one named section (chapter) */
+  tagmango_mode?: 'section' | 'chapter'
+  /** a batch, mode chapter: the section the chapters go in */
+  tagmango_section?: string | null
+  /** a batch: before "Day N", e.g. "Batch 29" → "Batch 29 Day 1" */
+  tagmango_prefix?: string | null
   /** the common join link: <app>/<slug> opens the Zoom meeting of the current date */
   slug: string | null
   /** the WhatsApp group link: <app>/<wa_slug> opens the WhatsApp group of the current date */
@@ -40,6 +54,10 @@ export type WebinarRow = {
   /** participants: no one in particular (anyone who registers), the students of some courses, or an uploaded list */
   audience?: 'anyone' | 'courses' | 'csv'
   audience_courses?: string[]
+  /** Select courses: students who also have one of these courses are left out */
+  audience_exclude_courses?: string[]
+  /** the webinar's type (Masters → Webinar types) */
+  webinar_type_id?: string | null
   /**
    * "Who joins each date?" each = only new registrations (every date its own, the default); day1 = Day 1's people only
    * (copied to every later date, registration closes after Day 1); carry = Day 1's people + new registrations (whoever

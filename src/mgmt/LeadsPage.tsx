@@ -9,7 +9,7 @@ import { CeoActions, CeoBlock, CeoHead, CeoNumbers, CeoTiles, useReportView, Vie
 
 type Month = { m: string; leads: number; paid: number; paid30: number; free: number; none: number; revenue: number }
 type Seg = 'leads' | 'paid' | 'paid30' | 'free' | 'none'
-const SEG: Record<Seg, string> = { leads: 'leads', paid: 'became paying students', paid30: 'paid within 30 days', free: 'only free courses (₹0)', none: 'nothing yet' }
+const SEG: Record<Seg, string> = { leads: 'leads', paid: 'became paying customers', paid30: 'paid within 30 days', free: 'only free courses (₹0)', none: 'nothing yet' }
 
 export function LeadsPage() {
   const [view, setView] = useReportView()
@@ -38,14 +38,14 @@ export function LeadsPage() {
   const chart = (
     <Bars
       legend={[
-        { name: 'Paying students', color: C.good },
+        { name: 'Paying customers', color: C.good },
         { name: 'Only free', color: C.amber },
         { name: 'Nothing yet', color: C.muted },
       ]}
       bars={months.slice(-12).map((x) => ({
         label: monthName(x.m),
         parts: [
-          { name: 'Paying students', value: x.paid, color: C.good },
+          { name: 'Paying customers', value: x.paid, color: C.good },
           { name: 'Only free', value: x.free, color: C.amber },
           { name: 'Nothing yet', value: x.none, color: C.muted },
         ],
@@ -59,7 +59,7 @@ export function LeadsPage() {
 
   return (
     <>
-      <PageHead title="Leads → Students" subtitle="How many leads became paying students, how fast, and who only took free courses." onExport={months.length ? exportCsv : undefined} actions={<ViewToggle view={view} onChange={setView} />} />
+      <PageHead title="Leads → Customers" subtitle="How many leads became paying customers, how fast, and who only took free courses." onExport={months.length ? exportCsv : undefined} actions={<ViewToggle view={view} onChange={setView} />} />
       {error && <div className="alert alert-error small">{error}</div>}
       {!data ? (
         !error && <div className="card empty">Loading…</div>
@@ -68,7 +68,7 @@ export function LeadsPage() {
       ) : view === 'beta' ? (
         <>
           <CeoHead
-            eyebrow="Leads → Students"
+            eyebrow="Leads → Customers"
             sentence={
               <>
                 <b>{pct(tot.paid, tot.leads)}%</b> of {n(tot.leads)} leads became paying students. <b>{n(tot.free)}</b> took only free courses.
@@ -80,7 +80,7 @@ export function LeadsPage() {
           <CeoTiles
             tiles={[
               { label: 'Leads', value: n(tot.leads), onClick: () => open('all', 'leads') },
-              { label: 'Paying students', value: n(tot.paid), sub: `${pct(tot.paid, tot.leads)}% of leads`, onClick: () => open('all', 'paid') },
+              { label: 'Paying customers', value: n(tot.paid), sub: `${pct(tot.paid, tot.leads)}% of leads`, onClick: () => open('all', 'paid') },
               ...(full ? [{ label: `Paid in 30 days, ${monthName(full.m)}`, value: `${r}%`, delta: before ? change(r, rb) : null, sub: `${n(full.paid30)} of ${n(full.leads)}`, onClick: () => open(full.m, 'paid30') }] : []),
               { label: 'Only free courses', value: n(tot.free), upIsGood: false, onClick: () => open('all', 'free') },
               { label: 'Money from them', value: rs(tot.revenue) },
@@ -105,7 +105,7 @@ export function LeadsPage() {
         </>
       ) : (
         <>
-          <Story title={`${n(tot.leads)} leads, ${n(tot.paid)} paying students (${pct(tot.paid, tot.leads)}%)`} points={points} />
+          <Story title={`${n(tot.leads)} leads, ${n(tot.paid)} paying customers (${pct(tot.paid, tot.leads)}%)`} points={points} />
           <Panel title="Leads by month: what became of them" hint="By the month we first saw them. Click a bar for the leads.">
             {chart}
           </Panel>

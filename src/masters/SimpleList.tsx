@@ -29,7 +29,7 @@ export function SimpleList({
   const [rows, setRows] = useState<Draft[] | null>(null)
   const [adding, setAdding] = useState({ name: '', color: '#64748b', kind: 'event', comment_required: false })
   const [busy, setBusy] = useState<string | null>(null)
-  const hasColor = table === 'customer_stages' || table === 'event_types'
+  const hasColor = table === 'customer_stages' || table === 'event_types' || table === 'lead_statuses'
   const hasKind = table === 'event_types'
   const hasComment = table === 'follow_up_outcomes'
 

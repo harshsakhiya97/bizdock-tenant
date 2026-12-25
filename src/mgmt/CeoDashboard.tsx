@@ -63,7 +63,7 @@ const REPORTS: { to: string; label: string }[] = [
   { to: '/mgmt/course', label: 'Course by course' },
   { to: '/mgmt/expired', label: 'Expired & Renewals' },
   { to: '/mgmt/growth', label: 'New vs Repeat' },
-  { to: '/mgmt/leads', label: 'Leads to Students' },
+  { to: '/mgmt/leads', label: 'Leads to Customers' },
 ]
 const COLORS = ['#7c3aed', '#0891b2', '#16a34a', '#f59e0b', '#db2777', '#2563eb', '#94a3b8']
 

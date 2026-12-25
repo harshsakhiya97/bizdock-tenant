@@ -107,7 +107,7 @@ export function PurchasesPage() {
   const s = data?.stats ?? {}
   // the whole list with these filters and this order, 5,000 at a time
   async function exportAll() {
-    const out: unknown[][] = [['Date', 'Time', 'Student', 'Phone', 'Email', 'Course', 'Kind', 'Amount', 'Paid', 'Refund', 'Note']]
+    const out: unknown[][] = [['Date', 'Time', 'Customer', 'Phone', 'Email', 'Course', 'Kind', 'Amount', 'Paid', 'Refund', 'Note']]
     for (let off = 0; off < (data?.total ?? 0); off += 5000) {
       const { data: d, error: e } = await db().rpc('purchases_page', {
         p_tenant: tenant.id,
@@ -128,7 +128,7 @@ export function PurchasesPage() {
   }
   return (
     <>
-      <PageHead title="Purchases" onExport={exportAll} subtitle="Every course a student has: paid at TagMango’s checkout, or attached by hand (on TagMango’s dashboard or from a lead here)." />
+      <PageHead title="Purchases" onExport={exportAll} subtitle="Every course a customer has: paid at TagMango’s checkout, or attached by hand (on TagMango’s dashboard or from a lead here)." />
       {error && <div className="alert alert-error">{error}</div>}
       {data?.denied && <div className="alert alert-error">You don't have access to purchases. Ask the Owner or Admin / HR.</div>}
       <div className="stat-grid">
@@ -147,11 +147,11 @@ export function PurchasesPage() {
           label="Paid"
           hint={Number(s.billed ?? 0) - Number(s.paid ?? 0) > 0.01 ? `${rs(Number(s.billed) - Number(s.paid))} due` : 'nothing due'}
         />
-        <StatCard icon={Users} tone="warning" value={(s.students ?? 0).toLocaleString('en-IN')} label="Students" hint="with these purchases" />
+        <StatCard icon={Users} tone="warning" value={(s.students ?? 0).toLocaleString('en-IN')} label="Customers" hint="with these purchases" />
       </div>
       <section className="panel">
         <div className="panel-filters">
-          <SearchInput placeholder="Student, phone, email, course or TagMango ID" value={q} onChange={setQ} width={300} />
+          <SearchInput placeholder="Customer, phone, email, course or TagMango ID" value={q} onChange={setQ} width={300} />
           <div style={{ width: 200 }}>
             <MultiSelect
               value={source}
@@ -182,7 +182,7 @@ export function PurchasesPage() {
                     Date
                   </SortTh>
                   <SortTh k="student" sort={sort} onSort={setSort}>
-                    Student
+                    Customer
                   </SortTh>
                   <SortTh k="course" sort={sort} onSort={setSort}>
                     Course

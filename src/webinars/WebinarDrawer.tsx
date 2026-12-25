@@ -9,6 +9,8 @@ import { Button } from '@/components/Button'
 import { Drawer } from '@/components/Drawer'
 import { Checkbox, FormSection, Hint, Label, Select, TextArea, TextInput } from '@/components/Field'
 import { RegQuestions } from '@/meetings/RegQuestions'
+import { SearchSelect } from '@/components/SearchSelect'
+import { useWebinarTypes } from './webinarTypes'
 import { addWebhook, saveFunnel } from '@/funnels/api'
 import { templateStages } from '@/funnels/templates'
 import { cn } from '@/lib/cn'
@@ -39,6 +41,7 @@ export function WebinarDrawer({
   defaultBusinessId,
   defaults,
   defaultHostId,
+  batch,
   onSwitch,
   still,
   onClose,
@@ -52,8 +55,10 @@ export function WebinarDrawer({
   defaults?: { date?: string; start?: string; end?: string }
   /** the host picked first (My Calendar: the team member whose calendar it is) */
   defaultHostId?: string | null
-  /** My Calendar → Schedule: back to a Lead / Team (internal) meeting */
-  onSwitch?: (kind: 'lead' | 'team') => void
+  /** a new batch (Schedule → Batches): one recurring Zoom meeting, the same people every session */
+  batch?: boolean
+  /** My Calendar → Schedule: to a Lead / Team (internal) meeting, a Webinar or a Batch */
+  onSwitch?: (kind: 'lead' | 'team' | 'webinar' | 'batch') => void
   /** opened in place of the meeting panel (Schedule): no slide-in */
   still?: boolean
   onClose: () => void
@@ -62,8 +67,9 @@ export function WebinarDrawer({
   const tenant = useTenant()
   const { membership, can } = useAuth()
   const canEdit = can('webinars', 'edit')
+  const isBatch = webinar ? !!webinar.is_batch : !!batch
   // Schedule (new, with Lead / Team beside it): switching away and back keeps what was filled in
-  const draftKey = onSwitch && !webinar ? 'schedule:webinar' : null
+  const draftKey = onSwitch && !webinar ? (isBatch ? 'schedule:batch' : 'schedule:webinar') : null
   const [f, setF] = useState<WebinarInput>(() => withDraft(draftKey, {
     // webinars aren't tied to a business here: saved under the default one (no field)
     business_id: webinar?.business_id ?? defaultBusinessId ?? businesses[0]?.id ?? '',
@@ -76,7 +82,7 @@ export function WebinarDrawer({
     host_member_id: webinar?.host_member_id ?? defaultHostId ?? membership?.id ?? '',
     zoom_account_id: webinar?.zoom_account_id ?? '',
     funnel_id: webinar?.funnel_id ?? NEW_FUNNEL,
-    repeat: webinar?.repeat ?? 'once',
+    repeat: webinar?.repeat ?? (isBatch ? 'weekly' : 'once'),
     first_date: webinar?.first_date ?? defaults?.date ?? today(),
     dates: webinar?.dates ?? [],
     weekdays: webinar?.weekdays ?? [],
@@ -85,13 +91,24 @@ export function WebinarDrawer({
     end_time: webinar?.end_time ?? defaults?.end ?? '20:30',
     is_active: webinar?.is_active ?? true,
     reg_close_minutes: webinar?.reg_close_minutes ?? 15,
-    audience: webinar?.audience ?? 'anyone',
+    // a batch: only the students of some courses
+    audience: isBatch ? 'courses' : (webinar?.audience ?? 'anyone'),
     audience_courses: webinar?.audience_courses ?? [],
-    reg_mode: webinar?.reg_mode ?? 'each',
+    audience_exclude_courses: webinar?.audience_exclude_courses ?? [],
+    webinar_type_id: webinar?.webinar_type_id ?? null,
+    // a batch: the same people every session (everyone registered so far is on every later session)
+    reg_mode: webinar?.reg_mode ?? (isBatch ? 'carry' : 'each'),
+    is_batch: isBatch,
+    tagmango_upload: webinar?.tagmango_upload ?? false,
+    tagmango_service_id: webinar?.tagmango_service_id ?? null,
+    tagmango_course_id: webinar?.tagmango_course_id ?? null,
+    tagmango_mode: webinar?.tagmango_mode ?? 'section',
+    tagmango_section: webinar?.tagmango_section ?? '',
+    tagmango_prefix: webinar?.tagmango_prefix ?? '',
     reg_add_leads: webinar?.reg_add_leads ?? true,
     wa_kind: webinar?.wa_kind ?? 'group',
     wa_link: webinar?.wa_link ?? '',
-    needs_registration: webinar?.needs_registration ?? true,
+    needs_registration: isBatch ? true : (webinar?.needs_registration ?? true),
     reg_questions: webinar?.reg_questions ?? [],
   }, ['first_date', 'start_time', 'end_time']))
   useEffect(() => setDraft(draftKey, f), [draftKey, f])
@@ -116,6 +133,8 @@ export function WebinarDrawer({
     const d = getDraft<WfConfig>(draftKey ? `${draftKey}:cfg` : null)
     if (d) return d
     const c = readWfConfig(webinar?.wf_config)
+    // a batch: no funnel, no registration / after-webinar workflows; only the reminders (ticked to start with)
+    if (isBatch) return { ...c, funnel_on: false, reg: false, after: false, reminders: webinar ? !!(webinar.wf_config as { reminders?: boolean } | null)?.reminders : true }
     // a saved webinar whose config is from before "Connect to a funnel": connected when it has a funnel
     if (webinar && (webinar.wf_config as { funnel_on?: boolean } | null)?.funnel_on === undefined) c.funnel_on = !!webinar.funnel_id
     if (webinar && !webinar.wf_config) {
@@ -151,6 +170,9 @@ export function WebinarDrawer({
   const joinCheck = useLinkCheck(tenant.id, slug, webinar?.slug, webinar?.id ?? null, waOn ? waSlug : '')
   const waCheck = useLinkCheck(tenant.id, waOn ? waSlug : '', webinar?.wa_slug, webinar?.id ?? null, slug)
   const saveGroupsRef = useRef<((webinarId: string) => Promise<void>) | null>(null)
+  // webinar types (Masters → Webinar types): the active ones, and the saved one even if switched off
+  const wTypes = useWebinarTypes(tenant.id)
+  const typeOptions = wTypes.filter((t) => t.is_active || t.id === f.webinar_type_id).map((t) => ({ value: t.id, label: t.name }))
   const checkGroupsRef = useRef<(() => string | null) | null>(null)
   const copy = (k: 'join' | 'wa', url: string) => {
     void navigator.clipboard.writeText(url)
@@ -158,6 +180,22 @@ export function WebinarDrawer({
     window.setTimeout(() => setCopied(''), 1500)
   }
   const [hosts, setHosts] = useState<MemberOption[]>([])
+  // a batch: the TagMango courses (synced from TagMango)
+  const [tmCourses, setTmCourses] = useState<{ value: string; label: string }[]>([])
+  useEffect(() => {
+    if (!isBatch) return
+    void db()
+      .from('tm_courses')
+      .select('id, title, is_published')
+      .eq('tenant_id', tenant.id)
+      .order('title')
+      .then(({ data }) => setTmCourses(((data ?? []) as { id: string; title: string; is_published: boolean | null }[]).map((c) => ({ value: c.id, label: `${c.title}${c.is_published === false ? ' (draft)' : ''}` }))))
+  }, [isBatch, tenant.id])
+  // the section / chapter name: {N} = the day number (no {N}: the number at the end); empty = "Day {N}"
+  const tmName = (n: number) => {
+    const t = (f.tagmango_prefix ?? '').trim() || 'Day {N}'
+    return t.includes('{N}') ? t.split('{N}').join(String(n)) : `${t} ${n}`
+  }
   const [zooms, setZooms] = useState<ZoomOption[]>([])
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -189,8 +227,11 @@ export function WebinarDrawer({
       if (!f.first_date) return 'Pick the date it starts from.'
       if (!f.stop_date || f.stop_date < f.first_date) return 'Pick the end date (on or after the start date).'
     }
+    if (isBatch && !(f.audience_courses ?? []).length) return 'Participants: pick the courses whose customers it is for.'
+    if (isBatch && f.tagmango_upload && !f.tagmango_course_id) return 'Pick the TagMango course.'
+    if (isBatch && f.tagmango_upload && f.tagmango_mode === 'chapter' && !(f.tagmango_section ?? '').trim()) return 'Enter the TagMango section name.'
     if (f.needs_registration !== false) {
-      if (f.audience === 'courses' && !(f.audience_courses ?? []).length) return 'Participants: pick the courses whose students it is for.'
+      if (f.audience === 'courses' && !(f.audience_courses ?? []).length) return 'Participants: pick the courses whose customers it is for.'
       if (f.audience === 'csv' && !csv) return 'Participants: upload the CSV of people.'
       if (f.audience === 'csv' && csv && !csv.rows.length) return 'Participants: no one in this list.'
     }
@@ -254,8 +295,11 @@ export function WebinarDrawer({
     if (!f.host_member_id) return setError('Pick the host.')
     if (!f.zoom_account_id) return setError('Pick the Zoom account the webinars are made on.')
     if (!/^\d{2}:\d{2}$/.test(f.start_time) || !/^\d{2}:\d{2}$/.test(f.end_time) || f.end_time <= f.start_time) return setError('The end time must be after the start time.')
-    if (f.audience === 'courses' && !(f.audience_courses ?? []).length) return setError('Participants: pick the courses whose students it is for.')
+    if (f.audience === 'courses' && !(f.audience_courses ?? []).length) return setError('Participants: pick the courses whose customers it is for.')
     if (f.audience === 'csv' && !csv && !webinar) return setError('Participants: upload the CSV of people.')
+    if (isBatch && !(f.audience_courses ?? []).length) return setError('Participants: pick the courses whose customers it is for.')
+    if (isBatch && f.tagmango_upload && !f.tagmango_course_id) return setError('Pick the TagMango course.')
+    if (isBatch && f.tagmango_upload && f.tagmango_mode === 'chapter' && !(f.tagmango_section ?? '').trim()) return setError('Enter the TagMango section name.')
     if (f.repeat === 'once' && !f.first_date) return setError('Pick the date.')
     if (f.repeat === 'weekly') {
       if (!f.weekdays.length) return setError('Pick the day(s) of the week.')
@@ -289,7 +333,7 @@ export function WebinarDrawer({
         webhookId = await addWebhook(tenant.id, funnelId, { name: `${f.title.trim()} – registration form`, action: 'create_lead', match_by: 'phone', webhook_key: cfg.webhook_key } as Parameters<typeof addWebhook>[2])
       // saved as made: editing it later doesn't make the funnel again
       const savedCfg: WfConfig = { ...cfg, funnel_mode: funnelId ? 'existing' : cfg.funnel_mode, funnel_id: funnelId ?? '', funnel_name: '' }
-      const input = { ...f, wf_config: savedCfg, categories: cats, slug: slugify(slug) || null, wa_slug: waOn ? slugify(waSlug) || null : null, wa_link: waOn ? f.wa_link : '', funnel_id: funnelId, stop_date: f.repeat === 'weekly' ? f.stop_date : null, host_id: f.host_id || null, host_member_id: f.host_member_id || null, zoom_account_id: f.zoom_account_id || null }
+      const input = { ...f, ...(isBatch ? { needs_registration: true, audience: 'courses' as const } : {}), webinar_type_id: isBatch ? null : f.webinar_type_id || null, tagmango_service_id: null, tagmango_course_id: f.tagmango_upload ? f.tagmango_course_id || null : null, tagmango_section: (f.tagmango_section ?? '').trim() || null, tagmango_prefix: (f.tagmango_prefix ?? '').trim() || null, wf_config: savedCfg, categories: cats, slug: slugify(slug) || null, wa_slug: waOn ? slugify(waSlug) || null : null, wa_link: waOn ? f.wa_link : '', funnel_id: funnelId, stop_date: f.repeat === 'weekly' ? f.stop_date : null, host_id: f.host_id || null, host_member_id: f.host_member_id || null, zoom_account_id: f.zoom_account_id || null }
       const id = await saveWebinar(tenant.id, membership?.id, webinar?.id ?? null, input)
       // the uploaded people: matched to leads / students, the others added as leads when ticked
       let csvNote = ''
@@ -299,11 +343,11 @@ export function WebinarDrawer({
         if (e) csvNote = ` The participant list wasn’t saved: ${e.message}`
         else {
           const r = data as { added: number; matched: number; new_leads: number; skipped: number }
-          csvNote = ` Participants: ${r.added} added (${r.matched} already leads / students${csv.addLeads ? `, ${r.new_leads} new leads` : ''}${r.skipped ? `, ${r.skipped} skipped as already on the list or without email and phone` : ''}).`
+          csvNote = ` Participants: ${r.added} added (${r.matched} already leads / customers${csv.addLeads ? `, ${r.new_leads} new leads` : ''}${r.skipped ? `, ${r.skipped} skipped as already on the list or without email and phone` : ''}).`
         }
       }
       // its participants registered on Zoom now (the date's Zoom meeting is made first), not by the every-minute jobs
-      if (f.needs_registration !== false && (f.audience === 'csv' || (f.audience === 'courses' && (f.audience_courses ?? []).length))) {
+      if ((isBatch || f.needs_registration !== false) && (f.audience === 'csv' || ((isBatch || f.audience === 'courses') && (f.audience_courses ?? []).length))) {
         setStage('Making it on Zoom and registering the participants…')
         try {
           const r = await registerAudienceNow(id)
@@ -335,7 +379,7 @@ export function WebinarDrawer({
         } catch (e) {
           wfNote = ` Its workflows couldn’t be updated: ${(e as Error).message}`
         }
-        return onSaved(`${input.title.trim()} saved. Its coming date follows the changes.${wfNote}${csvNote}`)
+        return onSaved(`${input.title.trim()} saved. Its coming ${isBatch ? 'sessions follow' : 'date follows'} the changes.${wfNote}${csvNote}`)
       }
       // the webinar is saved: a problem with its workflows is told, not retried (that would add the webinar twice)
       let wfError = ''
@@ -373,7 +417,7 @@ export function WebinarDrawer({
         width={onSwitch && !webinar ? 620 : 640}
         still={still}
         onClose={onClose}
-        title={webinar ? `Webinar · ${webinar.title}` : onSwitch ? 'Schedule' : 'New webinar'}
+        title={webinar ? `${isBatch ? 'Batch' : 'Webinar'} · ${webinar.title}` : onSwitch ? 'Schedule' : isBatch ? 'New batch' : 'New webinar'}
         footer={
           <>
             <Button variant="outline" onClick={onClose}>
@@ -387,7 +431,7 @@ export function WebinarDrawer({
                   Back
                 </Button>
               )}
-              {canEdit && !webinar && tab !== TAB_ORDER[TAB_ORDER.length - 1] ? (
+              {canEdit && !webinar && !isBatch && tab !== TAB_ORDER[TAB_ORDER.length - 1] ? (
                 <Button
                   onClick={() => goStep(TAB_ORDER[TAB_ORDER.indexOf(tab) + 1])}
                 >
@@ -396,7 +440,7 @@ export function WebinarDrawer({
               ) : (
                 canEdit && (
                   <Button onClick={() => void save()} disabled={busy}>
-                    {busy ? (stage ?? 'Saving…') : webinar ? 'Save changes' : 'Create webinar'}
+                    {busy ? (stage ?? 'Saving…') : webinar ? 'Save changes' : isBatch ? 'Create batch' : 'Create webinar'}
                   </Button>
                 )
               )}
@@ -414,14 +458,17 @@ export function WebinarDrawer({
               <button type="button" role="radio" aria-checked={false} onClick={() => onSwitch('team')}>
                 Team (internal)
               </button>
-              <button type="button" role="radio" aria-checked className="is-active">
+              <button type="button" role="radio" aria-checked={!isBatch} className={!isBatch ? 'is-active' : undefined} onClick={() => isBatch && onSwitch('webinar')}>
                 Webinar
               </button>
+              <button type="button" role="radio" aria-checked={isBatch} className={isBatch ? 'is-active' : undefined} onClick={() => !isBatch && onSwitch('batch')}>
+                Batches
+              </button>
             </div>
-            <Hint>A webinar: its dates, Zoom, workflows and WhatsApp.</Hint>
+            <Hint>{isBatch ? 'A batch: one recurring Zoom meeting, the same people every session.' : 'A webinar: its dates, Zoom, workflows and WhatsApp.'}</Hint>
           </div>
         )}
-        <div className="tabs">
+        <div className="tabs" style={isBatch ? { display: 'none' } : undefined}>
           {(
             [
               ['details', 'Details'],
@@ -561,10 +608,23 @@ export function WebinarDrawer({
                 <Label htmlFor="wb-title" required>
                   Title
                 </Label>
-                <TextInput id="wb-title" value={f.title} maxLength={200} autoFocus={!webinar} disabled={!canEdit} placeholder="e.g. AI Income Masterclass" onChange={(e) => set('title', e.target.value)} />
+                <TextInput id="wb-title" value={f.title} maxLength={200} autoFocus={!webinar} disabled={!canEdit} placeholder={isBatch ? 'e.g. Parenting Batch – January' : 'e.g. AI Income Masterclass'} onChange={(e) => set('title', e.target.value)} />
               </div>
+              {!isBatch && typeOptions.length > 0 && (
+                <div className="span-2">
+                  <Label htmlFor="wb-type">Webinar type</Label>
+                  <SearchSelect
+                    id="wb-type"
+                    value={f.webinar_type_id ?? null}
+                    placeholder="Pick the type"
+                    searchPlaceholder="Search types…"
+                    options={typeOptions}
+                    onChange={(v) => canEdit && set('webinar_type_id', v || null)}
+                  />
+                </div>
+              )}
               <div className="span-2">
-                <Label htmlFor="wb-slug">Join link</Label>
+                <Label htmlFor="wb-slug">{isBatch ? 'Short link' : 'Join link'}</Label>
                 <div className={cn('wb-link', (joinCheck === 'taken' || joinCheck === 'short') && 'is-bad')}>
                   <span className="wb-link-base">{joinLink('')}</span>
                   <input
@@ -591,7 +651,7 @@ export function WebinarDrawer({
                   </button>
                 </div>
                 <LinkStatus state={joinCheck} />
-                <Hint>One link for every date: it opens the Zoom meeting of the date that’s on now, else the next one, and moves to each new date by itself.</Hint>
+                <Hint>{isBatch ? 'One link for every session: it opens the session that’s on now, else the next one.' : 'One link for every date: it opens the Zoom meeting of the date that’s on now, else the next one, and moves to each new date by itself.'}</Hint>
               </div>
               <div>
                 <Label htmlFor="wb-host" required>
@@ -628,9 +688,10 @@ export function WebinarDrawer({
             </div>
           </FormSection>
 
+          {!isBatch && (
           <FormSection
             title="Registration"
-            description="Whether people register on Zoom for each date (their own join link) or just join with the link."
+            description={isBatch ? 'Whether people are registered on Zoom (their own join link, for every session) or just join with the link.' : 'Whether people register on Zoom for each date (their own join link) or just join with the link.'}
           >
             <Checkbox
               id="wb-needs-reg"
@@ -638,23 +699,30 @@ export function WebinarDrawer({
               onChange={(v) => set('needs_registration', v)}
               label="Need registration?"
               description={
-                f.needs_registration !== false
+                isBatch
+                  ? f.needs_registration !== false
+                    ? 'Yes: the participants below are registered on Zoom, once, for every session; their attendance comes back after each one.'
+                    : 'No: people join with the plain link, without registering. No attendance is kept.'
+                  : f.needs_registration !== false
                   ? 'Yes: each date has a Zoom registration form. Whoever registers is added as a lead and registered for that date, and their attendance comes back after it.'
                   : 'No: people join with the plain link, without registering. Nobody is added as a lead and no attendance is kept.'
               }
             />
-            {f.needs_registration !== false && (
+            {f.needs_registration !== false && !isBatch && (
               <>
                 <RegQuestions value={(f.reg_questions ?? []).filter((q) => q.field !== 'phone')} onChange={(v) => set('reg_questions', v)} disabled={!canEdit} alwaysPhone optionalOnly />
-                <Hint>Name, email and phone are always asked. Your other questions are optional, so people can always be registered on Zoom (workflows, the uploaded list, course students).</Hint>
+                <Hint>Name, email and phone are always asked. Your other questions are optional, so people can always be registered on Zoom (workflows, the uploaded list, course customers).</Hint>
               </>
             )}
           </FormSection>
+          )}
 
           <FormSection
             title="When"
             description={
-              f.repeat === 'weekly' && (tenant.extra_pages ?? []).includes('webinar-recurring')
+              isBatch
+                ? 'From the start date to the end date, on the days picked: one recurring Zoom meeting, every session made up front.'
+                : f.repeat === 'weekly' && (tenant.extra_pages ?? []).includes('webinar-recurring')
                 ? 'One recurring Zoom meeting: each date is one of its sessions, with its own registrations.'
                 : 'Each date gets its own Zoom webinar; the next date is made when the one before ends.'
             }
@@ -674,9 +742,11 @@ export function WebinarDrawer({
                 }))
               }}
               disabled={!canEdit}
+              showHappens={!isBatch}
               minDate={webinar ? undefined : today()}
-              hint="India time. Every date has the same start and end time."
+              hint={isBatch ? 'India time. Every session has the same start and end time.' : 'India time. Every date has the same start and end time.'}
             />
+            {!isBatch && (
             <div>
               <Label htmlFor="wb-close">Registration closes before start</Label>
               <div className="row" style={{ gap: 8, alignItems: 'center' }}>
@@ -698,7 +768,8 @@ export function WebinarDrawer({
                   : 'From then on, new leads are registered for the next date, and the date widget and the WhatsApp group link show the next date. The join link keeps opening the date that’s on until it ends.'}
               </Hint>
             </div>
-            {f.repeat !== 'once' && f.needs_registration !== false && (
+            )}
+            {!isBatch && f.repeat !== 'once' && f.needs_registration !== false && (
               <div>
                 <Label htmlFor="wb-regmode">Who joins each date?</Label>
                 <Select id="wb-regmode" value={f.reg_mode ?? 'each'} disabled={!canEdit} onChange={(e) => set('reg_mode', e.target.value as WebinarRegMode)}>
@@ -717,20 +788,104 @@ export function WebinarDrawer({
             )}
           </FormSection>
 
-          {f.needs_registration !== false && (
+          {(isBatch || f.needs_registration !== false) && (
           <ParticipantsSection
             tenantId={tenant.id}
             webinarId={webinar?.id ?? null}
             canEdit={canEdit}
             audience={f.audience ?? 'anyone'}
             courses={f.audience_courses ?? []}
+            exclude={f.audience_exclude_courses ?? []}
             csv={csv}
             onAudience={(v) => set('audience', v)}
             onCourses={(v) => set('audience_courses', v)}
+            onExclude={(v) => set('audience_exclude_courses', v)}
             onCsv={setCsv}
             regAddLeads={f.reg_add_leads !== false}
             onRegAddLeads={(v) => set('reg_add_leads', v)}
+            noCsv={isBatch}
+            coursesOnly={isBatch}
           />
+          )}
+
+          {isBatch && (
+            <FormSection title="TagMango" description="After each session, its Zoom recording goes to a TagMango course as a free chapter.">
+              <Checkbox
+                id="wb-tm"
+                checked={!!f.tagmango_upload}
+                onChange={(v) => canEdit && set('tagmango_upload', v)}
+                label="Upload on TagMango"
+                description="Needs Zoom cloud recording. A session without a recording is skipped."
+              />
+              {f.tagmango_upload && (
+                <div className="form-grid">
+                  <div className="span-2">
+                    <Label htmlFor="wb-tm-course" required>
+                      TagMango course
+                    </Label>
+                    <SearchSelect
+                      id="wb-tm-course"
+                      value={f.tagmango_course_id ?? null}
+                      placeholder="Pick the course"
+                      searchPlaceholder="Search courses…"
+                      options={tmCourses}
+                      onChange={(v) => canEdit && set('tagmango_course_id', v || null)}
+                    />
+                    {!tmCourses.length && <Hint>No TagMango courses yet: connect TagMango in System Connections and sync.</Hint>}
+                  </div>
+                  <div className="span-2">
+                    <Label>Each session</Label>
+                    <div className="seg" role="radiogroup" aria-label="Each session">
+                      {(
+                        [
+                          ['section', 'New section'],
+                          ['chapter', 'New chapter in one section'],
+                        ] as const
+                      ).map(([k, label]) => (
+                        <button key={k} type="button" role="radio" aria-checked={f.tagmango_mode === k} className={f.tagmango_mode === k ? 'is-active' : undefined} disabled={!canEdit} onClick={() => set('tagmango_mode', k)}>
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  {f.tagmango_mode === 'chapter' && (
+                    <div className="span-2">
+                      <Label htmlFor="wb-tm-section" required>
+                        Section name
+                      </Label>
+                      <TextInput id="wb-tm-section" value={f.tagmango_section ?? ''} maxLength={120} disabled={!canEdit} placeholder="e.g. Recordings" onChange={(e) => set('tagmango_section', e.target.value)} />
+                      <Hint>Used when the course has a section with this name, else it’s made.</Hint>
+                    </div>
+                  )}
+                  <div className="span-2">
+                    <Label htmlFor="wb-tm-prefix">Name</Label>
+                    <TextInput id="wb-tm-prefix" value={f.tagmango_prefix ?? ''} maxLength={80} disabled={!canEdit} placeholder="Day {N}" onChange={(e) => set('tagmango_prefix', e.target.value)} />
+                    <Hint>
+                      {f.tagmango_mode === 'chapter'
+                        ? <>Section <b>{(f.tagmango_section ?? '').trim() || 'Recordings'}</b> → chapters <b>{tmName(1)}</b>, <b>{tmName(2)}</b>, …</>
+                        : <>Sections <b>{tmName(1)}</b>, <b>{tmName(2)}</b>, … each with chapter <b>{tmName(1)}</b>, <b>{tmName(2)}</b>, …</>}{' '}
+                      <b>{'{N}'}</b> is the day number (e.g. “Batch 29 Day {'{N}'}”); empty is “Day {'{N}'}”. Day numbers count the sessions held (with a recording). Chapters are free; a recording in two parts makes “– Part 1 / Part 2”.
+                    </Hint>
+                  </div>
+                </div>
+              )}
+            </FormSection>
+          )}
+
+          {isBatch && (
+            <FormSection title="Workflow">
+              <Checkbox
+                id="wb-rem"
+                checked={cfg.reminders}
+                onChange={(v) => canEdit && setCfg((c) => ({ ...c, reminders: v }))}
+                label="Reminder workflow"
+                description={
+                  made?.reminders
+                    ? 'Made: WhatsApp reminders before every session. Unticked: it is switched off.'
+                    : 'WhatsApp reminders before every session (1 day, 1 hour and 10 minutes before). It is made switched off: pick its templates and switch it on in Workflows.'
+                }
+              />
+            </FormSection>
           )}
 
           {webinar && (

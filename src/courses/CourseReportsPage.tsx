@@ -35,8 +35,8 @@ const rs = (v: number) => `₹${Number(v ?? 0).toLocaleString('en-IN', { maximum
 const day = (d: string | null) => (d ? new Date(`${d}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '—')
 const SORTS: { value: SortKey; label: string }[] = [
   { value: 'revenue', label: 'Highest revenue first' },
-  { value: 'students', label: 'Most students first' },
-  { value: 'new_students', label: 'Most new students first' },
+  { value: 'students', label: 'Most customers first' },
+  { value: 'new_students', label: 'Most new customers first' },
   { value: 'leads', label: 'Most leads first' },
   { value: 'refunds', label: 'Most refunds first' },
   { value: 'last_sale', label: 'Latest sale first' },
@@ -97,7 +97,7 @@ export function CourseReportsPage() {
   const q2 = { key: range.key, from: range.from, to: range.to }
 
   function exportCsv() {
-    const out: unknown[][] = [['Course', 'Major course', 'Level', 'Price', 'Students', 'New students', 'Purchases', 'Revenue', 'Leads', 'Refunds', 'Refunded', 'First sale', 'Last sale', 'Active']]
+    const out: unknown[][] = [['Course', 'Major course', 'Level', 'Price', 'Customers', 'New customers', 'Purchases', 'Revenue', 'Leads', 'Refunds', 'Refunded', 'First sale', 'Last sale', 'Active']]
     for (const r of shown)
       out.push([r.name, r.course_group ?? '', r.level, r.price, r.students, r.new_students, r.purchases, r.revenue, r.leads, r.refunds, r.refunded, r.first_sale ?? '', r.last_sale ?? '', r.is_active ? 'Yes' : 'No'])
     downloadCsv(out, 'course-reports')
@@ -107,7 +107,7 @@ export function CourseReportsPage() {
     <>
       <PageHead
         title="Course reports"
-        subtitle="Every course and batch for the chosen dates: students, new students, leads (payment failed), revenue and refunds. Click a course for its people."
+        subtitle="Every course and batch for the chosen dates: customers, new customers, leads (payment failed), revenue and refunds. Click a course for its people."
         actions={
           <>
             <DateRangePicker value={range} onChange={setRange} allDates />
@@ -120,7 +120,7 @@ export function CourseReportsPage() {
       {error && <div className="alert alert-error small">{error}</div>}
       <div className="stat-grid">
         <StatCard icon={GraduationCap} tone="brand" value={n(shown.length)} label="Courses" hint={picks.length ? `${picks.length} picked` : 'shown below'} />
-        <StatCard icon={Users} tone="success" value={n(sum.students)} label="Students" hint={`${n(sum.news)} new`} />
+        <StatCard icon={Users} tone="success" value={n(sum.students)} label="Customers" hint={`${n(sum.news)} new`} />
         <StatCard icon={UserPlus} tone="warning" value={n(sum.leads)} label="Leads" hint="payment failed, not bought" />
         <StatCard icon={IndianRupee} tone="info" value={rs(sum.revenue)} label="Revenue" hint="with GST" />
       </div>
@@ -159,7 +159,7 @@ export function CourseReportsPage() {
               <thead>
                 <tr>
                   <th>Course</th>
-                  <th className="num">Students</th>
+                  <th className="num">Customers</th>
                   <th className="num">New</th>
                   <th className="num">Leads</th>
                   <th className="num">Revenue</th>

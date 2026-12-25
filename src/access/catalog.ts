@@ -381,7 +381,7 @@ const LOOK_SECTIONS: Record<string, { title: string; modules: [key: string, labe
   // happy (Parikshit Sir, extra_pages 'happy-menu'): the sections of layout/nav.ts menuLayouts 'happy:all'
   happy: [
     { title: 'Overview', modules: [['dashboards', 'Dashboard'], ['my_day'], ['calendar', 'Calendar'], ['mgmt_reports', 'Reports']] },
-    { title: 'Students', modules: [['leads'], ['customers', 'Students'], ['follow_ups']] },
+    { title: 'Customers', modules: [['leads'], ['customers', 'Customers'], ['follow_ups']] },
     { title: 'Billing', modules: [['course_invoices', 'Invoices, payments & purchases'], ['collections'], ['ledger'], ['bank_recon'], ['payments', 'Razorpay']] },
     { title: 'Podcast Studio · Personal Branding', modules: [['bookings', 'Studio Schedule'], ['booking_list', 'Bookings / Podcasts'], ['invoices', 'Studio & podcast invoices'], ['invoice_payments', 'Studio & podcast payments']] },
     { title: 'Reports', modules: [['course_reports'], ['team_report'], ['funnel_report']] },
@@ -394,7 +394,7 @@ const LOOK_SECTIONS: Record<string, { title: string; modules: [key: string, labe
   manifest: [
     { title: 'Overview', modules: [['dashboards', 'Dashboard'], ['my_day'], ['calendar', 'Calendar'], ['mgmt_reports', 'Reports (Sampann Sadhana (with 21 Days, Batches 1 to 19), Method, Academy, Inner Circle, Advanced courses, Other courses (with Vision Board, Magic of Gratitude, Dark Meditation, Aadhyaa Shakti and a report for any course), Expired & Renewals, New vs Repeat, Leads → Customers)']] },
     { title: 'Social Media Tracker', modules: [['social_media']] },
-    { title: 'Students', modules: [['leads', 'Leads'], ['customers', 'Students & Subscriptions, and Growth → Courses (Services & Courses)'], ['follow_ups']] },
+    { title: 'Customers', modules: [['leads', 'Leads'], ['customers', 'Customers & Subscriptions, and Growth → Courses (Services & Courses)'], ['follow_ups']] },
     { title: 'Billing', modules: [['invoices', 'Invoices & Purchases'], ['invoice_payments', 'Payments'], ['affiliates', 'Affiliate links'], ['payments', 'Razorpay']] },
     { title: 'Utility', modules: [['drive'], ['email']] },
     { title: 'Team', modules: [['access', 'Team Members (people, teams & access)'], ['team_report', 'Performance → Follow-ups'], ['attendance']] },

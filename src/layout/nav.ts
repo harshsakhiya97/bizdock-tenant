@@ -53,7 +53,7 @@ export const navSections: { title: string; /** no heading shown in the side menu
           { to: '/mgmt/course', label: 'Course by course', icon: BookOpenText, module: 'mgmt_reports' },
           { to: '/mgmt/expired', label: 'Expired & Renewals', icon: CalendarOff, module: 'mgmt_reports' },
           { to: '/mgmt/growth', label: 'New vs Repeat', icon: Users2, module: 'mgmt_reports' },
-          { to: '/mgmt/leads', label: 'Leads → Students', icon: Contact, module: 'mgmt_reports' },
+          { to: '/mgmt/leads', label: 'Leads → Customers', icon: Contact, module: 'mgmt_reports' },
         ],
       },
       { to: '/leads', label: 'Leads', icon: Users, area: 'leads' },
@@ -207,11 +207,11 @@ const OVERVIEW = { title: 'Overview', items: ['/dashboard', '/my-day', { to: '/m
 const COURSE_BILLING = { title: 'Billing', items: ['/tm-payments', '/tm-payment-rows', '/all-purchases', '/collections', '/ledger', '/bank-reconciliation', { to: '/payments/logs', label: 'Razorpay' }] as LayoutItem[] }
 export const menuLayouts: Record<string, { title: string; items: LayoutItem[] }[]> = {
   // Parenting Coaching (course business)
-  happy: [OVERVIEW, { title: 'Students', items: ['/leads', '/customers', '/follow-ups'] }, COURSE_BILLING, ...HAPPY_TAIL],
+  happy: [OVERVIEW, { title: 'Customers', items: ['/leads', '/customers', '/follow-ups'] }, COURSE_BILLING, ...HAPPY_TAIL],
   // All businesses: the course menu, and the Podcast Studio's pages
   'happy:all': [
     OVERVIEW,
-    { title: 'Students', items: ['/leads', '/customers', '/follow-ups'] },
+    { title: 'Customers', items: ['/leads', '/customers', '/follow-ups'] },
     COURSE_BILLING,
     // the studio's and Personal Branding's pages are the same (bookings = podcasts, invoices, payments): one section for both
     { title: 'Studio & Personal Branding', items: ['/bookings', { to: '/booking-list', label: 'Bookings & podcasts' }, { to: '/invoices', label: 'Studio & podcast invoices' }, { to: '/invoice-payments', label: 'Studio & podcast payments' }] },
@@ -299,7 +299,7 @@ export const pageMeta: Record<string, { title: string; crumb: string; icon: Luci
   '/mgmt/course': { title: 'Reports', crumb: 'Course by course', icon: BarChart3 },
   '/mgmt/expired': { title: 'Reports', crumb: 'Expired & Renewals', icon: BarChart3 },
   '/mgmt/growth': { title: 'Reports', crumb: 'New vs Repeat', icon: BarChart3 },
-  '/mgmt/leads': { title: 'Reports', crumb: 'Leads → Students', icon: BarChart3 },
+  '/mgmt/leads': { title: 'Reports', crumb: 'Leads → Customers', icon: BarChart3 },
   '/reports/funnel': { title: 'Reports', crumb: 'Funnel Report', icon: BarChart3 },
   '/invoice-payments': { title: 'Payments', crumb: 'Payments', icon: BadgeIndianRupee },
   '/tm-payments': { title: 'Payments', crumb: 'Course invoices, TagMango & CRM', icon: FileText },
