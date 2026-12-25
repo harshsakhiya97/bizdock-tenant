@@ -13,7 +13,7 @@ import { WaBubble } from '@/integrations/WaBubble'
 import { DateVarsContext, ERP_REPORT_KEYS, HasEventContext, HookLabelContext, HookVarsContext, LeadLookupContext, STEP_VAR_LABEL, StepOrderContext, fieldLabel, orderedGroups, stepGroups, VarOptions, useVarGroups } from './varGroups'
 import { SearchSelect } from '@/components/SearchSelect'
 import { pickWaAccount, useWaAccounts, waAccountName, WaAccountSelect } from '@/whatsapp/accounts'
-import { MediaCheck, TemplateCheck, TemplateParams, needsMedia, WhatsAppFields, findTemplate, pickTemplate, sameTemplateIn, templateOptions, templateVars, useWatiTemplates, watiVars } from './WhatsAppFields'
+import { MediaCheck, TemplateCheck, TemplateParams, needsMedia, useMediaReady, WhatsAppFields, findTemplate, pickTemplate, sameTemplateIn, templateOptions, templateVars, useWatiTemplates, watiVars } from './WhatsAppFields'
 import { ALL_TRIGGERS, STEP_META, WEEKDAYS, weeklyRowMin, aiGap, aiTries, anchorText, bulkAnchor, rowDir, rowOffset, meetingHooks, TRIGGERS, casesOf, problem, rowsOf } from './steps'
 import { LEAD_FIELDS, OP_LABEL, choicesFor, fieldDef, listValues, needsValue, normalize, opsFor } from './conditions'
 import { TRIGGER_DEFAULTS, VARIABLES, newBulkRow, type BulkRow, type ConditionData, type SwitchCase, type FlowContext, type StepKind, type StepNode, type TriggerData, type TriggerEvent, type Unit, varKey } from './types'
@@ -520,6 +520,7 @@ function BulkFields({
   // one WhatsApp account for all the step's messages (none saved = the default account)
   const account = pickWaAccount(useWaAccounts(), d.wa_account as string | undefined)
   const { list, error, loading, reload } = useWatiTemplates(account?.id ?? null)
+  const ready = useMediaReady(account?.id ?? null)
   const [open, setOpen] = useState<string | null>(null)
   // after switching account: every message keeps its place and time; its template is matched by name in the new
   // account's list once it has loaded (green = found, red = not found)
@@ -609,7 +610,7 @@ function BulkFields({
       )}
       {!error && list && (
         <MediaCheck
-          count={rows.filter((r) => r.template && needsMedia(account?.vendor, findTemplate(list, r as unknown as Record<string, unknown>), r.params)).length}
+          count={rows.filter((r) => r.template && needsMedia(account?.vendor, findTemplate(list, r as unknown as Record<string, unknown>), r.params, ready)).length}
           account={account ? waAccountName(account) : 'this account'}
         />
       )}
@@ -747,7 +748,7 @@ function BulkFields({
                           <input className="input input-sm" placeholder="Template name" value={r.template} onChange={(e) => setRow(r.id, { template: e.target.value })} disabled={disabled} />
                         ) : (
                           <SearchSelect
-                            className={cn(list && r.template && (picked && !needsMedia(account?.vendor, picked, r.params) ? switched && 'tpl-ok' : 'tpl-missing'))}
+                            className={cn(list && r.template && (picked && !needsMedia(account?.vendor, picked, r.params, ready) ? switched && 'tpl-ok' : 'tpl-missing'))}
                             value={picked ? `${picked.elementName}|${picked.language?.value ?? ''}` : r.template ? '__missing' : ''}
                             onChange={(v) => {
                               if (v === '__missing') return

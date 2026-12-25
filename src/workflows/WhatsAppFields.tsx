@@ -8,6 +8,7 @@ import { listWatiTemplates, type WatiTemplate } from '@/integrations/watiApi'
 import { useTenant } from '@/tenant/useTenant'
 import { pickWaAccount, useWaAccounts, waAccountName, WaAccountSelect } from '@/whatsapp/accounts'
 import { cn } from '@/lib/cn'
+import { db } from '@/lib/supabase'
 import { VARIABLES } from './types'
 
 // approved templates of each WhatsApp account, fetched once per page visit
@@ -118,13 +119,44 @@ export function TemplateCheck({ found, total, account }: { found: number; total:
  * HelloRix needs a template's video / image / document sent with every message (WATI sends the template's own):
  * such a template can't go from a HelloRix account as it is
  */
-export const needsMedia = (vendor: string | undefined, t: WatiTemplate | null, params?: unknown) =>
-  vendor === 'hellorix' && !!t && !String((params as Record<string, string> | undefined)?.header_url ?? '').trim() && ['image', 'video', 'document'].includes((t.header?.typeString ?? t.header?.headerTypeString ?? '').toLowerCase())
+export const needsMedia = (vendor: string | undefined, t: WatiTemplate | null, params?: unknown, ready?: Set<string>) =>
+  vendor === 'hellorix' &&
+  !!t &&
+  !ready?.has(t.elementName) &&
+  !String((params as Record<string, string> | undefined)?.header_url ?? '').trim() &&
+  ['image', 'video', 'document'].includes((t.header?.typeString ?? t.header?.headerTypeString ?? '').toLowerCase())
+
+// templates whose header file is sent anyway (a Replace image / video link on the account, else the template's sample)
+const readyCache = new Map<string, Set<string>>()
+/** names of the templates that go with their own image / video even when the step gives none (no red mark for them) */
+export function useMediaReady(accountId?: string | null): Set<string> {
+  const tenant = useTenant()
+  const key = `${tenant.id}|${accountId ?? ''}`
+  const [ready, setReady] = useState<Set<string>>(readyCache.get(key) ?? new Set())
+  useEffect(() => {
+    let live = true
+    void Promise.all([
+      accountId ? db().from('wa_template_media_links').select('template, media_url').eq('account_id', accountId) : Promise.resolve({ data: [] }),
+      db().from('wa_template_samples').select('template').eq('tenant_id', tenant.id),
+    ]).then(([l, s]) => {
+      const names = new Set<string>([
+        ...((l.data ?? []) as { template: string; media_url: string | null }[]).filter((x) => x.media_url).map((x) => x.template),
+        ...((s.data ?? []) as { template: string }[]).map((x) => x.template),
+      ])
+      readyCache.set(key, names)
+      if (live) setReady(names)
+    })
+    return () => {
+      live = false
+    }
+  }, [key, accountId, tenant.id])
+  return ready
+}
 export function MediaCheck({ count, account }: { count: number; account: string }) {
   if (!count) return null
   return (
     <div className="wa-tcheck is-bad">
-      {count} template{count === 1 ? ' has' : 's have'} a video / image header: {account} needs it sent with every message, so {count === 1 ? 'this message fails' : 'these messages fail'} (marked red). Add a sample to the template in {account}, or pick another template.
+      {count} template{count === 1 ? ' has' : 's have'} a video / image header: {account} needs it sent with every message, so {count === 1 ? 'this message fails' : 'these messages fail'} (marked red). Add its video / image with Replace on the Templates page, or pick another template.
     </div>
   )
 }
@@ -207,6 +239,7 @@ export function WhatsAppFields({
   const accounts = useWaAccounts()
   const account = pickWaAccount(accounts, d.wa_account as string | undefined)
   const { list, error, loading, reload } = useWatiTemplates(account?.id ?? null)
+  const ready = useMediaReady(account?.id ?? null)
   const name = String(d.template ?? '')
   const picked = findTemplate(list, d)
   const body = picked ? picked.bodyOriginal || picked.body || '' : String(d.template_body ?? '')
@@ -256,7 +289,7 @@ export function WhatsAppFields({
           </button>
         </div>
         {!error && list && name && (switched || !picked) && <TemplateCheck found={picked ? 1 : 0} total={1} account={accName} />}
-        {!error && <MediaCheck count={needsMedia(account?.vendor, picked, d.params) ? 1 : 0} account={accName} />}
+        {!error && <MediaCheck count={needsMedia(account?.vendor, picked, d.params, ready) ? 1 : 0} account={accName} />}
         {error ? (
           <>
             <TextInput id="cb-wa-t" placeholder="Template name (approved in WhatsApp)" value={name} onChange={(e) => set('template', e.target.value)} disabled={disabled} />
@@ -264,7 +297,7 @@ export function WhatsAppFields({
           </>
         ) : (
           <SearchSelect
-            className={cn(list && name && (picked && !needsMedia(account?.vendor, picked, d.params) ? switched && 'tpl-ok' : 'tpl-missing'))}
+            className={cn(list && name && (picked && !needsMedia(account?.vendor, picked, d.params, ready) ? switched && 'tpl-ok' : 'tpl-missing'))}
             id="cb-wa-t"
             value={picked ? `${picked.elementName}|${picked.language?.value ?? ''}` : name ? '__missing' : ''}
             onChange={(v) => v !== '__missing' && pick(v ?? '')}
