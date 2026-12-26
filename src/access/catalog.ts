@@ -181,6 +181,16 @@ export const MODULE_SECTIONS: { title: string; modules: ModuleDef[] }[] = [
           { module: 'drive', action: 'personal', label: 'Connect their own Google Drive', hint: 'My Profile → My connections: private, only they see it (when BizDock has turned it on)' },
         ],
       },
+      {
+        key: 'qr_codes',
+        label: 'QR Codes',
+        open: { kind: 'action', module: 'qr_codes', action: 'view', hint: 'Dynamic QR codes: the list, assignments and scans' },
+        actions: [
+          { module: 'qr_codes', action: 'add', label: 'Make QR codes', hint: 'New permanent QR, generate reusable ones, tracking copies' },
+          { module: 'qr_codes', action: 'edit', label: 'Change links and assign', hint: 'Destination links, bulk assign, extend and release, settings' },
+          { module: 'qr_codes', action: 'delete', label: 'Delete QR codes' },
+        ],
+      },
     ],
   },
   {

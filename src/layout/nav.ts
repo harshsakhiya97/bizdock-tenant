@@ -1,4 +1,4 @@
-import { Banknote, Briefcase, CalendarOff, ClipboardList, IdCard, PartyPopper, Settings2, BarChart3, BadgeIndianRupee, Zap, Blocks, GraduationCap, TrendingUp, Wallet, Building2, CalendarCheck, CalendarClock, Clock3, Contact, CreditCard, Database, FileText, Handshake, HardDrive, LayoutGrid, Megaphone, MessageCircle, MessageSquareText, MessagesSquare, Network, PackageCheck, Phone, PhoneCall, PhoneOutgoing, Plug, ScrollText, ShieldCheck, Sparkles, Sun, User, Users, Users2, Workflow, UserSearch, School, type LucideIcon } from 'lucide-react'
+import { Banknote, Briefcase, CalendarOff, ClipboardList, IdCard, PartyPopper, Settings2, BarChart3, BadgeIndianRupee, Zap, Blocks, GraduationCap, TrendingUp, Wallet, Building2, CalendarCheck, CalendarClock, Clock3, Contact, CreditCard, Database, FileText, Handshake, HardDrive, LayoutGrid, Megaphone, MessageCircle, MessageSquareText, MessagesSquare, Network, PackageCheck, Phone, PhoneCall, PhoneOutgoing, Plug, ScrollText, ShieldCheck, Sparkles, Sun, User, Users, Users2, Workflow, UserSearch, School, QrCode, type LucideIcon } from 'lucide-react'
 import { type SubBusinessType } from '@/auth/auth-context'
 
 /** `module` (+ `action`, default view): only shown to people with that permission */
@@ -130,6 +130,7 @@ export const navSections: { title: string; /** no heading shown in the side menu
     title: 'Utility',
     items: [
       { to: '/drive', label: 'Drive', icon: HardDrive, module: 'drive', or: { module: 'settings', action: 'edit' } },
+      { to: '/qr-codes', label: 'QR Codes', icon: QrCode, module: 'qr_codes', optIn: true },
     ],
   },
   {
@@ -186,6 +187,7 @@ export const pageMeta: Record<string, { title: string; crumb: string; icon: Luci
   '/hr/settings': { title: 'HR & Payroll', crumb: 'HR settings', icon: Settings2 },
   '/masters': { title: 'Masters', crumb: 'Lists & settings', icon: Database },
   '/widgets': { title: 'Widgets', crumb: 'Overview', icon: Blocks },
+  '/qr-codes': { title: 'QR Codes', crumb: 'Dynamic QR codes', icon: QrCode },
   '/leads': { title: 'Leads', crumb: 'Pipeline', icon: Users },
   '/customers': { title: 'Customers', crumb: 'Closed leads & revenue', icon: Contact },
   '/erp/enquiries': { title: 'Enquiry', crumb: 'Pride Computer Education ERP', icon: UserSearch },

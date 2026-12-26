@@ -17,6 +17,8 @@ function page<M extends Record<string, any>>(load: () => Promise<M>, name: keyof
 const BusinessesPage = page(() => import('@/businesses/BusinessesPage'), 'BusinessesPage')
 const DashboardPage = page(() => import('@/pages/Dashboard'), 'DashboardPage')
 const ShortLinkPage = page(() => import('@/pages/ShortLink'), 'ShortLinkPage')
+const QrOpenPage = page(() => import('@/qr/QrOpenPage'), 'QrOpenPage')
+const QrCodesPage = page(() => import('@/qr/QrCodesPage'), 'QrCodesPage')
 const ZoomConnectPage = page(() => import('@/pages/ZoomConnect'), 'ZoomConnectPage')
 const MetaConnectPage = page(() => import('@/pages/MetaConnect'), 'MetaConnectPage')
 const GoogleConnectPage = page(() => import('@/pages/GoogleConnect'), 'GoogleConnectPage')
@@ -101,6 +103,7 @@ export default function App() {
             {/* a Zoom meeting's recording, for anyone with the link: <app>/zoom/<meeting-id> */}
             <Route path="/zoom/:id" element={<ZoomWatchPage />} />
             <Route path="/join/:id" element={<ZoomJoinPage />} />
+            <Route path="/q/:qr" element={<QrOpenPage />} />
             <Route path="/:code" element={<ShortLinkPage />} />
             <Route element={<RequireAuth />}>
               <Route
@@ -322,6 +325,7 @@ export default function App() {
                   }
                 />
                 <Route path="/widgets" element={<RequirePermission module="widgets"><WidgetsPage /></RequirePermission>} />
+                <Route path="/qr-codes" element={<RequirePermission module="qr_codes"><QrCodesPage /></RequirePermission>} />
                 <Route path="/widgets/booking-calendar/:id?" element={<RequirePermission module="widgets"><BookingCalendarsPage /></RequirePermission>} />
                 <Route path="/widgets/webinar-date/:id?" element={<RequirePermission module="widgets"><WebinarDateWidgetsPage /></RequirePermission>} />
                 <Route path="/profile" element={<ProfilePage />} />

@@ -2842,3 +2842,16 @@ html[data-sidebar='dark'] .sidebar.is-sectioned .nav-item.active svg { color: #f
 
 /* workflow trigger: who a webinar's messages go to */
 .wf-info { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: var(--radius); background: var(--brand-soft); border: 1px solid var(--line); font-size: 12.5px; }
+
+/* QR codes */
+.qr-preview { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius); background: #fff; }
+.qr-preview img, .qr-img-wait { width: 200px; height: 200px; }
+.qr-img-wait { background: var(--surface-muted); border-radius: 8px; }
+.qr-link { display: flex; align-items: center; gap: 4px; font-size: 13px; }
+.qr-link a { display: inline-flex; align-items: center; gap: 4px; }
+.qr-dl { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+.qr-hist { margin: 4px 0 0; padding-left: 16px; font-size: 12.5px; display: flex; flex-direction: column; gap: 3px; word-break: break-all; }
+.qr-dest { max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }
+.qr-bars { display: flex; flex-direction: column; gap: 4px; }
+.qr-bar { display: grid; grid-template-columns: 140px 1fr 50px; gap: 8px; align-items: center; font-size: 12.5px; }
+.qr-bar i { display: block; height: 8px; border-radius: 4px; background: var(--brand); }
