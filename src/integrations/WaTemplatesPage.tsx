@@ -212,12 +212,26 @@ export function WaTemplatesPage() {
                 <dt>Last changed</dt>
                 <dd>{open.lastModified ? new Date(open.lastModified).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '—'}</dd>
               </div>
-              {!!open.customParams?.length && (
-                <div style={{ gridColumn: 'span 2' }}>
-                  <dt>Variables</dt>
-                  <dd>{open.customParams.map((p) => `{{${p.paramName}}} e.g. ${p.paramValue}`).join(' · ')}</dd>
-                </div>
-              )}
+              {(() => {
+                // the body's variables, and a link button's variable (…/{{1}}) shown with its button
+                const linkVars = (open.buttons ?? []).filter((b) => b.type === 'url' && /\{\{\s*[a-zA-Z0-9_]+\s*\}\}/.test(b.parameter?.url ?? ''))
+                if (!open.customParams?.length && !linkVars.length) return null
+                return (
+                  <div style={{ gridColumn: 'span 2' }}>
+                    <dt>Variables</dt>
+                    {!!open.customParams?.length && (
+                      <dd>
+                        Message: {open.customParams.map((p) => `{{${p.paramName}}}${p.paramValue ? ` e.g. ${p.paramValue}` : ''}`).join(' · ')}
+                      </dd>
+                    )}
+                    {linkVars.map((b, i) => (
+                      <dd key={i} style={{ wordBreak: 'break-all' }}>
+                        Button “{b.parameter?.text}” link: {b.parameter?.url}
+                      </dd>
+                    ))}
+                  </div>
+                )
+              })()}
             </dl>
             <div className="wa-phone">
               <WaBubble {...bubbleOf(open)} />

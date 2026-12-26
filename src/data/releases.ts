@@ -13,6 +13,16 @@ export type Release = {
 // Newest first. The first entry is shown as "Current".
 export const releases: Release[] = [
   {
+    version: '0.99',
+    date: '2026-12-26',
+    title: 'WhatsApp templates: variable links in buttons',
+    new: [
+      'A “Visit website” button can end in a variable (e.g. https://crm.manifestanything.co.in/{{code}}): it now goes to Interakt and Meta for approval with its sample value.',
+      'Template details → Variables shows the message’s variables and each button link that has a variable, so you can see the link is dynamic.',
+    ],
+    fixed: ['New template: “Invalid input” from Interakt for a button link with a variable, and for a phone number without +91.'],
+  },
+  {
     version: '0.98',
     date: '2026-12-24',
     title: 'Post Calendar: the social media posts plan',
