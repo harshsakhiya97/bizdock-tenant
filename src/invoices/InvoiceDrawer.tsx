@@ -97,6 +97,16 @@ export function InvoiceDrawer({
   const [links, setLinks] = useState<{ biz: Links | null; sub: Links | null } | null>(null)
   // edit: the invoice number can be changed (must stay unique in the workspace)
   const [invNo, setInvNo] = useState(invoice?.invoice_no ?? '')
+  // edit: the invoice's client name and phone (its bookings and the client record follow)
+  const [cName, setCName] = useState(invoice?.client_name ?? '')
+  const [cPhone, setCPhone] = useState(invoice?.phone ?? '')
+  async function saveClient() {
+    if (!invoice) return
+    if (cName.trim() === (invoice.client_name ?? '') && cPhone.trim() === (invoice.phone ?? '')) return
+    if (!cName.trim()) throw new Error('Enter the client name.')
+    const { error } = await db().rpc('invoice_set_client', { p_invoice: invoice.id, p_name: cName.trim(), p_phone: cPhone.trim() })
+    if (error) throw new Error(error.message)
+  }
   /** edit: With / Without GST, the company and the GST %; returns the invoice (a new company: its next number) */
   async function saveKind() {
     if (!invoice) return invoice
@@ -177,6 +187,7 @@ export function InvoiceDrawer({
       try {
         const cur = await saveKind()
         await saveNumber(cur)
+        await saveClient()
         await saveInvoice(tenant.id, membership?.id, cur!, input)
         await refreshInvoiceSeller(invoice.id)
       } catch (e) {
@@ -202,6 +213,7 @@ export function InvoiceDrawer({
       if (invoice) {
         const cur = await saveKind()
         await saveNumber(cur)
+        await saveClient()
         await saveInvoice(tenant.id, membership?.id, cur!, input)
         onSaved(`Invoice ${invNo.trim() || invoice.invoice_no} updated.`, invoice.id)
       } else {
@@ -315,7 +327,24 @@ export function InvoiceDrawer({
           </div>
         </FormSection>
 
-        <FormSection title="Bill to" description={`${first?.client_name ?? ''}${first?.phone ? ` · ${first.phone}` : ''}. Optional; saved on the client for next time.`}>
+        <FormSection
+          title="Bill to"
+          description={invoice ? 'The client name and phone on this invoice (its bookings change too). Company details are optional; saved on the client for next time.' : `${first?.client_name ?? ''}${first?.phone ? ` · ${first.phone}` : ''}. Optional; saved on the client for next time.`}
+        >
+          {invoice && (
+            <div className="form-grid">
+              <div>
+                <Label htmlFor="inv-cname" required>
+                  Client name
+                </Label>
+                <TextInput id="inv-cname" value={cName} onChange={(e) => setCName(e.target.value)} disabled={!canEdit} />
+              </div>
+              <div>
+                <Label htmlFor="inv-cphone">Phone</Label>
+                <TextInput id="inv-cphone" type="tel" value={cPhone} onChange={(e) => setCPhone(e.target.value)} disabled={!canEdit} />
+              </div>
+            </div>
+          )}
           <BuyerFields id="inv-b" gst={gst} value={input.buyer} onChange={(buyer) => setInput((d) => ({ ...d, buyer }))} disabled={!canEdit} />
         </FormSection>
 
