@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { HandHelping, MessageCircleWarning, RefreshCw, Sparkles, TriangleAlert, Zap } from 'lucide-react'
 import { cn } from '@/lib/cn'
 import { ago } from '@/team/time'
+import { useTenant } from '@/tenant/useTenant'
 import { getLeadInsight, refreshLeadInsight, type InsightRow } from './insights'
 
 const LEVEL = { hot: { label: 'Hot', tone: 'badge-danger' }, warm: { label: 'Warm', tone: 'badge-warning' }, cold: { label: 'Cold', tone: 'badge-info' } } as const
@@ -11,21 +12,33 @@ const known = (s: string | null | undefined) => !!s && !/^not mentioned\.?$/i.te
 /**
  * Lead page → AI Insights: Gemini's summary of the lead (details, follow-ups, call transcripts, meetings, payments,
  * WhatsApp). It is written again by itself a minute after the lead changes; Refresh writes it now.
+ * Workspaces with extra_pages 'lead-insight-on-open' (Pride): nothing is written in the background; opening the lead
+ * writes its summary when it has none or it is out of date.
  */
 export function LeadInsightCard({ leadId, refreshKey }: { leadId: string; refreshKey?: number }) {
   const [row, setRow] = useState<InsightRow | null | undefined>(undefined)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const onOpen = (useTenant().extra_pages ?? []).includes('lead-insight-on-open')
+  // on open: once per lead
+  const autoDone = useRef<string | null>(null)
   const load = useCallback(() => {
     getLeadInsight(leadId).then(setRow, () => setRow(null))
   }, [leadId])
   useEffect(load, [load, refreshKey])
   // while an update is due, look again every 30 seconds
   useEffect(() => {
-    if (!row?.stale || busy) return
+    if (!onOpen || row === undefined || autoDone.current === leadId || busy) return
+    if (row?.content && !row.stale) return
+    autoDone.current = leadId
+    void refresh()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [onOpen, row, leadId])
+  useEffect(() => {
+    if (onOpen || !row?.stale || busy) return
     const t = window.setInterval(load, 30_000)
     return () => window.clearInterval(t)
-  }, [row?.stale, busy, load])
+  }, [onOpen, row?.stale, busy, load])
 
   async function refresh() {
     setBusy(true)
