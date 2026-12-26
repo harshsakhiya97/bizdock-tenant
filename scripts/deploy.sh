@@ -4,6 +4,8 @@
 # deploy.config (committed on the deploy/<client> branch) holds host, user, folder and build settings.
 # The FTP password is never committed: put it in deploy.password.local (git-ignored) here or in the folder above (shared by all clients), or type it when asked.
 set -euo pipefail
+# Git Bash on Windows turns "/amiett-kumar/" into "C:/Program Files/Git/amiett-kumar/" when it starts node: keep paths as typed
+export MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL="*" MSYS2_ENV_CONV_EXCL="*"
 cd "$(dirname "$0")/.."
 
 if [ ! -f deploy.config ]; then
@@ -26,6 +28,8 @@ SUPABASE_URL="$(grep '^VITE_SUPABASE_URL=' .env.local | cut -d= -f2-)"
 echo "▸ Building for ${BASE_PATH} …"
 rm -rf dist
 VITE_TENANT_KEY="${TENANT_KEY:-}" VITE_BASE_PATH="$BASE_PATH" npx vite build --logLevel warn
+# stop before uploading a build whose links point into a Windows folder
+if grep -q -e "Program Files" -e 'src="[A-Za-z]:/' dist/index.html; then echo "The build has a Windows path in its links (not ${BASE_PATH}). Nothing uploaded."; exit 1; fi
 for php in dist/api/lead-webhook.php dist/api/wa-webhook.php dist/api/zoom-webhook.php; do
   if [ -f "$php" ]; then
     sed -i.bak "s#__SUPABASE_URL__#${SUPABASE_URL}#" "$php" && rm -f "$php.bak"
