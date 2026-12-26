@@ -10,7 +10,7 @@ import type { IntegrationRow } from './api'
 
 type Provider = 'gemini' | 'claude'
 type Level = { provider: Provider; model: string }
-type Feature = 'lead_insight' | 'insights' | 'ai_call_template' | 'lead_research'
+type Feature = 'lead_insight' | 'insights' | 'ai_call_template' | 'lead_research' | 'listening'
 type Route = { feature: Feature; enabled: boolean; levels: Level[]; fail_on: string[]; prompt: string | null }
 
 const FEATURES: { id: Feature; name: string; hint: string }[] = [
@@ -18,6 +18,7 @@ const FEATURES: { id: Feature; name: string; hint: string }[] = [
   { id: 'insights', name: 'AI Insights', hint: 'The AI Insights button on every page' },
   { id: 'ai_call_template', name: 'Write with AI', hint: 'AI Calling → Templates → Write with AI' },
   { id: 'lead_research', name: 'Lead research', hint: 'Lead page → Research: the lead’s public profile (Gemini searches with Google, Claude with its web search)' },
+  { id: 'listening', name: 'Listening', hint: 'Fact check, reports and briefings. Reading posts always stays with Gemini (thousands of calls a day)' },
 ]
 const PROVIDER_NAME: Record<Provider, string> = { gemini: 'Gemini', claude: 'Claude' }
 const FAILS: [string, string, string][] = [

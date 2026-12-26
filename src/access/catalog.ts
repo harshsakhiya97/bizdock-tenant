@@ -139,6 +139,12 @@ export const MODULE_SECTIONS: { title: string; modules: ModuleDef[] }[] = [
         actions: [{ module: 'creators_data', action: 'edit', label: 'Add, remove and read creators', hint: 'Also Run now and the paid Apify reading' }],
       },
       {
+        key: 'public_brands',
+        label: 'Public Brands',
+        open: { kind: 'action', module: 'public_brands', action: 'view', hint: 'Every brand shown on the public site, its creators and their reels' },
+        actions: [],
+      },
+      {
         key: 'listening',
         label: 'Listening',
         open: { kind: 'action', module: 'listening', action: 'view', hint: 'Watchlists, posts, alerts and reports' },

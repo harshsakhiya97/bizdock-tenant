@@ -43,6 +43,12 @@ html[data-theme='ono'] .sidebar.is-sectioned .nav-item.active {
 }
 html[data-theme='ono'] .sidebar.is-sectioned .nav-item.active svg,
 html[data-theme='ono'] .sidebar.is-sectioned .nav-group-head.is-current { color: var(--ono-lime); }
+/* the menu's scroll bar: thin, no arrows, in the menu's own dark colours */
+html[data-theme='ono'] .sidebar-nav::-webkit-scrollbar { width: 6px; }
+html[data-theme='ono'] .sidebar-nav::-webkit-scrollbar-track { background: transparent; }
+html[data-theme='ono'] .sidebar-nav::-webkit-scrollbar-thumb { background: rgba(163, 230, 53, 0.16); border-radius: 999px; }
+html[data-theme='ono'] .sidebar-nav::-webkit-scrollbar-thumb:hover { background: rgba(163, 230, 53, 0.4); }
+@supports not selector(::-webkit-scrollbar) { html[data-theme='ono'] .sidebar-nav { scrollbar-width: thin; scrollbar-color: rgba(163, 230, 53, 0.16) transparent; } }
 html[data-theme='ono'] .sidebar .count-pill { background: var(--ono-lime); color: #0b0f0b; }
 
 /* The name as on the site: round logo, lime → mint wordmark, not in capitals */

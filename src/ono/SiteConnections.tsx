@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { AtSign, Bot, CirclePlay, MessagesSquare, Newspaper, PlugZap, Rss, Trash2, Users, type LucideIcon } from 'lucide-react'
+import { AtSign, Bot, CirclePlay, Newspaper, PlugZap, Rss, Trash2, Users, type LucideIcon } from 'lucide-react'
 import { Button } from '@/components/Button'
 import { Drawer } from '@/components/Drawer'
 import { Hint, Label, TextInput } from '@/components/Field'
@@ -83,20 +83,6 @@ const APPS: SiteApp[] = [
     fields: [{ key: 'iclub_api_key', label: 'API key', secret: true, hint: 'dashboard.influencers.club → API.' }],
   },
   {
-    id: 'reddit',
-    name: 'Reddit',
-    icon: MessagesSquare,
-    color: '#ff4500',
-    description: 'Public Reddit posts about your watchlists. Free.',
-    usedFor: 'Listening (Reddit)',
-    open: 'https://www.reddit.com/prefs/apps',
-    guide: ['Open reddit.com/prefs/apps → create app → type “script”.', 'Client ID: the text under the app’s name. Secret: next to “secret”.'],
-    fields: [
-      { key: 'reddit_client_id', label: 'Client ID', hint: 'The text under the app’s name.' },
-      { key: 'reddit_client_secret', label: 'Client secret', secret: true, hint: 'Next to “secret” on the same app.' },
-    ],
-  },
-  {
     id: 'newsdata',
     name: 'NewsData.io',
     icon: Newspaper,
@@ -124,7 +110,6 @@ const APPS: SiteApp[] = [
 const PAIR: Record<string, { field: string; as: 'igId' | 'clientId' }> = {
   meta_cm_token: { field: 'meta_cm_ig_id', as: 'igId' },
   meta_ig_token: { field: 'meta_ig_user_id', as: 'igId' },
-  reddit_client_secret: { field: 'reddit_client_id', as: 'clientId' },
 }
 
 const prompt = (a: SiteApp) => `In Chrome I'm logged in to the account that should own our ${a.name} key. Help me get it for our creator site. Never read out, copy or paste a key, token or secret into this chat: when it's on screen, stop and tell me to copy it myself. Ask me before any final Create / Save / Upgrade click. Don't change billing or anything else. If a screen doesn't match, stop and tell me what you see.
@@ -379,5 +364,20 @@ function AppDrawer({ app, saved, onClose, onSaved }: { app: SiteApp; saved: Save
         </div>
       )}
     </Drawer>
+  )
+}
+
+/** Claude API card: what Listening used this month, from the site's server */
+export function ClaudeSpend() {
+  const [d, setD] = useState<{ usd: number; limit: number } | null>(null)
+  useEffect(() => {
+    api('/oi-panel/claude').then(setD, () => {})
+  }, [])
+  if (!d) return null
+  return (
+    <span style={{ display: 'block' }}>
+      Listening this month: about ${d.usd.toFixed(2)} of ${d.limit}
+      {d.usd >= d.limit ? ' (limit reached, Gemini is used)' : ''}
+    </span>
   )
 }

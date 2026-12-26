@@ -3,13 +3,13 @@ import { useEffect, useState } from 'react';
 import { api, media } from '../api.js';
 
 const inr = (v) => (v == null ? '-' : `₹${Math.round(v).toLocaleString('en-IN')}`);
-const short = (v) => (v == null ? '-' : v >= 1e7 ? `${+(v / 1e7).toFixed(1)} Cr` : v >= 1e5 ? `${+(v / 1e5).toFixed(1)} L` : v >= 1e3 ? `${+(v / 1e3).toFixed(1)}K` : v);
+export const short = (v) => (v == null ? '-' : v >= 1e7 ? `${+(v / 1e7).toFixed(1)} Cr` : v >= 1e5 ? `${+(v / 1e5).toFixed(1)} L` : v >= 1e3 ? `${+(v / 1e3).toFixed(1)}K` : v);
 
 /* ---------- creator rates ---------- */
 // The creator's photo; if there is none yet (or it does not load): their initials on a soft colour, never someone else's face
 const TINT = [['#d9f99d', '#285c14'], ['#a7f3d0', '#0b5a42'], ['#bfdbfe', '#1f3f94'], ['#fde68a', '#7a4a06'], ['#ddd6fe', '#4a2f9c'], ['#fecdd3', '#8f2540']];
 const initials = (c) => [...String(c.name || c.username || '?').replace(/[^\p{L}\p{N} ._]/gu, '').trim().split(/[\s._]+/).filter(Boolean).slice(0, 2)].map((w) => [...w][0]).join('').toUpperCase() || '?';
-function Face({ c }) {
+export function Face({ c }) {
   const [bad, setBad] = useState(false), [bg, ink] = TINT[c.id % TINT.length], yt = c.platform === 'youtube';
   useEffect(() => setBad(false), [c.photo]);
   return <span className="ot-pic">
@@ -19,9 +19,9 @@ function Face({ c }) {
       : <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="5" fill="none" stroke="currentColor" strokeWidth="2.2" /><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" strokeWidth="2.2" /><circle cx="17.2" cy="6.8" r="1.3" fill="currentColor" /></svg>}</span>
   </span>;
 }
-const profileUrl = (c) => (c.platform === 'youtube' ? (c.username ? `https://www.youtube.com/@${c.username}` : null) : `https://www.instagram.com/${c.username}/`);
+export const profileUrl = (c) => (c.platform === 'youtube' ? (c.username ? `https://www.youtube.com/@${c.username}` : null) : `https://www.instagram.com/${c.username}/`);
 const ago = (t) => (t ? new Date(t * 1000).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : 'Never');
-const siteUrl = (c) => `/ono-in/creator/${c.id}`;
+export const siteUrl = (c) => `/ono-in/creator/${c.id}`;
 function RateRow({ c, adm, canEdit, done }) {
   const [v, setV] = useState(c.rateOwn ?? ''), [msg, setMsg] = useState(''), [busy, setBusy] = useState(false);
   const save = async (rate) => { setBusy(true); setMsg(''); try { await api(`${adm}/rates/${c.id}`, { method: 'PUT', body: { rate } }); setMsg(rate === null ? 'Back to estimate' : 'Saved'); done(); } catch (e) { setMsg(e.message); } setBusy(false); };

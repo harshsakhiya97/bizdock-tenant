@@ -1,7 +1,7 @@
 // Listening "CEO report": one page that reads top to bottom like a short note to the boss.
 // Verdict and headline first, then four numbers with what they mean, mood now vs before, how talk moved,
 // the stories, where, who, what needs a look, and what to do. Same numbers as the dashboard; printable.
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { n0, short, day, share, PERIOD, linkOf, stat } from './OnoListen.jsx';
 import { PLATS, summaryLines } from './OnoListenDash.jsx';
 import { IndiaMap, useBrief } from './OnoListenViz.jsx';
@@ -155,6 +155,14 @@ function suggestionsOf(d, b) {
 }
 
 export default function CeoReport({ d, w, days, base, open }) {
+  const root = useRef(null);
+  // a section's bars grow once when it comes into view
+  useEffect(() => {
+    if (!root.current || typeof IntersectionObserver === 'undefined') return undefined;
+    const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('lc-in'); io.unobserve(e.target); } }));
+    root.current.querySelectorAll('.lc-sec').forEach((x) => io.observe(x));
+    return () => io.disconnect();
+  }, []);
   const { b, writing } = useBrief(base, w.id, days), aiShort = (b?.points || []).length > 0, shortLines = aiShort ? b.points : summaryLines(d, days);
   const errs = String(w.note || '').split(' | ').filter(Boolean), srcs = (d.sources || []).filter((x) => Number(x.n) > 0);
   const v = verdictOf(d), ch = delta(d.n, d.before.n), neg = share(d.neg, d.read), negWas = d.before.read >= 20 ? share(d.before.neg, d.before.read) : null;
@@ -163,45 +171,56 @@ export default function CeoReport({ d, w, days, base, open }) {
   const attn = [...(d.riskPosts || []).filter(isBig).map((p) => ({ p, why: `Possible ${p.risk}` })), ...(d.hotNegative || []).map((p) => ({ p, why: 'Negative post from a big voice' }))].filter((x, i, a) => a.findIndex((y) => y.p.id === x.p.id) === i).slice(0, 3);
   const small = (d.riskPosts || []).filter((p) => !isBig(p)).length, sug = suggestionsOf(d, b), period = PERIOD[days] || 'the chosen dates';
   const first = d.days[0]?.day, last = d.days[d.days.length - 1]?.day;
-  return <article className="lc">
+  return <article className="lc" ref={root}>
     <header className={`lc-cover ${v.k}`}>
-      <div className="lc-cover-top"><span className="lc-eyebrow">{w.name} · CEO report</span><span className="lc-dates">{first && last ? `${day(first).split(',')[0]} to ${day(last).split(',')[0]}` : period}</span></div>
-      <span className={`lc-verdict ${v.k}`}>{v.label}</span>
+      <div className="lc-cover-top"><span className="lc-eyebrow">{w.name} · CEO report</span><span className="lc-dates">{first && last ? `${day(first).split(',')[0]} to ${day(last).split(',')[0]}` : period}{' '}<button type="button" className="btn btn-sm lc-noprint lc-print" onClick={() => window.print()}>Print or save as PDF</button></span></div>
+      <div className="lc-cover-t"><span className={`lc-verdict ${v.k}`}>{v.label}</span>
       <h2 className="lc-head">{b?.headline || headlineOf(d, w, days)}</h2>
-      <p className="lc-why">{v.why}</p>
+      <p className="lc-why">{v.why}</p></div>
       <div className="lc-bigs">
         <Big label="Posts" value={n0(d.n)} ch={ch} good means="people talking about this" go={() => open({ filter: {}, title: `All ${n0(d.n)} posts`, about: 'Every post in this period. Big voices first.' })} />
         <Big label="Views seen" value={d.reach ? short(d.reach) : '-'} means="on posts that show views" go={() => open({ filter: { sort: 'reach' }, title: 'Most seen posts', about: 'Posts with the most views first.' })} />
         <Big label="Negative" value={`${neg}%`} ch={negWas == null ? null : neg - negWas} good={false} means={`of ${n0(d.read)} posts the AI read`} go={() => open({ filter: { sentiment: 'negative' }, title: 'Negative posts', about: 'Posts the AI read as negative. Open one to correct it.' })} />
         <Big label="Big voices" value={n0(d.big?.n)} means={`news and accounts with a big reach, ${share(d.big?.n, d.n)}% of posts`} go={() => open({ filter: { voice: 'big' }, title: 'Big voices', about: 'News, and accounts or posts that many people see.' })} />
       </div>
-      <button type="button" className="btn btn-sm lc-noprint lc-print" onClick={() => window.print()}>Print or save as PDF</button>
     </header>
 
-    <div className="lc-two lc-two-wide">
+    <div className={sug.list.length ? 'lc-row a' : 'lc-row one'}>
       <section className="lc-sec"><h3>In short</h3><ul className="lc-short">{shortLines.map((x) => <li key={x}>{x}</li>)}</ul>
         <p className="small muted">{aiShort ? 'Written by AI from the numbers and the top posts.' : writing ? 'The AI is writing a fuller summary. For now, worked out from the numbers.' : 'Worked out from the numbers. The AI summary comes here when the AI is on.'}</p></section>
-      {Number(d.before?.n) > 0 ? <section className="lc-sec"><h3>This period vs the one before</h3><Compare d={d} /></section> : <section className="lc-sec"><h3>This period vs the one before</h3><p className="lc-lead">This watchlist is new: there are no posts from the period before, so the comparison starts from the next period.</p></section>}
+    {sug.list.length > 0 && <section className="lc-sec lc-do"><h3>What we suggest</h3><ol>{sug.list.map((x) => <li key={x}>{x}</li>)}</ol>
+      <p className="small muted">{sug.ai ? 'Written by AI from these numbers and posts. A person should decide.' : 'Worked out from the numbers above.'}</p></section>}
     </div>
 
-    <section className="lc-sec"><h3>How people feel</h3><p className="lc-lead">{negWas == null ? `${share(d.pos, d.read)}% positive, ${neg}% negative. Too few posts before to compare.` : neg > negWas ? `The mood got worse: negative went from ${negWas}% to ${neg}%.` : neg < negWas ? `The mood got better: negative went down from ${negWas}% to ${neg}%.` : `The mood is the same as before: ${neg}% negative.`}</p>
-      <MoodBar label="Now" pos={d.pos} neg={d.neg} read={d.read} go={(k, t) => open({ filter: { sentiment: k }, title: `${t} posts`, about: `Posts the AI read as ${k}. Open one to correct it.` })} />{d.before.read >= 20 && <MoodBar label="Before" pos={d.before.pos} neg={d.before.neg} read={d.before.read} />}
-      <p className="lc-key small muted"><i className="pos" />Positive <i className="neu" />Neutral or plain news <i className="neg" />Negative</p></section>
+    <section className="lc-sec"><h3>Needs attention</h3>
+      {!attn.length && !small ? <p className="lc-lead">Nothing risky from big voices in this period.</p> : !attn.length ? <p className="lc-lead">No risk from big voices. Only small accounts, below.</p> : <div className="lc-attns">
+        {attn.map(({ p, why }) => <div key={p.id} className="lc-attn"><span className="lc-tag neg">{why}</span><p>"{cut(textOf(p), 200)}"</p><span className="lc-attn-foot"><span className="small muted">{[p.author, p.sourceName, day(Number(p.at))].filter(Boolean).join(' · ')}</span>{p.url ? <a className="btn btn-sm" href={linkOf(p.url)} target="_blank" rel="noreferrer">Open the post ↗</a> : <span className="small muted">No link: added by hand</span>}</span></div>)}
+      </div>}
+      <div className="lc-attn-end">{small > 0 && <p className="small muted"><button type="button" className="lc-link" onClick={() => open({ filter: { risk: '1', voice: 'small' }, title: 'Possible risks from small accounts', about: 'Names hidden for privacy. A person should check each one.' })}>And {small} possible risk post{small === 1 ? '' : 's'} from small accounts (names hidden for privacy) ›</button></p>}<button type="button" className="btn btn-sm lc-noprint" onClick={() => open({ filter: { risk: '1' }, title: 'Possible risks', about: 'Big voices first. A person should check each one.' })}>See all risk posts</button></div></section>
 
+    <div className="lc-row b">
     <section className="lc-sec"><h3>How the talk moved</h3>
       <p className="lc-lead">{(() => { const b = d.days.reduce((a, x) => (Number(x.n) > Number(a.n) ? x : a), d.days[0]), sp = (d.spikes || []).find((x) => x.day === b?.day);
         return !b ? 'No posts yet.' : sp ? `${dd(b.day)} was the busiest day: ${n0(b.n)} posts, ${sp.times} times a usual day.${sp.story ? ` Most were about "${sp.story.k}".` : ''}${sp.person ? ` ${sp.person.k} was named most.` : ''}` : `Talk stayed even. The busiest day was ${dd(b.day)} with ${n0(b.n)} posts.`; })()}</p>
       <MoodDays d={d} pick={(r) => open({ filter: {}, period: `from=${r.day}&to=${r.day}`, title: `Posts on ${dd(r.day)}`, about: `${r.n} posts. Big voices first.` })} />
       {d.spikes?.length > 1 && <ol className="lc-spikes">{d.spikes.map((sp) => <li key={sp.day}><button type="button" className="lc-link" onClick={() => open({ filter: {}, period: `from=${sp.day}&to=${sp.day}`, title: `Posts on ${dd(sp.day)}`, about: sp.why })}><b>{dd(sp.day)}</b> {sp.why} ›</button></li>)}</ol>}</section>
-
-    <section className="lc-sec"><h3>What people talk about</h3><p className="lc-lead">The biggest stories, with how much each grew and how people feel about it.</p><Stories d={d} open={open} /></section>
-
-    <div className="lc-two">
-      <section className="lc-sec"><h3>Topics going up and down</h3><Topics d={d} open={open} /></section>
-      <section className="lc-sec"><h3>Language</h3><Langs d={d} open={open} /></section>
+      <div className="lc-stack">
+    <section className="lc-sec"><h3>How people feel</h3><p className="lc-lead">{negWas == null ? `${share(d.pos, d.read)}% positive, ${neg}% negative. Too few posts before to compare.` : neg > negWas ? `The mood got worse: negative went from ${negWas}% to ${neg}%.` : neg < negWas ? `The mood got better: negative went down from ${negWas}% to ${neg}%.` : `The mood is the same as before: ${neg}% negative.`}</p>
+      <MoodBar label="Now" pos={d.pos} neg={d.neg} read={d.read} go={(k, t) => open({ filter: { sentiment: k }, title: `${t} posts`, about: `Posts the AI read as ${k}. Open one to correct it.` })} />{d.before.read >= 20 && <MoodBar label="Before" pos={d.before.pos} neg={d.before.neg} read={d.before.read} />}
+      <p className="lc-key small muted"><i className="pos" />Positive <i className="neu" />Neutral or plain news <i className="neg" />Negative</p></section>
+      {Number(d.before?.n) > 0 ? <section className="lc-sec"><h3>This period vs the one before</h3><Compare d={d} /></section> : <section className="lc-sec"><h3>This period vs the one before</h3><p className="lc-lead">This watchlist is new: there are no posts from the period before, so the comparison starts from the next period.</p></section>}
+      </div>
     </div>
 
-    <div className="lc-two">
+    <div className="lc-row c">
+    <section className="lc-sec"><h3>What people talk about</h3><p className="lc-lead">The biggest stories, with how much each grew and how people feel about it.</p><Stories d={d} open={open} /></section>
+      <div className="lc-stack">
+      <section className="lc-sec"><h3>Topics going up and down</h3><Topics d={d} open={open} /></section>
+      <section className="lc-sec"><h3>Language</h3><Langs d={d} open={open} /></section>
+      </div>
+    </div>
+
+    <div className="lc-row">
       <section className="lc-sec"><h3>Where</h3>{d.states.length ? <><p className="lc-lead"><button type="button" className="lc-link" onClick={() => open({ filter: { state: d.states[0].k }, title: `Posts naming ${d.states[0].k}`, about: 'Posts that name this state or a city in it.' })}>{d.states[0].k} talks the most ({n0(d.states[0].n)} posts) ›</button></p><IndiaMap rows={d.states} compact pick={(k) => open({ filter: { state: k }, title: `Posts naming ${k}`, about: 'Posts that name this state or a city in it.' })} /></> : <p className="muted small">No state named in posts yet.</p>}</section>
       <section className="lc-sec"><h3>On which platform</h3>{plats.length ? <><p className="lc-lead"><button type="button" className="lc-link" onClick={() => goPlat(plats[0])}>{PLATS[plats[0].k]?.label || plats[0].name} has {share(plats[0].n, pTot)}% of the talk ›</button></p>
         <div className="lc-plat-bar">{plats.map((x) => <button type="button" key={x.k} title={`${PLATS[x.k]?.label || x.name}: ${x.n} posts. Click to see them.`} aria-label={`${PLATS[x.k]?.label || x.name} posts`} onClick={() => goPlat(x)} style={{ width: `${(x.n / pTot) * 100}%`, background: PLATS[x.k]?.color || '#8a958f' }} />)}</div>
@@ -209,29 +228,19 @@ export default function CeoReport({ d, w, days, base, open }) {
         {d.voices?.length > 0 && <><h4>Loudest big voices</h4><ul className="lc-voices">{d.voices.slice(0, 5).map((x) => <li key={x.k + x.source}><button type="button" title="See this account's posts" onClick={() => open({ filter: { source: x.source, q: x.k }, title: `Posts by ${x.k}`, about: `${PLATS[x.source]?.label || x.source}. Posts by this account, and any that name it.` })}><span><b>{x.k}</b> <span className="small muted">{PLATS[x.source]?.label || x.source}</span></span><span className="small">{x.followers ? `${short(Number(x.followers))} followers` : `${x.n} post${Number(x.n) === 1 ? "" : "s"}`} ›</span></button>{x.url && <a className="lc-open" href={linkOf(x.url)} target="_blank" rel="noreferrer" title="Open on the platform">Open ↗</a>}</li>)}</ul></>}</section>
     </div>
 
-    <div className="lc-two">
+    <div className="lc-row">
     <section className="lc-sec"><h3>Top posts</h3><p className="lc-lead">The posts most people saw in {period}.</p><TopPosts rows={(d.topReach || []).slice(0, 5)} open={open} />
       <button type="button" className="btn btn-sm lc-noprint" onClick={() => open({ filter: { sort: 'reach' }, title: 'Most seen posts', about: 'Posts with the most views, likes and comments first.' })}>See all, most seen first</button></section>
-    <section className="lc-sec"><h3>Needs attention</h3>
-      {!attn.length && !small ? <p className="lc-lead">Nothing risky from big voices in this period.</p> : !attn.length ? <p className="lc-lead">No risk from big voices. Only small accounts, below.</p> : <>
-        {attn.map(({ p, why }) => <div key={p.id} className="lc-attn"><span className="lc-tag neg">{why}</span><p>"{cut(textOf(p), 200)}"</p><span className="lc-attn-foot"><span className="small muted">{[p.author, p.sourceName, day(Number(p.at))].filter(Boolean).join(' · ')}</span>{p.url ? <a className="btn btn-sm" href={linkOf(p.url)} target="_blank" rel="noreferrer">Open the post ↗</a> : <span className="small muted">No link: added by hand</span>}</span></div>)}
-        {small > 0 && <p className="small muted"><button type="button" className="lc-link" onClick={() => open({ filter: { risk: '1', voice: 'small' }, title: 'Possible risks from small accounts', about: 'Names hidden for privacy. A person should check each one.' })}>And {small} possible risk post{small === 1 ? '' : 's'} from small accounts (names hidden for privacy) ›</button></p>}</>}
-      <button type="button" className="btn btn-sm lc-noprint" onClick={() => open({ filter: { risk: '1' }, title: 'Possible risks', about: 'Big voices first. A person should check each one.' })}>See all risk posts</button></section>
-    </div>
-
-    <div className="lc-two">
       <section className="lc-sec"><h3>Top news headlines</h3>{(d.news || []).length ? <><p className="lc-lead">What news sites wrote. Risky and negative ones first.</p><ul className="lc-news">{d.news.slice(0, 5).map((p) => { const m = MOOD[p.sentiment]; return <li key={p.id}>
           <a href={p.url ? linkOf(p.url) : undefined} target="_blank" rel="noreferrer" className="lc-news-t">{cut(p.title || textOf(p), 140)}{p.url && ' ↗'}</a>
           <span className="lc-news-m small muted">{[p.author, day(Number(p.at)).split(',')[0]].filter(Boolean).join(' · ')}{m && <span className={`lc-tag ${m[0]}`}>{m[1]}</span>}{p.risk && <span className="lc-tag neg">Possible {p.risk}</span>}</span></li>; })}</ul>
         <button type="button" className="btn btn-sm lc-noprint" onClick={() => open({ filter: { source: 'news' }, title: 'All news', about: 'Every news story in this period.' })}>See all news</button></> : <p className="muted small">No news stories in this period.</p>}</section>
-      <section className="lc-sec"><h3>Same text, many accounts</h3>{(d.copies || []).length ? <>
+    </div>
+
+      <section className={`lc-sec${(d.copies || []).length ? '' : ' lc-calm'}`}><h3>Same text, many accounts</h3>{(d.copies || []).length ? <>
         <p className="lc-lead">{d.copies.length} text{d.copies.length === 1 ? ' was' : 's were'} posted by 3 or more accounts{(d.links || []).length ? `, and ${d.links.length} pair${d.links.length === 1 ? '' : 's'} of accounts posted together more than once` : ''}. This can be an organised push. A sign, not a proof.</p>
         {d.copies.slice(0, 3).map((c) => <button type="button" key={c.same_key || c.sample} className="lc-copy" title="See these posts" onClick={() => open({ filter: { q: String(c.sample || '').slice(0, 50) }, title: `${c.accounts} accounts posted the same text`, about: 'Posts with this text. Small accounts are not named.' })}>
           <p>"{cut(String(c.sample || ''), 150)}"</p><span className="small muted">{c.accounts} accounts, {c.n} posts within {c.hours} hours{c.who ? `. Named: ${c.who}` : ''}{c.small ? `. ${c.small} small account${c.small === 1 ? '' : 's'}, names hidden` : ''} ›</span></button>)}</> : <p className="lc-lead">No sign of an organised push: no text was posted by 3 or more accounts.</p>}</section>
-    </div>
-
-    {sug.list.length > 0 && <section className="lc-sec lc-do"><h3>What we suggest</h3><ol>{sug.list.map((x) => <li key={x}>{x}</li>)}</ol>
-      <p className="small muted">{sug.ai ? 'Written by AI from these numbers and posts. A person should decide.' : 'Worked out from the numbers above.'}</p></section>}
 
     <section className="lc-trust"><b>How much to trust this report:</b> data came from {srcs.length} source{srcs.length === 1 ? '' : 's'} ({srcs.map((x) => x.k).join(', ')}){errs.length ? `; ${errs.length} had a problem on the last check (${errs.map((e) => e.split(':')[0]).join(', ')})` : ', all working on the last check'}. The AI read {n0(d.read)} of {n0(d.n)} posts ({share(d.read, d.n)}%); mood and topics come from those. {d.risks > 0 ? 'Risk labels are AI guesses until a person checks them.' : ''}</section>
     <footer className="lc-foot small muted">OnO Intelligence. Read by AI from public posts; ordinary people are counted, not named. Made {new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}.</footer>

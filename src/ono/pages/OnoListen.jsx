@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import Dash, { PersonPage, Present } from './OnoListenDash.jsx';
 import { PostCard, PostsModal, Stories } from './OnoListenParts.jsx';
 import { FaceOff, Spread, TvMode } from './OnoListenViz.jsx';
+import { Checks, CheckTag, ReportCheck } from './OnoListenCheck.jsx';
 import { api, mode } from '../api.js';
 
 export const n0 = (v) => Number(v || 0).toLocaleString('en-IN');
@@ -41,7 +42,7 @@ export function Days({ days }) {
 const Split = ({ rows }) => { const all = rows.reduce((s, r) => s + r[1], 0); return <div className="ol-split"><div>{rows.map(([k, v, c]) => v > 0 && <i key={k} style={{ flexGrow: v, background: c }} />)}</div><p>{rows.map(([k, v, c]) => <span key={k}><i style={{ background: c }} />{k} <b>{share(v, all)}%</b></span>)}</p></div>; };
 
 /* ---------- one post ---------- */
-const SRC_NAMES = [['news', 'News'], ['instagram', 'Instagram'], ['facebook', 'Facebook'], ['x', 'X'], ['youtube', 'YouTube'], ['comment', 'YouTube comments'], ['telegram', 'Telegram'], ['reddit', 'Reddit'], ['pasted', 'Added by hand']];
+const SRC_NAMES = [['news', 'News'], ['instagram', 'Instagram'], ['facebook', 'Facebook'], ['x', 'X'], ['youtube', 'YouTube'], ['comment', 'YouTube comments'], ['telegram', 'Telegram'], ['pasted', 'Added by hand']];
 function Posts({ id, base, period, first }) {
   const [f, setF] = useState({ q: '', sentiment: '', risk: '', sort: '', source: '', voice: '', ...first }), [text, setText] = useState(first.q || ''), [off, setOff] = useState(0);
   const q = new URLSearchParams(Object.entries({ ...f, offset: off || '' }).filter(([, v]) => v)), { d, err, load } = useData(`${base}/listen/watch/${id}/posts?${period}&${q}`);
@@ -167,7 +168,7 @@ function Watch({ w, home, base, admin, reload, picker }) {
   const see = (k) => (v) => { setFirst({ [k]: v }); setTab('posts'); }, act = async (path, method, body, ok) => { try { await api(`${base}/listen/${path}`, { method, body }); setMsg(ok); setTimeout(() => { load(); reload(); }, 4000); reload(); } catch (e) { setMsg(e.message); } };
   if (tab === 'edit') return <WatchForm w={w} home={home} base={base} cancel={() => setTab('sum')} done={() => { setTab('sum'); reload(); }} />;
   const alerts = Number(w.alerts) || 0; // unseen alerts of this watchlist only
-  const TABS = [['sum', 'Overview'], ['ceo', 'CEO report'], ...((w.rules?.subjects || []).length >= 2 ? [['vs', 'Leader vs leader']] : []), ['trend', 'Stories and topics'], ['posts', 'Posts'], ['alerts', `Alerts${alerts ? ` (${alerts})` : ''}`], ['reports', 'Reports'], ['camp', 'Campaigns'], ['media', 'Photo and video'], ['setup', 'Settings']].filter(([k]) => !mode.readOnly || !['camp', 'media', 'setup'].includes(k));
+  const TABS = [['sum', 'Overview'], ['ceo', 'CEO report'], ...((w.rules?.subjects || []).length >= 2 ? [['vs', 'Leader vs leader']] : []), ['trend', 'Stories and topics'], ['posts', 'Posts'], ['alerts', `Alerts${alerts ? ` (${alerts})` : ''}`], ['reports', 'Reports'], ['check', 'Fact check'], ['camp', 'Campaigns'], ['media', 'Photo and video'], ['setup', 'Settings']].filter(([k]) => !mode.readOnly || !['check', 'camp', 'media', 'setup'].includes(k));
   const more = [
     ['Collect now', () => act(`watch/${w.id}/run`, 'POST', {}, 'Collecting now. New posts show in a few minutes.')],
     ['Add posts by hand', () => setTab('add')],
@@ -185,7 +186,7 @@ function Watch({ w, home, base, admin, reload, picker }) {
     </div>
     <nav className="lt-tabs" aria-label="Listening">{TABS.map(([k, t]) => <button key={k} type="button" className={tab === k ? 'on' : ''} aria-current={tab === k ? 'page' : undefined} onClick={() => { setFirst({}); setPerson(''); setSure(false); setTab(k); }}>{t}</button>)}</nav>
     {w.note && <div className="alert warn">{w.note}</div>}{msg && <div className="alert info" role="status">{msg}</div>}
-    {tab === 'alerts' ? <Alerts key={w.id} base={base} reload={reload} w={w} /> : tab === 'reports' ? <Reports key={w.id} base={base} w={w} /> : tab === 'camp' ? <Campaigns base={base} /> : tab === 'media' ? <Media base={base} /> : tab === 'setup' ? <Sources base={base} home={home} admin={admin} /> :
+    {tab === 'alerts' ? <Alerts key={w.id} base={base} reload={reload} w={w} /> : tab === 'reports' ? <Reports key={w.id} base={base} w={w} /> : tab === 'check' ? <Checks key={w.id} base={base} w={w} /> : tab === 'camp' ? <Campaigns base={base} /> : tab === 'media' ? <Media base={base} /> : tab === 'setup' ? <Sources base={base} home={home} admin={admin} /> :
       tab === 'posts' ? <Posts key={JSON.stringify(first)} id={w.id} base={base} period={period} first={first} /> : tab === 'add' ? <Paste w={w} base={base} done={reload} /> : !d ? <Wait err={err} /> : !d.n ? <section className="card"><p>No posts in this period yet. The first ones come within a few minutes of starting.</p></section> : tab === 'sum' ? <>
       {person ? <PersonPage w={w} base={base} period={period} name={person} d={d} back={() => setPerson('')} /> : <Dash d={d} w={w} days={days} see={see} open={setList} openPerson={setPerson} base={base} />}
     </> : tab === 'ceo' ? <CeoReport d={d} w={w} days={days} base={base} open={setList} /> : tab === 'vs' ? <FaceOff d={d} w={w} base={base} period={period} open={setList} /> : <Stories d={d} open={setList} spread={setStory} />}
@@ -204,20 +205,21 @@ function Alerts({ base, reload, w }) {
 }
 const PARTS = [['summary', 'Summary'], ['good', 'What people like'], ['concerns', 'Worries'], ['content', 'Content ideas'], ['engagement', 'What to do now'], ['narrative', 'How to answer the main story']];
 function Report({ base, id, back }) {
-  const { d, err } = useData(`${base}/listen/reports/${id}`);
+  const { d, err, load } = useData(`${base}/listen/reports/${id}`, 10000);
   if (!d) return <Wait err={err} />;
   const n = d.body.numbers, c = d.body.campaign;
   return <article className="card ol-report"><p className="no-print"><button className="btn btn-sm" onClick={back}>All reports</button> <button className="btn btn-sm" onClick={() => window.print()}>Print or save as PDF</button></p><h2>{d.title}</h2><p className="muted">{d.day_from && `${day(d.day_from)} to ${day(d.day_to)}. `}Written by AI from the counted posts. Check before you share it.</p>
     {n && <><div className="stat-grid four">{[['Posts', n0(n.n)], ['Positive', `${share(n.pos, n.read)}%`], ['Negative', `${share(n.neg, n.read)}%`], ['Support', `${share(n.support, n.read)}%`]].map(([k, v]) => <div key={k} className="card stat"><div className="stat-label">{k}</div><div className="stat-value">{v}</div></div>)}</div><Days days={n.days} /></>}
     {c && <div className="stat-grid four">{[['Views', short(c.views)], ['Likes', short(c.likes)], ['Comments', short(c.comments)], ['Cost for a view', c.cpv ? `₹${c.cpv}` : '-']].map(([k, v]) => <div key={k} className="card stat"><div className="stat-label">{k}</div><div className="stat-value">{v}</div></div>)}</div>}
     {PARTS.filter(([k]) => d.body.text?.[k]?.length).map(([k, t]) => <section key={k}><h3>{t}</h3>{k === 'summary' ? <p>{d.body.text[k].join(' ')}</p> : <ul>{d.body.text[k].map((x) => <li key={x}>{x}</li>)}</ul>}</section>)}
+    {n && <ReportCheck id={id} check={d.check} base={base} reload={load} />}
     {n && <div className="grid-2"><section><h3>Topics</h3><Bars rows={n.topics} /></section><section><h3>Languages</h3><Bars rows={n.langs} /></section></div>}</article>;
 }
 function Reports({ base, w }) {
   const { d, err, load } = useData(`${base}/listen/reports?watch=${w.id}`, 20000), [id, setId] = useState(0);
   if (id) return <Report base={base} id={id} back={() => { setId(0); load(); }} />;
   if (!d) return <Wait err={err} />;
-  return <section className="card"><h3>Reports</h3>{d.reports.length ? <table className="table"><thead><tr><th>Report</th><th>Period</th><th>Written</th></tr></thead><tbody>{d.reports.map((r) => <tr key={r.id}><td><button type="button" className="ol-link" onClick={() => setId(r.id)}>{r.title}</button></td><td>{r.day_from ? `${day(r.day_from)} to ${day(r.day_to)}` : ''}</td><td>{day(r.created_at)}</td></tr>)}</tbody></table> : <p className="muted">{mode.readOnly ? 'No report yet.' : 'No report yet. Open a watchlist and press "Write a report", or tick automatic reports in it.'}</p>}</section>;
+  return <section className="card"><h3>Reports</h3>{d.reports.length ? <table className="table"><thead><tr><th>Report</th><th>Period</th><th>Written</th><th>Fact check</th></tr></thead><tbody>{d.reports.map((r) => <tr key={r.id}><td><button type="button" className="ol-link" onClick={() => setId(r.id)}>{r.title}</button></td><td>{r.day_from ? `${day(r.day_from)} to ${day(r.day_to)}` : ''}</td><td>{day(r.created_at)}</td><td>{r.campaign_id ? '' : <CheckTag c={r.check} />}</td></tr>)}</tbody></table> : <p className="muted">{mode.readOnly ? 'No report yet.' : 'No report yet. Open a watchlist and press "Write a report", or tick automatic reports in it.'}</p>}</section>;
 }
 function Campaigns({ base }) {
   const { d, err, load } = useData(`${base}/listen/campaigns`, 30000), [msg, setMsg] = useState(''), [add, setAdd] = useState(null);

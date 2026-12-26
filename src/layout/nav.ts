@@ -1,4 +1,4 @@
-import { Radio, IndianRupee, Percent, DatabaseZap, Star, ListChecks, CalendarHeart, Trophy, BadgeCheck, Award, ClipboardCheck, FileCheck2, Gauge, Target, Banknote, Briefcase, CalendarOff, ClipboardList, IdCard, PartyPopper, Settings2, BarChart3, BadgeIndianRupee, Zap, Blocks, GraduationCap, TrendingUp, Wallet, Building2, CalendarCheck, CalendarClock, Clock3, Contact, CreditCard, Database, FileText, Film, Handshake, HardDrive, LayoutGrid, Megaphone, MessageCircle, MessageSquareText, MessagesSquare, Network, PackageCheck, Phone, PhoneCall, PhoneOutgoing, Plug, ScrollText, ShieldCheck, Sparkles, Sun, User, Users, Users2, Workflow, UserSearch, School, type LucideIcon } from 'lucide-react'
+import { Radio, Tags, IndianRupee, Percent, DatabaseZap, Star, ListChecks, CalendarHeart, Trophy, BadgeCheck, Award, ClipboardCheck, FileCheck2, Gauge, Target, Banknote, Briefcase, CalendarOff, ClipboardList, IdCard, PartyPopper, Settings2, BarChart3, BadgeIndianRupee, Zap, Blocks, GraduationCap, TrendingUp, Wallet, Building2, CalendarCheck, CalendarClock, Clock3, Contact, CreditCard, Database, FileText, Film, Handshake, HardDrive, LayoutGrid, Megaphone, MessageCircle, MessageSquareText, MessagesSquare, Network, PackageCheck, Phone, PhoneCall, PhoneOutgoing, Plug, ScrollText, ShieldCheck, Sparkles, Sun, User, Users, Users2, Workflow, UserSearch, School, type LucideIcon } from 'lucide-react'
 import { BT, type SubBusinessType } from '@/auth/auth-context'
 
 /** `module` (+ `action`, default view): only shown to people with that permission */
@@ -72,6 +72,7 @@ export const navSections: { title: string; /** no heading shown in the side menu
       { to: '/creator-rates', label: 'Creator Rates', icon: IndianRupee, module: 'creator_rates', onlyType: BT.BRAND_DEALS },
       { to: '/category-rates', label: 'Category Rates', icon: Percent, module: 'category_rates', onlyType: BT.BRAND_DEALS },
       { to: '/creators-data', label: 'Creators & Data', icon: DatabaseZap, module: 'creators_data', onlyType: BT.BRAND_DEALS },
+      { to: '/public-brands', label: 'Public Brands', icon: Tags, module: 'public_brands', onlyType: BT.BRAND_DEALS },
       { to: '/listening', label: 'Listening', icon: Radio, module: 'listening', onlyType: BT.BRAND_DEALS },
     ],
   },
@@ -231,6 +232,7 @@ export const pageMeta: Record<string, { title: string; crumb: string; icon: Luci
   '/creator-rates': { title: 'Creator Rates', crumb: 'Rates on the creator site', icon: IndianRupee },
   '/category-rates': { title: 'Category Rates', crumb: 'Rupees for one view', icon: Percent },
   '/creators-data': { title: 'Creators & Data', crumb: 'Creator site', icon: DatabaseZap },
+  '/public-brands': { title: 'Public Brands', crumb: 'Creator site', icon: Tags },
   '/listening': { title: 'Listening', crumb: 'What people say in public', icon: Radio },
   '/creators': { title: 'Creators', crumb: 'Performance & revenue', icon: Star },
   '/customers': { title: 'Customers', crumb: 'Closed leads & revenue', icon: Contact },

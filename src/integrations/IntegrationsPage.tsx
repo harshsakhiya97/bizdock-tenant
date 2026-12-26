@@ -35,7 +35,7 @@ import { SavedKey } from './SavedKey'
 import { AiOrderCard } from './AiOrder'
 import { WatchedMeetings } from '@/zoom/WatchedMeetings'
 import { ZoomWebhookBox } from '@/zoom/ZoomWebhookBox'
-import { SiteConnections } from '@/ono/SiteConnections'
+import { ClaudeSpend, SiteConnections } from '@/ono/SiteConnections'
 import { FundsLine, rechargeStatus } from '@/meta/FundsLine'
 import { DrivePicker } from '@/drive/DrivePicker'
 import { MembersDrawer } from '@/connections/MembersDrawer'
@@ -482,15 +482,13 @@ export function IntegrationsPage() {
                       Model <b>{r.config.model || '— pick one in Settings'}</b>
                     </span>
                     <span className="muted">
-                      This month: {calls} request{calls === 1 ? '' : 's'} · {k(use.reduce((t, x) => t + Number(x.input), 0))} in / {k(use.reduce((t, x) => t + Number(x.output), 0))} out tokens
+                      <ClaudeSpend key={r.updated_at} />
+                      AI Insights this month: {calls} request{calls === 1 ? '' : 's'} · {k(use.reduce((t, x) => t + Number(x.input), 0))} in / {k(use.reduce((t, x) => t + Number(x.output), 0))} out tokens
                     </span>
                     <span className="row" style={{ gap: 12, flexWrap: 'wrap' }}>
                       <a className="link-btn" href="https://console.anthropic.com/usage" target="_blank" rel="noopener noreferrer">
                         Usage on Anthropic <ExternalLink size={12} />
                       </a>
-                      <Link className="link-btn" to="/callyzer/logs">
-                        Sync transcripts
-                      </Link>
                     </span>
                   </div>
                 )
@@ -1325,7 +1323,7 @@ function ConnectDrawer({
       if (provider.id === 'claude' && id) {
         const { data, error: e } = await db().functions.invoke('claude', { body: { action: 'test', id } })
         const why = data?.error ?? (e ? await errText(e) : null)
-        onSaved(why ? `Claude API saved, but Anthropic refused the key: ${why}` : `Claude API connected · model ${data?.model}. Fix the old transcripts in Callyzer → History logs → Sync transcripts.`)
+        onSaved(why ? `Claude API saved, but Anthropic refused the key: ${why}` : `Claude API connected · model ${data?.model}.`)
         return
       }
       // AI Calling: check the key, keep its options and the webhook secret

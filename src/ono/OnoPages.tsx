@@ -1,7 +1,7 @@
 import { ExternalLink } from 'lucide-react'
 import { useAuth } from '@/auth/useAuth'
 import { PageHead } from '@/components/ui'
-import { Data, Listen, Rates, Setup } from './pages/index.js'
+import { Data, Listen, PublicBrands, Rates, Setup } from './pages/index.js'
 import { Shadow } from './Shadow'
 import './login'
 
@@ -11,6 +11,18 @@ const SiteLink = () => (
     <ExternalLink size={16} /> Open the site
   </a>
 )
+
+/** Public Brands: every brand of the site's Brand research, with its creators and reels */
+export function PublicBrandsPage() {
+  return (
+    <>
+      <PageHead title="Public Brands" subtitle="Every brand shown on the public site, its creators and their reels." actions={<SiteLink />} />
+      <Shadow>
+        <PublicBrands adm={API} />
+      </Shadow>
+    </>
+  )
+}
 
 /** Listening: what people say in public about the watchlists */
 export function ListeningPage() {

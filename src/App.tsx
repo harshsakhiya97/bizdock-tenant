@@ -50,6 +50,7 @@ const CreatorsPage = page(() => import('@/creators/CreatorsPage'), 'CreatorsPage
 const CreatorRatesPage = page(() => import('@/ono/OnoPages'), 'CreatorRatesPage')
 const CategoryRatesPage = page(() => import('@/ono/OnoPages'), 'CategoryRatesPage')
 const CreatorsDataPage = page(() => import('@/ono/OnoPages'), 'CreatorsDataPage')
+const PublicBrandsPage = page(() => import('@/ono/OnoPages'), 'PublicBrandsPage')
 const ListeningPage = page(() => import('@/ono/OnoPages'), 'ListeningPage')
 const RosterPage = page(() => import('@/creators/RosterPage'), 'RosterPage')
 const CreatorDealsPage = page(() => import('@/creators/CreatorDealsPage'), 'CreatorDealsPage')
@@ -164,6 +165,7 @@ export default function App() {
                 <Route path="/creator-rates" element={<RequirePermission module="creator_rates"><CreatorRatesPage /></RequirePermission>} />
                 <Route path="/category-rates" element={<RequirePermission module="category_rates"><CategoryRatesPage /></RequirePermission>} />
                 <Route path="/creators-data" element={<RequirePermission module="creators_data"><CreatorsDataPage /></RequirePermission>} />
+                <Route path="/public-brands" element={<RequirePermission module="public_brands"><PublicBrandsPage /></RequirePermission>} />
                 <Route path="/listening" element={<RequirePermission module="listening"><ListeningPage /></RequirePermission>} />
                 <Route path="/erp/enquiries" element={<RequirePermission area="leads"><ErpEnquiryPage /></RequirePermission>} />
                 <Route path="/erp/students" element={<RequirePermission area="leads"><ErpStudentPage /></RequirePermission>} />

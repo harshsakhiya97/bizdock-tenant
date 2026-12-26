@@ -13,6 +13,23 @@ export type Release = {
 // Newest first. The first entry is shown as "Current".
 export const releases: Release[] = [
   {
+    version: '1.13',
+    date: '2026-12-26',
+    title: 'Fact check, Public Brands and the new CEO report',
+    new: [
+      'Listening → Fact check: every report is checked fact by fact against separate news publishers and fact-check sites, with links. Any news or text can be checked too, and each post has a Fact check button.',
+      'Operations → Public Brands: every brand shown on the public site, with its creators and their reels. It has its own line in Access Control.',
+      'Brand research on the site: a “Reels for this brand” column with the link, date and views of each reel.',
+      'System Connections: Claude API, with a monthly limit for Listening, and a Listening line in AI order (Gemini first, Claude when it fails).',
+      'Creators & Data: boxes for total Instagram and total YouTube.',
+    ],
+    improved: [
+      'CEO report: new look, with the suggestions and the posts that need attention near the top.',
+      'The scroll bar of the menu has the menu’s own colour.',
+    ],
+    removed: ['Reddit card in System Connections.', 'Story map in Stories and topics.'],
+  },
+  {
     version: '1.12',
     date: '2026-12-24',
     title: 'Listening page with a PIN',
