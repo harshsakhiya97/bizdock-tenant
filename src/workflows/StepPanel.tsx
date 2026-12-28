@@ -107,6 +107,13 @@ export function StepPanel({
         {kind === 'lead_lookup' && <LeadLookupFields d={d} set={set} put={(p) => onChange({ ...d, ...p })} disabled={ro} hookOnly={hookOnly} fieldKeys={ctx.fieldKeys} />}
         {kind === 'generate_link' && <GenerateLinkFields d={d} ctx={ctx} set={set} disabled={ro} />}
         {kind === 'register_webinar' && <RegisterWebinarFields d={d} ctx={ctx} set={set} disabled={ro} />}
+        {kind === 'crm_report' && (
+          <Hint>
+            Gets yesterday’s CRM numbers (India time) and the 15 days ending on it: new leads by funnel and FB / Google, follow-ups (talked = not Not answered /
+            Switched off / Busy / Wrong number), Callyzer calls, meetings, leads by category, closings (Closed or a payment received) and the ads action plan (an
+            ad set / campaign with ₹10,000+ spend in 15 days and no closing → stop). Later messages use them.
+          </Hint>
+        )}
         {kind === 'ads_report' && (
           <Hint>
             Gets yesterday’s numbers (India time) from every connected Meta ad account: total spend and with GST, spend per funnel (the funnels’ linked campaigns /

@@ -90,6 +90,8 @@ export type StepKind =
   | 'ai_call'
   // yesterday's Meta ads numbers for later messages
   | 'ads_report'
+  // yesterday's CRM numbers (leads, follow-ups, calls, meetings, 15 days, ads action plan) for later messages
+  | 'crm_report'
 
 /** a box on the canvas */
 export type StepNode = Node<Record<string, unknown>, StepKind>
@@ -202,6 +204,7 @@ export const STEP_DEFAULTS: Record<Exclude<StepKind, 'trigger'>, Record<string, 
   webinar_analytics: {},
   ai_call: { to: 'lead', member_id: '', custom_phone: '', objective_id: '', objective_name: '' },
   ads_report: { day: 'yesterday' },
+  crm_report: { day: 'yesterday' },
 }
 
 export const TRIGGER_DEFAULTS: Record<TriggerEvent, TriggerData> = {

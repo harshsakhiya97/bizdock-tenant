@@ -1,4 +1,4 @@
-import { BarChart3, CalendarPlus, IndianRupee, Clock, CloudDownload, Film, GitFork, Hourglass, Link2, Mail, MessageCircle, MessagesSquare, PhoneCall, PhoneOutgoing, Split, UserSearch, Video, Workflow, Zap, type LucideIcon } from 'lucide-react'
+import { BarChart3, CalendarPlus, ClipboardList, IndianRupee, Clock, CloudDownload, Film, GitFork, Hourglass, Link2, Mail, MessageCircle, MessagesSquare, PhoneCall, PhoneOutgoing, Split, UserSearch, Video, Workflow, Zap, type LucideIcon } from 'lucide-react'
 import { conditionProblem, conditionText } from './conditions'
 import { STEP_VAR_LABEL, looksLikeWhen, namedLikeWhen } from './varGroups'
 import type { BulkRow, ConditionData, FlowContext, RefData, StepKind, StepNode, SwitchCase, TriggerData, TriggerEvent, Unit, UpstreamStep } from './types'
@@ -21,6 +21,7 @@ export const STEP_META: Record<StepKind, { label: string; hint: string; icon: Lu
   wait_zoom: { label: 'Wait until Zoom data is in', hint: 'After the webinar ends: waits until its attendance, Q&A, chat and polls are fetched from Zoom', icon: CloudDownload, color: '#0b5cff' },
   wait_recording: { label: 'Get recording link', hint: 'After the webinar ends: waits until its recording is in, then {{webinar_recording_link}} is a link to watch it', icon: Film, color: '#0b5cff' },
   ai_call: { label: 'AI call', hint: 'An AI voice call (HelloRix) with a template, tried again if not received; then Received, Received & lead updated, or Not received', icon: PhoneOutgoing, color: '#0f766e' },
+  crm_report: { label: 'Get CRM report', hint: 'Yesterday’s leads (funnel, FB / Google), follow-ups, calls, meetings and categories; the last 15 days with closings; the ads action plan', icon: ClipboardList, color: '#0f766e' },
   ads_report: { label: 'Get ads report', hint: 'Yesterday’s Meta ads numbers: total spend (+GST), spend per funnel, CPL per funnel and what changed; later messages use them', icon: IndianRupee, color: '#1877f2' },
   webinar_analytics: { label: 'Get webinar analytics', hint: 'How long the lead attended, their questions / chat / polls, and their category (Super Hot / Hot / Warm / Cold)', icon: BarChart3, color: '#db2777' },
 }
@@ -57,7 +58,7 @@ export const triggerLabel = (e: TriggerEvent | undefined) => ALL_TRIGGERS.find((
 
 /** the steps that can be dragged onto the canvas */
 // Email and Call are hidden for now (steps already made with them still show and can be edited)
-export const PALETTE: Exclude<StepKind, 'trigger'>[] = ['whatsapp', 'bulk_whatsapp', 'ai_call', 'generate_link', 'zoom_meeting', 'lead_lookup', 'ads_report', 'register_webinar', 'wait_zoom', 'wait_recording', 'webinar_analytics', 'wait', 'wait_event', 'switch', 'goto']
+export const PALETTE: Exclude<StepKind, 'trigger'>[] = ['whatsapp', 'bulk_whatsapp', 'ai_call', 'generate_link', 'zoom_meeting', 'lead_lookup', 'ads_report', 'crm_report', 'register_webinar', 'wait_zoom', 'wait_recording', 'webinar_analytics', 'wait', 'wait_event', 'switch', 'goto']
 /** only offered when the workspace has webinars (Webinar businesses) */
 export const WEBINAR_STEPS: StepKind[] = ['register_webinar', 'wait_zoom', 'wait_recording', 'webinar_analytics']
 /** what Register for webinar / a Before / After webinar trigger give later steps */
@@ -68,6 +69,11 @@ export const NEXT_WEBINAR_VARS = ['next_webinar_start', 'next_webinar_end', 'nex
 export const ANALYTICS_VARS = ['webinar_category', 'webinar_attended', 'webinar_minutes', 'webinar_attended_percent', 'webinar_questions', 'webinar_chats', 'webinar_polls', 'webinar_joined_at']
 /** what Get ads report gives (yesterday's numbers, India time) */
 export const ADS_VARS = ['ads_day', 'ads_spend', 'ads_spend_gst', 'ads_funnels', 'ads_cpl', 'ads_changes']
+export const CRM_VARS = [
+  'crm_day', 'crm_new_leads', 'crm_followups', 'crm_calls', 'crm_meetings', 'crm_categories',
+  'crm15_range', 'crm15_leads', 'crm15_categories', 'crm15_meetings', 'crm15_closings', 'crm15_calls',
+  'plan_range', 'plan_stop', 'plan_working', 'plan_fb_google',
+]
 const webinarTrigger = (t: { event?: string }) => t.event === 'before_event' || t.event === 'after_event'
 
 /** "00:15" → "12:15 AM" */
@@ -116,6 +122,7 @@ export function flowContext(ref: RefData, nodes: StepNode[]): FlowContext {
     ...(hasWebinarVars ? WEBINAR_VARS : []),
     ...(nodes.some((n) => n.type === 'webinar_analytics') ? ANALYTICS_VARS : []),
     ...(nodes.some((n) => n.type === 'ads_report') ? ADS_VARS : []),
+    ...(nodes.some((n) => n.type === 'crm_report') ? CRM_VARS : []),
   ]
   // "On webhook call": the picked fields under their names (none picked: every field of the test post)
   const hook = t.event === 'webhook_call' ? (ref.hooks ?? []).find((h) => h.workflow_id === ref.selfId) : undefined
@@ -222,6 +229,7 @@ export function stepVarKeys(n: StepNode): string[] {
   if (n.type === 'register_webinar') return n.data.short_link === false ? WEBINAR_VARS.filter((k) => !k.startsWith('webinar_short_link')) : WEBINAR_VARS
   if (n.type === 'webinar_analytics') return ANALYTICS_VARS
   if (n.type === 'ads_report') return ADS_VARS
+  if (n.type === 'crm_report') return CRM_VARS
   if (n.type === 'generate_link') {
     const k = linkVarOf(n.data)
     return [k, `${k}_code`, `${k}_full_url`, `${k}_parameters`]
@@ -422,6 +430,8 @@ export function summary(kind: StepKind, d: Record<string, unknown>, ctx: FlowCon
       return 'Attendance, Q&A, chat, polls → Super Hot / Hot / Warm / Cold'
     case 'ads_report':
       return 'Yesterday: spend (+GST), per funnel, CPL, what changed'
+    case 'crm_report':
+      return 'Yesterday + 15 days: leads, follow-ups, calls, meetings, closings, action plan'
     case 'goto': {
       const name = ctx.workflows.find((w) => w.id === d.workflow_id)?.name ?? 'Pick the workflow'
       const n = ((d.fields ?? []) as { name: string }[]).filter((f) => f.name?.trim()).length
@@ -510,6 +520,7 @@ export function problem(kind: StepKind, d: Record<string, unknown>, ctx: FlowCon
     case 'wait_recording':
     case 'webinar_analytics':
     case 'ads_report':
+    case 'crm_report':
       return null
     case 'ai_call':
       if (d.to === 'team' && !d.member_id) return 'Pick the team member'
