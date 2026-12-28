@@ -30,6 +30,8 @@ export type TriggerData = {
   course_name?: string
   /** before_event / after_event: the webinar (every date of it, for the leads registered on each) */
   webinar_id?: string
+  /** before_event + webinar: 'bulk' = each message goes as one campaign to everyone of the date (no run per person) */
+  send_mode?: '' | 'bulk'
   /** before_event / after_event (older workflows): one calendar event */
   event_id?: string
   amount?: number

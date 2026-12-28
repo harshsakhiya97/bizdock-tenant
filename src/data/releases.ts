@@ -21,6 +21,9 @@ export const releases: Release[] = [
       'Send new campaign → Template & schedule: the approximate cost of the campaign (numbers × the rate for the template’s category with your WhatsApp provider), before and with 18% GST.',
     ],
     fixed: ['Deploy from Git Bash on Windows: the app’s links no longer point into a Windows folder.'],
+    improved: [
+      'Webinar reminder workflows (Before a webinar starts): “Send as bulk” — each reminder that can go as a campaign goes to everyone of the date at once; reminders with other variables (e.g. the joining link), and anyone not in a campaign, still get theirs one by one.',
+    ],
   },
   {
     version: '0.99',

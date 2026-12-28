@@ -1827,6 +1827,15 @@ function TriggerFields({
               Later steps have the date’s values (Webinar start, the lead’s joining link…).
             </Hint>
           )}
+          {t.event === 'before_event' && t.webinar_id && (
+            <Checkbox
+              id="cb-tr-bulk"
+              checked={t.send_mode === 'bulk'}
+              onChange={(v) => !disabled && set({ send_mode: v ? 'bulk' : '' })}
+              label="Send as bulk (one campaign per message)"
+              description="Each message of the Bulk WhatsApp step goes to everyone of that date at once, as a campaign (WhatsApp → Campaigns shows sent / delivered / read). Much faster for big lists; a webinar without registration for some courses also reaches those courses’ students. Variables: name, first name and phone only. Messages whose time has passed are not sent."
+            />
+          )}
           {!t.webinar_id && ev && (
             <Hint>
               {linkedFunnels.length
