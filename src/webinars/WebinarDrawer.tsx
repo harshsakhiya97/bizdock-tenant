@@ -106,6 +106,8 @@ export function WebinarDrawer({
   // what saving is doing now (shown on the button)
   const [stage, setStage] = useState<string | null>(null)
   const set = <K extends keyof WebinarInput>(k: K, v: WebinarInput[K]) => setF((d) => ({ ...d, [k]: v }))
+  // "Need registration?" off with Participants (courses): only for new webinars, and the ones saved that way; older ones stay as they were
+  const noRegCourses = f.needs_registration === false && (!webinar || (webinar.needs_registration === false && webinar.audience === 'courses'))
   // the join link follows the title until it's typed in (a saved webinar keeps its link)
   const [slugTyped, setSlugTyped] = useState(!!webinar?.slug || !!f.slug)
   const slug = slugTyped ? (f.slug ?? '') : slugify(f.title)
@@ -647,7 +649,12 @@ export function WebinarDrawer({
             <Checkbox
               id="wb-needs-reg"
               checked={f.needs_registration !== false}
-              onChange={(v) => set('needs_registration', v)}
+              onChange={(v) => {
+                set('needs_registration', v)
+                // no registration: no CSV list (people would have to be registered on Zoom); an older webinar keeps no participants
+                const keepsCourses = !webinar || (webinar.needs_registration === false && webinar.audience === 'courses')
+                if (!v && (f.audience === 'csv' || (f.audience === 'courses' && !keepsCourses))) set('audience', 'anyone')
+              }}
               label="Need registration?"
               description={
                 f.needs_registration !== false
@@ -655,6 +662,11 @@ export function WebinarDrawer({
                   : 'No: people join with the plain link, without registering. Nobody is added as a lead and no attendance is kept.'
               }
             />
+            {f.needs_registration === false && (
+              <p className="small" style={{ margin: '6px 0 0', fontWeight: 600 }}>
+                You won’t get anyone’s attendance for this webinar: nobody registers, so Zoom can’t tell who joined.
+              </p>
+            )}
             {f.needs_registration !== false && (
               <>
                 <RegQuestions value={(f.reg_questions ?? []).filter((q) => q.field !== 'phone')} onChange={(v) => set('reg_questions', v)} disabled={!canEdit} alwaysPhone optionalOnly />
@@ -784,7 +796,7 @@ export function WebinarDrawer({
             )}
           </FormSection>
 
-          {f.needs_registration !== false && (
+          {(f.needs_registration !== false || noRegCourses) && (
           <ParticipantsSection
             tenantId={tenant.id}
             webinarId={webinar?.id ?? null}
@@ -797,6 +809,7 @@ export function WebinarDrawer({
             onCsv={setCsv}
             regAddLeads={f.reg_add_leads !== false}
             onRegAddLeads={(v) => set('reg_add_leads', v)}
+            noRegistration={f.needs_registration === false}
           />
           )}
 

@@ -49,6 +49,7 @@ export function ParticipantsSection({
   onCsv,
   regAddLeads = true,
   onRegAddLeads,
+  noRegistration = false,
 }: {
   tenantId: string
   webinarId: string | null
@@ -62,6 +63,8 @@ export function ParticipantsSection({
   /** Only who registers: people who register on the Zoom form are added as leads (unticked: only registered on Zoom) */
   regAddLeads?: boolean
   onRegAddLeads?: (v: boolean) => void
+  /** "Need registration?" off: no Zoom registration, so only everyone with the link or the students of some courses (no CSV) */
+  noRegistration?: boolean
 }) {
   const [options, setOptions] = useState<{ id: string; name: string }[]>([])
   useEffect(() => {
@@ -109,21 +112,33 @@ export function ParticipantsSection({
   }
 
   return (
-    <FormSection title="Participants" description="People registered on each date automatically, each with their own Zoom link.">
+    <FormSection
+      title="Participants"
+      description={
+        noRegistration
+          ? 'Who the webinar is for. Nobody is registered on Zoom: everyone joins with the same link.'
+          : 'People registered on each date automatically, each with their own Zoom link.'
+      }
+    >
       <div className="seg" role="radiogroup" aria-label="Participants">
-        {(
-          [
-            ['anyone', 'Only who registers'],
-            ['courses', 'Select courses'],
-            ['csv', 'Upload CSV'],
-          ] as const
+        {(noRegistration
+          ? ([
+              ['anyone', 'Everyone with the link'],
+              ['courses', 'Select courses'],
+            ] as const)
+          : ([
+              ['anyone', 'Only who registers'],
+              ['courses', 'Select courses'],
+              ['csv', 'Upload CSV'],
+            ] as const)
         ).map(([v, l]) => (
           <button key={v} type="button" role="radio" aria-checked={audience === v} className={audience === v ? 'is-active' : undefined} disabled={!canEdit} onClick={() => onAudience(v)}>
             {l}
           </button>
         ))}
       </div>
-      {audience === 'anyone' && (
+      {audience === 'anyone' && noRegistration && <Hint>No list: whoever has the link can join.</Hint>}
+      {audience === 'anyone' && !noRegistration && (
         <>
           <Hint>No list added in advance: everyone who registers through its form or a workflow joins.</Hint>
           {onRegAddLeads && (
@@ -147,10 +162,16 @@ export function ParticipantsSection({
               {count == null ? 'Counting students…' : <><b>{count.toLocaleString('en-IN')}</b> {count === 1 ? 'student has' : 'students have'} these courses.</>}
             </p>
           )}
-          <Hint>Everyone who has one of these courses is registered on each date by themselves; new buyers are added as they come in (about 50 people a minute).</Hint>
+          {noRegistration ? (
+            <Hint>
+              Everyone who has one of these courses gets the webinar’s WhatsApp reminders with its link (reminder workflow sent as bulk); new buyers are included as they come in. Nobody is registered on Zoom.
+            </Hint>
+          ) : (
+            <Hint>Everyone who has one of these courses is registered on each date by themselves; new buyers are added as they come in (about 50 people a minute).</Hint>
+          )}
         </div>
       )}
-      {audience === 'csv' && (
+      {audience === 'csv' && !noRegistration && (
         <div className="stack" style={{ gap: 8 }}>
           <div>
             <Label htmlFor="wb-csv">People (CSV)</Label>

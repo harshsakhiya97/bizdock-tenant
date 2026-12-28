@@ -1526,6 +1526,8 @@ a.db-card:hover { border-color: var(--brand); }
 .table td.nowrap { white-space: nowrap; }
 .wa-steps { display: flex; align-items: center; gap: 10px; margin-bottom: 18px; }
 .wa-steps i { flex: 1; height: 1px; background: var(--line); }
+/* Send new campaign, step 2: the approximate cost of the campaign */
+.wa-cost { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; margin: -8px 0 14px; text-align: right; }
 .wa-step { display: inline-flex; align-items: center; gap: 8px; border: 0; background: none; padding: 0; font: inherit; font-size: 13px; font-weight: 600; color: var(--text-muted); cursor: pointer; }
 .wa-step:disabled { cursor: not-allowed; opacity: .6; }
 .wa-step span { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--surface-muted); border: 1px solid var(--line-strong); font-size: 12px; }

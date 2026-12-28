@@ -13,6 +13,16 @@ export type Release = {
 // Newest first. The first entry is shown as "Current".
 export const releases: Release[] = [
   {
+    version: '1.00',
+    date: '2026-12-28',
+    title: 'Webinars for course students without registration; campaign cost',
+    new: [
+      'New webinar with “Need registration?” off: Participants can be Everyone with the link or Select courses. The students of those courses get the webinar’s WhatsApp reminders (reminder workflow sent as bulk) with its plain link; nobody is registered on Zoom. A bold note says no attendance comes back. Older webinars stay as they were.',
+      'Send new campaign → Template & schedule: the approximate cost of the campaign (numbers × the rate for the template’s category with your WhatsApp provider), before and with 18% GST.',
+    ],
+    fixed: ['Deploy from Git Bash on Windows: the app’s links no longer point into a Windows folder.'],
+  },
+  {
     version: '0.99',
     date: '2026-12-26',
     title: 'WhatsApp templates: variable links in buttons',

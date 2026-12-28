@@ -110,8 +110,9 @@ export async function saveWebinar(tenantId: string, memberId: string | undefined
     wa_kind: input.wa_kind === 'channel' ? 'channel' : 'group',
     wa_link: (input.wa_link ?? '').trim() || null,
     needs_registration: input.needs_registration !== false,
-    // no registration: no one registered (no participants list, no copying to the later dates)
-    ...(input.needs_registration === false ? { audience: 'anyone' as const } : {}),
+    // no registration: no one registered on Zoom (no CSV list, no copying to the later dates); it can still be for
+    // the students of some courses, who get its WhatsApp reminders with the plain link
+    ...(input.needs_registration === false && input.audience !== 'courses' ? { audience: 'anyone' as const } : {}),
     reg_mode: input.repeat === 'once' || input.needs_registration === false ? 'each' : (input.reg_mode ?? 'each'),
     day1_only: input.repeat !== 'once' && input.reg_mode === 'day1',
     description: input.description?.trim() || null,

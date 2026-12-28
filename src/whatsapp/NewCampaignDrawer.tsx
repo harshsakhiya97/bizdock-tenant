@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { GST, rupees, useWaVendor, waRate } from './waCost'
 import { CalendarClock, ChevronLeft, ChevronRight, FileUp, RefreshCw, Send } from 'lucide-react'
 import { useAuth } from '@/auth/useAuth'
 import { useBusiness } from '@/business/useBusiness'
@@ -224,6 +225,8 @@ export function NewCampaignDrawer({ onClose, onDone }: { onClose: () => void; on
   const { list: templates, error: tplError, loading: tplLoading, reload: reloadTpl } = useWatiTemplates()
   const [tplKey, setTplKey] = useState<string | null>(null)
   const tpl = templates?.find((t) => `${t.elementName}|${t.language?.value ?? ''}` === tplKey) ?? null
+  // approximate cost of the campaign: numbers × the provider's rate for the template's category
+  const vendor = useWaVendor(tenant.id)
   const { vars, where } = tpl ? watiVars(tpl) : { vars: [] as string[], where: {} as Record<string, string> }
   const [map, setMap] = useState<Record<string, Source>>({})
   const [name, setName] = useState('')
@@ -365,6 +368,28 @@ export function NewCampaignDrawer({ onClose, onDone }: { onClose: () => void; on
           <span>2</span> Template &amp; schedule
         </button>
       </div>
+      {step === 2 && n > 0 && (
+        <div className="wa-cost">
+          {tpl ? (
+            (() => {
+              const r = waRate(vendor, tpl.category)
+              const cost = n * r.rate
+              return (
+                <>
+                  <span>
+                    Approx. cost <b>{rupees(cost)}</b> + GST ({rupees(cost * (1 + GST))} with GST)
+                  </span>
+                  <span className="muted small">
+                    {n.toLocaleString('en-IN')} × ₹{r.rate} ({r.kind}, {r.label}) · charged only for delivered messages
+                  </span>
+                </>
+              )
+            })()
+          ) : (
+            <span className="muted small">Pick a template to see the approximate cost.</span>
+          )}
+        </div>
+      )}
       {error && <div className="alert alert-error">{error}</div>}
 
       {step === 1 ? (
