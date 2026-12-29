@@ -52,6 +52,12 @@ export const MODULE_SECTIONS: { title: string; modules: ModuleDef[] }[] = [
         ],
       },
       {
+        key: 'pride_ai',
+        label: 'Pride AI',
+        open: { kind: 'action', module: 'pride_ai', action: 'view', hint: 'Chat that answers questions about the data (Claude). It reads only what this person can already see' },
+        actions: [],
+      },
+      {
         key: 'ceo_report',
         label: 'CEO Report',
         open: { kind: 'action', module: 'ceo_report', action: 'view', hint: 'Reports → CEO Report: money in, cost per sale, funnel leaks, speed to lead, team scorecard and money stuck now' },

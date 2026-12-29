@@ -1,4 +1,4 @@
-import { Banknote, Briefcase, CalendarOff, ClipboardList, IdCard, PartyPopper, Settings2, BarChart3, BadgeIndianRupee, Zap, Blocks, GraduationCap, TrendingUp, Wallet, Building2, CalendarCheck, CalendarClock, Clock3, Contact, CreditCard, Database, FileText, Handshake, HardDrive, LayoutGrid, Megaphone, MessageCircle, MessageSquareText, MessagesSquare, Network, PackageCheck, Phone, PhoneCall, PhoneOutgoing, Plug, ScrollText, ShieldCheck, Sparkles, Sun, User, Users, Users2, Workflow, UserSearch, School, QrCode, type LucideIcon } from 'lucide-react'
+import { Banknote, Bot, Briefcase, CalendarOff, ClipboardList, IdCard, PartyPopper, Settings2, BarChart3, BadgeIndianRupee, Zap, Blocks, GraduationCap, TrendingUp, Wallet, Building2, CalendarCheck, CalendarClock, Clock3, Contact, CreditCard, Database, FileText, Handshake, HardDrive, LayoutGrid, Megaphone, MessageCircle, MessageSquareText, MessagesSquare, Network, PackageCheck, Phone, PhoneCall, PhoneOutgoing, Plug, ScrollText, ShieldCheck, Sparkles, Sun, User, Users, Users2, Workflow, UserSearch, School, QrCode, type LucideIcon } from 'lucide-react'
 import { type SubBusinessType } from '@/auth/auth-context'
 
 /** `module` (+ `action`, default view): only shown to people with that permission */
@@ -32,6 +32,8 @@ export const navSections: { title: string; /** no heading shown in the side menu
       { to: '/my-day', label: 'My Day', icon: Sun },
       { to: '/dashboard', label: 'Dashboards', icon: LayoutGrid, area: 'dashboards' },
       { to: '/meetings', label: 'My Calendar', icon: Handshake, module: 'calendar' },
+      // ask about the workspace's data in plain words (Claude reads it with the asker's own access)
+      { to: '/pride-ai', label: 'Pride AI', icon: Bot, module: 'pride_ai' },
       {
         to: '/reports',
         label: 'Reports',
@@ -178,6 +180,7 @@ export const pageMeta: Record<string, { title: string; crumb: string; icon: Luci
   '/follow-ups': { title: 'Follow-ups', crumb: 'Calls & reminders', icon: CalendarClock },
   '/bookings': { title: 'Studio Schedule', crumb: 'Slots & bookings', icon: CalendarCheck },
   '/meetings': { title: 'My Calendar', crumb: 'Meetings & webinars', icon: Handshake },
+  '/pride-ai': { title: 'Pride AI', crumb: 'Ask your data', icon: Bot },
   '/attendance': { title: 'Attendance', crumb: 'Check in & discipline', icon: Clock3 },
   '/hr/staff': { title: 'HR & Payroll', crumb: 'Staff details', icon: IdCard },
   '/hr/holidays': { title: 'HR & Payroll', crumb: 'Holidays', icon: PartyPopper },

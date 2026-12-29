@@ -256,12 +256,13 @@ export const PROVIDERS: Provider[] = [
     name: 'Claude API',
     icon: Bot,
     color: '#c2410c',
-    description: 'Your Anthropic Claude API key and model. Used to fix the speaker labels (Team / Customer) of old call transcripts, and to write lead summaries when Gemini fails.',
-    usedFor: 'Callyzer → History logs → Sync transcripts (fixes old transcripts), Lead AI Insights when Gemini fails',
+    description: 'Your Anthropic Claude API key and model. Used by Pride AI, to fix the speaker labels (Team / Customer) of old call transcripts, and to write lead summaries when Gemini fails. More than one Anthropic account: Add account on this card — each key is tried in turn, and the first one with credit answers.',
+    usedFor: 'Pride AI chat, Callyzer → History logs → Sync transcripts (fixes old transcripts), Lead AI Insights when Gemini fails',
     guide: [
       'Log in at console.anthropic.com → Settings → API keys → Create key (e.g. “BizDock”). Copy it (sk-ant-…).',
       'The key uses the credits on your Anthropic account (Settings → Billing).',
       'Paste the key: the Model list fills with the models it can use. Pick one (Haiku is cheapest, Sonnet is a good balance) and press Connect. Untick the card when you don’t need it.',
+      'A second Anthropic account (e.g. when one runs out of credit): press Add account on the card, give it a name and paste its key. Every key is tried in turn; a key with no credit is skipped.',
     ],
     fields: [
       { key: 'api_key', label: 'API key', secret: true, required: true, hint: 'Anthropic Console → Settings → API keys.' },

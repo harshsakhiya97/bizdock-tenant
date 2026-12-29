@@ -54,6 +54,7 @@ const EnrolledCoursesPage = page(() => import('@/enrolled/EnrolledCoursesPage'),
 const UpsellPage = page(() => import('@/enrolled/UpsellPage'), 'UpsellPage')
 const ExpensesPage = page(() => import('@/expenses/ExpensesPage'), 'ExpensesPage')
 const MeetingsPage = page(() => import('@/meetings/MeetingsPage'), 'MeetingsPage')
+const PrideAiPage = page(() => import('@/ai/PrideAiPage'), 'PrideAiPage')
 const AiCallPage = page(() => import('@/aicalls/CallPage'), 'AiCallPage')
 const AiHistoryPage = page(() => import('@/aicalls/HistoryPage'), 'AiHistoryPage')
 const AiTemplatesPage = page(() => import('@/aicalls/TemplatesPage'), 'AiTemplatesPage')
@@ -160,6 +161,7 @@ export default function App() {
                   }
                 />
                 <Route path="/meetings" element={<RequirePermission module="calendar"><MeetingsPage /></RequirePermission>} />
+                <Route path="/pride-ai" element={<RequirePermission module="pride_ai"><PrideAiPage /></RequirePermission>} />
                 <Route path="/drive" element={<RequirePermission module="drive" orModule="settings" orAction="edit"><DrivePage /></RequirePermission>} />
                 <Route path="/attendance" element={<RequirePermission area="attendance"><AttendancePage /></RequirePermission>} />
                 <Route path="/hr/holidays" element={<OwnerOnly><HolidaysPage /></OwnerOnly>} />
