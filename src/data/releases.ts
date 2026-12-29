@@ -13,6 +13,20 @@ export type Release = {
 // Newest first. The first entry is shown as "Current".
 export const releases: Release[] = [
   {
+    version: '1.12',
+    date: '2026-12-29',
+    title: 'Pride AI: ask your data, CRM reports on WhatsApp, QR codes',
+    new: [
+      'Overview → Pride AI (between My Calendar and Reports): ask in plain words (typed or spoken) about leads, follow-ups, calls, meetings, bookings, payments, ads and WhatsApp. Answers in words or tables; a table of leads can be sent a WhatsApp, start a workflow or be downloaded as CSV. Chats are kept per person (Delete removes one from the list). Access Control → Pride AI.',
+      'Workflows: "Get CRM report" step — the Daily Ads Report workflow now also sends the daily CRM report, the last 15 days and the ads action plan at 12:30 AM.',
+      'Utility → QR Codes: permanent and reusable QR codes, assign, scans.',
+    ],
+    improved: [
+      'System Connections → Claude API: more than one account (Add account on the card); a key with no credit is skipped.',
+      'Lead AI Insights write on open; invoice panel: client name and phone.',
+    ],
+  },
+  {
     version: '1.11',
     date: '2026-12-25',
     title: 'Template media everywhere, Red Alerts, daily ads report, webinar reminders to the whole list',

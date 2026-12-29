@@ -2,12 +2,14 @@ import { db } from '@/lib/supabase'
 
 /** a result Pride AI shows as a table (rows as the query returned them) */
 export type AiTable = { title: string; sql: string; columns: string[]; rows: Record<string, unknown>[]; truncated: boolean }
-export type AiMessage = { role: 'user' | 'assistant'; text: string; tables?: AiTable[]; at: string; error?: boolean }
+/** what Pride AI looked at for an answer */
+export type AiStep = { title: string; rows: number; error?: string }
+export type AiMessage = { role: 'user' | 'assistant'; text: string; tables?: AiTable[]; steps?: AiStep[]; ms?: number; at: string; error?: boolean }
 export type AiChat = { id: string; title: string; updated_at: string }
 
-/** this person's chats, newest first (hidden ones left out) */
+/** this person's chats, newest first (deleted ones left out) */
 export async function listChats(tenantId: string): Promise<AiChat[]> {
-  const { data, error } = await db().from('ai_chats').select('id, title, updated_at').eq('tenant_id', tenantId).is('hidden_at', null).order('updated_at', { ascending: false }).limit(100)
+  const { data, error } = await db().from('ai_chats').select('id, title, updated_at').eq('tenant_id', tenantId).is('hidden_at', null).is('deleted_at', null).order('updated_at', { ascending: false }).limit(100)
   if (error) throw error
   return (data ?? []) as AiChat[]
 }
@@ -18,9 +20,9 @@ export async function getChat(id: string): Promise<AiMessage[]> {
   return ((data?.messages as AiMessage[] | undefined) ?? []) as AiMessage[]
 }
 
-/** Hide: the chat is kept, it only leaves the list */
-export async function hideChat(id: string) {
-  const { error } = await db().from('ai_chats').update({ hidden_at: new Date().toISOString() }).eq('id', id)
+/** Delete: a soft delete — the chat is marked deleted and leaves the list (the row stays) */
+export async function deleteChat(id: string) {
+  const { error } = await db().from('ai_chats').update({ deleted_at: new Date().toISOString() }).eq('id', id)
   if (error) throw error
 }
 
@@ -57,4 +59,11 @@ export function downloadCsv(t: AiTable) {
 export function leadIdsOf(t: AiTable): string[] {
   if (!t.columns.includes('lead_id')) return []
   return [...new Set(t.rows.map((r) => r.lead_id).filter((v): v is string => typeof v === 'string' && v.length > 0))]
+}
+
+/** what the mic heard → English letters (English words in English spelling, Hindi as Hinglish) */
+export async function cleanSpeech(tenantId: string, text: string): Promise<string> {
+  const { data, error } = await db().functions.invoke('pride-ai', { body: { tenant_id: tenantId, action: 'clean_speech', message: text } })
+  if (error || !data?.text) throw new Error(data?.error ?? error?.message ?? 'Could not clean the text')
+  return String(data.text)
 }

@@ -1,23 +1,17 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
 import { useNavigate } from 'react-router'
-import { ArrowUp, Bot, Download, EyeOff, MessageCircle, Mic, MicOff, PanelLeft, Plus, Workflow } from 'lucide-react'
+import { ArrowUp, ChevronRight, Download, MessageCircle, Mic, Plus, Sparkles, Square, Trash2, Workflow } from 'lucide-react'
 import { useAuth } from '@/auth/useAuth'
 import { useTenant } from '@/tenant/useTenant'
 import { ConfirmModal } from '@/components/ui'
 import { Flash } from '@/components/Flash'
 import { cn } from '@/lib/cn'
+import { toHinglish } from '@/lib/hinglish'
 import { NewCampaignDrawer } from '@/whatsapp/NewCampaignDrawer'
 import { createWorkflow } from '@/workflows/api'
-import { askPrideAi, downloadCsv, getChat, hideChat, leadIdsOf, listChats, type AiChat, type AiMessage, type AiTable } from './prideAi'
+import { askPrideAi, cleanSpeech, deleteChat, downloadCsv, getChat, leadIdsOf, listChats, type AiChat, type AiMessage, type AiStep, type AiTable } from './prideAi'
 
-const EXAMPLES = [
-  'Aaj VSL funnel mein kitni leads aayi?',
-  'Aaj kitne follow-ups hue, kis team member ne kitne kiye?',
-  'Kal ki calls team member wise: total aur connected',
-  'Last 7 din: FB vs Google spend aur leads, funnel wise',
-  'Aaj ke Hot leads ki list do',
-  'Is mahine kitni closings hui aur kitna payment aaya?',
-]
+const EXAMPLES = ['Aaj VSL funnel mein kitni leads aayi?', 'Aaj kitne follow-ups hue, kis team member ne kitne kiye?', 'Kal ki calls team member wise', 'Last 7 din: FB vs Google spend aur leads']
 
 /**
  * Overview → Pride AI: ask about the workspace's data in plain words (typed or spoken).
@@ -35,8 +29,7 @@ export function PrideAiPage() {
   const [messages, setMessages] = useState<AiMessage[]>([])
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
-  const [showList, setShowList] = useState(true)
-  const [hiding, setHiding] = useState<AiChat | null>(null)
+  const [deleting, setDeleting] = useState<AiChat | null>(null)
   const [notice, setNotice] = useState<{ ok?: string; error?: string } | null>(null)
   const [campaignFor, setCampaignFor] = useState<string[] | null>(null)
   const [makingFlow, setMakingFlow] = useState(false)
@@ -101,54 +94,32 @@ export function PrideAiPage() {
   }
 
   const empty = messages.length === 0
-  const composer = (
-    <Composer
-      inputRef={inputRef}
-      value={text}
-      onChange={setText}
-      onSend={() => void send()}
-      busy={busy}
-      placeholder={empty ? 'Ask Pride AI about your leads, follow-ups, calls, ads…' : 'Ask a follow-up…'}
-    />
-  )
+  const composer = <Composer tenantId={tenant.id} inputRef={inputRef} value={text} onChange={setText} onSend={(t) => void send(t)} busy={busy} placeholder={empty ? 'How can I help you today?' : 'Reply to Pride AI…'} />
 
   return (
-    <div className={cn('pai', !showList && 'pai-nolist')}>
-      {showList && (
-        <aside className="pai-list">
-          <button type="button" className="btn btn-outline btn-sm pai-new" onClick={newChat}>
-            <Plus size={14} /> New chat
-          </button>
-          <div className="pai-list-head">Chats</div>
-          {chats.length === 0 && <div className="pai-list-empty">Your chats will show here.</div>}
+    <div className="pai">
+      <aside className="pai-side">
+        <button type="button" className="pai-side-new" onClick={newChat} disabled={busy}>
+          <Plus size={15} /> New chat
+        </button>
+        {chats.length > 0 && <div className="pai-side-label">Recents</div>}
+        <nav className="pai-side-list">
           {chats.map((c) => (
-            <div key={c.id} className={cn('pai-chat', c.id === chatId && 'is-on')}>
-              <button type="button" className="pai-chat-name" onClick={() => void openChat(c.id)} title={c.title}>
+            <div key={c.id} className={cn('pai-side-item', c.id === chatId && 'is-on')}>
+              <button type="button" onClick={() => void openChat(c.id)} title={c.title}>
                 {c.title}
               </button>
-              <button type="button" className="btn-icon pai-chat-hide" title="Hide from the list" onClick={() => setHiding(c)}>
-                <EyeOff size={13} />
+              <button type="button" className="pai-side-hide" title="Delete chat" onClick={() => setDeleting(c)}>
+                <Trash2 size={13} />
               </button>
             </div>
           ))}
-        </aside>
-      )}
+        </nav>
+      </aside>
 
       <section className="pai-main">
-        <div className="pai-bar">
-          <button type="button" className="btn btn-ghost btn-sm" onClick={() => setShowList((v) => !v)} title={showList ? 'Hide chats' : 'Show chats'}>
-            <PanelLeft size={15} />
-          </button>
-          <span className="pai-bar-title">{chatId ? chats.find((c) => c.id === chatId)?.title ?? 'Chat' : 'New chat'}</span>
-          {!empty && (
-            <button type="button" className="btn btn-ghost btn-sm" onClick={newChat} disabled={busy}>
-              <Plus size={14} /> New chat
-            </button>
-          )}
-        </div>
-
         {notice?.error && (
-          <div className="alert alert-error" onClick={() => setNotice(null)}>
+          <div className="alert alert-error pai-alert" onClick={() => setNotice(null)}>
             {notice.error}
           </div>
         )}
@@ -156,15 +127,13 @@ export function PrideAiPage() {
 
         {empty ? (
           <div className="pai-hello">
-            <div className="pai-hello-icon">
-              <Bot size={26} />
-            </div>
-            <h2>How can I help, {first}?</h2>
-            <p>Ask anything about your data: leads, follow-ups, calls, meetings, bookings, payments, ads and WhatsApp.</p>
+            <h2>
+              <Sparkles size={26} className="pai-mark" /> How can I help, {first}?
+            </h2>
             {composer}
             <div className="pai-examples">
               {EXAMPLES.map((e) => (
-                <button key={e} type="button" className="pai-example" onClick={() => void send(e)} disabled={busy}>
+                <button key={e} type="button" onClick={() => void send(e)} disabled={busy}>
                   {e}
                 </button>
               ))}
@@ -173,42 +142,31 @@ export function PrideAiPage() {
         ) : (
           <>
             <div className="pai-thread">
-              {messages.map((m, i) =>
-                m.role === 'user' ? (
-                  <div key={i} className="pai-msg pai-user">
-                    <div className="pai-bubble">{m.text}</div>
-                  </div>
-                ) : (
-                  <div key={i} className={cn('pai-msg pai-bot', m.error && 'is-error')}>
-                    <div className="pai-avatar">
-                      <Bot size={15} />
+              <div className="pai-col">
+                {messages.map((m, i) =>
+                  m.role === 'user' ? (
+                    <div key={i} className="pai-user">
+                      <div>{m.text}</div>
                     </div>
-                    <div className="pai-answer">
+                  ) : (
+                    <div key={i} className={cn('pai-bot', m.error && 'is-error')}>
+                      {(m.steps?.length ?? 0) > 0 && <Steps steps={m.steps!} ms={m.ms} />}
                       <RichText text={m.text} />
                       {(m.tables ?? []).map((t, k) => (
                         <ResultTable key={k} table={t} onWhatsApp={(ids) => setCampaignFor(ids)} onWorkflow={(ids) => void workflowFor(ids)} makingFlow={makingFlow} />
                       ))}
                     </div>
-                  </div>
-                ),
-              )}
-              {busy && (
-                <div className="pai-msg pai-bot">
-                  <div className="pai-avatar">
-                    <Bot size={15} />
-                  </div>
-                  <div className="pai-answer pai-thinking">
-                    <span />
-                    <span />
-                    <span /> Checking your data…
-                  </div>
-                </div>
-              )}
-              <div ref={endRef} />
+                  ),
+                )}
+                {busy && <Working />}
+                <div ref={endRef} />
+              </div>
             </div>
             <div className="pai-foot">
-              {composer}
-              <div className="pai-note">Pride AI only reads data you can see. Check important numbers.</div>
+              <div className="pai-col">
+                {composer}
+                <div className="pai-note">Pride AI reads only the data you can see. Check important numbers.</div>
+              </div>
             </div>
           </>
         )}
@@ -224,18 +182,19 @@ export function PrideAiPage() {
           }}
         />
       )}
-      {hiding && (
+      {deleting && (
         <ConfirmModal
           open
-          icon={EyeOff}
-          title="Hide this chat?"
-          message={`“${hiding.title}” leaves your list. It is kept, not deleted.`}
-          confirmLabel="Hide"
-          onCancel={() => setHiding(null)}
+          danger
+          icon={Trash2}
+          title="Delete this chat?"
+          message={`“${deleting.title}” will be removed from your chats.`}
+          confirmLabel="Delete"
+          onCancel={() => setDeleting(null)}
           onConfirm={() => {
-            const c = hiding
-            setHiding(null)
-            hideChat(c.id).then(
+            const c = deleting
+            setDeleting(null)
+            deleteChat(c.id).then(
               () => {
                 if (c.id === chatId) newChat()
                 loadChats()
@@ -249,15 +208,72 @@ export function PrideAiPage() {
   )
 }
 
+// ---------- while it works: a quiet line with the time taken ----------
+
+function Working() {
+  const [s, setS] = useState(0)
+  useEffect(() => {
+    const t = window.setInterval(() => setS((x) => x + 1), 1000)
+    return () => window.clearInterval(t)
+  }, [])
+  return (
+    <div className="pai-working">
+      <Sparkles size={15} className="pai-spin" />
+      <span>Checking your data</span>
+      <span className="pai-dim">{s}s</span>
+    </div>
+  )
+}
+
+const took = (ms?: number) => {
+  if (!ms) return ''
+  const s = Math.round(ms / 1000)
+  return s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${s % 60}s`
+}
+
+/** "Checked 2 things ›": what was looked at, folded */
+function Steps({ steps, ms }: { steps: AiStep[]; ms?: number }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <div className="pai-steps">
+      <button type="button" onClick={() => setOpen((v) => !v)}>
+        Checked {steps.length} {steps.length === 1 ? 'thing' : 'things'}
+        {ms ? <span className="pai-dim"> · {took(ms)}</span> : null}
+        <ChevronRight size={14} className={cn('pai-chev', open && 'is-open')} />
+      </button>
+      {open && (
+        <ul>
+          {steps.map((s, i) => (
+            <li key={i} className={cn(s.error && 'is-error')}>
+              {s.title}
+              <span className="pai-dim"> · {s.error ? 'retried' : `${s.rows.toLocaleString('en-IN')} row${s.rows === 1 ? '' : 's'}`}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}
+
 // ---------- the message box: type, speak, send ----------
 
-type SpeechRec = { lang: string; interimResults: boolean; continuous: boolean; start: () => void; stop: () => void; onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }> }) => void) | null; onend: (() => void) | null; onerror: ((e: { error: string }) => void) | null }
+type SpeechRec = { lang: string; interimResults: boolean; continuous: boolean; start: () => void; stop: () => void; onresult: ((e: { resultIndex: number; results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }> }) => void) | null; onend: (() => void) | null; onerror: ((e: { error: string }) => void) | null }
 
-function Composer({ inputRef, value, onChange, onSend, busy, placeholder }: { inputRef: RefObject<HTMLTextAreaElement | null>; value: string; onChange: (v: string) => void; onSend: () => void; busy: boolean; placeholder: string }) {
+function Composer({ tenantId, inputRef, value, onChange, onSend, busy, placeholder }: { tenantId: string; inputRef: RefObject<HTMLTextAreaElement | null>; value: string; onChange: (v: string) => void; onSend: (text?: string) => void; busy: boolean; placeholder: string }) {
   const [listening, setListening] = useState(false)
+  const [cleaning, setCleaning] = useState(false)
   const [micError, setMicError] = useState<string | null>(null)
   const rec = useRef<SpeechRec | null>(null)
-  const base = useRef('')
+  // the text that was in the box before speaking
+  const before = useRef('')
+  // what was heard and is final, as the browser wrote it (Hindi model: Devanagari with English words); kept across pauses
+  const heard = useRef('')
+  // words heard but not final yet: kept if the session ends before the browser makes them final
+  const pending = useRef('')
+  // still listening until the person taps stop (a session that ends by itself after a silence starts again)
+  const want = useRef(false)
+  // Send was pressed while speaking: send once the text is cleaned
+  const sendAfter = useRef(false)
   const Rec = useMemo(() => {
     const w = window as unknown as { SpeechRecognition?: new () => SpeechRec; webkitSpeechRecognition?: new () => SpeechRec }
     return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null
@@ -267,67 +283,122 @@ function Composer({ inputRef, value, onChange, onSend, busy, placeholder }: { in
     const el = inputRef.current
     if (!el) return
     el.style.height = 'auto'
-    el.style.height = `${Math.min(el.scrollHeight, 180)}px`
+    el.style.height = `${Math.min(el.scrollHeight, 200)}px`
   }, [value, inputRef])
-  useEffect(() => () => rec.current?.stop(), [])
-
-  function toggleMic() {
-    setMicError(null)
-    if (listening) {
+  useEffect(
+    () => () => {
+      want.current = false
       rec.current?.stop()
+    },
+    [],
+  )
+
+  const join = (a: string, b: string) => (a && b ? `${a} ${b}` : a || b)
+
+  /** speaking ended: what was heard → English letters (English words spelled in English), then send if asked */
+  async function finish() {
+    setListening(false)
+    const raw = heard.current.trim()
+    heard.current = ''
+    const thenSend = sendAfter.current
+    sendAfter.current = false
+    if (!raw) {
+      if (thenSend) onSend()
       return
     }
+    setCleaning(true)
+    const text = join(before.current, toHinglish(await cleanSpeech(tenantId, raw).catch(() => raw)))
+    setCleaning(false)
+    onChange(text)
+    if (thenSend) onSend(text)
+  }
+
+  function stopMic() {
+    want.current = false
+    rec.current?.stop()
+  }
+  function startMic() {
+    setMicError(null)
     if (!Rec) {
       setMicError('Speaking needs Chrome or Edge.')
       return
     }
     const r = new Rec()
-    // Hindi + English speech (India); it writes what it hears
-    r.lang = 'en-IN'
+    // Chrome / Edge speech (Google): the Hindi model also hears the English words of Hinglish
+    r.lang = 'hi-IN'
     r.interimResults = true
     r.continuous = true
-    base.current = value ? `${value.trim()} ` : ''
+    before.current = value.trim()
+    heard.current = ''
+    pending.current = ''
     r.onresult = (e) => {
-      let said = ''
-      for (let i = 0; i < e.results.length; i++) said += e.results[i][0].transcript
-      onChange(base.current + said)
+      let interim = ''
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        const t = e.results[i][0].transcript
+        if (e.results[i].isFinal) heard.current = join(heard.current, t.trim())
+        else interim += t
+      }
+      pending.current = interim
+      onChange(join(before.current, toHinglish(join(heard.current, interim.trim()))))
     }
-    r.onerror = (e) => setMicError(e.error === 'not-allowed' ? 'Allow the microphone for this site.' : `Mic: ${e.error}`)
-    r.onend = () => setListening(false)
+    r.onerror = (e) => {
+      // a silence is not an error: it keeps listening
+      if (e.error === 'no-speech' || e.error === 'aborted') return
+      want.current = false
+      setMicError(e.error === 'not-allowed' ? 'Allow the microphone for this site.' : `Mic: ${e.error}`)
+    }
+    r.onend = () => {
+      // keep the words that were still being heard
+      if (pending.current.trim()) heard.current = join(heard.current, pending.current.trim())
+      pending.current = ''
+      if (want.current) {
+        // the browser stops after a silence: listen again, the text so far stays
+        window.setTimeout(() => {
+          if (!want.current) return void finish()
+          try {
+            r.start()
+          } catch {
+            want.current = false
+            void finish()
+          }
+        }, 120)
+        return
+      }
+      void finish()
+    }
     rec.current = r
+    want.current = true
     r.start()
     setListening(true)
   }
-
+  function go() {
+    if (cleaning) return
+    if (listening) {
+      sendAfter.current = true
+      stopMic()
+      return
+    }
+    onSend()
+  }
   function onKey(e: KeyboardEvent<HTMLTextAreaElement>) {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault()
-      if (listening) rec.current?.stop()
-      onSend()
+      go()
     }
   }
 
   return (
-    <div className="pai-composer-wrap">
-      <div className={cn('pai-composer', listening && 'is-listening')}>
-        <textarea ref={inputRef} rows={1} value={value} placeholder={listening ? 'Listening… speak now' : placeholder} onChange={(e) => onChange(e.target.value)} onKeyDown={onKey} />
-        <button type="button" className={cn('pai-mic', listening && 'is-on')} onClick={toggleMic} title={listening ? 'Stop listening' : 'Speak'}>
-          {listening ? <MicOff size={17} /> : <Mic size={17} />}
+    <div className={cn('pai-box', listening && 'is-listening')} onClick={() => inputRef.current?.focus()}>
+      <textarea ref={inputRef} rows={1} value={value} placeholder={listening ? 'Listening… speak now' : placeholder} onChange={(e) => onChange(e.target.value)} onKeyDown={onKey} readOnly={listening || cleaning} />
+      <div className="pai-box-row">
+        <span className="pai-dim pai-box-hint">{micError ?? (cleaning ? 'Writing what you said…' : listening ? 'Listening — tap the square to stop' : '')}</span>
+        <button type="button" className={cn('pai-icon', listening && 'is-on')} onClick={() => (listening ? stopMic() : startMic())} disabled={cleaning} title={listening ? 'Stop' : 'Speak'}>
+          {listening ? <Square size={14} /> : <Mic size={17} />}
         </button>
-        <button
-          type="button"
-          className="pai-send"
-          disabled={busy || !value.trim()}
-          onClick={() => {
-            if (listening) rec.current?.stop()
-            onSend()
-          }}
-          title="Send"
-        >
+        <button type="button" className="pai-send" disabled={busy || cleaning || (!value.trim() && !listening)} onClick={go} title="Send">
           <ArrowUp size={17} />
         </button>
       </div>
-      {micError && <div className="err-text small pai-mic-err">{micError}</div>}
     </div>
   )
 }
@@ -375,7 +446,7 @@ const CATS: Record<string, string> = { new: 'New', hot: 'Hot', warm: 'Warm', col
 function show(col: string, v: unknown): string {
   if (v == null || v === '') return '—'
   if (typeof v === 'boolean') return v ? 'Yes' : 'No'
-  if (typeof v === 'number') return /amount|spend|paid|price|revenue|due|cost|cpl|total/i.test(col) ? `₹${v.toLocaleString('en-IN', { maximumFractionDigits: 2 })}` : v.toLocaleString('en-IN', { maximumFractionDigits: 2 })
+  if (typeof v === 'number') return /amount|spend|paid|price|revenue|cost|\bcpl|\bcpc|\bcpm|budget/i.test(col) ? `₹${v.toLocaleString('en-IN', { maximumFractionDigits: 2 })}` : v.toLocaleString('en-IN', { maximumFractionDigits: 2 })
   if (Array.isArray(v)) return v.join(', ') || '—'
   if (typeof v === 'object') return JSON.stringify(v)
   const s = String(v)
@@ -397,36 +468,34 @@ function ResultTable({ table, onWhatsApp, onWorkflow, makingFlow }: { table: AiT
   const [all, setAll] = useState(false)
   const cols = table.columns.filter((c) => !HIDDEN.has(c))
   const ids = useMemo(() => leadIdsOf(table), [table])
-  const rows = all ? table.rows : table.rows.slice(0, 20)
+  const rows = all ? table.rows : table.rows.slice(0, 10)
   const numCol = (c: string) => table.rows.some((r) => isNum(r[c]))
   return (
-    <div className="pai-table card">
+    <div className="pai-table">
       <div className="pai-table-head">
-        <div>
-          <b>{table.title}</b>
-          <small>
-            {table.rows.length.toLocaleString('en-IN')} row{table.rows.length === 1 ? '' : 's'}
-            {table.truncated ? ' (first 500)' : ''}
-          </small>
-        </div>
-        <div className="pai-table-acts">
+        <span className="pai-table-title">{table.title}</span>
+        <span className="pai-dim">
+          {table.rows.length.toLocaleString('en-IN')} row{table.rows.length === 1 ? '' : 's'}
+          {table.truncated ? ' (first 500)' : ''}
+        </span>
+        <span className="pai-table-acts">
           {ids.length > 0 && (
             <>
-              <button type="button" className="btn btn-outline btn-sm" onClick={() => onWhatsApp(ids)}>
-                <MessageCircle size={14} /> Send WhatsApp ({ids.length})
+              <button type="button" onClick={() => onWhatsApp(ids)} title={`Send a WhatsApp to these ${ids.length} leads`}>
+                <MessageCircle size={13} /> WhatsApp
               </button>
-              <button type="button" className="btn btn-outline btn-sm" onClick={() => onWorkflow(ids)} disabled={makingFlow}>
-                <Workflow size={14} /> {makingFlow ? 'Creating…' : 'Create workflow'}
+              <button type="button" onClick={() => onWorkflow(ids)} disabled={makingFlow} title="Start a workflow for these leads">
+                <Workflow size={13} /> {makingFlow ? 'Creating…' : 'Workflow'}
               </button>
             </>
           )}
-          <button type="button" className="btn btn-ghost btn-sm" onClick={() => downloadCsv(table)} title="Download CSV">
-            <Download size={14} /> CSV
+          <button type="button" onClick={() => downloadCsv(table)} title="Download CSV">
+            <Download size={13} /> CSV
           </button>
-        </div>
+        </span>
       </div>
-      <div className="table-wrap">
-        <table className="table table-compact">
+      <div className="pai-table-scroll">
+        <table>
           <thead>
             <tr>
               {cols.map((c) => (
@@ -440,7 +509,7 @@ function ResultTable({ table, onWhatsApp, onWorkflow, makingFlow }: { table: AiT
             {rows.map((r, i) => {
               const lead = typeof r.lead_id === 'string' ? r.lead_id : null
               return (
-                <tr key={i} className={lead ? 'is-clickable' : undefined} onClick={lead ? () => navigate(`/leads/${lead}`) : undefined} title={lead ? 'Open the lead' : undefined}>
+                <tr key={i} className={lead ? 'is-link' : undefined} onClick={lead ? () => navigate(`/leads/${lead}`) : undefined} title={lead ? 'Open the lead' : undefined}>
                   {cols.map((c) => (
                     <td key={c} className={isNum(r[c]) ? 'num' : undefined}>
                       {show(c, r[c])}
@@ -452,8 +521,8 @@ function ResultTable({ table, onWhatsApp, onWorkflow, makingFlow }: { table: AiT
           </tbody>
         </table>
       </div>
-      {table.rows.length > 20 && (
-        <button type="button" className="btn btn-ghost btn-sm pai-more" onClick={() => setAll((v) => !v)}>
+      {table.rows.length > 10 && (
+        <button type="button" className="pai-more" onClick={() => setAll((v) => !v)}>
           {all ? 'Show less' : `Show all ${table.rows.length.toLocaleString('en-IN')} rows`}
         </button>
       )}
