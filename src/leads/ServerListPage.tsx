@@ -667,6 +667,11 @@ export function ServerListPage({ mode, fixed }: { mode: Mode; fixed?: FixedCours
             setNotice({ ok: `${name} added.` })
             navigate(`/leads/${id}`)
           }}
+          onDeal={(id, name) => {
+            setAdding(false)
+            setNotice({ ok: `${name} added.` })
+            navigate(`/leads/${id}?tab=purchases&add=purchase`)
+          }}
         />
       )}
       {importing && (

@@ -79,7 +79,8 @@ export function LeadPage() {
   const [meetings, setMeetings] = useState<MeetingRow[] | null>(null)
   const [mt, setMt] = useState<{ meeting: MeetingRow | null } | null>(null)
   const [purchases, setPurchases] = useState<Purchase[] | null>(null)
-  const [pu, setPu] = useState<{ purchase: Purchase | null } | null>(null)
+  // ?add=purchase (Add lead → Save & Create Deal) opens Add purchase
+  const [pu, setPu] = useState<{ purchase: Purchase | null } | null>(() => (new URLSearchParams(window.location.search).get('add') === 'purchase' ? { purchase: null } : null))
   // Razorpay payments with this lead's phone / email (Role access → Payments → view)
   const [payments, setPayments] = useState<LeadPay[] | null>(null)
   const [payError, setPayError] = useState<string | null>(null)

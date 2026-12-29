@@ -11,6 +11,8 @@ import { useTenant } from '@/tenant/useTenant'
 import { createLead } from './api'
 import type { LeadInput, Option } from './types'
 import { SubBusinessSelect, subOf, useSubBusinesses } from '@/business/SubBusinessSelect'
+import { BT } from '@/auth/auth-context'
+import { CoachingAddLead } from './CoachingAddLead'
 
 /** Add lead: name, phone, city, source, purpose and sub-business. */
 export function QuickAddLead({
@@ -19,12 +21,15 @@ export function QuickAddLead({
   sources,
   onClose,
   onAdded,
+  onDeal,
 }: {
   funnels: FunnelRow[]
   defaultFunnelId: string | null
   sources: Option[]
   onClose: () => void
   onAdded: (leadId: string, name: string) => void
+  /** Coaching form's Save & Create Deal (else it acts as Save) */
+  onDeal?: (leadId: string, name: string) => void
 }) {
   const tenant = useTenant()
   const { membership, businesses } = useAuth()
@@ -45,6 +50,8 @@ export function QuickAddLead({
   const funnel = funnels.find((f) => f.id === funnelId)
   const bizId = funnel?.business_id ?? businessId
   const subs = useSubBusinesses(bizId)
+  // a Coaching (webinar) business: the old CRM's lead form
+  const coaching = businesses.find((b) => b.id === bizId)?.type === BT.WEBINAR
 
   async function save() {
     if (!bizId) return setError('Pick the business.')
@@ -84,6 +91,8 @@ export function QuickAddLead({
       setBusy(false)
     }
   }
+
+  if (coaching) return <CoachingAddLead businessId={bizId} sources={sources} onClose={onClose} onAdded={onAdded} onDeal={onDeal ?? onAdded} />
 
   return (
     <Modal

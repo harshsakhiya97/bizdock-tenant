@@ -73,6 +73,10 @@ export function LeadWorkList({
   const [notes, setNotes] = useState<Record<string, string>>({})
   const [saving, setSaving] = useState<string | null>(null)
   const [schedule, setSchedule] = useState<WorkRow | null>(null)
+  // rows ticked for a bulk assign (cleared when the list changes)
+  const [picked, setPicked] = useState<Set<string>>(new Set())
+  const [bulkOwner, setBulkOwner] = useState('')
+  const [bulkBusy, setBulkBusy] = useState(false)
   // each row's webinar type (Parenting Webinar / Parenting Coach Webinar): its registrations, else its imported tags
   const wTypes = useWebinarTypes(tenant.id)
   const [rowTypes, setRowTypes] = useState<Record<string, string[]>>({})
@@ -85,6 +89,17 @@ export function LeadWorkList({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rowKey, wTypes])
+  useEffect(() => setPicked(new Set()), [rowKey])
+  const pickedIds = rows.filter((r) => picked.has(r.id)).map((r) => r.id)
+  const allPicked = rows.length > 0 && pickedIds.length === rows.length
+  const toggle = (id: string) =>
+    setPicked((p) => {
+      const n = new Set(p)
+      if (n.has(id)) n.delete(id)
+      else n.add(id)
+      return n
+    })
+  const showPick = canAssign && !noOwner
   const base = students ? '/customers' : '/leads'
   const name = (r: WorkRow) => [r.first_name, r.last_name].filter(Boolean).join(' ')
 
@@ -113,8 +128,54 @@ export function LeadWorkList({
     }
   }
 
+  async function bulkAssign() {
+    if (!bulkOwner || !pickedIds.length) return
+    const to = bulkOwner === 'none' ? null : bulkOwner
+    const ids = pickedIds
+    setBulkBusy(true)
+    try {
+      await updateLeads(ids, { owner_id: to })
+      await logActivity(tenant.id, me, ids, { kind: 'assigned', note: to ? `Assigned to ${members.find((m) => m.id === to)?.name ?? 'a team member'}` : 'Unassigned' })
+      for (const id of ids) onPatch(id, { owner_id: to })
+      setPicked(new Set())
+      setBulkOwner('')
+      onNotice({ ok: `${ids.length} ${ids.length === 1 ? 'lead' : 'leads'} ${to ? `assigned to ${members.find((m) => m.id === to)?.name ?? 'a team member'}` : 'unassigned'}.` })
+    } catch (e) {
+      onNotice({ error: (e as Error).message })
+    }
+    setBulkBusy(false)
+  }
+
   return (
     <>
+      {showPick && (
+        <div className="lw-pickbar">
+          <label className="lw-pickall">
+            <input type="checkbox" className="lw-check" aria-label="Select all" checked={allPicked} onChange={() => setPicked(allPicked ? new Set() : new Set(rows.map((r) => r.id)))} />
+            <span>{pickedIds.length ? `${pickedIds.length} selected` : 'Select all'}</span>
+          </label>
+          {pickedIds.length > 0 && (
+            <span className="bulk-group">
+              <div style={{ minWidth: 200 }}>
+                <SearchSelect
+                  value={bulkOwner}
+                  className="input-sm"
+                  placeholder="Assign to…"
+                  searchPlaceholder="Search team…"
+                  options={[{ value: 'none', label: 'Unassigned' }, ...members.map((m) => ({ value: m.id, label: m.name }))]}
+                  onChange={(v) => setBulkOwner(v ?? '')}
+                />
+              </div>
+              <button type="button" className="btn btn-primary btn-sm" disabled={!bulkOwner || bulkBusy} onClick={() => void bulkAssign()}>
+                {bulkBusy ? 'Assigning…' : 'Assign'}
+              </button>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setPicked(new Set())}>
+                Clear
+              </button>
+            </span>
+          )}
+        </div>
+      )}
       <div className={cn('lw-list', loading && 'is-loading')}>
         {rows.map((r) => {
           const t = tempOf(r.temperature as Temperature | null)
@@ -123,7 +184,8 @@ export function LeadWorkList({
           const chips = [...(students && r.last_course ? [r.last_course] : []), ...(r.tags ?? []).filter((g) => !src || g.trim().toLowerCase() !== src)].slice(0, 3)
           const ownerName = members.find((m) => m.id === r.owner_id)?.name
           return (
-            <div key={r.id} className="lw-row">
+            <div key={r.id} className={cn('lw-row', showPick && 'has-pick', picked.has(r.id) && 'is-picked')}>
+              {showPick && <input type="checkbox" className="lw-check" aria-label={`Select ${name(r)}`} checked={picked.has(r.id)} onChange={() => toggle(r.id)} />}
               <div className="lw-who">
                 <button type="button" className="lw-name" onClick={() => navigate(`${base}/${r.id}`)} title={name(r)}>
                   {name(r)}
