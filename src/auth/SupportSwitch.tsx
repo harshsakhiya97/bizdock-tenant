@@ -5,6 +5,7 @@ import { ConfirmModal } from '@/components/ui'
 import { db } from '@/lib/supabase'
 import { useTenant } from '@/tenant/useTenant'
 import { useAuth } from './useAuth'
+import { APP_BASE } from '@/lib/base'
 
 /** the support login to go back to, kept in this browser while switched (cleared on the way back) */
 const BACK_KEY = 'bz.support.back'
@@ -72,7 +73,7 @@ export function SupportSwitch() {
         localStorage.removeItem(BACK_KEY)
         throw ve
       }
-      window.location.assign(`${import.meta.env.BASE_URL}`)
+      window.location.assign(`${APP_BASE}`)
     } catch (e) {
       setError((e as Error).message)
       setBusy(false)
@@ -89,7 +90,7 @@ export function SupportSwitch() {
       // the support login has expired: log in again
       await db().auth.signOut()
     }
-    window.location.assign(`${import.meta.env.BASE_URL}`)
+    window.location.assign(`${APP_BASE}`)
   }
 
   if (switched)

@@ -6,6 +6,7 @@ import { guessTarget, targetLabel } from '@/funnels/fieldMap'
 import { listMemberOptions } from '@/leads/api'
 import type { FlowEdge, RefData, StepNode, TriggerData, TriggerEvent, WorkflowHook, WorkflowRow } from './types'
 import { TRIGGER_DEFAULTS } from './types'
+import { APP_BASE } from '@/lib/base'
 
 const COLS = 'id, tenant_id, name, is_active, trigger_type, funnel_id, event_id, nodes, edges, updated_at, created_at'
 
@@ -85,7 +86,7 @@ const slimEdges = (edges: FlowEdge[]) =>
   edges.map(({ id, source, target, sourceHandle, label }) => ({ id, source, target, sourceHandle: sourceHandle ?? null, label }))
 
 /** this app's own address (localhost while testing) */
-const HERE = `${window.location.origin}${import.meta.env.BASE_URL}`.replace(/\/+$/, '')
+const HERE = `${window.location.origin}${APP_BASE}`.replace(/\/+$/, '')
 // kept on the window, so a hot reload of this file while testing doesn't fall back to localhost
 const store = globalThis as { __bizdockAppUrl?: string }
 /** the workspace's address (its primary domain + folder, e.g. https://pride.viralsakhiya.com/pride), set when it loads */

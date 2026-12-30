@@ -7,6 +7,11 @@ DirectoryIndex index.html
   # discovery.onocreators.com opens this same folder at its root; the page asks for /ono-in/assets/...
   RewriteCond %{HTTP_HOST} ^discovery\.onocreators\.com$ [NC]
   RewriteRule ^ono-in/assets/(.*)$ /assets/$1 [L]
+  # the CRM there is /admin; it asks for /ono-in/admin/assets/..., and any other /ono-in/admin link goes to /admin
+  RewriteCond %{HTTP_HOST} ^discovery\.onocreators\.com$ [NC]
+  RewriteRule ^ono-in/admin/assets/(.*)$ /admin/assets/$1 [L]
+  RewriteCond %{HTTP_HOST} ^discovery\.onocreators\.com$ [NC]
+  RewriteRule ^ono-in/admin(/(.*))?$ /admin/$2 [R=302,L]
   RewriteRule ^admin(/|$) - [L]
   RewriteCond %{REQUEST_FILENAME} -f [OR]
   RewriteCond %{REQUEST_FILENAME} -d

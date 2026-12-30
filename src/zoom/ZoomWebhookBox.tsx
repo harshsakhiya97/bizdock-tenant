@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Check, Copy } from 'lucide-react'
 import { Hint } from '@/components/Field'
+import { APP_BASE } from '@/lib/base'
 
 /**
  * A Zoom account connected with keys (its own Server-to-Server app): the address to put in that app's Event Subscriptions,
@@ -12,7 +13,7 @@ export function ZoomWebhookBox({ integrationId, hasSecret }: { integrationId: st
   // on the client's own site (<site>/api/zoom-webhook.php, passed on to BizDock's zoom-webhook function);
   // on a local copy, BizDock's own address on bizdock.in (same result)
   const local = /^(localhost|127\.|0\.0\.0\.0)/.test(window.location.hostname)
-  const site = `${window.location.origin}${import.meta.env.BASE_URL.replace(/\/?$/, '/')}`
+  const site = `${window.location.origin}${APP_BASE.replace(/\/?$/, '/')}`
   const url = local ? `https://bizdock.in/api/zoom-webhook.php?account=${integrationId}` : `${site}api/zoom-webhook.php?account=${integrationId}`
   return (
     <div className="stack" style={{ gap: 6 }}>

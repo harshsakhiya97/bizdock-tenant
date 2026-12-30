@@ -6,6 +6,7 @@ import { RequireAuth } from '@/auth/RequireAuth'
 import { RequirePermission } from '@/auth/RequirePermission'
 import { AppLayout } from '@/layout/AppLayout'
 import { LoginPage } from '@/pages/Login'
+import { APP_BASE } from '@/lib/base'
 
 /** each page is its own file, loaded when it's first opened (the main file stays small: faster first load and deploys) */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -107,7 +108,7 @@ export default function App() {
   return (
     <TenantProvider>
       <AuthProvider>
-        <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, '')}>
+        <BrowserRouter basename={APP_BASE.replace(/\/$/, '')}>
           <Suspense fallback={<div className="page-loading">Loading…</div>}>
           <Routes>
             <Route path="/login" element={<LoginPage />} />

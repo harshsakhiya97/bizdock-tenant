@@ -1,6 +1,9 @@
 /**
- * The folder the app runs under: the build's folder (e.g. /amiett-kumar/) when opened there, or the site root when the
- * same files are served on the client's own domain (e.g. crm.manifestanything.co.in → this folder).
+ * The folder the app runs under. The build is for /ono-in/admin/ (pride.viralsakhiya.com); the same files are also served
+ * at discovery.onocreators.com/admin/, whose root is the /ono-in folder. Elsewhere (a domain of its own): the site root.
  */
 const built = import.meta.env.BASE_URL // always ends with /
-export const APP_BASE = built !== '/' && !window.location.pathname.startsWith(built.replace(/\/$/, '')) ? '/' : built
+const path = `${window.location.pathname}/`
+/** the build's last folder: /ono-in/admin/ → /admin/ */
+const last = `/${built.split('/').filter(Boolean).pop() ?? ''}/`
+export const APP_BASE = built === '/' || path.startsWith(built) ? built : path.startsWith(last) ? last : '/'

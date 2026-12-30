@@ -5,6 +5,7 @@ import { CalendarPlus, FileText, Pencil, Plus, Repeat } from 'lucide-react'
 import { money } from '@/leads/labels'
 import type { BookingRefs } from './useBookingRefs'
 import { ORDER_STATUS, STATUS_META, invoiceNo, type BookingRow } from './types'
+import { APP_BASE } from '@/lib/base'
 
 export const slotText = (b: Pick<BookingRow, 'booking_date' | 'start_time' | 'end_time'>) => {
   const t = (x: string) => {
@@ -19,7 +20,7 @@ export const slotText = (b: Pick<BookingRow, 'booking_date' | 'start_time' | 'en
 
 /** Bookings of one lead / client. */
 /** the booking's invoice page, opened in a new tab */
-export const invoiceHref = (id: string) => `${import.meta.env.BASE_URL}bookings/${id}/invoice`
+export const invoiceHref = (id: string) => `${APP_BASE}bookings/${id}/invoice`
 
 export function BookingsTab({
   bookings,

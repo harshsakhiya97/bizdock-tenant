@@ -13,6 +13,14 @@ export type Release = {
 // Newest first. The first entry is shown as "Current".
 export const releases: Release[] = [
   {
+    version: '1.14',
+    date: '2026-12-30',
+    title: 'The CRM opens at discovery.onocreators.com/admin',
+    improved: [
+      'discovery.onocreators.com/admin opens the CRM there and stays on that address; before, it went to the pride.viralsakhiya.com address. The old address still works.',
+    ],
+  },
+  {
     version: '1.13',
     date: '2026-12-26',
     title: 'Fact check, Public Brands and the new CEO report',

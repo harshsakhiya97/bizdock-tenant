@@ -11,9 +11,9 @@ function DropOnoIn() {
   const l = useLocation();
   return <Navigate to={`${l.pathname.replace(/^\/ono-in/, '') || '/'}${l.search}`} replace />;
 }
-// the team's old address /admin: the CRM
+// /admin: the CRM, its own app in the folder /admin
 function ToCrm() {
-  window.location.replace('https://pride.viralsakhiya.com/ono-in/admin/');
+  window.location.replace('/admin/');
   return null;
 }
 

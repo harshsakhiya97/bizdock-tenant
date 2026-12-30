@@ -4,6 +4,7 @@ import { registry, selectTenantDatabase } from '@/lib/supabase'
 import { applyBranding } from './branding'
 import { setShortBase } from '@/workflows/api'
 import { TenantContext, type Tenant } from './tenant-context'
+import { APP_BASE } from '@/lib/base'
 
 type State = { status: 'loading' } | { status: 'not-found' } | { status: 'ready'; tenant: Tenant }
 
@@ -15,7 +16,7 @@ type State = { status: 'loading' } | { status: 'not-found' } | { status: 'ready'
 async function devTenantKey() {
   if (!import.meta.env.DEV) return import.meta.env.VITE_TENANT_KEY?.trim()
   try {
-    const r = await fetch(`${import.meta.env.BASE_URL}__tenant_key`, { cache: 'no-store' })
+    const r = await fetch(`${APP_BASE}__tenant_key`, { cache: 'no-store' })
     const k = r.ok ? (await r.text()).trim() : ''
     if (/^tk_[a-z0-9]+$/i.test(k)) return k
   } catch {
