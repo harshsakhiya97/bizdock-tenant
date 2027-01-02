@@ -13,6 +13,18 @@ export type Release = {
 // Newest first. The first entry is shown as "Current".
 export const releases: Release[] = [
   {
+    version: '0.78',
+    date: '2027-01-02',
+    title: 'Bulk assign, Coaching Add lead form, lead ownership switched on',
+    new: [
+      'Leads list: tick leads (or all on the page) and assign them to a team member in one go.',
+      'Parenting Coaching → Add lead: its own form (name, phone, email, city, child age group and date of birth, status, category, source, product interest, register for a coming webinar).',
+    ],
+    improved: [
+      'Lead ownership is on: a team member sees unassigned leads + their own, a Team Lead unassigned + their team\'s, Owner / HR / support everyone; the first caller who calls (Callyzer) or adds a follow-up becomes the owner. Same for customers.',
+    ],
+  },
+  {
     version: '0.77',
     date: '2026-12-26',
     title: 'Batches, leave requests, Lead Status & lead ownership, followup modal, WhatsApp templates',
