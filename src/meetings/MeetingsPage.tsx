@@ -225,8 +225,8 @@ export function MeetingsPage() {
         title: `${d.title} · Webinar`,
         detail: `${n} registered`,
         meta: `Webinar · ${clock(d.start_time.slice(0, 5))} – ${clock(end)} · ${n} registered${host ? ` · host ${host}` : ''}${d.zoom_error ? ' · Zoom problem' : !d.zoom_webinar_id ? ' · Zoom being made' : ''}`,
-        color: d.zoom_error ? '#dc2626' : WEBINAR_COLOR,
-        faded: dateStatus(d) === 'done',
+        // a finished date looks like a finished meeting: green (Done), no stripes
+        color: dateStatus(d) === 'done' ? MEETING_STATUS.done.color : d.zoom_error ? '#dc2626' : WEBINAR_COLOR,
       }
     })
     const ps = plannedList.map(({ w, s }) => ({
@@ -403,7 +403,7 @@ export function MeetingsPage() {
           Team meeting (upcoming)
         </span>
         <span className="stage-pill" style={{ ['--c' as string]: WEBINAR_COLOR }}>
-          Webinar
+          Webinar (upcoming)
         </span>
       </div>
 

@@ -13,6 +13,14 @@ export type Release = {
 // Newest first. The first entry is shown as "Current".
 export const releases: Release[] = [
   {
+    version: '1.13',
+    date: '2027-01-02',
+    title: 'My Calendar: finished webinar dates in green',
+    improved: [
+      'My Calendar: a webinar date that is over shows green like a finished meeting (no stripes); the legend says Webinar (upcoming).',
+    ],
+  },
+  {
     version: '1.12',
     date: '2026-12-29',
     title: 'Pride AI: ask your data, CRM reports on WhatsApp, QR codes',
